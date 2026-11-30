@@ -1,4 +1,4 @@
-import { errorText } from '@okulpano/shared';
+import { errorText, type SchoolSettings } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
@@ -8,7 +8,7 @@ import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Toggle } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
-import { useList, useSchoolPath, type ClassGroup } from '../lib/data.ts';
+import { useList, useSchool, useSchoolPath, type ClassGroup, type School } from '../lib/data.ts';
 import { formatDateTime, timeAgo } from '../lib/format.ts';
 
 /*
@@ -31,6 +31,7 @@ interface Board {
   agentVersion: string | null;
   health: Record<string, unknown> | null;
   unlocked: { until: string; by: string | null } | null;
+  exam: { title: string | null; until: string; by: string | null } | null;
 }
 
 interface BoardEvent {
@@ -52,14 +53,17 @@ const ACTION: Record<string, string> = {
   'offline-unlock': 'İnternetsiz kodla açıldı',
   tamper: 'Kurcalama',
   'auto-lock': 'Zil ile kilitlendi',
+  'exam-start': 'Sınav sayacını başlattı',
+  'exam-stop': 'Sınavı bitirdi',
 };
-const VIA: Record<string, string> = { lesson: 'dersin öğretmeni', cover: 'görevlendirilen', duty: 'nöbetçi', admin: 'idare', shared: 'ortak derslik' };
+const VIA: Record<string, string> = { lesson: 'dersin öğretmeni', cover: 'görevlendirilen', duty: 'nöbetçi', admin: 'idare', shared: 'ortak derslik', teacher: 'öğretmen, karekodla' };
 
 const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 function status(b: Board): { label: string; cls: string } {
   // Panelin renk tokenları koyu temada kendiliğinden ters döner (index.css); ayrıca dark: rengi verilmez
   if (!b.paired) return { label: 'Eşleşme bekliyor', cls: 'bg-slate-100 text-slate-600' };
+  if (b.exam) return { label: `Sınav · ${hhmm(b.exam.until)}'e kadar`, cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
   if (b.unlocked) return { label: `Açık · ${hhmm(b.unlocked.until)}'e kadar`, cls: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' };
   if (!b.online) return { label: 'Çevrimdışı', cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
   return { label: 'Kilitli', cls: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:ring-white/10' };
@@ -108,6 +112,64 @@ function BoardForm({
         <p className="mt-1.5 text-xs text-slate-500">Yeni sürüm önce deneme kanalındaki tahtalara gelir; sorun yoksa bütün tahtalara açılır.</p>
       </div>
     </div>
+  );
+}
+
+const OPENERS: { value: SchoolSettings['boardOpeners']; title: string; text: string }[] = [
+  { value: 'all', title: 'Bütün öğretmenler (karekodla)', text: 'Sınıftaki karekodu okutan her öğretmen açar. Uzaktan açma yalnızca dersin öğretmeni, nöbetçi ve idarede.' },
+  { value: 'lesson', title: 'Yalnızca dersin öğretmeni', text: 'Ders programındaki ya da derse görevlendirilen öğretmen, katın nöbetçisi ve idare açar.' },
+];
+
+/** Ders saatinde kim açar (okul ayarı); teneffüs kuralını değiştirmez */
+function RulesCard() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const value = school.data?.settings.boardOpeners ?? 'all';
+  const choose = async (v: SchoolSettings['boardOpeners']) => {
+    if (v === value || busy) return;
+    setBusy(true);
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings: { boardOpeners: v } } });
+      qc.setQueryData([schoolId, 'school'], data);
+      toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Ders saatinde kim açar?</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Teneffüste ve ders dışında tahtayı yalnızca idare açar; bu ayar onu değiştirmez.</p>
+      <div className="mt-3 space-y-2" role="radiogroup" aria-label="Ders saatinde kim açar">
+        {OPENERS.map((o) => {
+          const on = value === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={busy || !school.data}
+              onClick={() => void choose(o.value)}
+              className={clsx('flex w-full gap-3 rounded-xl border p-3 text-left transition-colors', on ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400')}
+            >
+              <span className={clsx('mt-0.5 size-4 shrink-0 rounded-full', on ? 'border-[5px] border-brand-600' : 'border-2 border-slate-400')} />
+              <span>
+                <span className="block text-sm font-bold">{o.title}</span>
+                <span className="block text-xs text-slate-500">{o.text}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-xs text-slate-500">Kimin, hangi tahtayı, ne zaman açtığı kayıtlarda görünür.</p>
+    </Card>
   );
 }
 
@@ -181,7 +243,7 @@ export function BoardsPage() {
     <div>
       <PageHeader
         title="Akıllı tahtalar"
-        description="Pardus ETAP tahtalar teneffüste ve ders dışında kilitli kalır; ders saatinde dersin öğretmeni, görevlendirilen öğretmen, katın nöbetçisi ve idare telefonla karekodu okutarak açar."
+        description="Pardus ETAP tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmenler, katın nöbetçisi ve idare telefonla karekodu okutarak açar."
         actions={
           <Button
             icon={<Plus className="size-4" />}
@@ -238,6 +300,7 @@ export function BoardsPage() {
           </Card>
 
           <div className="space-y-5">
+            {isAdmin && <RulesCard />}
             {isAdmin && (
               <Card className="p-5">
                 <h2 className="text-base font-bold">Son kayıtlar</h2>

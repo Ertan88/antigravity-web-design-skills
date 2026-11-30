@@ -74,6 +74,8 @@ class Agent:
         self.lock = threading.RLock()
         self.unlocked_until = None
         self.lesson_end = None
+        # Sınav sayacı (zamanlar unix): yeniden başlatmada kaybolmasın diye diskte de tutulur
+        self.exam = self.parse_exam(load_json(os.path.join(STATE_DIR, "exam.json"), None))
         self.offset = 0.0  # sunucu saati - yerel saat
         self.pairing = None
         self.online = False
@@ -95,6 +97,24 @@ class Agent:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read()
             return r.status, (json.loads(raw.decode("utf-8")) if raw else None)
+
+    @staticmethod
+    def parse_exam(e):
+        if not e or not e.get("until") or not e.get("startedAt"):
+            return None
+        try:
+            return {"title": e.get("title"), "note": e.get("note"), "by": e.get("by"), "startedAt": iso_to_unix(e["startedAt"]), "until": iso_to_unix(e["until"])}
+        except (ValueError, TypeError):
+            return None
+
+    def set_exam(self, raw):
+        exam = self.parse_exam(raw)
+        with self.lock:
+            if exam == self.exam:
+                return
+            self.exam = exam
+            save_json(os.path.join(STATE_DIR, "exam.json"), raw if exam else None, 0o644)
+        log("sınav:", "başladı ya da değişti" if exam else "bitti")
 
     def forget_key(self, why):
         log("anahtar geçersiz:", why)
@@ -147,6 +167,7 @@ class Agent:
             lk = plan.get("lock")
             self.unlocked_until = iso_to_unix(lk["unlockedUntil"]) if lk else None
             self.lesson_end = lk.get("lessonEnd") if lk else None
+        self.set_exam(plan.get("exam"))
         return True
 
     def stream_loop(self):
@@ -193,6 +214,8 @@ class Agent:
             if data and data.get("reason") == "key":
                 self.forget_key("panelden yenilendi")
             log("kilitlendi")
+        elif event == "exam":
+            self.set_exam((data or {}).get("exam"))
         elif event == "plan":
             self.fetch_plan()
         elif event == "update":
@@ -270,8 +293,8 @@ class Agent:
             return
         sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
-        # Ders saatinde ve açık tahtada kurulmaz
-        if st["kind"] == "lesson" or self.is_open():
+        # Ders saatinde, açık tahtada ve sınavda kurulmaz
+        if st["kind"] == "lesson" or self.is_open() or self.in_exam():
             return
         if not force and st["kind"] not in ("after", "off", "before"):
             return
@@ -292,9 +315,15 @@ class Agent:
         # OYT_TIME_SHIFT: yalnızca geliştirmede ekran görüntüsü için saati kaydırır
         return time.time() + self.offset + float(os.environ.get("OYT_TIME_SHIFT", "0"))
 
-    def is_open(self):
+    def in_exam(self):
         with self.lock:
-            return planner.is_unlocked(self.unlocked_until, self.now())
+            return planner.exam_active(self.exam, self.now())
+
+    def is_open(self):
+        """Açık: açık kalma süresi sürüyor ve sınav sayacı yok (sınavda tahta dokunmaya kapalıdır)"""
+        with self.lock:
+            now = self.now()
+            return planner.is_unlocked(self.unlocked_until, now) and not planner.exam_active(self.exam, now)
 
     def try_code(self, code):
         now = self.now()
@@ -327,6 +356,8 @@ class Agent:
             if not self.qr or now > self.qr[1] - 8:
                 self.qr = crypto.qr_text(self.server, self.state["secret"], self.state["boardId"], now)
             offset_min = plan.get("utcOffsetMin", 180)
+            if planner.exam_active(self.exam, now):
+                return {"mode": "exam", "online": self.online, "exam": planner.exam_view(self.exam, plan, now, offset_min), "version": VERSION}
             open_ = planner.is_unlocked(self.unlocked_until, now)
             return {
                 "mode": "unlocked" if open_ else "locked",

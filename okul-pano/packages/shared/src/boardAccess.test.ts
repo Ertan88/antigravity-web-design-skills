@@ -58,6 +58,15 @@ describe('tahta: kim açar', () => {
     expect(boardAccess(base('13:00', exempt))).toMatchObject({ allowed: false, phase: 'after' });
   });
 
+  it('okul ayarı "bütün öğretmenler": derste her öğretmen karekodla açar; teneffüste yine açamaz', () => {
+    const other = { actor: { admin: false, teacherId: 't-baska' }, anyTeacher: true };
+    expect(boardAccess(base('09:30', other))).toMatchObject({ allowed: true, as: 'teacher', until: '10:00' });
+    // Dersin öğretmeni yine "lesson" olarak kaydedilir
+    expect(boardAccess(base('09:30', { anyTeacher: true }))).toMatchObject({ allowed: true, as: 'lesson' });
+    expect(boardAccess(base('10:05', other))).toMatchObject({ allowed: false, phase: 'break' });
+    expect(boardAccess(base('09:30', { actor: { admin: false, teacherId: null }, anyTeacher: true }))).toMatchObject({ allowed: false });
+  });
+
   it('öğretmen olmayan hesap (kadroda yok) derste de açamaz', () => {
     expect(boardAccess(base('09:30', { actor: { admin: false, teacherId: null } }))).toMatchObject({ allowed: false });
   });

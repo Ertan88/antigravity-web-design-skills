@@ -34,12 +34,24 @@ Kural `packages/shared/src/boardAccess.ts` içindedir ve test edilir. Sırası:
    - o ders için görevlendirilen öğretmen (ders görevlendirme),
    - o günün nöbetçi öğretmeni (nöbet yeri tahtanın katıysa ya da okul kat seçmediyse),
    - idare (müdür, müdür yardımcısı) açar ya da kilitler.
+   Okul ayarı **"Bütün öğretmenler (karekodla)"** (varsayılan) seçiliyse sınıftaki karekodu okutan her öğretmen de
+   açar; uzaktan açmada (karekodsuz) bu geçerli değildir, çünkü karekod sınıfta bulunmayı gösterir. "Yalnızca dersin
+   öğretmeni" seçilirse yukarıdaki liste geçerlidir.
    Açılan tahta o dersin bitiş ziline kadar açık kalır.
 3. **Teneffüs, öğle arası, ilk dersten önce, son dersten sonra, tatil:** tahta kilitlidir. Yalnızca idare acil
    durum için açabilir (açık kalma süresi en çok 10 dakika). Nöbetçi teneffüste yalnızca kilitler.
 4. Ders programı yüklenmemiş sınıfta yalnızca nöbetçi ve idare açar.
 5. Ortak derslik (laboratuvar, atölye, kütüphane) tahtası: o saatte o derslikte dersi olan öğretmen ders programında
    derslik bilgisi olmadığı için bilinmez; ortak derslikte ders saatinde **bütün öğretmenler** açabilir.
+
+### Sınav sayacı
+
+Tahtayı açabilen öğretmen (ya da açık tahtayı açan öğretmen) ve idare telefondan sayaç başlatır: süre dakika olarak ya
+da "zile kadar", isteğe bağlı sınav adı (o günkü sınav takviminden önerilir) ve kısa not. Tahta sayacı tam ekran
+gösterir ve dokunmaya kapanır; sınav teneffüse taşsa da böyle kalır. Süreyi başlatan öğretmen, o günün nöbetçisi ve
+idare değiştirir (±5 dk, en çok 4 saat) ya da sınavı bitirir. Süre dolunca tahtada "Süre doldu" yazar; bitirilmezse
+15 dakika sonra tahta olağan kurala döner (derste açıksa açık, teneffüsteyse kilitli). Sayaç tahtada diske yazılır:
+internet kesilse ya da tahta yeniden başlasa da sürer. Kayıtlarda başlatma ve bitirme görünür.
 
 ## 4. Okutma ve güvenlik
 

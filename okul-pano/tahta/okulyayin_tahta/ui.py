@@ -27,6 +27,8 @@ FONT = "Plus Jakarta Sans, Noto Sans, DejaVu Sans"
 INK = (1, 1, 1)
 GOLD = (0.96, 0.72, 0.24)
 GREEN = (0.37, 0.83, 0.60)
+ORANGE = (0.98, 0.55, 0.22)
+RED = (0.96, 0.33, 0.33)
 TEAL = (0.055, 0.37, 0.40)
 
 
@@ -137,11 +139,19 @@ class LockWindow(Gtk.Window):
         g = cairo_gradient(cr, w, h)
         cr.set_source(g)
         cr.paint()
+        mode = st.get("mode")
         if not self.primary:
+            if mode == "exam":
+                e = st.get("exam") or {}
+                text(cr, "SINAV · KALAN SÜRE", w / 2, h / 2 - 150 * s, 30 * s, alpha=0.7, align="center")
+                text(cr, e.get("left", ""), w / 2, h / 2 - 100 * s, 180 * s, align="center")
+                return
             v = st.get("view") or {}
             text(cr, v.get("clock", ""), w / 2, h / 2 - 90 * s, 140 * s, align="center")
             return
-        mode = st.get("mode")
+        if mode == "exam":
+            self.draw_exam(cr, w, h, s, st.get("exam") or {})
+            return
         if mode == "pairing" or st == {}:
             self.draw_pairing(cr, w, h, s, st)
         else:
@@ -162,6 +172,65 @@ class LockWindow(Gtk.Window):
         msg = "Sunucuya bağlanılıyor…" if not st.get("code") else "Kod 15 dakika geçerlidir; süresi dolunca yenisi çıkar."
         text(cr, msg, cx, h * 0.68, 26 * s, alpha=0.7, align="center", weight=Pango.Weight.NORMAL)
         text(cr, "sürüm {}".format(st.get("version", "")), w - 30 * s, h - 50 * s, 18 * s, alpha=0.4, align="right", weight=Pango.Weight.NORMAL)
+
+    def draw_exam(self, cr, w, h, s, e):
+        """Sınav sayacı (tasarım B): solda halka ve kalan süre, sağda sınav bilgisi. Dokunma kapalı."""
+        pad = 64 * s
+        state = e.get("state")
+        tone = RED if state == "expired" else ORANGE if state == "soon" else GOLD
+        # Üst: okul ve saat
+        rrect(cr, pad, pad, 64 * s, 64 * s, 16 * s)
+        cr.set_source_rgb(*TEAL)
+        cr.fill()
+        text(cr, "OY", pad + 32 * s, pad + 14 * s, 24 * s, align="center")
+        text(cr, tr_upper(e.get("school", "")), pad + 88 * s, pad + 2 * s, 34 * s, max_w=1100 * s)
+        text(cr, e.get("place", ""), pad + 88 * s, pad + 44 * s, 22 * s, alpha=0.6, weight=Pango.Weight.NORMAL)
+        text(cr, e.get("clock", ""), w - pad, pad - 12 * s, 96 * s, align="right")
+        # Halka
+        rx, ry, rr = pad + 330 * s, 600 * s, 300 * s
+        cr.new_path()
+        cr.set_line_width(40 * s)
+        cr.set_source_rgba(1, 1, 1, 0.12)
+        cr.arc(rx, ry, rr, 0, 2 * math.pi)
+        cr.stroke()
+        cr.new_path()
+        cr.set_source_rgb(*tone)
+        # Kalan süre: halka dolu başlar, süre ilerledikçe azalır
+        frac = max(0.004, 1.0 - float(e.get("progress") or 0)) if state != "expired" else 1.0
+        cr.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * frac)
+        cr.stroke()
+        left = e.get("left", "")
+        text(cr, left, rx, ry - 100 * s, (112 if len(left) <= 5 else 84) * s, align="center", color=RED if state == "expired" else INK)
+        text(cr, "süre doldu" if state == "expired" else "kalan", rx, ry + 62 * s, 30 * s, alpha=0.7, align="center")
+        # Bilgi
+        lx = rx + rr + 120 * s
+        col_w = w - pad - lx
+        label = "SÜRE DOLDU" if state == "expired" else "SINAV"
+        lw, _ = text(cr, label, -10000, -10000, 26 * s)  # yalnızca genişlik ölçümü
+        rrect(cr, lx, 320 * s, lw + 52 * s, 56 * s, 28 * s)
+        cr.set_source_rgba(tone[0], tone[1], tone[2], 0.2)
+        cr.fill()
+        text(cr, label, lx + 26 * s, 331 * s, 26 * s, color=tone)
+        text(cr, e.get("title", ""), lx, 400 * s, 76 * s, max_w=col_w)
+        y = 520 * s
+        if e.get("note"):
+            text(cr, e["note"], lx, y, 32 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w)
+            y += 80 * s
+        else:
+            y += 20 * s
+        rows = [("Başladı", e.get("start", "")), ("Bitecek", e.get("end", ""))]
+        if e.get("by"):
+            rows.append(("Başlatan", e["by"]))
+        for k, val in rows:
+            text(cr, k, lx, y, 30 * s, alpha=0.6, weight=Pango.Weight.NORMAL)
+            text(cr, val, lx + 220 * s, y, 34 * s, max_w=col_w - 220 * s)
+            y += 64 * s
+        # Alt bant
+        cr.rectangle(0, h - 96 * s, w, 96 * s)
+        cr.set_source_rgba(0, 0, 0, 0.35)
+        cr.fill()
+        band = "Süre doldu. Kâğıtları teslim edin; öğretmen sınavı telefondan bitirir." if state == "expired" else "Sınav sürüyor: tahtaya dokunulamaz. Sınavı öğretmen telefondan bitirir."
+        text(cr, band, pad, h - 70 * s, 26 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=w - 2 * pad)
 
     def draw_locked(self, cr, w, h, s, st):
         v = st.get("view") or {}
@@ -240,7 +309,7 @@ class LockWindow(Gtk.Window):
         cr.rectangle(0, h - 96 * s, w, 96 * s)
         cr.set_source_rgba(0, 0, 0, 0.35)
         cr.fill()
-        text(cr, "Tahtayı dersin öğretmeni, nöbetçi öğretmen ya da idare açar. Teneffüste tahta kilitli kalır.", pad, h - 70 * s, 26 * s, alpha=0.85, weight=Pango.Weight.NORMAL)
+        text(cr, v.get("band") or "Teneffüste tahta kilitli kalır.", pad, h - 70 * s, 26 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=w - 2 * pad)
 
     def draw_keypad(self, cr, w, h, s):
         cr.rectangle(0, 0, w, h)

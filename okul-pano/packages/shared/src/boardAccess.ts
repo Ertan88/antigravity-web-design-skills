@@ -7,12 +7,14 @@ import { formatClock, parseClock } from './time.ts';
  *
  * - Ders saatinde: o saatte o sınıfta dersi olan ya da o derse görevlendirilen öğretmen, nöbetçi, idare.
  *   Ortak derslikte (laboratuvar, atölye) dersin öğretmeni bilinmediği için bütün öğretmenler.
+ *   Okul "bütün öğretmenler" seçtiyse (varsayılan) sınıftaki karekodu okutan her öğretmen de açar (anyTeacher);
+ *   uzaktan açmada bu geçerli değildir (karekod sınıfta bulunmayı gösterir).
  * - Teneffüs, öğle arası, ders dışı, tatil: yalnızca idare, acil durum için en çok 10 dakika.
  * - "Teneffüste açık" istisnası olan tahta (ör. kütüphane): ders saatindeki kural günün sonuna kadar geçerlidir.
  */
 
 export type BoardPhase = 'lesson' | 'break' | 'lunch' | 'before' | 'after' | 'off';
-export type BoardOpener = 'lesson' | 'cover' | 'duty' | 'admin' | 'shared';
+export type BoardOpener = 'lesson' | 'cover' | 'duty' | 'admin' | 'shared' | 'teacher';
 
 export interface BoardAccessInput {
   /** Günün saniyesi (okulun saat diliminde) */
@@ -38,6 +40,8 @@ export interface BoardAccessInput {
   coverTeacherIds: readonly string[];
   /** Bugün bu tahtanın katında (ya da okulda) nöbetçi olan öğretmenler */
   dutyTeacherIds: readonly string[];
+  /** Ders saatinde her öğretmen açabilir (okul ayarı "bütün öğretmenler" ve karekodla açma) */
+  anyTeacher?: boolean;
 }
 
 export type BoardAccess =
@@ -72,10 +76,15 @@ export function boardAccess(input: BoardAccessInput): BoardAccess {
     if (t && input.coverTeacherIds.includes(t)) return { allowed: true, as: 'cover', phase, until, periodNo };
     if (t && input.dutyTeacherIds.includes(t)) return { allowed: true, as: 'duty', phase, until, periodNo };
     if (t && board.shared) return { allowed: true, as: 'shared', phase, until, periodNo };
+    if (t && input.anyTeacher) return { allowed: true, as: 'teacher', phase, until, periodNo };
     return {
       allowed: false,
       phase,
-      reason: board.shared ? 'Tahtayı öğretmenler açabilir.' : 'Bu saatte bu sınıfta dersiniz yok. Tahtayı dersin öğretmeni, nöbetçi ya da idare açabilir.',
+      reason: !t
+        ? 'Tahtayı öğretmenler, nöbetçi ve idare açabilir.'
+        : board.shared
+          ? 'Tahtayı öğretmenler açabilir.'
+          : 'Bu saatte bu sınıfta dersiniz yok. Tahtayı dersin öğretmeni, nöbetçi ya da idare açabilir.',
       nextOpen: null,
     };
   }

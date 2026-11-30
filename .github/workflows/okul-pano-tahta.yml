@@ -98,7 +98,8 @@ jobs:
       - name: Sürüm sayfasına yükle
         env:
           GH_TOKEN: ${{ github.token }}
-          KANAL: ${{ inputs.kanal || 'deneme' }}
+          # Elle çalıştırma ana dalda görünür; bu dalda kararlı kanala commit iletisindeki [tahta-kararli] ile geçilir
+          KANAL: ${{ inputs.kanal || (contains(github.event.head_commit.message, '[tahta-kararli]') && 'kararli') || 'deneme' }}
         run: |
           DEB="${{ steps.deb.outputs.deb }}"
           NAME=$(basename "$DEB")

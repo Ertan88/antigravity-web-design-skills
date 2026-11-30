@@ -76,6 +76,18 @@ class PlannerTest(unittest.TestCase):
         self.assertIsNone(planner.warn_remaining(at("10:10"), at("10:05")))
         self.assertIsNone(planner.warn_remaining(None, at("10:05")))
 
+    def test_exam(self):
+        exam = {"title": "Matematik · Yazılı", "note": None, "by": "Ayşe Yılmaz", "startedAt": at("09:30"), "until": at("10:10")}
+        v = planner.exam_view(exam, PLAN, at("09:50"), 180)
+        self.assertEqual((v["left"], v["state"], v["start"], v["end"], v["place"]), ("20:00", "running", "09:30", "10:10", "10-A · 1. Kat"))
+        self.assertAlmostEqual(v["progress"], 0.5)
+        self.assertEqual(planner.exam_view(exam, PLAN, at("10:07"), 180)["state"], "soon")
+        self.assertEqual(planner.exam_view(exam, PLAN, at("10:12"), 180)["state"], "expired")
+        # Teneffüse taşsa da sınav ekranı kalır; süre dolduktan 15 dakika sonra olağan kurala döner
+        self.assertTrue(planner.exam_active(exam, at("10:20")))
+        self.assertFalse(planner.exam_active(exam, at("10:26")))
+        self.assertFalse(planner.exam_active(None, at("10:00")))
+
 
 if __name__ == "__main__":
     unittest.main()

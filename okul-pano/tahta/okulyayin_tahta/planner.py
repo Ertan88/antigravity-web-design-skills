@@ -10,6 +10,9 @@ import time
 LUNCH_MIN = 30
 WARN_SEC = 120
 ADMIN_OFFLINE_MIN = 10
+# Sınav süresi dolunca "Süre doldu" en çok bu kadar görünür (sunucudaki EXAM_GRACE_MIN ile aynı)
+EXAM_GRACE_SEC = 15 * 60
+EXAM_SOON_SEC = 5 * 60
 
 
 def clock_sec(hhmm):
@@ -110,6 +113,9 @@ def lock_view(plan, now_utc, offset_min):
         "headline": "",
         "subline": "",
         "duty": None,
+        "band": "Ders saatinde öğretmenler, nöbetçi ve idare karekodu okutarak açar. Teneffüste tahta kilitli kalır."
+        if board.get("openers", "all") == "all"
+        else "Tahtayı dersin öğretmeni, nöbetçi öğretmen ya da idare açar. Teneffüste tahta kilitli kalır.",
     }
     if st["kind"] in ("break", "lunch", "before"):
         nxt = st["next"]
@@ -125,7 +131,7 @@ def lock_view(plan, now_utc, offset_min):
         view["ring_label"] = "DERS"
         view["ring"] = (fmt_mmss(st["remaining"]), 1.0 - st["remaining"] / st["total"])
         view["headline"] = "{}. ders · {}–{}".format(p["no"], p["start"], p["end"])
-        view["subline"] = (info or {}).get("subject") or "Dersin öğretmeni okutarak açar"
+        view["subline"] = (info or {}).get("subject") or "Öğretmen karekodu okutarak açar"
     elif st["kind"] == "after":
         view["headline"] = "Dersler bitti"
         view["subline"] = "Tahta yarına kadar kilitli"
@@ -137,6 +143,33 @@ def lock_view(plan, now_utc, offset_min):
         d = duty[0]
         view["duty"] = (d.get("area") or "Nöbetçi", d.get("teacherName") or "")
     return view
+
+
+def exam_active(exam, now_utc):
+    """Sınav sürüyor ya da süresi yeni doldu: tahta sınav ekranında kalır (dokunulamaz)"""
+    return bool(exam) and now_utc < exam["until"] + EXAM_GRACE_SEC
+
+
+def exam_view(exam, plan, now_utc, offset_min):
+    """Sınav ekranı (tasarım B): halka, kalan süre, ders, başlangıç, bitiş, sınavı başlatan"""
+    board = (plan or {}).get("board") or {}
+    sec = school_seconds(now_utc, offset_min)
+    total = max(1.0, exam["until"] - exam["startedAt"])
+    left = exam["until"] - now_utc
+    expired = left <= 0
+    return {
+        "school": ((plan or {}).get("school") or {}).get("name") or "",
+        "clock": fmt_clock(sec),
+        "title": exam.get("title") or "Sınav",
+        "place": " · ".join(x for x in [board.get("className") or board.get("name"), board.get("floor")] if x),
+        "note": exam.get("note") or "",
+        "left": "00:00" if expired else fmt_mmss(left),
+        "progress": 1.0 if expired else min(1.0, max(0.0, 1.0 - left / total)),
+        "state": "expired" if expired else ("soon" if left <= EXAM_SOON_SEC else "running"),
+        "start": fmt_clock(school_seconds(exam["startedAt"], offset_min)),
+        "end": fmt_clock(school_seconds(exam["until"], offset_min)),
+        "by": exam.get("by") or "",
+    }
 
 
 def warn_remaining(unlocked_until, now_utc):

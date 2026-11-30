@@ -167,6 +167,8 @@ export const schoolSettingsSchema = z.object({
   tickerSpeed: z.number().int().min(20).max(300).default(90),
   videoSound: z.boolean().default(false),
   lunchThresholdMin: z.number().int().min(10).max(180).default(30),
+  /** Akıllı tahta: ders saatinde kim açar. 'all': karekodu okutan her öğretmen; 'lesson': yalnızca dersin öğretmeni */
+  boardOpeners: z.enum(['all', 'lesson']).default('all'),
   /** İkili öğretim: sabahçı ve öğlenci sınıfların zilleri ayrı */
   dualShift: z.boolean().default(false),
   /** İşletmelerde mesleki eğitim modülü (meslek liseleri): işletmeler ve aylık devam çizelgesi */

@@ -22,7 +22,29 @@ export type BoardMessage =
   | { type: 'unlock'; until: string; by: string | null; lessonEnd: string | null }
   | { type: 'lock'; reason: 'manual' | 'auto' | 'key' }
   | { type: 'plan' }
-  | { type: 'update' };
+  | { type: 'update' }
+  | { type: 'exam'; exam: PublicExam | null };
+
+/* ---------- Sınav sayacı ---------- */
+
+/** Süre dolunca tahta "Süre doldu" yazısını en çok bu kadar gösterir (öğretmen bitirmezse); sonra olağan kurala döner */
+export const EXAM_GRACE_MIN = 15;
+export const EXAM_MAX_MIN = 240;
+
+export interface PublicExam {
+  title: string | null;
+  note: string | null;
+  startedAt: string;
+  until: string;
+  by: string | null;
+}
+
+/** Sürmekte olan (ya da süresi yeni dolmuş) sınav; yoksa null */
+export function activeExam(b: Pick<Board, 'exam'>, now = new Date()): PublicExam | null {
+  const e = b.exam;
+  if (!e || Date.parse(e.until) + EXAM_GRACE_MIN * 60_000 <= now.getTime()) return null;
+  return { title: e.title, note: e.note, startedAt: e.startedAt, until: e.until, by: e.byName };
+}
 
 class BoardHub {
   private readonly emitter = new EventEmitter();
@@ -164,7 +186,8 @@ export function periodNow(day: BoardDay): Period | null {
 
 const toSec = (hhmm: string) => Number(hhmm.slice(0, 2)) * 3600 + Number(hhmm.slice(3, 5)) * 60;
 
-export function accessFor(day: BoardDay, board: Board, actor: { admin: boolean; teacherId: string | null }): BoardAccess {
+/** anyTeacher: okul ayarı "bütün öğretmenler" ve karekodla açma (uzaktan açmada her zaman false) */
+export function accessFor(day: BoardDay, board: Board, actor: { admin: boolean; teacherId: string | null }, anyTeacher = false): BoardAccess {
   const p = periodNow(day);
   return boardAccess({
     secondsOfDay: day.secondsOfDay,
@@ -175,6 +198,7 @@ export function accessFor(day: BoardDay, board: Board, actor: { admin: boolean; 
     lessonTeacherIds: p ? (day.lessons.get(p.no)?.teacherIds ?? []) : [],
     coverTeacherIds: p ? (day.covers.get(p.no) ?? []) : [],
     dutyTeacherIds: day.dutyTeacherIds,
+    anyTeacher,
   });
 }
 

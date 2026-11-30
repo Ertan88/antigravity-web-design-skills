@@ -43,10 +43,16 @@ Paket, konsola geçişi (Ctrl+Alt+F1…F6) ve Ctrl+Alt+Backspace'i kendisi kapat
 ## 4. Günlük kullanım
 
 - Teneffüste, öğle arasında, ilk dersten önce ve son dersten sonra tahta kendiliğinden kilitlenir.
-- Ders saatinde dersin öğretmeni, o derse görevlendirilen öğretmen, katın nöbetçisi ve idare telefondaki Okul Yayın
-  uygulamasıyla karekodu okutarak açar. Tahta dersin bitiş ziline kadar açık kalır; 2 dakika kala uyarı çıkar,
+- Ders saatinde öğretmenler, katın nöbetçisi ve idare telefondaki Okul Yayın uygulamasıyla karekodu okutarak açar.
+  Panelde **Akıllı Tahtalar › Ders saatinde kim açar?** ile "Yalnızca dersin öğretmeni" seçilirse yalnızca dersin ve
+  derse görevlendirilen öğretmen, nöbetçi ve idare açar. Uzaktan açma (karekodsuz) her iki ayarda da yalnızca dersin
+  öğretmeni, nöbetçi ve idarededir. Tahta dersin bitiş ziline kadar açık kalır; 2 dakika kala uyarı çıkar,
   telefondan 5 dakika uzatılabilir.
 - İnternet yoksa: uygulamada okutma sonucunda 6 haneli kod çıkar; tahtada "İnternet yoksa: kod gir" ile girilir.
+- **Sınav sayacı:** Tahtayı açtıktan sonra uygulamada "Sınav sayacı" ile süre (20, 40, 80 dakika, zile kadar ya da
+  başka) seçilir. Tahta büyük bir sayaç gösterir ve dokunmaya kapanır; sınav teneffüse taşsa da öyle kalır. Süreyi
+  başlatan öğretmen, nöbetçi ve idare değiştirir ya da sınavı bitirir. Süre dolunca tahtada "Süre doldu" yazar; sınav
+  bitirilmezse 15 dakika sonra tahta olağan kurala döner. Sayaç başladıktan sonra internet kesilse de sürer.
 
 ## 5. Güncelleme
 

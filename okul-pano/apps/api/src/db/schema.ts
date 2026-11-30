@@ -1083,6 +1083,16 @@ export const pushTokens = pgTable(
  * Akıllı tahta (Pardus ETAP) kilidi: docs/tahta-kilidi.md. Panolardan ayrıdır (pano sayısına girmez).
  * Tahta kendi karekodunu `secret` ile imzalar; internetsiz kodlar da bundan üretilir.
  */
+/** Tahtadaki sınav sayacı (zamanlar ISO) */
+export interface BoardExam {
+  title: string | null;
+  note: string | null;
+  startedAt: string;
+  until: string;
+  byUserId: string | null;
+  byName: string | null;
+}
+
 export const boards = pgTable(
   'boards',
   {
@@ -1104,6 +1114,8 @@ export const boards = pgTable(
     unlockedUntil: timestamp('unlocked_until', { withTimezone: true }),
     unlockedBy: uuid('unlocked_by').references(() => users.id, { onDelete: 'set null' }),
     lessonEnd: text('lesson_end'),
+    /** Sınav sayacı: tahta sayacı gösterir ve dokunmaya kapanır; öğretmen telefondan bitirir */
+    exam: jsonb('exam').$type<BoardExam | null>(),
     /** Tahtanın bildirdiği: program sürümü, işletim sistemi, disk, saat farkı */
     agentVersion: text('agent_version'),
     health: jsonb('health').$type<Record<string, unknown>>(),

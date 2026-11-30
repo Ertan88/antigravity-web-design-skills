@@ -1,11 +1,11 @@
-import { BOARD_EMERGENCY_MIN, extendUntil, schoolFullName, zonedParts } from '@okulpano/shared';
+import { BOARD_EMERGENCY_MIN, EXAM_KINDS, extendUntil, schoolFullName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { boardEvents, boardPairings, boards, schools, users } from '../db/schema.ts';
-import { accessFor, boardDay, boardHub, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
+import { boardEvents, boardPairings, boards, examSchedule, schools, users } from '../db/schema.ts';
+import { accessFor, activeExam, boardDay, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 
@@ -111,11 +111,12 @@ export async function boardRoutes(app: FastifyInstance) {
       utcOffsetMin: Math.round((day.secondsOfDay - ((now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) % 86400) + 86400 * 1.5) % 86400 / 60 - 720),
       date: day.date,
       school: { name: schoolFullName(school.name, school.settings?.schoolType) },
-      board: { id: board.id, name: board.name, className: board.classGroupId ? (names.get(board.classGroupId) ?? null) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel },
+      board: { id: board.id, name: board.name, className: board.classGroupId ? (names.get(board.classGroupId) ?? null) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all' },
       periods: day.periods,
       lessons: [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean) })),
       duty: day.duty,
       lock: open ? { unlockedUntil: board.unlockedUntil!.toISOString(), lessonEnd: board.lessonEnd } : null,
+      exam: activeExam(board, now),
       // Güncelleme: kanalın bildirimi (sürüm, paket, imza); kurulum ders saatinde yapılmaz
       update: { channel: board.channel, manifestUrl: `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${board.channel === 'beta' ? '-beta' : ''}/tahta.json` },
     };
@@ -205,6 +206,7 @@ export async function boardRoutes(app: FastifyInstance) {
       agentVersion: b.agentVersion,
       health: showWho ? (b.health ?? null) : null,
       unlocked: b.unlockedUntil && b.unlockedUntil > now ? { until: b.unlockedUntil, by: showWho && b.unlockedBy ? (openers.get(b.unlockedBy) ?? null) : null } : null,
+      exam: activeExam(b, now),
     }));
   }
 
@@ -268,7 +270,9 @@ export async function boardRoutes(app: FastifyInstance) {
     const school = req.ctx.school as typeof schools.$inferSelect;
     const now = nowFor(req);
     const day = await boardDay(db, school, b, now);
-    const access = accessFor(day, b, actorOf(req));
+    // "Bütün öğretmenler" (varsayılan) yalnızca karekodla: uzaktan açmada dersin öğretmeni, nöbetçi ve idare
+    const anyTeacher = how === 'scan' && (school.settings?.boardOpeners ?? 'all') === 'all';
+    const access = accessFor(day, b, actorOf(req), anyTeacher);
     const online = boardHub.isOnline(b.id);
     if (!access.allowed) return { ok: false as const, board: b.name, phase: access.phase, reason: access.reason, nextOpen: access.nextOpen, online };
     const until = todayAt(now, school.timezone, access.until);
@@ -309,6 +313,8 @@ export async function boardRoutes(app: FastifyInstance) {
   /** Kilitle: idare, bugünün nöbetçisi, o an açabilen kişi */
   async function canLock(req: FastifyRequest, b: Board) {
     if (isAdmin(req)) return true;
+    // Tahtayı açan kişi kendi açtığını kilitler
+    if (b.unlockedBy && b.unlockedBy === req.ctx.userId) return true;
     const school = req.ctx.school as typeof schools.$inferSelect;
     const day = await boardDay(db, school, b, nowFor(req));
     const t = req.ctx.teacherId;
@@ -357,6 +363,104 @@ export async function boardRoutes(app: FastifyInstance) {
     boardHub.send(b.id, { type: 'unlock', until: next.toISOString(), by: null, lessonEnd: b.lessonEnd });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'extend' });
     return { ok: true, until: next.toISOString() };
+  });
+
+  /* ---------- Sınav sayacı ---------- */
+
+  const examSchema = z.object({
+    minutes: z.number().int().min(1).max(EXAM_MAX_MIN).optional(),
+    /** Dersin bitiş ziline kadar */
+    toBell: z.boolean().optional(),
+    title: z.string().trim().max(80).nullable().optional(),
+    note: z.string().trim().max(140).nullable().optional(),
+  });
+
+  /** Başlatma: idare; o an tahtayı açabilen (ders, görevlendirme, nöbet) ya da açık tahtayı açan öğretmen */
+  async function canStartExam(req: FastifyRequest, b: Board) {
+    if (isAdmin(req)) return true;
+    const now = nowFor(req);
+    if (b.unlockedBy === req.ctx.userId && b.unlockedUntil && b.unlockedUntil > now) return true;
+    const day = await boardDay(db, req.ctx.school as typeof schools.$inferSelect, b, now);
+    return accessFor(day, b, actorOf(req)).allowed;
+  }
+
+  /** Değiştirme ve bitirme: sınavı başlatan, idare, bugünün nöbetçisi */
+  async function canManageExam(req: FastifyRequest, b: Board) {
+    if (isAdmin(req) || (b.exam?.byUserId && b.exam.byUserId === req.ctx.userId)) return true;
+    const day = await boardDay(db, req.ctx.school as typeof schools.$inferSelect, b, nowFor(req));
+    return Boolean(req.ctx.teacherId && day.dutyTeacherIds.includes(req.ctx.teacherId));
+  }
+
+  const examMessage = (b: Board, now: Date) => boardHub.send(b.id, { type: 'exam', exam: activeExam(b, now) });
+
+  /** Sayacın durumu ve bugünkü sınav takviminden ad önerileri (tahtanın sınıfı) */
+  app.get(`${base}/:id/exam`, member, async (req) => {
+    const b = await loadBoard(req);
+    const school = req.ctx.school as typeof schools.$inferSelect;
+    const now = nowFor(req);
+    const day = await boardDay(db, school, b, now);
+    const rows = b.classGroupId
+      ? await db
+          .select({ subject: examSchedule.subject, kind: examSchedule.kind, periodNo: examSchedule.periodNo })
+          .from(examSchedule)
+          .where(and(eq(examSchedule.schoolId, school.id), eq(examSchedule.date, day.date), eq(examSchedule.classGroupId, b.classGroupId)))
+          .orderBy(asc(examSchedule.periodNo))
+      : [];
+    const p = periodNow(day);
+    return {
+      exam: activeExam(b, now),
+      options: [...new Set(rows.map((r) => `${r.subject} · ${EXAM_KINDS[r.kind] ?? 'Sınav'}`))],
+      lessonEnd: p?.end ?? null,
+      canManage: await canManageExam(req, b),
+    };
+  });
+
+  app.post(`${base}/:id/exam`, member, async (req) => {
+    const b = await loadBoard(req);
+    const body = parse(examSchema, req.body);
+    if (!(await canStartExam(req, b))) throw forbidden('Sınav sayacını dersin öğretmeni, nöbetçi ya da idare başlatır.');
+    const school = req.ctx.school as typeof schools.$inferSelect;
+    const now = nowFor(req);
+    let until: Date;
+    if (body.toBell) {
+      const p = periodNow(await boardDay(db, school, b, now));
+      if (!p) throw badRequest('Şu an ders saati değil; süreyi dakika olarak seçin.');
+      until = todayAt(now, school.timezone, p.end);
+    } else {
+      if (!body.minutes) throw badRequest('Sınav süresini seçin.');
+      until = new Date(now.getTime() + body.minutes * 60_000);
+    }
+    const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
+    const exam = { title: body.title || null, note: body.note || null, startedAt: now.toISOString(), until: until.toISOString(), byUserId: req.ctx.userId, byName: me?.fullName ?? null };
+    const [updated] = await db.update(boards).set({ exam }).where(eq(boards.id, b.id)).returning();
+    examMessage(updated!, now);
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'exam-start', note: [exam.title, `${Math.round((until.getTime() - now.getTime()) / 60_000)} dk`].filter(Boolean).join(' · ') });
+    return { ok: true, exam: activeExam(updated!, now), delivered: boardHub.isOnline(b.id) };
+  });
+
+  /** Süreyi değiştir (± dakika); en az 1 dakika kalır */
+  app.post(`${base}/:id/exam/adjust`, member, async (req) => {
+    const b = await loadBoard(req);
+    const { deltaMin } = parse(z.object({ deltaMin: z.number().int().min(-60).max(60).refine((n) => n !== 0) }), req.body);
+    const now = nowFor(req);
+    if (!activeExam(b, now) || !b.exam) throw badRequest('Bu tahtada süren sınav yok.');
+    if (!(await canManageExam(req, b))) throw forbidden('Sınavı başlatan öğretmen, nöbetçi ya da idare değiştirir.');
+    const until = new Date(Math.max(Date.parse(b.exam.until) + deltaMin * 60_000, now.getTime() + 60_000));
+    const maxUntil = Date.parse(b.exam.startedAt) + EXAM_MAX_MIN * 60_000;
+    const exam = { ...b.exam, until: new Date(Math.min(until.getTime(), maxUntil)).toISOString() };
+    const [updated] = await db.update(boards).set({ exam }).where(eq(boards.id, b.id)).returning();
+    examMessage(updated!, now);
+    return { ok: true, exam: activeExam(updated!, now) };
+  });
+
+  app.post(`${base}/:id/exam/stop`, member, async (req) => {
+    const b = await loadBoard(req);
+    if (!b.exam) return { ok: true };
+    if (!(await canManageExam(req, b))) throw forbidden('Sınavı başlatan öğretmen, nöbetçi ya da idare bitirir.');
+    const [updated] = await db.update(boards).set({ exam: null }).where(eq(boards.id, b.id)).returning();
+    examMessage(updated!, nowFor(req));
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'exam-stop' });
+    return { ok: true };
   });
 
   /** Kayıtlar: idare (30 gün) */

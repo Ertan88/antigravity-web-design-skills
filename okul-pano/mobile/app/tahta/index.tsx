@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
-import { UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
+import { ExamPanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors } from '../../src/theme.ts';
@@ -21,6 +21,7 @@ const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit'
 type Tone = { bg: string; fg: string; label: string };
 
 function toneOf(b: BoardRow): Tone {
+  if (b.exam) return { bg: colors.warningSoft, fg: colors.warning, label: `Sınav · ${hhmm(b.exam.until)}` };
   if (b.unlocked) return { bg: colors.successSoft, fg: colors.success, label: `Açık · ${hhmm(b.unlocked.until)}` };
   if (!b.online) return { bg: colors.warningSoft, fg: colors.warning, label: 'Çevrimdışı' };
   return { bg: colors.primarySoft, fg: colors.muted, label: 'Kilitli' };
@@ -34,6 +35,7 @@ export default function Tahtalar() {
   const [floor, setFloor] = useState<string | null>(null);
   const [open, setOpen] = useState<BoardRow | null>(null);
   const [result, setResult] = useState<UnlockResult | null>(null);
+  const [exam, setExam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const all = q.data ?? [];
@@ -132,6 +134,7 @@ export default function Tahtalar() {
                   accessibilityLabel={`${b.name}, ${t.label}`}
                   onPress={() => {
                     setResult(null);
+                    setExam(Boolean(b.exam));
                     setOpen(b);
                   }}
                   style={{ width: '31.5%', minHeight: 74, borderRadius: 14, padding: 10, backgroundColor: t.bg, justifyContent: 'center', gap: 3 }}
@@ -150,7 +153,9 @@ export default function Tahtalar() {
       )}
       {open && (
         <Sheet open onClose={() => setOpen(null)}>
-          {result ? (
+          {exam ? (
+            <ExamPanel boardId={open.id} boardName={open.name} onClose={() => setExam(false)} />
+          ) : result ? (
             <UnlockCard
               result={result}
               onDone={() => {
@@ -170,9 +175,14 @@ export default function Tahtalar() {
                 </T>
               )}
               {open.unlocked ? (
-                <Button loading={busy} onPress={() => void act(open, 'lock')}>
-                  Kilitle
-                </Button>
+                <>
+                  <Button loading={busy} onPress={() => void act(open, 'lock')}>
+                    Kilitle
+                  </Button>
+                  <Button variant="secondary" icon="hourglass-outline" onPress={() => setExam(true)}>
+                    Sınav sayacı
+                  </Button>
+                </>
               ) : (
                 <Button loading={busy} onPress={() => void act(open, 'unlock')}>
                   Uzaktan aç
