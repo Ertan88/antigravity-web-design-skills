@@ -36,6 +36,7 @@ const Platform = page(() => import('./pages/Platform.tsx'), 'Platform');
 const HolidayCalendar = page(() => import('./pages/HolidayCalendar.tsx'), 'HolidayCalendar');
 const NotificationsPage = page(() => import('./pages/NotificationsPage.tsx'), 'NotificationsPage');
 const Screens = page(() => import('./pages/Screens.tsx'), 'Screens');
+const BoardsPage = page(() => import('./pages/Boards.tsx'), 'BoardsPage');
 const Settings = page(() => import('./pages/Settings.tsx'), 'Settings');
 const Labels = page(() => import('./pages/Labels.tsx'), 'Labels');
 const Students = page(() => import('./pages/Students.tsx'), 'Students');
@@ -157,6 +158,7 @@ export function App() {
         {/* Sınıflar artık ders programı sayfasında */}
         <Route path="siniflar" element={<Navigate to="/ders-programi" replace />} />
         <Route path="ekranlar" element={needsSchool(<Guard permission="screens.manage"><Screens /></Guard>)} />
+        <Route path="akilli-tahtalar" element={needsSchool(<Guard permission="screens.manage"><BoardsPage /></Guard>)} />
         <Route path="kullanicilar" element={needsSchool(<Guard permission={['users.manage', 'accounts.enroll', 'roles.assign']}><Users /></Guard>)} />
         {/* Genel Ayarlar sekmeleri yetkiye göre açılır (ayar yetkisi; Mesleki eğitim sekmesi koordinatör müdür yardımcısına da) */}
         <Route path="ayarlar" element={needsSchool(<Settings />)} />
