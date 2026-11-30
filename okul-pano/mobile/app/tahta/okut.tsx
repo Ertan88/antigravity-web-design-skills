@@ -1,0 +1,80 @@
+import { errorText } from '@okulpano/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { View } from 'react-native';
+import { api } from '../../src/api.ts';
+import { useAuth, useSchoolPath } from '../../src/auth.tsx';
+import { UnlockCard, type UnlockResult } from '../../src/boards.tsx';
+import { colors } from '../../src/theme.ts';
+import { Button, Card, Empty, Loading, Screen, T } from '../../src/ui.tsx';
+
+/** Tahtadaki karekodu okut: yetki sunucuda denetlenir, tahta anında açılır (internet yoksa kod verilir) */
+export default function TahtaOkut() {
+  const [permission, requestPermission] = useCameraPermissions();
+  const path = useSchoolPath('boards/scan');
+  const { school } = useAuth();
+  const qc = useQueryClient();
+  const [result, setResult] = useState<UnlockResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const done = useRef(false);
+
+  const scan = async (text: string) => {
+    if (done.current) return;
+    if (!text.includes('/tahta#')) return setError('Bu karekod bir Okul Yayın tahtasına ait değil.');
+    done.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await api<UnlockResult>(path, { method: 'POST', body: { text } }));
+      await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
+    } catch (e) {
+      setError(errorText(e, 'Okunamadı'));
+      done.current = false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (result)
+    return (
+      <Screen back title="Tahta">
+        <UnlockCard result={result} onDone={() => router.back()} />
+      </Screen>
+    );
+  if (!permission)
+    return (
+      <Screen back title="Tahtayı aç">
+        {null}
+      </Screen>
+    );
+  if (!permission.granted)
+    return (
+      <Screen back title="Tahtayı aç">
+        <Card style={{ gap: 12 }}>
+          <Empty icon="camera-outline" title="Kamera izni gerekli" text="Tahtadaki karekodu okutmak için kameraya izin verin." />
+          <Button icon="camera-outline" onPress={() => void requestPermission()}>
+            Kameraya izin ver
+          </Button>
+        </Card>
+      </Screen>
+    );
+  return (
+    <Screen back title="Tahtayı aç" subtitle="Tahtadaki karekodu okutun" scroll={false}>
+      <View style={{ flex: 1, borderRadius: 20, overflow: 'hidden', backgroundColor: '#000', minHeight: 320 }}>
+        <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }) => void scan(data)} />
+      </View>
+      {busy && <Loading />}
+      {error && (
+        <T color={colors.danger} weight="600" style={{ textAlign: 'center' }}>
+          {error}
+        </T>
+      )}
+      <T size={12.5} color={colors.faint} style={{ textAlign: 'center' }}>
+        Ders saatinde dersin öğretmeni, görevlendirilen öğretmen, nöbetçi ve idare açabilir. Teneffüste tahta kilitli kalır.
+      </T>
+    </Screen>
+  );
+}

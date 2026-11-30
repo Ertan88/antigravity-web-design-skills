@@ -110,7 +110,7 @@ describe('akıllı tahta', () => {
 
   it('dersi olmayan öğretmen açamaz; nöbetçi ve idare açar', async () => {
     const no = await as('Cem', 'POST', path('boards/scan'), LESSON, { text: qrText(LESSON) });
-    expectStatus(no, 403);
+    expectStatus(no, 200);
     expect(no.json()).toMatchObject({ ok: false, phase: 'lesson' });
     expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'duty' });
     expect((await as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'admin' });
@@ -118,9 +118,9 @@ describe('akıllı tahta', () => {
 
   it('teneffüste öğretmen ve nöbetçi açamaz; idare 10 dakika açar ve idare kodu alır', async () => {
     const r = await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), BREAK);
-    expectStatus(r, 403);
+    expectStatus(r, 200);
     expect(r.json()).toMatchObject({ ok: false, phase: 'break', nextOpen: '10:30' });
-    expectStatus(await as('Burak', 'POST', path(`boards/${boardId}/unlock`), BREAK), 403);
+    expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), BREAK)).json().ok).toBe(false);
     const adm = await as('owner', 'POST', path(`boards/${boardId}/unlock`), BREAK);
     expect(adm.json()).toMatchObject({ ok: true, as: 'admin' });
     expect(adm.json().until).toBe(new Date('2026-12-02T10:25:00+03:00').toISOString());

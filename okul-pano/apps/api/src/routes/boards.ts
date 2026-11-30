@@ -295,14 +295,15 @@ export async function boardRoutes(app: FastifyInstance) {
     const nowSec = Math.floor(nowFor(req).getTime() / 1000);
     if (qr.exp < nowSec || qr.exp > nowSec + QR_MAX_AGE_SEC) throw badRequest('Karekodun süresi doldu. Tahtadaki güncel karekodu okutun.');
     if (!(await useNonce(db, qr.nonce, qr.exp))) throw badRequest('Bu karekod zaten kullanıldı. Tahtadaki yeni karekodu okutun.');
+    // Kural gereği açılmadıysa da 200: sonuçta neden ve ne zaman açılabileceği yazar (ok: false)
     const r = await unlock(req, b, 'scan');
-    return reply.status(r.ok ? 200 : 403).send({ ...r, boardId: b.id });
+    return reply.send({ ...r, boardId: b.id });
   });
 
   app.post(`${base}/:id/unlock`, member, async (req, reply) => {
     const b = await loadBoard(req);
     const r = await unlock(req, b, 'remote');
-    return reply.status(r.ok ? 200 : 403).send({ ...r, boardId: b.id });
+    return reply.send({ ...r, boardId: b.id });
   });
 
   /** Kilitle: idare, bugünün nöbetçisi, o an açabilen kişi */

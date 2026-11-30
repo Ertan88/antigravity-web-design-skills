@@ -10,6 +10,7 @@ import { membershipLabel, useAuth, type AppRole } from '../../src/auth.tsx';
 import { schoolFullName, shortTitle } from '@okulpano/shared';
 import { useInternshipAccess, useMyLeaves } from '../../src/data.ts';
 import { useContactRequests, useOpenSchool } from '../../src/platform.tsx';
+import { useBoards } from '../../src/boards.tsx';
 import { colors, radius, tiles, type TileTone } from '../../src/theme.ts';
 import { Avatar, Badge, Card, Chip, Icon, ListRow, Screen, SectionTitle, Segmented, T, type IconName } from '../../src/ui.tsx';
 import { useThemeMode } from '../../src/themeMode.tsx';
@@ -146,6 +147,7 @@ function ProfileTile({ name, email, school, badges }: { name: string; email: str
 export default function Menu() {
   const { me, school, role, can, isTeacher, selectSchool, setPlatformMode, signOut, accounts } = useAuth();
   const contact = useContactRequests();
+  const boards = useBoards();
   const contactNew = (contact.data ?? []).filter((r) => r.status === 'new').length;
   const [accountsOpen, setAccountsOpen] = useState(false);
   const back = useTabBack('profil');
@@ -252,6 +254,12 @@ export default function Menu() {
         : { title: 'Duyurular', subtitle: 'Panoda yayındaki duyurular', icon: 'megaphone-outline', to: '/duyurular' },
       ...content,
     ]);
+    // Akıllı tahta: okulda tahta varsa; öğretmen ve idare okutarak açar, nöbetçi ve idare kat kat denetler
+    if ((boards.data?.length ?? 0) > 0 && (isTeacher || managerial))
+      add('Akıllı tahta', [
+        { title: 'Tahtayı aç', subtitle: 'Tahtadaki karekodu okutun', icon: 'qr-code-outline', to: '/tahta/okut' },
+        { title: 'Tahtalar', subtitle: 'Kat kat açık ve kilitli tahtalar', icon: 'tv-outline', to: '/tahta' },
+      ]);
     add('Takvim ve Ders', [
       isTeacher && !mine && { title: 'Ders programım', subtitle: 'Haftalık ders programı', icon: 'time-outline', to: '/programim' },
       (managerial || isTeacher) && {
