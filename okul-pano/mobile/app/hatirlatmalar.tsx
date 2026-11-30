@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../src/auth.tsx';
 import { Platform, Pressable, Switch, View } from 'react-native';
-import { showTestNotices } from '../src/inAppNotice.tsx';
-import { deviceToken, isMuted, mutePush, PUSH_TEXT, pushStatus, registerForPush, sendTestNotification, setMuted, type PushState } from '../src/push.ts';
+import { deviceToken, isMuted, mutePush, PUSH_TEXT, pushStatus, registerForPush, setMuted, type PushState } from '../src/push.ts';
 import { deviceAccount } from '../src/api.ts';
 import { AccountKind } from '../src/accountsSheet.tsx';
 import { useReminderSettings, type ReminderSettings } from '../src/reminders.ts';
@@ -84,7 +83,6 @@ export default function Hatirlatmalar() {
       setOtherError('Kaydedilemedi: internet bağlantınızı kontrol edip yeniden deneyin.');
     }
   };
-  const [test, setTest] = useState<string | null>(null);
   const [push, setPush] = useState<PushState | 'error' | null>(null);
   // Sayfaya her girişte telefonun gerçek izin durumu okunur
   useEffect(() => {
@@ -202,37 +200,11 @@ export default function Hatirlatmalar() {
         Değişiklik bildirimleri her zaman açıktır: yerinize birisi görevlendirildiğinde, size yeni görev verildiğinde ya da nöbet çizelgesi değiştiğinde haber verilir.
         Hatırlatmalar bu telefonda kurulur; internet olmasa da gelir.
       </T>
-      {Platform.OS === 'web' ? (
+      {Platform.OS === 'web' && (
         <T size={13} color={colors.muted}>
           Hatırlatmalar telefondaki Okul Yayın uygulamasında çalışır.
         </T>
-      ) : (
-        <>
-          <Button
-            variant="secondary"
-            icon="notifications-outline"
-            onPress={() =>
-              void sendTestNotification().then((r) =>
-                setTest(r === 'ok' ? 'Deneme bildirimi birkaç saniye içinde gelecek.' : r === 'denied' ? 'Bildirim izni verilmedi: telefon ayarlarından Okul Yayın için bildirimleri açın.' : 'Bu cihazda kullanılamıyor.'),
-              )
-            }
-          >
-            Deneme bildirimi gönder
-          </Button>
-          {test && (
-            <T size={13} color={colors.muted} style={{ textAlign: 'center' }}>
-              {test}
-            </T>
-          )}
-        </>
       )}
-      {/* Uygulama açıkken üstten inen kutular: yalnızca bu telefonda, sunucuya ve başkalarına hiçbir şey gitmez */}
-      <Button variant="secondary" icon="notifications-outline" onPress={showTestNotices}>
-        Uygulama içi kutuyu dene
-      </Button>
-      <T size={12.5} color={colors.faint} style={{ textAlign: 'center' }}>
-        Uygulama açıkken gelen bildirimlerin görünümü: sıradan, iş isteyen ve acil durum kutuları sırayla gelir. Yalnızca bu telefonda görünür.
-      </T>
     </Screen>
   );
 }

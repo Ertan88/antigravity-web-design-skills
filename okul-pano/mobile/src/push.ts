@@ -176,17 +176,3 @@ export async function ackExamReminders(items: { examId: string; notifyAt: string
   if (!token) return;
   await api('/api/me/exam-reminders', { method: 'POST', body: { token, items } }).catch(() => undefined);
 }
-
-/** Deneme bildirimi: birkaç saniye sonra gelir (izin yoksa önce izin istenir) */
-export async function sendTestNotification(): Promise<'ok' | 'denied' | 'unavailable'> {
-  if (Platform.OS === 'web' || !Device.isDevice) return 'unavailable';
-  const current = await Notifications.getPermissionsAsync();
-  const granted = current.granted || (await Notifications.requestPermissionsAsync()).granted;
-  if (!granted) return 'denied';
-  await ensureChannel();
-  await Notifications.scheduleNotificationAsync({
-    content: { title: 'Okul Yayın bildirimleri açık', body: 'Bildirimler bu sesle ve bu şekilde telefonunuza gelecek.', sound: SOUND, data: { kind: 'test', url: '/hatirlatmalar' } },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: CHANNEL_ID },
-  });
-  return 'ok';
-}

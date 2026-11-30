@@ -45,21 +45,6 @@ type Notice = { mode: 'quiet' | 'action' | 'emergency'; item: InboxItem | null; 
 /** Uygulamanın son açıkken gördüğü en yeni bildirimin zamanı: "siz yokken" özetinin sınırı */
 const LAST_SEEN_KEY = 'okulpano.inboxLastSeen';
 
-/*
- * Deneme (Menü → Hatırlatmalar): üç kutu sırayla yalnızca bu telefonda görünür; sunucuya hiçbir şey gitmez, bildirim
- * kutusuna kayıt düşmez. Bir kutu kapanınca sıradaki gelir.
- */
-const testListeners = new Set<(list: Notice[]) => void>();
-const fake = (id: string, kind: string, title: string, body: string): InboxItem => ({ id: `test-${id}`, key: `test-${id}`, kind, title, body, at: new Date().toISOString(), to: '/hatirlatmalar', readAt: null, resolvedAt: null });
-export function showTestNotices() {
-  const list: Notice[] = [
-    { mode: 'quiet', count: 1, item: fake('quiet', 'exam', 'Deneme: sıradan bildirim', 'Birkaç saniye sonra kendiliğinden kalkar.') },
-    { mode: 'action', count: 1, item: fake('action', 'leave-request', 'Deneme: iş isteyen bildirim', 'Onay ya da görevlendirme gibi işlerde böyle görünür. Kapatınca acil bandı gelir.') },
-    { mode: 'emergency', count: 1, item: fake('emergency', 'emergency', 'Deneme: acil durum bandı', 'Gerçek acil durumda kendiliğinden kalkmaz. Kapatmak için dokunun.') },
-  ];
-  for (const l of testListeners) l(list);
-}
-
 export function InAppNotices() {
   const pathname = usePathname();
   const [active, setActive] = useState(AppState.currentState === 'active');
@@ -83,14 +68,6 @@ export function InAppNotices() {
   const notice = queue[0] ?? null;
   const push = (n: Notice) => setQueue((q) => [...q, n]);
   const next = () => setQueue((q) => q.slice(1));
-
-  useEffect(() => {
-    const l = (list: Notice[]) => setQueue((q) => [...q, ...list]);
-    testListeners.add(l);
-    return () => {
-      testListeners.delete(l);
-    };
-  }, []);
 
   useEffect(() => {
     const items = inbox.data?.items;
@@ -125,8 +102,6 @@ export function InAppNotices() {
   const open = () => {
     const it = notice.item;
     next();
-    // Deneme kutusu: hiçbir yere gitmez, kayıt düşmez
-    if (it?.id.startsWith('test-')) return;
     if (it) {
       read.mutate({ ids: [it.id] });
       // Bildirimin `to` alanı web panelin adresidir: uygulamadaki ekranına çevrilir, yoksa bildirim kutusu açılır

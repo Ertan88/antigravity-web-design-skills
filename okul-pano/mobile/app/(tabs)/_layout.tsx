@@ -41,17 +41,15 @@ const HUMP = 16;
 const SCAN_SIZE = 60;
 const SHADE = 14;
 
-/** Tümsekli menü zemini: yuvarlak kapsül, ortada düğmeyi saran yumuşak tümsek */
-function humpPath(w: number, h: number) {
+/** Menü zemini: yuvarlak kapsül; Okut düğmesi varsa ortada düğmeyi saran yumuşak tümsek */
+function barPath(w: number, h: number, hump: boolean) {
   const c = w / 2;
   const r = h / 2;
   const top = HUMP;
   const bottom = HUMP + h;
   return [
     `M ${r} ${top}`,
-    `L ${c - 64} ${top}`,
-    `C ${c - 38} ${top}, ${c - 40} 0, ${c} 0`,
-    `C ${c + 40} 0, ${c + 38} ${top}, ${c + 64} ${top}`,
+    ...(hump ? [`L ${c - 64} ${top}`, `C ${c - 38} ${top}, ${c - 40} 0, ${c} 0`, `C ${c + 40} 0, ${c + 38} ${top}, ${c + 64} ${top}`] : []),
     `L ${w - r} ${top}`,
     `A ${r} ${r} 0 0 1 ${w - r} ${bottom}`,
     `L ${r} ${bottom}`,
@@ -77,8 +75,8 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 
 /**
  * Yüzer alt menü (tasarım B): ortada kapsül; seçili sekme hap içinde simge ve adıyla, diğerleri yalnızca simge.
- * Kapsül temanın renginde ve yarı saydam (açık temada beyaz, koyu temada koyu; web sürümünde arkası bulanık), ince
- * çerçeve ve gölgeyle sayfadan ayrışır. Simgeye uzun basınca adı kısa süre görünür. Klavye açıkken gizlenir.
+ * Kapsül temanın renginde (açık temada beyaz, koyu temada koyu), ince çerçeve ve gölgeyle sayfadan ayrışır; Okut
+ * düğmesi varsa ortası tümseklidir. Simgeye uzun basınca adı kısa süre görünür. Klavye açıkken gizlenir.
  */
 function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, scan }: TabBarProps & { bottom: number; scan: boolean }) {
   const { school } = useAuth();
@@ -121,10 +119,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
     .map((route, index) => ({ route, index, options: descriptors[route.key]!.options }))
     // Rolde olmayan sekmeler (tabBarButton gizli) çizilmez
     .filter((x) => typeof x.options.tabBarButton !== "function");
-  const web = Platform.OS === "web";
-  // Yarı saydam zemin: web'de arkası gerçekten bulanır; Android'de bulanıklık yok, biraz daha az saydam
   const barWidth = Math.min(winWidth - 28, 520);
-  const glass = dark ? `rgba(43,39,35,${web ? 0.7 : 0.86})` : `rgba(255,255,255,${web ? 0.7 : 0.86})`;
   return (
     <Animated.View pointerEvents={hidden ? "none" : "box-none"} style={{ position: "absolute", left: 0, right: 0, bottom, alignItems: "center", transform: [{ translateY: slide }] }}>
       {hint && (
@@ -132,20 +127,17 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>{hint}</Text>
         </View>
       )}
-      {scan && (
-        // Tümsekli zemin: düğme tümseğin içine oturur (zemin yarı saydam değil; tümsek bulanıklıkla uyumsuz)
-        // Gölge katmanları çizimin içinde: kutu gölgesi tümseğin değil dikdörtgenin çevresine düşüyordu
-        <View pointerEvents="none" style={{ position: "absolute", bottom: -SHADE, width: barWidth + SHADE * 2, height: BAR_HEIGHT + HUMP + SHADE * 2 }}>
-          <Svg width={barWidth + SHADE * 2} height={BAR_HEIGHT + HUMP + SHADE * 2}>
-            <G transform={`translate(${SHADE} ${SHADE})`}>
-              {[18, 11, 5].map((sw) => (
-                <Path key={sw} d={humpPath(barWidth, BAR_HEIGHT)} transform="translate(0 5)" fill="#000" fillOpacity={dark ? 0.12 : 0.025} stroke="#000" strokeOpacity={dark ? 0.12 : 0.025} strokeWidth={sw} strokeLinejoin="round" />
-              ))}
-              <Path d={humpPath(barWidth, BAR_HEIGHT)} fill={dark ? "#2b2723" : "#ffffff"} stroke={dark ? "rgba(255,255,255,0.14)" : "rgba(28,25,23,0.08)"} strokeWidth={1} />
-            </G>
-          </Svg>
-        </View>
-      )}
+      {/* Zemin ve gölgesi çizimle: Android'de yarı saydam zemine düşen kutu gölgesi köşeli bir çerçeve gibi görünüyordu */}
+      <View pointerEvents="none" style={{ position: "absolute", bottom: -SHADE, width: barWidth + SHADE * 2, height: BAR_HEIGHT + HUMP + SHADE * 2 }}>
+        <Svg width={barWidth + SHADE * 2} height={BAR_HEIGHT + HUMP + SHADE * 2}>
+          <G transform={`translate(${SHADE} ${SHADE})`}>
+            {[18, 11, 5].map((sw) => (
+              <Path key={sw} d={barPath(barWidth, BAR_HEIGHT, scan)} transform="translate(0 5)" fill="#000" fillOpacity={dark ? 0.12 : 0.025} stroke="#000" strokeOpacity={dark ? 0.12 : 0.025} strokeWidth={sw} strokeLinejoin="round" />
+            ))}
+            <Path d={barPath(barWidth, BAR_HEIGHT, scan)} fill={dark ? "#2b2723" : "#ffffff"} stroke={dark ? "rgba(255,255,255,0.14)" : "rgba(28,25,23,0.08)"} strokeWidth={1} />
+          </G>
+        </Svg>
+      </View>
       <View
         style={{
           flexDirection: "row",
@@ -155,19 +147,6 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
           height: BAR_HEIGHT,
           paddingHorizontal: 7,
           borderRadius: BAR_HEIGHT / 2,
-          ...(scan
-            ? {}
-            : {
-                backgroundColor: glass,
-                borderWidth: 1,
-                borderColor: dark ? "rgba(255,255,255,0.14)" : "rgba(28,25,23,0.08)",
-                ...(web ? ({ backdropFilter: "blur(18px) saturate(160%)", WebkitBackdropFilter: "blur(18px) saturate(160%)" } as object) : {}),
-                shadowColor: "#000",
-                shadowOpacity: dark ? 0.5 : 0.14,
-                shadowRadius: 16,
-                shadowOffset: { width: 0, height: 8 },
-                elevation: 10,
-              }),
         }}
       >
         {items.flatMap(({ route, index, options }, i) => {
