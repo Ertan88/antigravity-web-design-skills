@@ -50,9 +50,20 @@ Paket, konsola geçişi (Ctrl+Alt+F1…F6) ve Ctrl+Alt+Backspace'i kendisi kapat
   telefondan 5 dakika uzatılabilir.
 - İnternet yoksa: uygulamada okutma sonucunda 6 haneli kod çıkar; tahtada "İnternet yoksa: kod gir" ile girilir.
 - **Sınav sayacı:** Tahtayı açtıktan sonra uygulamada "Sınav sayacı" ile süre (20, 40, 80 dakika, zile kadar ya da
-  başka) seçilir. Tahta büyük bir sayaç gösterir ve dokunmaya kapanır; sınav teneffüse taşsa da öyle kalır. Süreyi
+  başka) seçilir. Tahta büyük bir sayaç gösterir ve dokunmaya kapanır; sınav teneffüse taşsa da öyle kalır.
+  Alt bantta sınav sürerken "Sınav kâğıdınıza ad, soyad ve sınıf bilginizi yazmayı unutmayın. Başarılar.", süre
+  dolunca "Sınav bitti. Kâğıdınızı teslim ediniz." yazar; öğretmen ikisini de değiştirebilir (telefonda kendi yazısı
+  olarak kalır). Süreyi
   başlatan öğretmen, nöbetçi ve idare değiştirir ya da sınavı bitirir. Süre dolunca tahtada "Süre doldu" yazar; sınav
   bitirilmezse 15 dakika sonra tahta olağan kurala döner. Sayaç başladıktan sonra internet kesilse de sürer.
+
+- **Duyurular:** Panodaki yayında ve onaylı, bütün panolara gönderilmiş duyurular (en çok 5) kilit ekranında sırayla
+  döner; duyuru varken nöbetçi adı üst satıra taşınır.
+- **Tahtalara anons:** İdare ve duyuru yetkisi olanlar telefonda Akıllı tahtalar ekranındaki hoparlör düğmesiyle
+  bütün okula ya da bir kata anons gönderir: üstte bant (20 saniye, dersi bölmez) ya da yalnızca idare için tam ekran
+  (60 saniye).
+- **Acil durum:** Panoda acil durum başlatılınca bütün tahtalarda kırmızı ekran ve talimatlar çıkar; tahta açık ya
+  da sınavda olsa da üstte durur, kapatılamaz, acil durum bitince kalkar.
 
 ## 5. Güncelleme
 

@@ -23,7 +23,9 @@ export type BoardMessage =
   | { type: 'lock'; reason: 'manual' | 'auto' | 'key' }
   | { type: 'plan' }
   | { type: 'update' }
-  | { type: 'exam'; exam: PublicExam | null };
+  | { type: 'exam'; exam: PublicExam | null }
+  /** İdareden anons: üstte bant (20 sn) ya da tam ekran (60 sn) */
+  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null };
 
 /* ---------- Sınav sayacı ---------- */
 
@@ -34,6 +36,7 @@ export const EXAM_MAX_MIN = 240;
 export interface PublicExam {
   title: string | null;
   note: string | null;
+  endNote: string | null;
   startedAt: string;
   until: string;
   by: string | null;
@@ -43,7 +46,7 @@ export interface PublicExam {
 export function activeExam(b: Pick<Board, 'exam'>, now = new Date()): PublicExam | null {
   const e = b.exam;
   if (!e || Date.parse(e.until) + EXAM_GRACE_MIN * 60_000 <= now.getTime()) return null;
-  return { title: e.title, note: e.note, startedAt: e.startedAt, until: e.until, by: e.byName };
+  return { title: e.title, note: e.note, endNote: e.endNote ?? null, startedAt: e.startedAt, until: e.until, by: e.byName };
 }
 
 class BoardHub {

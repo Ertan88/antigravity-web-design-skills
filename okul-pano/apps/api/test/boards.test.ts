@@ -169,6 +169,20 @@ describe('akıllı tahta', () => {
     expect(ev.map((e) => e.action)).toEqual(expect.arrayContaining(['exam-start', 'exam-stop']));
   });
 
+  it('kilit ekranında panodaki duyurular ve acil durum; idareden anons (tam ekran yalnızca idare)', async () => {
+    const plan = () => t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } }).then((r) => r.json());
+    expectStatus(await owner.post(path('announcements'), { kind: 'text', title: 'Veli toplantısı Cuma', body: 'Konferans salonunda.' }), 201);
+    expect((await plan()).announcements).toEqual([{ title: 'Veli toplantısı Cuma', body: 'Konferans salonunda.' }]);
+    expect((await plan()).emergency).toBeNull();
+    expectStatus(await owner.post(path('emergency'), { type: 'earthquake', sound: false }), 200);
+    expect((await plan()).emergency).toMatchObject({ title: 'DEPREM' });
+    expectStatus(await owner.del(path('emergency')), 200);
+    expectStatus(await as('Ayşe', 'POST', path('boards/notice'), LESSON, { text: 'Toplantı var' }), 403);
+    const n = await owner.post(path('boards/notice'), { text: '6. ders erken bitecek', full: true });
+    expectStatus(n, 200);
+    expect(n.json()).toMatchObject({ ok: true, count: 1 });
+  });
+
   it('kayıtlar yalnızca idarede; tahta internetsiz açılışı bildirir', async () => {
     expectStatus(await as('Ayşe', 'GET', path('boards/events'), LESSON), 403);
     const st = await t.app.inject({

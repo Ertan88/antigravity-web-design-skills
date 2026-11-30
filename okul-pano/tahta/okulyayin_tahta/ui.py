@@ -10,6 +10,7 @@ import math
 import os
 import socket
 import sys
+import time
 
 import gi
 
@@ -64,7 +65,7 @@ class Client:
         return None
 
 
-def text(cr, s, x, y, size, color=INK, weight=Pango.Weight.BOLD, alpha=1.0, align="left", max_w=None):
+def text(cr, s, x, y, size, color=INK, weight=Pango.Weight.BOLD, alpha=1.0, align="left", max_w=None, lines=None):
     layout = PangoCairo.create_layout(cr)
     desc = Pango.FontDescription.from_string("{} {}".format(FONT, max(1, int(size))))
     desc.set_weight(weight)
@@ -73,8 +74,16 @@ def text(cr, s, x, y, size, color=INK, weight=Pango.Weight.BOLD, alpha=1.0, alig
     if max_w:
         layout.set_width(int(max_w * Pango.SCALE))
         layout.set_ellipsize(Pango.EllipsizeMode.END)
+        if lines:
+            # Birden çok satıra kırılır; sığmayan son satır "…" ile biter
+            layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+            layout.set_height(-lines)
     w, h = layout.get_pixel_size()
-    if align == "right":
+    if lines and max_w and align == "center":
+        # Çok satırlı ortalı metin: satırlar kutunun içinde ortalanır
+        layout.set_alignment(Pango.Alignment.CENTER)
+        x -= max_w / 2
+    elif align == "right":
         x -= w
     elif align == "center":
         x -= w / 2
@@ -140,6 +149,13 @@ class LockWindow(Gtk.Window):
         cr.set_source(g)
         cr.paint()
         mode = st.get("mode")
+        if mode == "emergency":
+            self.draw_emergency(cr, w, h, s, st.get("emergency") or {})
+            return
+        notice = st.get("notice")
+        if notice and notice.get("full"):
+            draw_full_notice(cr, w, h, s, notice)
+            return
         if not self.primary:
             if mode == "exam":
                 e = st.get("exam") or {}
@@ -158,6 +174,25 @@ class LockWindow(Gtk.Window):
             self.draw_locked(cr, w, h, s, st)
             if self.app.keypad is not None:
                 self.draw_keypad(cr, w, h, s)
+        if notice:
+            draw_notice_band(cr, w, s, notice)
+
+    def draw_emergency(self, cr, w, h, s, em):
+        """Acil durum: bütün tahtalarda kırmızı tam ekran, panodaki talimatlar; kapatılamaz"""
+        cr.set_source_rgb(0.73, 0.11, 0.11)
+        cr.paint()
+        x = 120 * s
+        text(cr, "ACİL DURUM", x, 200 * s, 32 * s, alpha=0.85)
+        text(cr, em.get("title", ""), x, 250 * s, 150 * s, max_w=w - 2 * x)
+        y = 520 * s
+        for line in (em.get("instructions") or [])[:5]:
+            text(cr, "›  " + line, x + 10 * s, y, 36 * s, max_w=w - 2 * x)
+            y += 70 * s
+        if em.get("message"):
+            cr.rectangle(0, h - 110 * s, w, 110 * s)
+            cr.set_source_rgba(0, 0, 0, 0.25)
+            cr.fill()
+            text(cr, em["message"], x, h - 82 * s, 32 * s, max_w=w - 2 * x)
 
     def draw_pairing(self, cr, w, h, s, st):
         cx = w / 2
@@ -224,13 +259,8 @@ class LockWindow(Gtk.Window):
         cr.rectangle(0, h - 96 * s, w, 96 * s)
         cr.set_source_rgba(0, 0, 0, 0.35)
         cr.fill()
-        # Alt bant: süre dolunca yalnızca teslim uyarısı; sürerken öğretmenin notu (yoksa olağan bilgi)
-        if state == "expired":
-            text(cr, "Sınav bitti. Kâğıdınızı teslim ediniz.", pad, h - 72 * s, 30 * s, max_w=w - 2 * pad)
-        elif e.get("note"):
-            text(cr, e["note"], pad, h - 72 * s, 30 * s, max_w=w - 2 * pad)
-        else:
-            text(cr, "Sınav sürüyor: tahtaya dokunulamaz.", pad, h - 70 * s, 26 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=w - 2 * pad)
+        # Alt bant: sürerken hatırlatma, süre dolunca teslim uyarısı (öğretmen ikisini de değiştirebilir)
+        text(cr, e.get("endNote", "") if state == "expired" else e.get("note", ""), pad, h - 72 * s, 30 * s, max_w=w - 2 * pad)
 
     def draw_locked(self, cr, w, h, s, st):
         v = st.get("view") or {}
@@ -257,21 +287,38 @@ class LockWindow(Gtk.Window):
             cr.set_source_rgb(*GOLD)
             cr.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, ring[1])))
             cr.stroke()
-            text(cr, v.get("ring_label", ""), rx, ry - 62 * s, 22 * s, alpha=0.7, align="center")
-            text(cr, ring[0], rx, ry - 28 * s, 64 * s, align="center")
+            text(cr, v.get("ring_label", ""), rx, ry - 60 * s, 18 * s, alpha=0.7, align="center")
+            text(cr, ring[0], rx, ry - 30 * s, 46 * s, align="center")
         else:
             text(cr, "KİLİTLİ", rx, ry - 22 * s, 34 * s, alpha=0.8, align="center")
         lx = rx + rr + 60 * s
-        rrect(cr, lx, top + 40 * s, 300 * s, 56 * s, 28 * s)
-        cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.18)
+        pw, _ = text(cr, "TAHTA KİLİTLİ", -10000, -10000, 24 * s)  # yalnızca genişlik ölçümü
+        rrect(cr, lx, top + 40 * s, pw + 52 * s, 56 * s, 28 * s)
+        cr.set_source_rgba(RED[0], RED[1], RED[2], 0.2)
         cr.fill()
-        text(cr, "Tahta kilitli", lx + 26 * s, top + 50 * s, 26 * s, color=GOLD)
+        text(cr, "TAHTA KİLİTLİ", lx + 26 * s, top + 50 * s, 24 * s, color=RED)
         col_w = w - pad - 520 * s - 60 * s - lx
         text(cr, v.get("headline", ""), lx, top + 124 * s, 42 * s, max_w=col_w)
         text(cr, v.get("subline", ""), lx, top + 190 * s, 32 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w)
-        # Nöbetçi kartı
+        # Duyuru varsa geniş duyuru alanı (tasarım B; nöbetçi üst satırda), yoksa nöbetçi kartı
+        anns = v.get("announcements") or []
         duty = v.get("duty")
-        if duty:
+        if anns:
+            i = int(time.time() // 8) % len(anns)
+            a = anns[i]
+            ax, ay, aw, ah = pad, top + 330 * s, w - pad - 520 * s - 60 * s - pad, 320 * s
+            glass(cr, ax, ay, aw, ah, 28 * s)
+            label = "DUYURU" + (" · {} / {}".format(i + 1, len(anns)) if len(anns) > 1 else "")
+            text(cr, label, ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
+            _, th = text(cr, a.get("title", ""), ax + 40 * s, ay + 66 * s, 34 * s, max_w=aw - 80 * s, lines=2)
+            if a.get("body"):
+                text(cr, a["body"], ax + 40 * s, ay + 76 * s + th, 22 * s, alpha=0.78, weight=Pango.Weight.NORMAL, max_w=aw - 80 * s, lines=2)
+            if len(anns) > 1:
+                for k in range(len(anns)):
+                    rrect(cr, ax + 40 * s + k * 30 * s + (26 * s if k > i else 0), ay + ah - 36 * s, (40 if k == i else 14) * s, 12 * s, 6 * s)
+                    cr.set_source_rgba(1, 1, 1, 1 if k == i else 0.3)
+                    cr.fill()
+        elif duty:
             glass(cr, pad, top + 360 * s, 900 * s, 140 * s, 24 * s)
             text(cr, tr_upper("Nöbetçi · {}".format(duty[0])), pad + 32 * s, top + 385 * s, 22 * s, alpha=0.6)
             text(cr, duty[1], pad + 32 * s, top + 420 * s, 38 * s)
@@ -382,6 +429,74 @@ def cairo_gradient(cr, w, h):
 _qr_cache = {}
 
 
+def draw_notice_band(cr, w, s, n):
+    """İdareden anons, üstte bant (kilit ekranında)"""
+    bw, bh = 1300 * s, 120 * s
+    x, y = (w - bw) / 2, 30 * s
+    rrect(cr, x, y, bw, bh, 24 * s)
+    cr.set_source_rgb(0.11, 0.1, 0.09)
+    cr.fill()
+    rrect(cr, x + 32 * s, y + 28 * s, 64 * s, 64 * s, 16 * s)
+    cr.set_source_rgb(*GOLD)
+    cr.fill()
+    text(cr, "!", x + 64 * s, y + 32 * s, 32 * s, color=(0.11, 0.1, 0.09), align="center")
+    text(cr, n.get("text", ""), x + 122 * s, y + 20 * s, 28 * s, max_w=bw - 150 * s)
+    text(cr, "İdareden{} · {} saniye sonra kalkar".format(" (" + n["by"] + ")" if n.get("by") else "", n.get("left", 0)), x + 122 * s, y + 70 * s, 18 * s, alpha=0.65, weight=Pango.Weight.NORMAL, max_w=bw - 150 * s)
+
+
+def draw_full_notice(cr, w, h, s, n):
+    """İdareden tam ekran anons"""
+    import cairo
+
+    g = cairo.LinearGradient(0, 0, w, h)
+    g.add_color_stop_rgb(0, 0.12, 0.23, 0.18)
+    g.add_color_stop_rgb(1, 0.04, 0.09, 0.07)
+    cr.set_source(g)
+    cr.paint()
+    text(cr, "İDAREDEN ANONS", w / 2, 300 * s, 28 * s, color=GREEN, align="center")
+    text(cr, n.get("text", ""), w / 2, 370 * s, 64 * s, max_w=w - 240 * s, lines=3, align="center")
+    text(cr, "{} saniye sonra kendiliğinden kalkar".format(n.get("left", 0)), w / 2, h - 120 * s, 22 * s, alpha=0.55, weight=Pango.Weight.NORMAL, align="center")
+
+
+class NoticeWindow(Gtk.Window):
+    """Tahta açıkken anons: üstte bant (dokunmayı engellemez) ya da tam ekran (60 sn)"""
+
+    def __init__(self, app, full):
+        super().__init__(type=Gtk.WindowType.POPUP)
+        self.app = app
+        self.full = full
+        self.set_keep_above(True)
+        self.area = Gtk.DrawingArea()
+        self.area.connect("draw", self.on_draw)
+        self.add(self.area)
+        mon = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+        geo = mon.get_geometry()
+        self.scale = min(geo.width / 1920.0, geo.height / 1080.0)
+        if full:
+            self.set_default_size(geo.width, geo.height)
+            self.move(geo.x, geo.y)
+        else:
+            bw, bh = int(1300 * self.scale), int(120 * self.scale)
+            self.set_default_size(bw, bh)
+            self.move(geo.x + (geo.width - bw) // 2, geo.y + int(30 * self.scale))
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        n = (self.app.state or {}).get("notice") or {}
+        if self.full:
+            draw_full_notice(cr, w, h, self.scale, n)
+        else:
+            cr.set_source_rgb(0.11, 0.1, 0.09)
+            cr.paint()
+            s = self.scale
+            rrect(cr, 32 * s, 28 * s, 64 * s, 64 * s, 16 * s)
+            cr.set_source_rgb(*GOLD)
+            cr.fill()
+            text(cr, "!", 64 * s, 32 * s, 32 * s, color=(0.11, 0.1, 0.09), align="center")
+            text(cr, n.get("text", ""), 122 * s, 20 * s, 28 * s, max_w=w - 150 * s)
+            text(cr, "İdareden · {} saniye sonra kalkar".format(n.get("left", 0)), 122 * s, 70 * s, 18 * s, alpha=0.65, weight=Pango.Weight.NORMAL, max_w=w - 150 * s)
+
+
 def draw_qr(cr, payload, x, y, size):
     qr = _qr_cache.get(payload)
     if qr is None:
@@ -441,6 +556,7 @@ class App:
         self.message = ""
         self.windows = []
         self.warn = None
+        self.notice = None
         self.grabbed = False
         display = Gdk.Display.get_default()
         primary = display.get_primary_monitor() or display.get_monitor(0)
@@ -487,6 +603,17 @@ class App:
         else:
             self.ungrab()
             self.keypad = None
+        # Tahta açıkken anons ayrı pencerede (kilitliyken kilit ekranının içinde çizilir)
+        notice = self.state.get("notice") if not locked else None
+        kind = (notice or {}).get("full")
+        if notice and (self.notice is None or self.notice.full != kind):
+            if self.notice is not None:
+                self.notice.destroy()
+            self.notice = NoticeWindow(self, kind)
+            self.notice.show_all()
+        elif not notice and self.notice is not None:
+            self.notice.destroy()
+            self.notice = None
         warn = self.state.get("warn") if not locked else None
         if warn and self.warn is None:
             self.warn = WarnWindow(self)
@@ -519,6 +646,8 @@ class App:
                 w.area.queue_draw()
         if self.warn is not None:
             self.warn.area.queue_draw()
+        if self.notice is not None:
+            self.notice.area.queue_draw()
 
 
 def main():

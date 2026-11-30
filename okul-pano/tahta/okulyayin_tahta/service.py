@@ -76,6 +76,7 @@ class Agent:
         self.lesson_end = None
         # Sınav sayacı (zamanlar unix): yeniden başlatmada kaybolmasın diye diskte de tutulur
         self.exam = self.parse_exam(load_json(os.path.join(STATE_DIR, "exam.json"), None))
+        self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
         self.pairing = None
         self.online = False
@@ -214,6 +215,10 @@ class Agent:
             if data and data.get("reason") == "key":
                 self.forget_key("panelden yenilendi")
             log("kilitlendi")
+        elif event == "notice":
+            with self.lock:
+                self.notice = {"text": str(data.get("text", ""))[:140], "full": bool(data.get("full")), "by": data.get("by"), "until": self.now() + min(120, int(data.get("seconds") or 20))}
+            log("anons:", "tam ekran" if self.notice["full"] else "bant")
         elif event == "exam":
             self.set_exam((data or {}).get("exam"))
         elif event == "plan":
@@ -274,6 +279,13 @@ class Agent:
                 self.ensure_ui()
             time.sleep(10)
 
+    def plan_loop(self):
+        """Gün değişince ve kaçan bildirimlere karşı plan 10 dakikada bir yenilenir"""
+        while not self.stop:
+            time.sleep(600)
+            if self.state.get("token") and self.online:
+                self.fetch_plan()
+
     def status_loop(self):
         while not self.stop:
             if self.state.get("token"):
@@ -323,7 +335,7 @@ class Agent:
         """Açık: açık kalma süresi sürüyor ve sınav sayacı yok (sınavda tahta dokunmaya kapalıdır)"""
         with self.lock:
             now = self.now()
-            return planner.is_unlocked(self.unlocked_until, now) and not planner.exam_active(self.exam, now)
+            return planner.is_unlocked(self.unlocked_until, now) and not planner.exam_active(self.exam, now) and not (self.plan or {}).get("emergency")
 
     def try_code(self, code):
         now = self.now()
@@ -356,8 +368,15 @@ class Agent:
             if not self.qr or now > self.qr[1] - 8:
                 self.qr = crypto.qr_text(self.server, self.state["secret"], self.state["boardId"], now)
             offset_min = plan.get("utcOffsetMin", 180)
+            em = plan.get("emergency")
+            if em:
+                # Acil durum her şeyin üstünde: tahta açık ya da sınavda olsa da
+                return {"mode": "emergency", "online": self.online, "emergency": em, "version": VERSION}
+            notice = None
+            if self.notice and now < self.notice["until"]:
+                notice = {"text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now)}
             if planner.exam_active(self.exam, now):
-                return {"mode": "exam", "online": self.online, "exam": planner.exam_view(self.exam, plan, now, offset_min), "version": VERSION}
+                return {"mode": "exam", "online": self.online, "exam": planner.exam_view(self.exam, plan, now, offset_min), "notice": notice, "version": VERSION}
             open_ = planner.is_unlocked(self.unlocked_until, now)
             return {
                 "mode": "unlocked" if open_ else "locked",
@@ -366,6 +385,7 @@ class Agent:
                 "qr": self.qr[0],
                 "qrLeft": max(0, int(self.qr[1] - now)),
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
+                "notice": notice,
                 "version": VERSION,
             }
 
@@ -405,7 +425,7 @@ def main():
     srv.agent = agent
     # Kilit ekranı oturum kullanıcısıyla çalışır: sokete herkes bağlanabilir, gizli bilgi verilmez
     os.chmod(SOCKET_PATH, 0o666)
-    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.watch_loop):
+    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.watch_loop, agent.plan_loop):
         threading.Thread(target=target, daemon=True).start()
     updater.mark_healthy(STATE_DIR)
     log("başladı, sürüm", VERSION, "sunucu", agent.server)

@@ -13,6 +13,8 @@ ADMIN_OFFLINE_MIN = 10
 # Sınav süresi dolunca "Süre doldu" en çok bu kadar görünür (sunucudaki EXAM_GRACE_MIN ile aynı)
 EXAM_GRACE_SEC = 15 * 60
 EXAM_SOON_SEC = 5 * 60
+EXAM_NOTE = "Sınav kâğıdınıza ad, soyad ve sınıf bilginizi yazmayı unutmayın. Başarılar."
+EXAM_END_NOTE = "Sınav bitti. Kâğıdınızı teslim ediniz."
 
 
 def clock_sec(hhmm):
@@ -139,7 +141,13 @@ def lock_view(plan, now_utc, offset_min):
         view["headline"] = "Bugün ders yok"
         view["subline"] = "Tahta kilitli"
     duty = plan.get("duty") or []
-    if duty:
+    anns = [a for a in (plan.get("announcements") or []) if a.get("title")]
+    if anns:
+        # Duyuru alanı açılır; nöbetçi üst satıra taşınır (tasarım B)
+        view["announcements"] = anns
+        if duty and duty[0].get("teacherName"):
+            view["subline"] = " · ".join(x for x in [view["subline"], "Nöbetçi: " + duty[0]["teacherName"]] if x)
+    elif duty:
         d = duty[0]
         view["duty"] = (d.get("area") or "Nöbetçi", d.get("teacherName") or "")
     return view
@@ -162,7 +170,8 @@ def exam_view(exam, plan, now_utc, offset_min):
         "clock": fmt_clock(sec),
         "title": exam.get("title") or "Sınav",
         "place": " · ".join(x for x in [board.get("className") or board.get("name"), board.get("floor")] if x),
-        "note": exam.get("note") or "",
+        "note": exam.get("note") or EXAM_NOTE,
+        "endNote": exam.get("endNote") or EXAM_END_NOTE,
         "left": "00:00" if expired else fmt_mmss(left),
         "progress": 1.0 if expired else min(1.0, max(0.0, 1.0 - left / total)),
         "state": "expired" if expired else ("soon" if left <= EXAM_SOON_SEC else "running"),

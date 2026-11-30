@@ -1086,7 +1086,10 @@ export const pushTokens = pgTable(
 /** Tahtadaki sınav sayacı (zamanlar ISO) */
 export interface BoardExam {
   title: string | null;
+  /** Sınav sürerken alt bantta (boşsa varsayılan hatırlatma) */
   note: string | null;
+  /** Süre dolunca alt bantta (boşsa varsayılan) */
+  endNote?: string | null;
   startedAt: string;
   until: string;
   byUserId: string | null;

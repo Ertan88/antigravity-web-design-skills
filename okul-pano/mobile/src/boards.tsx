@@ -6,6 +6,7 @@ import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
 import { useSchoolQuery } from './data.ts';
 import { rememberBoard } from './lastBoard.ts';
+import { storage } from './storage.ts';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
 import { Button, Card, Chip, Field, Loading, T } from './ui.tsx';
@@ -30,6 +31,7 @@ export interface BoardRow {
 export interface BoardExam {
   title: string | null;
   note: string | null;
+  endNote: string | null;
   startedAt: string;
   until: string;
   by: string | null;
@@ -71,6 +73,12 @@ function useNow() {
 
 const DURATIONS = [20, 40, 80] as const;
 
+/** Tahtanın alt bandındaki yazılar; öğretmen değiştirirse bu telefonda kendi yazısı olarak kalır */
+export const EXAM_NOTE = 'Sınav kâğıdınıza ad, soyad ve sınıf bilginizi yazmayı unutmayın. Başarılar.';
+export const EXAM_END_NOTE = 'Sınav bitti. Kâğıdınızı teslim ediniz.';
+const NOTE_KEY = 'okulpano.examNote';
+const END_NOTE_KEY = 'okulpano.examEndNote';
+
 /**
  * Sınav sayacı: tahtada büyük sayaç; sayaç açıkken tahtaya dokunulamaz (teneffüse taşsa da). Öğretmen başlatır;
  * başlatan, nöbetçi ve idare süreyi değiştirir ya da bitirir.
@@ -85,7 +93,12 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
   const [minutes, setMinutes] = useState<number | 'bell' | 'other'>(40);
   const [other, setOther] = useState('');
   const [title, setTitle] = useState<string | null | undefined>(undefined);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(EXAM_NOTE);
+  const [endNote, setEndNote] = useState(EXAM_END_NOTE);
+  useEffect(() => {
+    void storage.get(NOTE_KEY).then((v) => v && setNote(v));
+    void storage.get(END_NOTE_KEY).then((v) => v && setEndNote(v));
+  }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const data = q.data;
@@ -156,12 +169,19 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
 
   const otherMin = Number(other);
   const ready = minutes === 'other' ? Number.isInteger(otherMin) && otherMin >= 1 && otherMin <= 240 : true;
-  const start = () =>
+  const start = () => {
+    const n = note.trim() || EXAM_NOTE;
+    const e = endNote.trim() || EXAM_END_NOTE;
+    // Öğretmenin kendi yazısı bir sonraki sınavda da gelsin; varsayılana dönerse kayıt silinir
+    void storage.set(NOTE_KEY, n === EXAM_NOTE ? null : n);
+    void storage.set(END_NOTE_KEY, e === EXAM_END_NOTE ? null : e);
     void call('start', path, {
       ...(minutes === 'bell' ? { toBell: true } : { minutes: minutes === 'other' ? otherMin : minutes }),
       title: chosenTitle,
-      note: note.trim() || null,
+      note: n,
+      endNote: e,
     });
+  };
   return (
     <Card style={{ gap: 12, paddingVertical: 18 }}>
       <View style={{ gap: 2 }}>
@@ -186,7 +206,20 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
           <Chip label="Sınav adı yok" selected={chosenTitle === null} onPress={() => setTitle(null)} />
         </View>
       )}
-      <Field label="Tahtanın altında görünecek uyarı (isteğe bağlı)" value={note} onChangeText={setNote} maxLength={140} placeholder="ör. Cevaplarınızı optik forma işaretleyin." />
+      <Field label="Sınav sürerken tahtanın altında" value={note} onChangeText={setNote} maxLength={140} multiline />
+      <Field label="Süre dolunca tahtanın altında" value={endNote} onChangeText={setEndNote} maxLength={140} multiline />
+      {(note !== EXAM_NOTE || endNote !== EXAM_END_NOTE) && (
+        <Button
+          variant="secondary"
+          size="sm"
+          onPress={() => {
+            setNote(EXAM_NOTE);
+            setEndNote(EXAM_END_NOTE);
+          }}
+        >
+          Varsayılan yazılara dön
+        </Button>
+      )}
       {error && (
         <T size={13} color={colors.danger}>
           {error}
@@ -291,5 +324,70 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
         Tamam
       </Button>
     </Card>
+  );
+}
+
+/** İdareden tahtalara anons: bütün okul ya da bir kat; tam ekran yalnızca idare */
+export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admin: boolean; onClose: () => void }) {
+  const path = useSchoolPath('boards/notice');
+  const [text, setText] = useState('');
+  const [floor, setFloor] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor } });
+      setSent(r.count ? `${r.online} tahtada göründü${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.` : 'Gönderilecek tahta yok.');
+      setText('');
+    } catch (e) {
+      setError(errorText(e, 'Gönderilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Tahtalara anons</Text>
+        <T size={12.5} color={colors.muted}>
+          {full ? 'Tam ekran: tahtayı 60 saniye kaplar.' : 'Üstte bant: dersi bölmez, 20 saniye sonra kalkar.'}
+        </T>
+      </View>
+      <Field label="Anons" value={text} onChangeText={setText} maxLength={140} multiline placeholder="ör. 6. ders 10 dakika erken bitecek." />
+      {floors.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Chip label="Bütün okul" selected={!floor} onPress={() => setFloor(null)} />
+          {floors.map((f) => (
+            <Chip key={f} label={f} selected={floor === f} onPress={() => setFloor(f)} />
+          ))}
+        </View>
+      )}
+      {admin && (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Chip label="Üstte bant" selected={!full} onPress={() => setFull(false)} />
+          <Chip label="Tam ekran" selected={full} onPress={() => setFull(true)} />
+        </View>
+      )}
+      {error && (
+        <T size={13} color={colors.danger}>
+          {error}
+        </T>
+      )}
+      {sent && (
+        <T size={13} color={colors.success} weight="700">
+          {sent}
+        </T>
+      )}
+      <Button icon="megaphone-outline" loading={busy} disabled={!text.trim() || busy} onPress={() => void send()}>
+        Gönder
+      </Button>
+      <Button variant="secondary" onPress={onClose}>
+        Kapat
+      </Button>
+    </View>
   );
 }

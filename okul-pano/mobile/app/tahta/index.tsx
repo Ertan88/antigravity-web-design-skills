@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
-import { ExamPanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
+import { ExamPanel, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors } from '../../src/theme.ts';
@@ -29,7 +29,10 @@ function toneOf(b: BoardRow): Tone {
 
 export default function Tahtalar() {
   const q = useBoards({ refetchInterval: 20_000 });
-  const { school } = useAuth();
+  const { school, role, can } = useAuth();
+  const admin = role === 'owner' || role === 'admin';
+  const canNotice = admin || can('announcements.manage');
+  const [notice, setNotice] = useState(false);
   const qc = useQueryClient();
   const base = useSchoolPath('boards');
   const [floor, setFloor] = useState<string | null>(null);
@@ -87,6 +90,7 @@ export default function Tahtalar() {
             <Button variant="delete" onPress={() => void lockAll()} style={{ flex: 1 }}>
               {floor ? 'Kattakileri kilitle' : 'Hepsini kilitle'}
             </Button>
+            {canNotice && <Button variant="secondary" icon="megaphone-outline" onPress={() => setNotice(true)} accessibilityLabel="Tahtalara anons" />}
           </View>
         ) : undefined
       }
@@ -150,6 +154,11 @@ export default function Tahtalar() {
             })}
           </View>
         </>
+      )}
+      {notice && (
+        <Sheet open onClose={() => setNotice(false)}>
+          <NoticePanel floors={floors} admin={admin} onClose={() => setNotice(false)} />
+        </Sheet>
       )}
       {open && (
         <Sheet open onClose={() => setOpen(null)}>

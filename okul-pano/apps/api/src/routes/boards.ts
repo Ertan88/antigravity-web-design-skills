@@ -1,10 +1,10 @@
-import { BOARD_EMERGENCY_MIN, EXAM_KINDS, extendUntil, schoolFullName, zonedParts } from '@okulpano/shared';
-import { and, asc, desc, eq, gt, gte, isNull, lt } from 'drizzle-orm';
+import { BOARD_EMERGENCY_MIN, EMERGENCY_INFO, EXAM_KINDS, extendUntil, schoolFullName, zonedParts } from '@okulpano/shared';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { boardEvents, boardPairings, boards, examSchedule, schools, users } from '../db/schema.ts';
+import { announcements, boardEvents, boardPairings, boards, examSchedule, schools, users } from '../db/schema.ts';
 import { accessFor, activeExam, boardDay, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
@@ -41,6 +41,21 @@ const statusSchema = z.object({
 });
 
 const boardInvalid = (message: string) => new HttpError(401, message, 'device_invalid');
+
+/** Kilit ekranında dönen duyurular: panodaki yayında ve onaylı, bütün panolara gönderilmiş duyurular (en çok 5) */
+async function lockAnnouncements(db: FastifyInstance['deps']['db'], schoolId: string, now: Date, weekday: number) {
+  const rows = await db
+    .select({ title: announcements.title, body: announcements.body, screenIds: announcements.screenIds, schedule: announcements.schedule, startsAt: announcements.startsAt, endsAt: announcements.endsAt })
+    .from(announcements)
+    .where(and(eq(announcements.schoolId, schoolId), eq(announcements.isActive, true), eq(announcements.approvalStatus, 'approved')))
+    .orderBy(asc(announcements.sortOrder));
+  return rows
+    .filter((a) => (!a.startsAt || a.startsAt <= now) && (!a.endsAt || a.endsAt > now))
+    .filter((a) => !a.screenIds?.length)
+    .filter((a) => !a.schedule?.days?.length || a.schedule.days.includes(weekday))
+    .slice(0, 5)
+    .map((a) => ({ title: a.title, body: a.body?.trim() ? a.body.trim().slice(0, 240) : null }));
+}
 
 export async function boardRoutes(app: FastifyInstance) {
   const { db, env } = app.deps;
@@ -117,6 +132,8 @@ export async function boardRoutes(app: FastifyInstance) {
       duty: day.duty,
       lock: open ? { unlockedUntil: board.unlockedUntil!.toISOString(), lessonEnd: board.lessonEnd } : null,
       exam: activeExam(board, now),
+      announcements: await lockAnnouncements(db, school.id, now, zonedParts(now, school.timezone).weekday),
+      emergency: school.emergency ? { title: EMERGENCY_INFO[school.emergency.type].title, instructions: EMERGENCY_INFO[school.emergency.type].instructions, message: school.emergency.message } : null,
       // Güncelleme: kanalın bildirimi (sürüm, paket, imza); kurulum ders saatinde yapılmaz
       update: { channel: board.channel, manifestUrl: `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${board.channel === 'beta' ? '-beta' : ''}/tahta.json` },
     };
@@ -133,6 +150,10 @@ export async function boardRoutes(app: FastifyInstance) {
     raw.write('retry: 5000\n\n');
     send('hello', { serverTime: new Date().toISOString(), boardId: board.id });
     const off = boardHub.subscribe(board.id, (m) => send(m.type, m));
+    // Panoda bir şey değişince (duyuru, acil durum, zil, nöbet) tahta planı yeniden alır
+    const offBus = app.deps.bus.subscribe(board.schoolId, (e) => {
+      if (e.type === 'content') send('plan', { type: 'plan' });
+    });
     let touched = Date.now();
     const ping = setInterval(() => {
       raw.write(`event: ping\ndata: ${Date.now()}\n\n`);
@@ -144,6 +165,7 @@ export async function boardRoutes(app: FastifyInstance) {
     req.raw.on('close', () => {
       clearInterval(ping);
       off();
+      offBus();
     });
   });
 
@@ -373,6 +395,7 @@ export async function boardRoutes(app: FastifyInstance) {
     toBell: z.boolean().optional(),
     title: z.string().trim().max(80).nullable().optional(),
     note: z.string().trim().max(140).nullable().optional(),
+    endNote: z.string().trim().max(140).nullable().optional(),
   });
 
   /** Başlatma: idare; o an tahtayı açabilen (ders, görevlendirme, nöbet) ya da açık tahtayı açan öğretmen */
@@ -431,7 +454,7 @@ export async function boardRoutes(app: FastifyInstance) {
       until = new Date(now.getTime() + body.minutes * 60_000);
     }
     const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
-    const exam = { title: body.title || null, note: body.note || null, startedAt: now.toISOString(), until: until.toISOString(), byUserId: req.ctx.userId, byName: me?.fullName ?? null };
+    const exam = { title: body.title || null, note: body.note || null, endNote: body.endNote || null, startedAt: now.toISOString(), until: until.toISOString(), byUserId: req.ctx.userId, byName: me?.fullName ?? null };
     const [updated] = await db.update(boards).set({ exam }).where(eq(boards.id, b.id)).returning();
     examMessage(updated!, now);
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'exam-start', note: [exam.title, `${Math.round((until.getTime() - now.getTime()) / 60_000)} dk`].filter(Boolean).join(' · ') });
@@ -461,6 +484,33 @@ export async function boardRoutes(app: FastifyInstance) {
     examMessage(updated!, nowFor(req));
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'exam-stop' });
     return { ok: true };
+  });
+
+  /* ---------- İdareden anons ---------- */
+
+  /** Bant (20 sn) idare ve duyuru yetkisi olanlar; tam ekran (60 sn) yalnızca idare */
+  app.post(`${base}/notice`, { ...member, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const body = parse(
+      z.object({
+        text: z.string().trim().min(1, 'Anons metnini yazın.').max(140),
+        full: z.boolean().default(false),
+        floor: z.string().trim().max(40).nullable().optional(),
+        boardIds: z.array(z.uuid()).max(500).optional(),
+      }),
+      req.body,
+    );
+    if (!isAdmin(req) && !req.ctx.permissions.includes('announcements.manage')) throw forbidden('Tahtalara anonsu idare ve duyuru yetkisi olanlar gönderir.');
+    if (body.full && !isAdmin(req)) throw forbidden('Tam ekran anonsu yalnızca idare gönderir.');
+    const rows = await db
+      .select({ id: boards.id, floor: boards.floor })
+      .from(boards)
+      .where(and(eq(boards.schoolId, req.ctx.schoolId), ...(body.boardIds?.length ? [inArray(boards.id, body.boardIds)] : [])));
+    const target = rows.filter((b) => !body.floor || b.floor === body.floor);
+    const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
+    const seconds = body.full ? 60 : 20;
+    for (const b of target) boardHub.send(b.id, { type: 'notice', text: body.text, full: body.full, seconds, by: me?.fullName ?? null });
+    await audit(req, 'publish', 'Tahtalara anons', req.ctx.schoolId, body.text.slice(0, 60));
+    return { ok: true, count: target.length, online: target.filter((b) => boardHub.isOnline(b.id)).length };
   });
 
   /** Kayıtlar: idare (30 gün) */

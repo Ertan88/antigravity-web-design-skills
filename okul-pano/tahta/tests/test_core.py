@@ -87,6 +87,17 @@ class PlannerTest(unittest.TestCase):
         self.assertTrue(planner.exam_active(exam, at("10:20")))
         self.assertFalse(planner.exam_active(exam, at("10:26")))
         self.assertFalse(planner.exam_active(None, at("10:00")))
+        # Öğretmen yazmadıysa varsayılan hatırlatma ve sınav sonu yazısı
+        self.assertEqual(v["note"], planner.EXAM_NOTE)
+        self.assertEqual(v["endNote"], "Sınav bitti. Kâğıdınızı teslim ediniz.")
+        self.assertEqual(planner.exam_view(dict(exam, note="Optik form", endNote="Kalemler bırakılsın"), PLAN, at("09:50"), 180)["endNote"], "Kalemler bırakılsın")
+
+    def test_lock_view_announcements(self):
+        plan = dict(PLAN, announcements=[{"title": "Veli toplantısı", "body": None}])
+        v = planner.lock_view(plan, at("10:15"), 180)
+        self.assertEqual(v["announcements"][0]["title"], "Veli toplantısı")
+        self.assertIsNone(v["duty"])
+        self.assertEqual(v["subline"], "Fizik · Cem Kaya · Nöbetçi: Burak Demir")
 
 
 if __name__ == "__main__":
