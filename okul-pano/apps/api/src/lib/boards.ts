@@ -1,0 +1,191 @@
+import { boardAccess, classBell, dayBells, normalizeName, zonedParts, type BoardAccess, type Period } from '@okulpano/shared';
+import { and, eq, inArray, lt } from 'drizzle-orm';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import type { DB } from '../db/client.ts';
+import { boardNonces, boards, classGroups, lessonCovers, schools } from '../db/schema.ts';
+import { dutyDay } from './dayinfo.ts';
+import { loadExamContext } from './examSchedule.ts';
+import { base32Encode, currentStep, totpAt } from './totp.ts';
+
+/*
+ * Akıllı tahta kilidi: tahtayla canlı bağlantı, karekod imzası, internetsiz kod ve "kim açar" bağlamı
+ * (docs/tahta-kilidi.md).
+ */
+
+export type Board = typeof boards.$inferSelect;
+type School = typeof schools.$inferSelect;
+
+/* ---------- Canlı bağlantı (tahta başına SSE) ---------- */
+
+export type BoardMessage =
+  | { type: 'unlock'; until: string; by: string | null; lessonEnd: string | null }
+  | { type: 'lock'; reason: 'manual' | 'auto' | 'key' }
+  | { type: 'plan' }
+  | { type: 'update' };
+
+class BoardHub {
+  private readonly emitter = new EventEmitter();
+  private readonly online = new Map<string, number>();
+  constructor() {
+    this.emitter.setMaxListeners(0);
+  }
+  subscribe(boardId: string, fn: (m: BoardMessage) => void) {
+    this.emitter.on(boardId, fn);
+    this.online.set(boardId, (this.online.get(boardId) ?? 0) + 1);
+    return () => {
+      this.emitter.off(boardId, fn);
+      const n = (this.online.get(boardId) ?? 1) - 1;
+      if (n <= 0) this.online.delete(boardId);
+      else this.online.set(boardId, n);
+    };
+  }
+  send(boardId: string, m: BoardMessage) {
+    this.emitter.emit(boardId, m);
+  }
+  isOnline(boardId: string) {
+    return this.online.has(boardId);
+  }
+}
+
+export const boardHub = new BoardHub();
+
+/* ---------- Karekod ve internetsiz kod ---------- */
+
+/** Karekod: `<adres>/tahta#<tahta>.<nonce>.<bitiş>.<imza>`; imza HMAC-SHA256 (ilk 16 bayt, base64url) */
+export function signQr(secret: string, boardId: string, nonce: string, exp: number): string {
+  return createHmac('sha256', Buffer.from(secret, 'base64url')).update(`${boardId}.${nonce}.${exp}`).digest().subarray(0, 16).toString('base64url');
+}
+
+export interface QrPayload {
+  boardId: string;
+  nonce: string;
+  exp: number;
+  sig: string;
+}
+
+export function parseQr(text: string): QrPayload | null {
+  const frag = text.includes('#') ? text.slice(text.indexOf('#') + 1) : text;
+  const m = /^([0-9a-f-]{36})\.([A-Za-z0-9_-]{8,40})\.(\d{9,11})\.([A-Za-z0-9_-]{16,40})$/.exec(frag.trim());
+  return m ? { boardId: m[1]!, nonce: m[2]!, exp: Number(m[3]), sig: m[4]! } : null;
+}
+
+export function verifyQr(secret: string, p: QrPayload): boolean {
+  const want = Buffer.from(signQr(secret, p.boardId, p.nonce, p.exp));
+  const got = Buffer.from(p.sig);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
+/** Karekod en çok bu kadar geçerli (tahta 30 sn'de bir yeniler; saat farkına pay) */
+export const QR_MAX_AGE_SEC = 90;
+
+/** Aynı karekod ikinci kez kabul edilmez */
+export async function useNonce(db: DB, nonce: string, exp: number): Promise<boolean> {
+  await db.delete(boardNonces).where(lt(boardNonces.expiresAt, new Date()));
+  const rows = await db
+    .insert(boardNonces)
+    .values({ nonce, expiresAt: new Date((exp + 120) * 1000) })
+    .onConflictDoNothing()
+    .returning({ nonce: boardNonces.nonce });
+  return rows.length > 0;
+}
+
+/** İnternetsiz kod: ders kodu ve idare kodu ayrı anahtardan (tahta teneffüste yalnızca idare kodunu kabul eder) */
+export const offlineKey = (secret: string, kind: 'lesson' | 'admin') =>
+  base32Encode(createHmac('sha256', Buffer.from(secret, 'base64url')).update(`okulyayin-tahta:${kind}`).digest().subarray(0, 20));
+
+export const offlineCode = (secret: string, kind: 'lesson' | 'admin', now = Date.now()) => totpAt(offlineKey(secret, kind), currentStep(now));
+
+/* ---------- Günün planı ve kim açar ---------- */
+
+const sameArea = (a: string, b: string) => normalizeName(a).replace(/\s+/g, '') === normalizeName(b).replace(/\s+/g, '');
+
+export interface BoardDay {
+  date: string;
+  secondsOfDay: number;
+  periods: Period[];
+  /** Tahtanın sınıfının o günkü dersleri: ders saati numarası → öğretmenler ve ders */
+  lessons: Map<number, { teacherIds: string[]; subject: string }>;
+  covers: Map<number, string[]>;
+  /** Bugün tahtanın katında nöbetçi olanlar (kat seçilmemişse bütün nöbetçiler) */
+  dutyTeacherIds: string[];
+  duty: { area: string; teacherName: string }[];
+  lunchThresholdMin: number;
+  staff: Map<string, string>;
+}
+
+/** Tahta için bugünün bağlamı: zil, dersler, görevlendirmeler, nöbetçiler (okulun saat diliminde) */
+export async function boardDay(db: DB, school: School, board: Board, now = new Date()): Promise<BoardDay> {
+  const z = zonedParts(now, school.timezone);
+  const date = z.isoDate;
+  const ctx = await loadExamContext(db, school, date, date);
+  const cls = board.classGroupId ? ctx.classes.find((c) => c.id === board.classGroupId) : undefined;
+  const bell = classBell(dayBells(date, ctx.cal), board.classGroupId, cls?.shift ?? null);
+  const periods = bell?.periods ?? [];
+  const lessons = new Map<number, { teacherIds: string[]; subject: string }>();
+  if (board.classGroupId) {
+    for (const l of ctx.lessons) {
+      if (l.classGroupId !== board.classGroupId || l.weekday !== z.weekday) continue;
+      const cur = lessons.get(l.periodNo) ?? { teacherIds: [], subject: l.subject };
+      if (l.teacherId && !cur.teacherIds.includes(l.teacherId)) cur.teacherIds.push(l.teacherId);
+      lessons.set(l.periodNo, cur);
+    }
+  }
+  const covers = new Map<number, string[]>();
+  if (board.classGroupId) {
+    const rows = await db
+      .select({ periodNo: lessonCovers.periodNo, teacherId: lessonCovers.teacherId })
+      .from(lessonCovers)
+      .where(and(eq(lessonCovers.schoolId, school.id), eq(lessonCovers.date, date), eq(lessonCovers.classGroupId, board.classGroupId)));
+    for (const r of rows) covers.set(r.periodNo, [...(covers.get(r.periodNo) ?? []), r.teacherId]);
+  }
+  const dd = await dutyDay(db, school.id, date);
+  const entries = dd.entries.filter((e) => !board.floor || sameArea(e.area, board.floor));
+  const onDuty = (e: (typeof entries)[number]) => (e.substitute ? e.substitute : e.onLeave ? null : { teacherId: e.teacherId, teacherName: e.teacherName });
+  const dutyPeople = entries.map((e) => ({ area: e.area, who: onDuty(e) })).filter((x): x is { area: string; who: { teacherId: string; teacherName: string } } => Boolean(x.who));
+  return {
+    date,
+    secondsOfDay: z.secondsOfDay,
+    periods,
+    lessons,
+    covers,
+    dutyTeacherIds: dutyPeople.map((x) => x.who.teacherId),
+    duty: dutyPeople.map((x) => ({ area: x.area, teacherName: x.who.teacherName })),
+    lunchThresholdMin: ctx.settings.lunchThresholdMin ?? 30,
+    staff: new Map(ctx.staff.map((s) => [s.id, s.fullName])),
+  };
+}
+
+/** Şu anki ders numarası (ders saatinde değilse null) */
+export function periodNow(day: BoardDay): Period | null {
+  const s = day.secondsOfDay;
+  return day.periods.find((p) => toSec(p.start) <= s && s < toSec(p.end)) ?? null;
+}
+
+const toSec = (hhmm: string) => Number(hhmm.slice(0, 2)) * 3600 + Number(hhmm.slice(3, 5)) * 60;
+
+export function accessFor(day: BoardDay, board: Board, actor: { admin: boolean; teacherId: string | null }): BoardAccess {
+  const p = periodNow(day);
+  return boardAccess({
+    secondsOfDay: day.secondsOfDay,
+    periods: day.periods,
+    lunchThresholdMin: day.lunchThresholdMin,
+    board: { shared: !board.classGroupId, breakExempt: board.breakExempt },
+    actor,
+    lessonTeacherIds: p ? (day.lessons.get(p.no)?.teacherIds ?? []) : [],
+    coverTeacherIds: p ? (day.covers.get(p.no) ?? []) : [],
+    dutyTeacherIds: day.dutyTeacherIds,
+  });
+}
+
+/** "HH:MM" (okulun saati) → bugünün o anı */
+export function todayAt(now: Date, timezone: string, hhmm: string): Date {
+  const z = zonedParts(now, timezone);
+  return new Date(now.getTime() + (toSec(hhmm) - z.secondsOfDay) * 1000 - (now.getTime() % 1000));
+}
+
+export async function classNames(db: DB, ids: string[]) {
+  if (!ids.length) return new Map<string, string>();
+  const rows = await db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(inArray(classGroups.id, ids));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}

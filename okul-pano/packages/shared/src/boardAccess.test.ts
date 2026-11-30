@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { boardAccess, extendUntil, type BoardAccessInput } from './boardAccess.ts';
+import { parseClock } from './time.ts';
+
+const periods = [
+  { no: 1, start: '08:30', end: '09:10' },
+  { no: 2, start: '09:20', end: '10:00' },
+  { no: 3, start: '10:10', end: '10:50' },
+  { no: 4, start: '11:30', end: '12:10' },
+];
+
+const base = (at: string, over: Partial<BoardAccessInput> = {}): BoardAccessInput => ({
+  secondsOfDay: parseClock(at),
+  periods,
+  board: { shared: false, breakExempt: false },
+  actor: { admin: false, teacherId: 't-ayse' },
+  lessonTeacherIds: ['t-ayse'],
+  coverTeacherIds: [],
+  dutyTeacherIds: ['t-nobet'],
+  ...over,
+});
+
+describe('tahta: kim açar', () => {
+  it('derste dersin öğretmeni açar, ders bitişine kadar', () => {
+    expect(boardAccess(base('09:30'))).toMatchObject({ allowed: true, as: 'lesson', until: '10:00', periodNo: 2, phase: 'lesson' });
+  });
+
+  it('dersi olmayan öğretmen açamaz; görevlendirilen ve nöbetçi açar', () => {
+    const other = { admin: false, teacherId: 't-baska' };
+    expect(boardAccess(base('09:30', { actor: other }))).toMatchObject({ allowed: false, phase: 'lesson' });
+    expect(boardAccess(base('09:30', { actor: other, coverTeacherIds: ['t-baska'] }))).toMatchObject({ allowed: true, as: 'cover' });
+    expect(boardAccess(base('09:30', { actor: { admin: false, teacherId: 't-nobet' } }))).toMatchObject({ allowed: true, as: 'duty' });
+  });
+
+  it('teneffüste öğretmen ve nöbetçi açamaz; idare 10 dakika açar', () => {
+    const r = boardAccess(base('10:05'));
+    expect(r).toMatchObject({ allowed: false, phase: 'break', nextOpen: '10:10' });
+    expect(boardAccess(base('10:05', { actor: { admin: false, teacherId: 't-nobet' } }))).toMatchObject({ allowed: false });
+    expect(boardAccess(base('10:05', { actor: { admin: true, teacherId: null } }))).toMatchObject({ allowed: true, as: 'admin', until: '10:15' });
+  });
+
+  it('öğle arası, dersten önce, dersten sonra ve tatil kilitli', () => {
+    expect(boardAccess(base('11:00'))).toMatchObject({ allowed: false, phase: 'lunch', nextOpen: '11:30' });
+    expect(boardAccess(base('08:00'))).toMatchObject({ allowed: false, phase: 'before', nextOpen: '08:30' });
+    expect(boardAccess(base('13:00'))).toMatchObject({ allowed: false, phase: 'after', nextOpen: null });
+    expect(boardAccess(base('10:00', { periods: [] }))).toMatchObject({ allowed: false, phase: 'off' });
+  });
+
+  it('ortak derslikte derste bütün öğretmenler açar; teneffüste açamaz', () => {
+    const shared = { board: { shared: true, breakExempt: false }, actor: { admin: false, teacherId: 't-baska' }, lessonTeacherIds: [] };
+    expect(boardAccess(base('09:30', shared))).toMatchObject({ allowed: true, as: 'shared' });
+    expect(boardAccess(base('10:05', shared))).toMatchObject({ allowed: false });
+  });
+
+  it('teneffüste açık istisnası: gün içinde açılır ve gün sonuna kadar açık kalır', () => {
+    const exempt = { board: { shared: false, breakExempt: true } };
+    expect(boardAccess(base('10:05', exempt))).toMatchObject({ allowed: true, as: 'lesson', until: '12:10' });
+    expect(boardAccess(base('13:00', exempt))).toMatchObject({ allowed: false, phase: 'after' });
+  });
+
+  it('öğretmen olmayan hesap (kadroda yok) derste de açamaz', () => {
+    expect(boardAccess(base('09:30', { actor: { admin: false, teacherId: null } }))).toMatchObject({ allowed: false });
+  });
+
+  it('uzatma 5 dakika, dersin bitişinden en çok 10 dakika sonrasına kadar', () => {
+    expect(extendUntil('10:00', '10:00')).toBe('10:05');
+    expect(extendUntil('10:05', '10:00')).toBe('10:10');
+    expect(extendUntil('10:10', '10:00')).toBe('10:10');
+  });
+});

@@ -39,3 +39,4 @@ export * from './coverText.ts';
 export * from './slideDuration.ts';
 export * from './announcementPlan.ts';
 export * from './turkeyPlaces.ts';
+export * from './boardAccess.ts';

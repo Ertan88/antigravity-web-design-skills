@@ -29,6 +29,11 @@ const schema = z.object({
   SELLER_ADDRESS: z.string().optional().transform((v) => v?.trim() || undefined),
   SELLER_TAX_OFFICE: z.string().optional().transform((v) => v?.trim() || undefined),
   SELLER_TAX_NO: z.string().optional().transform((v) => v?.trim() || undefined),
+  /**
+   * Akıllı tahta programının güncelleme adresi: sonuna "<kanal>/tahta.json" eklenir (kararlı: okul-pano-tahta, deneme:
+   * okul-pano-tahta-beta). Paket ve imzası aynı yerdedir; tahta imzayı kendi genel anahtarıyla denetler.
+   */
+  BOARD_RELEASES_URL: z.string().default('https://github.com/Ertan88/antigravity-web-design-skills/releases/download'),
   CONTACT_EMAIL: z.string().optional().transform((v) => v?.trim() || undefined),
   CONTACT_PHONE: z.string().optional().transform((v) => v?.trim() || undefined),
   /** Okul Yayın Pano TV uygulamasının indirme adresi: TV'de kısa "/tv" adresi buraya yönlendirir */

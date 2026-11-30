@@ -1079,6 +1079,77 @@ export const pushTokens = pgTable(
 );
 
 /** Ekranda gösterilen 6 haneli kodla cihaz eşleştirme (TV'lerde klavye gerekmez). */
+/**
+ * Akıllı tahta (Pardus ETAP) kilidi: docs/tahta-kilidi.md. Panolardan ayrıdır (pano sayısına girmez).
+ * Tahta kendi karekodunu `secret` ile imzalar; internetsiz kodlar da bundan üretilir.
+ */
+export const boards = pgTable(
+  'boards',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    name: text('name').notNull(),
+    /** Tahtanın bulunduğu sınıf; ortak derslikte (laboratuvar, atölye, kütüphane) boş */
+    classGroupId: uuid('class_group_id').references(() => classGroups.id, { onDelete: 'set null' }),
+    /** Kat ya da bölüm: nöbet yeriyle eşleşir (ör. "1. Kat") */
+    floor: text('floor'),
+    /** Teneffüste de açık kalabilir (ör. kütüphane) */
+    breakExempt: boolean('break_exempt').notNull().default(false),
+    tokenHash: text('token_hash').unique(),
+    /** Karekod imzası ve internetsiz kod anahtarı; şifreli (JWT_SECRET) */
+    secret: text('secret'),
+    /** Güncelleme kanalı: kararlı ya da deneme */
+    channel: text('channel').$type<'stable' | 'beta'>().notNull().default('stable'),
+    /** Açıksa ne zamana kadar (o günün saati, HH:MM) ve kim açtı */
+    unlockedUntil: timestamp('unlocked_until', { withTimezone: true }),
+    unlockedBy: uuid('unlocked_by').references(() => users.id, { onDelete: 'set null' }),
+    lessonEnd: text('lesson_end'),
+    /** Tahtanın bildirdiği: program sürümü, işletim sistemi, disk, saat farkı */
+    agentVersion: text('agent_version'),
+    health: jsonb('health').$type<Record<string, unknown>>(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    lastIp: text('last_ip'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('boards_school_idx').on(t.schoolId)],
+);
+
+export const boardPairings = pgTable('board_pairings', {
+  id: pk(),
+  code: text('code').notNull().unique(),
+  pollSecretHash: text('poll_secret_hash').notNull(),
+  boardId: uuid('board_id').references(() => boards.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+/** Tahtayı kim, ne zaman açtı ya da kilitledi (yalnızca idare görür; 30 gün saklanır) */
+export const boardEvents = pgTable(
+  'board_events',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** unlock | lock | extend | auto-lock | offline-unlock | tamper */
+    action: text('action').notNull(),
+    /** Açanın sıfatı: lesson | cover | duty | admin | shared */
+    via: text('via'),
+    note: text('note'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('board_events_board_idx').on(t.boardId, t.createdAt)],
+);
+
+/** Kullanılmış karekod nonce'ları (aynı karekod ikinci kez kabul edilmez); süresi geçince silinir */
+export const boardNonces = pgTable('board_nonces', {
+  nonce: text('nonce').primaryKey(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
 export const displayPairings = pgTable('display_pairings', {
   id: pk(),
   code: text('code').notNull().unique(),

@@ -1,0 +1,160 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { offlineCode, signQr } from '../src/lib/boards.ts';
+import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from './helpers.ts';
+
+/*
+ * Akıllı tahta kilidi (sentetik okul). Çarşamba 2 Aralık 2026, saatler İstanbul:
+ * 1. ders 08:30–09:10, 2. ders 09:30–10:10, 3. ders 10:30–11:10. 10-A'da 2. ders Ayşe (Matematik).
+ * Burak o gün nöbetçi; Cem'in 10-A'da dersi yok.
+ */
+let t: TestCtx;
+let owner: ReturnType<typeof client>;
+let schoolId: string;
+const T: Record<string, string> = {};
+const tokens: Record<string, string> = {};
+let classId: string;
+let boardId: string;
+let boardToken: string;
+let boardSecret: string;
+const path = (p: string) => `/api/schools/${schoolId}/${p}`;
+const LESSON = '2026-12-02T09:45:00+03:00';
+const BREAK = '2026-12-02T10:15:00+03:00';
+
+const as = (who: string, method: 'GET' | 'POST', url: string, now: string, payload?: object) =>
+  t.app.inject({ method, url, headers: { authorization: `Bearer ${tokens[who]}`, 'x-test-now': now }, ...(payload ? { payload } : {}) });
+
+const qrText = (now: string, nonce = `n${Math.random().toString(36).slice(2, 12)}`) => {
+  const exp = Math.floor(Date.parse(now) / 1000) + 30;
+  return `https://okul.example/tahta#${boardId}.${nonce}.${exp}.${signQr(boardSecret, boardId, nonce, exp)}`;
+};
+
+beforeAll(async () => {
+  t = await createTestApp();
+  const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
+  const res = await root.post('/api/platform/schools', { name: 'Tahta Okulu', slug: 'tahta-okulu', ownerEmail: 'mudur@tahta.test', ownerName: 'Müdür', ownerPassword: 'MudurTH123!' });
+  expectStatus(res, 201);
+  schoolId = res.json().id;
+  tokens.owner = (await login(t.app, 'mudur@tahta.test', 'MudurTH123!')).token;
+  owner = client(t.app, tokens.owner);
+  const periods = [1, 2, 3, 4].map((no) => ({ no, start: `0${7 + no}:30`.slice(-5), end: `0${8 + no}:10`.slice(-5) }));
+  expectStatus(await owner.post(path('bell-schedules'), { name: 'Hafta içi', weekdays: [1, 2, 3, 4, 5], periods }), 201);
+  for (const name of ['Ayşe Yılmaz', 'Burak Demir', 'Cem Kaya']) T[name.split(' ')[0]!] = (await owner.post(path('teachers'), { fullName: name })).json().id;
+  classId = (await owner.post(path('classes'), { name: '10-A' })).json().id;
+  expectStatus(await owner.put(path('timetable/cell'), { weekday: 3, periodNo: 2, classGroupId: classId, teacherId: T.Ayşe, subject: 'Matematik' }), 200);
+  // 3. ve 4. derste Cem: sınıfın günü 4 ders (zil sınıfın ders sayısına göre kesilir)
+  for (const periodNo of [3, 4]) expectStatus(await owner.put(path('timetable/cell'), { weekday: 3, periodNo, classGroupId: classId, teacherId: T.Cem, subject: 'Fizik' }), 200);
+  expectStatus(await owner.post(path('duties'), { month: '2026-12', weekday: 3, area: 'Bahçe', teacherId: T.Burak }), 201);
+  for (const [who, email] of [['Ayşe', 'ayse'], ['Burak', 'burak'], ['Cem', 'cem']] as const) {
+    expectStatus(await owner.post(path('members'), { email: `${email}@tahta.test`, fullName: who, password: 'GizliSifre42', role: 'editor', permissions: [], teacherId: T[who] }), 201);
+    tokens[who] = (await login(t.app, `${email}@tahta.test`, 'GizliSifre42')).token;
+  }
+});
+
+afterAll(async () => {
+  await t.app.close();
+  await t.database.close();
+});
+
+describe('akıllı tahta', () => {
+  it('tahta kodla eşleşir; anahtar ve karekod sırrını bir kez alır', async () => {
+    const p = await t.app.inject({ method: 'POST', url: '/api/board/pairings' });
+    expectStatus(p, 201);
+    const { id, code, pollSecret } = p.json();
+    const poll = () => t.app.inject({ method: 'GET', url: `/api/board/pairings/${id}`, headers: { 'x-poll-secret': pollSecret } });
+    expect((await poll()).json()).toEqual({ status: 'pending' });
+    // Öğretmen eşleştiremez (Ekranlar yetkisi gerekir)
+    expectStatus(await as('Ayşe', 'POST', path('boards/pair'), LESSON, { code, name: '10-A tahtası' }), 403);
+    const pair = await owner.post(path('boards/pair'), { code, name: '10-A tahtası', classGroupId: classId });
+    expectStatus(pair, 201);
+    boardId = pair.json().id;
+    const got = (await poll()).json();
+    expect(got).toMatchObject({ status: 'paired', boardId });
+    boardToken = got.token;
+    boardSecret = got.secret;
+    expectStatus(await poll(), 404);
+  });
+
+  it('günün planı: zil, sınıfın dersleri, nöbetçi', async () => {
+    const r = await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } });
+    expectStatus(r, 200);
+    const plan = r.json();
+    expect(plan.board).toMatchObject({ name: '10-A tahtası', className: '10-A' });
+    expect(plan.periods).toHaveLength(4);
+    expect(plan.lessons.find((l: { no: number }) => l.no === 2)).toEqual({ no: 2, subject: 'Matematik', teachers: ['Ayşe Yılmaz'] });
+    expect(plan.duty).toEqual([{ area: 'Bahçe', teacherName: 'Burak Demir' }]);
+    expect(plan.lock).toBeNull();
+    expectStatus(await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: 'Bearer obt_yanlis' } }), 401);
+  });
+
+  it('derste dersin öğretmeni okutarak açar; tahta çevrimdışıysa internetsiz kod döner', async () => {
+    const r = await as('Ayşe', 'POST', path('boards/scan'), LESSON, { text: qrText(LESSON) });
+    expectStatus(r, 200);
+    expect(r.json()).toMatchObject({ ok: true, as: 'lesson', lessonEnd: '10:10', online: false });
+    expect(r.json().until).toBe(new Date('2026-12-02T10:10:00+03:00').toISOString());
+    expect(r.json().offlineCode).toBe(offlineCode(boardSecret, 'lesson', Date.parse(LESSON)));
+  });
+
+  it('aynı karekod ikinci kez, süresi geçmiş ya da sahte karekod kabul edilmez', async () => {
+    const text = qrText(LESSON, 'tekkullanimlik1');
+    expectStatus(await as('Ayşe', 'POST', path('boards/scan'), LESSON, { text }), 200);
+    const again = await as('Ayşe', 'POST', path('boards/scan'), LESSON, { text });
+    expectStatus(again, 400);
+    expect(again.json().message).toMatch(/zaten kullanıldı/);
+    const late = await as('Ayşe', 'POST', path('boards/scan'), '2026-12-02T09:50:00+03:00', { text: qrText(LESSON) });
+    expect(late.json().message).toMatch(/süresi doldu/);
+    const fake = qrText(LESSON).replace(/\.[^.]+$/, '.AAAAAAAAAAAAAAAAAAAAAA');
+    expect((await as('Ayşe', 'POST', path('boards/scan'), LESSON, { text: fake })).json().message).toMatch(/geçersiz/);
+  });
+
+  it('dersi olmayan öğretmen açamaz; nöbetçi ve idare açar', async () => {
+    const no = await as('Cem', 'POST', path('boards/scan'), LESSON, { text: qrText(LESSON) });
+    expectStatus(no, 403);
+    expect(no.json()).toMatchObject({ ok: false, phase: 'lesson' });
+    expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'duty' });
+    expect((await as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'admin' });
+  });
+
+  it('teneffüste öğretmen ve nöbetçi açamaz; idare 10 dakika açar ve idare kodu alır', async () => {
+    const r = await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), BREAK);
+    expectStatus(r, 403);
+    expect(r.json()).toMatchObject({ ok: false, phase: 'break', nextOpen: '10:30' });
+    expectStatus(await as('Burak', 'POST', path(`boards/${boardId}/unlock`), BREAK), 403);
+    const adm = await as('owner', 'POST', path(`boards/${boardId}/unlock`), BREAK);
+    expect(adm.json()).toMatchObject({ ok: true, as: 'admin' });
+    expect(adm.json().until).toBe(new Date('2026-12-02T10:25:00+03:00').toISOString());
+    expect(adm.json().offlineCode).toBe(offlineCode(boardSecret, 'admin', Date.parse(BREAK)));
+  });
+
+  it('uzat: 5 dakika, dersin bitişinden en çok 10 dakika sonrasına kadar; kilitle: nöbetçi her an', async () => {
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    const e1 = await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), LESSON);
+    expect(e1.json().until).toBe(new Date('2026-12-02T10:15:00+03:00').toISOString());
+    expect((await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), LESSON)).json().until).toBe(new Date('2026-12-02T10:20:00+03:00').toISOString());
+    expect((await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), LESSON)).json().until).toBe(new Date('2026-12-02T10:20:00+03:00').toISOString());
+    expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/lock`), BREAK), 403);
+    expectStatus(await as('Burak', 'POST', path(`boards/${boardId}/lock`), BREAK), 200);
+    const list = (await as('Ayşe', 'GET', path('boards'), LESSON)).json();
+    expect(list[0]).toMatchObject({ name: '10-A tahtası', unlocked: null, paired: true });
+  });
+
+  it('kayıtlar yalnızca idarede; tahta internetsiz açılışı bildirir', async () => {
+    expectStatus(await as('Ayşe', 'GET', path('boards/events'), LESSON), 403);
+    const st = await t.app.inject({
+      method: 'POST',
+      url: '/api/board/status',
+      headers: { authorization: `Bearer ${boardToken}` },
+      payload: { version: '0.1.0', os: 'Pardus ETAP 23', health: { diskFreeGb: 120 }, events: [{ action: 'offline-unlock', at: LESSON, note: 'ders kodu' }] },
+    });
+    expectStatus(st, 204);
+    const ev = (await owner.get(path('boards/events'))).json() as { action: string; via: string | null; userName: string | null }[];
+    expect(ev.some((e) => e.action === 'offline-unlock')).toBe(true);
+    expect(ev.filter((e) => e.action === 'unlock').map((e) => `${e.via}|${e.userName}`)).toContain('lesson|Ayşe Yılmaz');
+    expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ agentVersion: '0.1.0', health: { diskFreeGb: 120, os: 'Pardus ETAP 23' } });
+  });
+
+  it('anahtar yenilenince tahta eski anahtarla bağlanamaz', async () => {
+    expectStatus(await owner.post(path(`boards/${boardId}/reset`), {}), 200);
+    const r = await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}` } });
+    expectStatus(r, 401);
+  });
+});

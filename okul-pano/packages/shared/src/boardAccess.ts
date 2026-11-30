@@ -1,0 +1,103 @@
+import { computeBellStatus, sortPeriods, type Period } from './bell.ts';
+import { formatClock, parseClock } from './time.ts';
+
+/*
+ * Akıllı tahta kilidi: kim, ne zaman açar (docs/tahta-kilidi.md, 3. madde). Saf fonksiyon; sunucu her okutmada ve
+ * uzaktan açmada bunu çağırır.
+ *
+ * - Ders saatinde: o saatte o sınıfta dersi olan ya da o derse görevlendirilen öğretmen, nöbetçi, idare.
+ *   Ortak derslikte (laboratuvar, atölye) dersin öğretmeni bilinmediği için bütün öğretmenler.
+ * - Teneffüs, öğle arası, ders dışı, tatil: yalnızca idare, acil durum için en çok 10 dakika.
+ * - "Teneffüste açık" istisnası olan tahta (ör. kütüphane): ders saatindeki kural günün sonuna kadar geçerlidir.
+ */
+
+export type BoardPhase = 'lesson' | 'break' | 'lunch' | 'before' | 'after' | 'off';
+export type BoardOpener = 'lesson' | 'cover' | 'duty' | 'admin' | 'shared';
+
+export interface BoardAccessInput {
+  /** Günün saniyesi (okulun saat diliminde) */
+  secondsOfDay: number;
+  /** Tahtanın sınıfının o günkü zili; tatilde boş */
+  periods: readonly Period[];
+  lunchThresholdMin?: number;
+  board: {
+    /** Ortak derslik: sınıfa bağlı değil */
+    shared: boolean;
+    /** Teneffüste de açık kalabilir */
+    breakExempt: boolean;
+  };
+  actor: {
+    /** Müdür ya da müdür yardımcısı (tahta yönetimi yetkisi) */
+    admin: boolean;
+    /** Kadrodaki öğretmen kaydı (yoksa öğretmen değil) */
+    teacherId: string | null;
+  };
+  /** Şu anki derste bu sınıfın dersini veren öğretmenler (ders programı) */
+  lessonTeacherIds: readonly string[];
+  /** Şu anki derse görevlendirilen öğretmenler */
+  coverTeacherIds: readonly string[];
+  /** Bugün bu tahtanın katında (ya da okulda) nöbetçi olan öğretmenler */
+  dutyTeacherIds: readonly string[];
+}
+
+export type BoardAccess =
+  | { allowed: true; as: BoardOpener; phase: BoardPhase; until: string; periodNo: number | null }
+  | { allowed: false; phase: BoardPhase; reason: string; nextOpen: string | null };
+
+/** İdarenin ders dışında acil durum için açtığı tahtanın en uzun açık kalma süresi */
+export const BOARD_EMERGENCY_MIN = 10;
+/** "+5 dk uzat": dersin bitişinden en çok bu kadar sonrasına kadar */
+export const BOARD_EXTEND_MAX_MIN = 10;
+export const BOARD_EXTEND_STEP_MIN = 5;
+
+const clock = (sec: number) => formatClock(Math.min(sec, 24 * 3600 - 60));
+
+export function boardAccess(input: BoardAccessInput): BoardAccess {
+  const { secondsOfDay: now, board, actor } = input;
+  const sorted = sortPeriods(input.periods);
+  const status = computeBellStatus(sorted, now, input.lunchThresholdMin ?? 30);
+  const dayEnd = sorted.length ? parseClock(sorted[sorted.length - 1]!.end) : null;
+  const phase: BoardPhase =
+    status.kind === 'lesson' ? 'lesson' : status.kind === 'break' ? (status.isLunch ? 'lunch' : 'break') : status.kind === 'before' ? 'before' : status.kind === 'after' ? 'after' : 'off';
+  const nextOpen = status.kind === 'break' || status.kind === 'before' ? status.next.start : null;
+
+  // Teneffüste açık istisnası: ders günü içinde (ilk dersten son derse kadar) ders kuralı geçerli, kapanış gün sonu
+  const exemptOpen = board.breakExempt && (status.kind === 'lesson' || status.kind === 'break');
+  if (status.kind === 'lesson' || exemptOpen) {
+    const until = exemptOpen && dayEnd !== null ? clock(dayEnd) : status.kind === 'lesson' ? clock(now + status.remainingSec) : clock(now);
+    const periodNo = status.kind === 'lesson' ? status.period.no : null;
+    const t = actor.teacherId;
+    if (actor.admin) return { allowed: true, as: 'admin', phase, until, periodNo };
+    if (t && input.lessonTeacherIds.includes(t)) return { allowed: true, as: 'lesson', phase, until, periodNo };
+    if (t && input.coverTeacherIds.includes(t)) return { allowed: true, as: 'cover', phase, until, periodNo };
+    if (t && input.dutyTeacherIds.includes(t)) return { allowed: true, as: 'duty', phase, until, periodNo };
+    if (t && board.shared) return { allowed: true, as: 'shared', phase, until, periodNo };
+    return {
+      allowed: false,
+      phase,
+      reason: board.shared ? 'Tahtayı öğretmenler açabilir.' : 'Bu saatte bu sınıfta dersiniz yok. Tahtayı dersin öğretmeni, nöbetçi ya da idare açabilir.',
+      nextOpen: null,
+    };
+  }
+
+  // Teneffüs, öğle arası, ders dışı, tatil: yalnızca idare, kısa süre
+  if (actor.admin) return { allowed: true, as: 'admin', phase, until: clock(now + BOARD_EMERGENCY_MIN * 60), periodNo: null };
+  const reason =
+    phase === 'break'
+      ? `Teneffüste tahta kilitli kalır.${nextOpen ? ` ${nextOpen}'de ders başlayınca dersin öğretmeni açabilir.` : ''}`
+      : phase === 'lunch'
+        ? `Öğle arasında tahta kilitli kalır.${nextOpen ? ` ${nextOpen}'de ders başlayınca açılabilir.` : ''}`
+        : phase === 'before'
+          ? `Dersler başlamadı. ${nextOpen}'de ilk ders başlayınca açılabilir.`
+          : phase === 'after'
+            ? 'Dersler bitti; tahta yarına kadar kilitli kalır.'
+            : 'Bugün ders yok; tahta kilitli kalır.';
+  return { allowed: false, phase, reason, nextOpen };
+}
+
+/** "+5 dk uzat" sonrası açık kalma sonu: dersin bitişinden en çok 10 dakika sonrasına kadar */
+export function extendUntil(currentUntil: string, lessonEnd: string): string {
+  const next = parseClock(currentUntil) + BOARD_EXTEND_STEP_MIN * 60;
+  const max = parseClock(lessonEnd) + BOARD_EXTEND_MAX_MIN * 60;
+  return clock(Math.min(next, max));
+}
