@@ -201,7 +201,7 @@ class LockWindow(Gtk.Window):
         cr.stroke()
         left = e.get("left", "")
         text(cr, left, rx, ry - 100 * s, (112 if len(left) <= 5 else 84) * s, align="center", color=RED if state == "expired" else INK)
-        text(cr, "süre doldu" if state == "expired" else "kalan", rx, ry + 62 * s, 30 * s, alpha=0.7, align="center")
+        text(cr, "SÜRE DOLDU" if state == "expired" else "KALAN", rx, ry + 62 * s, 30 * s, alpha=0.7, align="center")
         # Bilgi
         lx = rx + rr + 120 * s
         col_w = w - pad - lx
@@ -212,12 +212,7 @@ class LockWindow(Gtk.Window):
         cr.fill()
         text(cr, label, lx + 26 * s, 331 * s, 26 * s, color=tone)
         text(cr, e.get("title", ""), lx, 400 * s, 76 * s, max_w=col_w)
-        y = 520 * s
-        if e.get("note"):
-            text(cr, e["note"], lx, y, 32 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w)
-            y += 80 * s
-        else:
-            y += 20 * s
+        y = 540 * s
         rows = [("Başladı", e.get("start", "")), ("Bitecek", e.get("end", ""))]
         if e.get("by"):
             rows.append(("Başlatan", e["by"]))
@@ -229,8 +224,13 @@ class LockWindow(Gtk.Window):
         cr.rectangle(0, h - 96 * s, w, 96 * s)
         cr.set_source_rgba(0, 0, 0, 0.35)
         cr.fill()
-        band = "Süre doldu. Kâğıtları teslim edin; öğretmen sınavı telefondan bitirir." if state == "expired" else "Sınav sürüyor: tahtaya dokunulamaz. Sınavı öğretmen telefondan bitirir."
-        text(cr, band, pad, h - 70 * s, 26 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=w - 2 * pad)
+        # Alt bant: süre dolunca yalnızca teslim uyarısı; sürerken öğretmenin notu (yoksa olağan bilgi)
+        if state == "expired":
+            text(cr, "Sınav bitti. Kâğıdınızı teslim ediniz.", pad, h - 72 * s, 30 * s, max_w=w - 2 * pad)
+        elif e.get("note"):
+            text(cr, e["note"], pad, h - 72 * s, 30 * s, max_w=w - 2 * pad)
+        else:
+            text(cr, "Sınav sürüyor: tahtaya dokunulamaz.", pad, h - 70 * s, 26 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=w - 2 * pad)
 
     def draw_locked(self, cr, w, h, s, st):
         v = st.get("view") or {}

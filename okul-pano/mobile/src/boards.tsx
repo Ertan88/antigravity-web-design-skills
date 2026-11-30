@@ -186,7 +186,7 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
           <Chip label="Sınav adı yok" selected={chosenTitle === null} onPress={() => setTitle(null)} />
         </View>
       )}
-      <Field label="Tahtada görünecek not (isteğe bağlı)" value={note} onChangeText={setNote} maxLength={140} placeholder="ör. Telefonlar kapalı ve çantada." />
+      <Field label="Tahtanın altında görünecek uyarı (isteğe bağlı)" value={note} onChangeText={setNote} maxLength={140} placeholder="ör. Cevaplarınızı optik forma işaretleyin." />
       {error && (
         <T size={13} color={colors.danger}>
           {error}
