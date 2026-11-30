@@ -1,10 +1,11 @@
 import { errorText } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
 import { useSchoolQuery } from './data.ts';
+import { rememberBoard } from './lastBoard.ts';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
 import { Button, Card, T } from './ui.tsx';
@@ -49,13 +50,19 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
   const [until, setUntil] = useState(result.ok ? result.until : null);
   const [busy, setBusy] = useState<'extend' | 'lock' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (result.ok) rememberBoard({ id: result.boardId, name: result.board });
+  }, [result]);
   const run = async (op: 'extend' | 'lock') => {
     setBusy(op);
     setError(null);
     try {
       const r = await api<{ until?: string }>(`${path}/${op}`, { method: 'POST', body: {} });
       await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
-      if (op === 'lock') onDone();
+      if (op === 'lock') {
+        rememberBoard(null);
+        onDone();
+      }
       else if (r.until) setUntil(r.until);
     } catch (e) {
       setError(errorText(e, 'Olmadı'));

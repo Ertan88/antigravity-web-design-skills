@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { UnlockCard, type UnlockResult } from '../../src/boards.tsx';
+import { codeFromQr } from '../../src/pair.tsx';
 import { colors } from '../../src/theme.ts';
 import { Button, Card, Empty, Loading, Screen, T } from '../../src/ui.tsx';
 
@@ -14,7 +15,7 @@ import { Button, Card, Empty, Loading, Screen, T } from '../../src/ui.tsx';
 export default function TahtaOkut() {
   const [permission, requestPermission] = useCameraPermissions();
   const path = useSchoolPath('boards/scan');
-  const { school } = useAuth();
+  const { school, can } = useAuth();
   const qc = useQueryClient();
   const [result, setResult] = useState<UnlockResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,14 @@ export default function TahtaOkut() {
 
   const scan = async (text: string) => {
     if (done.current) return;
-    if (!text.includes('/tahta#')) return setError('Bu karekod bir Okul Yayın tahtasına ait değil.');
+    // Tek okuyucu: pano eşleştirme karekodu panoyu bağlar (Ekranlar yetkisiyle)
+    const pano = codeFromQr(text);
+    if (pano && !text.includes('/tahta#')) {
+      if (!can('screens.manage')) return setError('Pano bağlamayı idare yapar.');
+      done.current = true;
+      return router.replace(`/eslestir/${pano}`);
+    }
+    if (!text.includes('/tahta#')) return setError('Bu karekod bir Okul Yayın tahtasına ya da panosuna ait değil.');
     done.current = true;
     setBusy(true);
     setError(null);
@@ -62,7 +70,7 @@ export default function TahtaOkut() {
       </Screen>
     );
   return (
-    <Screen back title="Tahtayı aç" subtitle="Tahtadaki karekodu okutun" scroll={false}>
+    <Screen back title="Okut" subtitle="Tahta ya da pano karekodu" scroll={false}>
       <View style={{ flex: 1, borderRadius: 20, overflow: 'hidden', backgroundColor: '#000', minHeight: 320 }}>
         <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }) => void scan(data)} />
       </View>

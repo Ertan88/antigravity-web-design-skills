@@ -6,7 +6,11 @@ import { SpecialDayPopup } from "../../src/specialDay.tsx";
 import { centeredText, Text } from "../../src/text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth, type AppRole } from "../../src/auth.tsx";
-import { visibleTabs, type TabName } from "../../src/tabs.ts";
+import { useScanButton, visibleTabs, type TabName } from "../../src/tabs.ts";
+import Svg, { G, Path } from "react-native-svg";
+import { api } from "../../src/api.ts";
+import { lastBoard, rememberBoard } from "../../src/lastBoard.ts";
+import { confirm } from "../../src/ui.tsx";
 import { useAcademicCalendars, useControlCenter, useInbox } from "../../src/data.ts";
 import { colors, dark } from "../../src/theme.ts";
 import { Animated, Keyboard, Platform, Pressable, useWindowDimensions, View } from "react-native";
@@ -32,6 +36,42 @@ const HOME_ICON: Record<AppRole, [IconName, IconName]> = {
 };
 
 const BAR_HEIGHT = 66;
+/** Ortadaki "Okut" düğmesinin oturduğu tümseğin yüksekliği ve düğmenin çapı */
+const HUMP = 16;
+const SCAN_SIZE = 60;
+const SHADE = 14;
+
+/** Tümsekli menü zemini: yuvarlak kapsül, ortada düğmeyi saran yumuşak tümsek */
+function humpPath(w: number, h: number) {
+  const c = w / 2;
+  const r = h / 2;
+  const top = HUMP;
+  const bottom = HUMP + h;
+  return [
+    `M ${r} ${top}`,
+    `L ${c - 64} ${top}`,
+    `C ${c - 38} ${top}, ${c - 40} 0, ${c} 0`,
+    `C ${c + 40} 0, ${c + 38} ${top}, ${c + 64} ${top}`,
+    `L ${w - r} ${top}`,
+    `A ${r} ${r} 0 0 1 ${w - r} ${bottom}`,
+    `L ${r} ${bottom}`,
+    `A ${r} ${r} 0 0 1 ${r} ${top}`,
+    'Z',
+  ].join(' ');
+}
+
+/** Basılı tutunca: son açılan tahtayı kilitle; yoksa Tahtalar */
+async function scanLongPress(schoolId: string | undefined) {
+  const b = lastBoard();
+  if (!b || !schoolId) return router.push('/tahta');
+  if (!(await confirm({ title: `${b.name} kilitlensin mi?`, message: 'Tahta hemen kilitlenir; yeniden açmak için karekodu okutun.', confirmLabel: 'Kilitle', tone: 'neutral' }))) return;
+  try {
+    await api(`/api/schools/${schoolId}/boards/${b.id}/lock`, { method: 'POST', body: {} });
+    rememberBoard(null);
+  } catch {
+    router.push('/tahta');
+  }
+}
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
@@ -40,7 +80,8 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
  * Kapsül temanın renginde ve yarı saydam (açık temada beyaz, koyu temada koyu; web sürümünde arkası bulanık), ince
  * çerçeve ve gölgeyle sayfadan ayrışır. Simgeye uzun basınca adı kısa süre görünür. Klavye açıkken gizlenir.
  */
-function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom }: TabBarProps & { bottom: number }) {
+function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, scan }: TabBarProps & { bottom: number; scan: boolean }) {
+  const { school } = useAuth();
   const [keyboard, setKeyboard] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const { width: winWidth } = useWindowDimensions();
@@ -82,6 +123,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom }: 
     .filter((x) => typeof x.options.tabBarButton !== "function");
   const web = Platform.OS === "web";
   // Yarı saydam zemin: web'de arkası gerçekten bulanır; Android'de bulanıklık yok, biraz daha az saydam
+  const barWidth = Math.min(winWidth - 28, 520);
   const glass = dark ? `rgba(43,39,35,${web ? 0.7 : 0.86})` : `rgba(255,255,255,${web ? 0.7 : 0.86})`;
   return (
     <Animated.View pointerEvents={hidden ? "none" : "box-none"} style={{ position: "absolute", left: 0, right: 0, bottom, alignItems: "center", transform: [{ translateY: slide }] }}>
@@ -90,27 +132,45 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom }: 
           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>{hint}</Text>
         </View>
       )}
+      {scan && (
+        // Tümsekli zemin: düğme tümseğin içine oturur (zemin yarı saydam değil; tümsek bulanıklıkla uyumsuz)
+        // Gölge katmanları çizimin içinde: kutu gölgesi tümseğin değil dikdörtgenin çevresine düşüyordu
+        <View pointerEvents="none" style={{ position: "absolute", bottom: -SHADE, width: barWidth + SHADE * 2, height: BAR_HEIGHT + HUMP + SHADE * 2 }}>
+          <Svg width={barWidth + SHADE * 2} height={BAR_HEIGHT + HUMP + SHADE * 2}>
+            <G transform={`translate(${SHADE} ${SHADE})`}>
+              {[18, 11, 5].map((sw) => (
+                <Path key={sw} d={humpPath(barWidth, BAR_HEIGHT)} transform="translate(0 5)" fill="#000" fillOpacity={dark ? 0.12 : 0.025} stroke="#000" strokeOpacity={dark ? 0.12 : 0.025} strokeWidth={sw} strokeLinejoin="round" />
+              ))}
+              <Path d={humpPath(barWidth, BAR_HEIGHT)} fill={dark ? "#2b2723" : "#ffffff"} stroke={dark ? "rgba(255,255,255,0.14)" : "rgba(28,25,23,0.08)"} strokeWidth={1} />
+            </G>
+          </Svg>
+        </View>
+      )}
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
-          width: Math.min(winWidth - 28, 520),
+          width: barWidth,
           gap: 2,
           height: BAR_HEIGHT,
           paddingHorizontal: 7,
           borderRadius: BAR_HEIGHT / 2,
-          backgroundColor: glass,
-          borderWidth: 1,
-          borderColor: dark ? "rgba(255,255,255,0.14)" : "rgba(28,25,23,0.08)",
-          ...(web ? ({ backdropFilter: "blur(18px) saturate(160%)", WebkitBackdropFilter: "blur(18px) saturate(160%)" } as object) : {}),
-          shadowColor: "#000",
-          shadowOpacity: dark ? 0.5 : 0.14,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 10,
+          ...(scan
+            ? {}
+            : {
+                backgroundColor: glass,
+                borderWidth: 1,
+                borderColor: dark ? "rgba(255,255,255,0.14)" : "rgba(28,25,23,0.08)",
+                ...(web ? ({ backdropFilter: "blur(18px) saturate(160%)", WebkitBackdropFilter: "blur(18px) saturate(160%)" } as object) : {}),
+                shadowColor: "#000",
+                shadowOpacity: dark ? 0.5 : 0.14,
+                shadowRadius: 16,
+                shadowOffset: { width: 0, height: 8 },
+                elevation: 10,
+              }),
         }}
       >
-        {items.map(({ route, index, options }) => {
+        {items.flatMap(({ route, index, options }, i) => {
           const focused = state.index === index;
           const label = typeof options.title === "string" ? options.title : route.name;
           const badge = options.tabBarBadge;
@@ -119,7 +179,9 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom }: 
             const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
             if (!focused && !e.defaultPrevented) navigateToTab(route.key);
           };
-          return (
+          const spacer = scan && i === Math.floor(items.length / 2) ? [<View key="okut-yeri" style={{ width: SCAN_SIZE + 22 }} />] : [];
+          return [
+            ...spacer,
             <Pressable
               key={route.key}
               accessibilityRole="tab"
@@ -149,10 +211,37 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom }: 
               <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: focused ? "800" : "700", color: focused ? colors.ink : colors.muted, maxWidth: "100%" }}>
                 {label}
               </Text>
-            </Pressable>
-          );
+            </Pressable>,
+          ];
         })}
       </View>
+      {scan && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Okut: tahta ya da pano karekodu"
+          accessibilityHint="Basılı tutunca son açılan tahtayı kilitler"
+          onPress={() => router.push("/tahta/okut")}
+          onLongPress={() => void scanLongPress(school?.id)}
+          style={({ pressed }) => ({
+            position: "absolute",
+            bottom: BAR_HEIGHT + HUMP - SCAN_SIZE + 1,
+            width: SCAN_SIZE,
+            height: SCAN_SIZE,
+            borderRadius: SCAN_SIZE / 2,
+            backgroundColor: colors.brand,
+            alignItems: "center",
+            justifyContent: "center",
+            transform: [{ scale: pressed ? 0.94 : 1 }],
+            shadowColor: colors.brand,
+            shadowOpacity: 0.55,
+            shadowRadius: 14,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 8,
+          })}
+        >
+          <Icon name="qr-code-outline" size={30} color={dark ? "#0b1220" : "#ffffff"} />
+        </Pressable>
+      )}
     </Animated.View>
   );
 }
@@ -172,7 +261,7 @@ export default function TabsLayout() {
   // Yüzer alt menü: kenarlardan boşluklu, yuvarlak köşeli, yarı saydam kart. Sayfalar menünün altından akar;
   // son satırlar menünün arkasında kalmasın diye Screen alta bu kadar boşluk bırakır (TabBarInset)
   const barBottom = Math.max(insets.bottom, 8) + 10;
-  const barInset = BAR_HEIGHT + barBottom + 12;
+  const barInset = BAR_HEIGHT + barBottom + 12 + HUMP;
   const center = useControlCenter(isManager && role !== "platform");
   const inbox = useInbox("unread");
   // Platform: onay bekleyen MEB takvimi sayısı Takvim simgesinde rozet olur (ana ekranda bölüm yok)
@@ -181,7 +270,8 @@ export default function TabsLayout() {
   const pending =
     (center.data?.pending.announcements ?? 0) +
     (center.data?.pending.leaves ?? 0);
-  const visible = visibleTabs(role, can, isTeacher);
+  const scan = useScanButton();
+  const visible = visibleTabs(role, can, isTeacher, scan);
   const shown = new Set(visible);
   // Rolde olmayan sekmenin yalnızca düğmesi gizlenir (href: null rotayı da kapatır; bildirimden ya da Menü'den açılamaz)
   const hide = (name: TabName) =>
@@ -388,7 +478,7 @@ export default function TabsLayout() {
       <Tabs
         backBehavior="firstRoute"
         safeAreaInsets={{ bottom: 0 }}
-        tabBar={(props) => <FloatingTabBar {...props} bottom={barBottom} />}
+        tabBar={(props) => <FloatingTabBar {...props} bottom={barBottom} scan={scan} />}
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: colors.bg },

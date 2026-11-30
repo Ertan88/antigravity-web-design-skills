@@ -1,5 +1,6 @@
 import type { Permission } from '@okulpano/shared/permissions';
 import { useAuth, type AppRole } from './auth.tsx';
+import { useSchoolQuery } from './data.ts';
 
 export type TabName =
   | 'index'
@@ -24,14 +25,15 @@ export type TabName =
  * - Kadro dışı görevli (editör): İçerik + en çok 3 görev sekmesi + Menü; Acil yetkisi varsa Acil hiç düşmez
  * - Öğretmen (görevi olan da): Bugün · Nöbetim · Gözlem · Program ya da ilk görevi · Menü
  * - Kadro dışı, görevi yok: Ana sayfa · Menü
+ * Ortada "Okut" düğmesi varsa (scan) bir sekme Menü'ye geçer: idarede Panolar, öğretmende görev sekmesi.
  */
-export function visibleTabs(role: AppRole, can: (p: Permission) => boolean, isTeacher: boolean): TabName[] {
+export function visibleTabs(role: AppRole, can: (p: Permission) => boolean, isTeacher: boolean, scan = false): TabName[] {
   switch (role) {
     case 'platform':
       return ['index', 'okullar', 'takvim', 'profil'];
     case 'owner':
     case 'admin':
-      return ['index', 'duyurular', 'onaylar', 'panolar', 'profil'];
+      return scan ? ['index', 'duyurular', 'onaylar', 'profil'] : ['index', 'duyurular', 'onaylar', 'panolar', 'profil'];
     case 'editor': {
       const tasks: TabName[] = [];
       if (can('announcements.manage')) tasks.push('duyurular');
@@ -54,14 +56,26 @@ export function visibleTabs(role: AppRole, can: (p: Permission) => boolean, isTe
             : can('board.control') || can('screens.manage')
               ? 'panolar'
               : 'program';
-      return ['index', 'nobet', 'gozlem', task, 'profil'];
+      return scan ? ['index', 'nobet', 'gozlem', 'profil'] : ['index', 'nobet', 'gozlem', task, 'profil'];
     }
   }
 }
 
+/**
+ * Alt menünün ortasındaki "Okut" düğmesi: idarede her zaman (pano bağlama, tahta), öğretmende okulda akıllı tahta
+ * varsa. Kadro dışı görevlide yok.
+ */
+export function useScanButton(): boolean {
+  const { role, isTeacher } = useAuth();
+  const admin = role === 'owner' || role === 'admin';
+  const boards = useSchoolQuery<unknown[]>('boards', { enabled: !admin && isTeacher && role !== 'platform' && role !== 'editor' });
+  if (admin) return true;
+  return role !== 'platform' && role !== 'editor' && isTeacher && (boards.data?.length ?? 0) > 0;
+}
+
 export function useVisibleTabs(): TabName[] {
   const { role, can, isTeacher } = useAuth();
-  return visibleTabs(role, can, isTeacher);
+  return visibleTabs(role, can, isTeacher, useScanButton());
 }
 
 /** Ekran alt menüde değilse (Merkez'den, Menü'den ya da bildirimden açıldıysa) başlıkta geri düğmesi gösterilir */
