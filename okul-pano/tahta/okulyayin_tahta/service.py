@@ -1,0 +1,388 @@
+"""Arka plan hizmeti (root, systemd): eşleştirme, günün planı, sunucuyla canlı bağlantı, kilit durumu, kilit ekranıyla
+yerel soket üzerinden konuşma, durum bildirimi, güncelleme.
+
+Gizli bilgiler (tahta anahtarı, karekod sırrı) yalnızca bu hizmettedir (/var/lib/okulyayin-tahta, 0600). Kilit ekranı
+(kullanıcı oturumu) karekod metnini ve ekran bilgisini soketten ister; internetsiz kodu da buraya gönderir.
+"""
+
+import json
+import os
+import platform
+import shutil
+import socket
+import socketserver
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+from . import VERSION, crypto, planner, updater
+
+CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
+STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
+RUN_DIR = os.environ.get("OYT_RUN_DIR", "/run/okulyayin-tahta")
+SOCKET_PATH = os.path.join(RUN_DIR, "ui.sock")
+DEFAULT_SERVER = "@@SERVER@@"
+
+MAX_TRIES = 5
+TRY_LOCK_SEC = 300
+
+
+def log(*a):
+    print("[okulyayin-tahta]", *a, flush=True)
+
+
+def load_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(path, data, mode=0o600):
+    tmp = path + ".tmp"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def iso_to_unix(s):
+    # "2026-12-02T07:10:00.000Z" (Python 3.7'de fromisoformat "Z" kabul etmez)
+    from datetime import datetime, timezone
+
+    s = s.replace("Z", "+00:00")
+    if "." in s:
+        head, rest = s.split(".", 1)
+        tz = rest[rest.find("+") :] if "+" in rest else rest[rest.find("-") :]
+        s = head + tz
+    return datetime.fromisoformat(s).astimezone(timezone.utc).timestamp()
+
+
+class Agent:
+    def __init__(self):
+        cfg = load_json(CONFIG_PATH, {})
+        server = cfg.get("server") or DEFAULT_SERVER
+        self.server = server.rstrip("/")
+        self.state_path = os.path.join(STATE_DIR, "state.json")
+        self.state = load_json(self.state_path, {})
+        self.plan = load_json(os.path.join(STATE_DIR, "plan.json"), None)
+        self.lock = threading.RLock()
+        self.unlocked_until = None
+        self.lesson_end = None
+        self.offset = 0.0  # sunucu saati - yerel saat
+        self.pairing = None
+        self.online = False
+        self.tries = []
+        self.events = []
+        self.last_ui = 0.0
+        self.qr = None
+        self.stop = False
+
+    # ---------- HTTP ----------
+
+    def request(self, method, path, body=None, headers=None, timeout=15):
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        h = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "okulyayin-tahta/" + VERSION}
+        if self.state.get("token"):
+            h["Authorization"] = "Bearer " + self.state["token"]
+        h.update(headers or {})
+        req = urllib.request.Request(self.server + path, data=data, method=method, headers=h)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+            return r.status, (json.loads(raw.decode("utf-8")) if raw else None)
+
+    def forget_key(self, why):
+        log("anahtar geçersiz:", why)
+        with self.lock:
+            self.state = {}
+            save_json(self.state_path, self.state)
+            self.plan = None
+            self.unlocked_until = None
+
+    # ---------- Eşleştirme ----------
+
+    def pair_loop(self):
+        while not self.stop and not self.state.get("token"):
+            try:
+                if not self.pairing or time.time() > self.pairing["expires"] - 30:
+                    _, p = self.request("POST", "/api/board/pairings", {})
+                    self.pairing = {"id": p["id"], "code": p["code"], "poll": p["pollSecret"], "expires": iso_to_unix(p["expiresAt"])}
+                    log("eşleştirme kodu:", p["code"])
+                _, r = self.request("GET", "/api/board/pairings/" + self.pairing["id"], headers={"x-poll-secret": self.pairing["poll"]})
+                if r and r.get("status") == "paired":
+                    with self.lock:
+                        self.state = {"token": r["token"], "secret": r["secret"], "boardId": r["boardId"]}
+                        save_json(self.state_path, self.state)
+                        self.pairing = None
+                    log("eşleşti:", r["boardId"])
+                    return
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    self.pairing = None
+            except Exception as e:  # ağ yok: tekrar dener
+                log("eşleştirme bekliyor:", e)
+            time.sleep(3)
+
+    # ---------- Plan ve canlı bağlantı ----------
+
+    def fetch_plan(self):
+        try:
+            _, plan = self.request("GET", "/api/board/plan")
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                self.forget_key("plan")
+            return False
+        except Exception as e:
+            log("plan alınamadı:", e)
+            return False
+        with self.lock:
+            self.offset = iso_to_unix(plan["serverTime"]) - time.time()
+            self.plan = plan
+            save_json(os.path.join(STATE_DIR, "plan.json"), plan, 0o644)
+            lk = plan.get("lock")
+            self.unlocked_until = iso_to_unix(lk["unlockedUntil"]) if lk else None
+            self.lesson_end = lk.get("lessonEnd") if lk else None
+        return True
+
+    def stream_loop(self):
+        while not self.stop:
+            if not self.state.get("token"):
+                self.pair_loop()
+                continue
+            if not self.fetch_plan():
+                self.online = False
+                time.sleep(10)
+                continue
+            try:
+                url = self.server + "/api/board/stream?token=" + self.state["token"]
+                req = urllib.request.Request(url, headers={"Accept": "text/event-stream", "User-Agent": "okulyayin-tahta/" + VERSION})
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    self.online = True
+                    event = None
+                    for raw in r:
+                        line = raw.decode("utf-8").rstrip("\n")
+                        if line.startswith("event:"):
+                            event = line[6:].strip()
+                        elif line.startswith("data:") and event:
+                            self.on_event(event, json.loads(line[5:].strip() or "null"))
+                            event = None
+                        if self.stop:
+                            break
+            except urllib.error.HTTPError as e:
+                if e.code == 401:
+                    self.forget_key("akış")
+            except Exception as e:
+                log("bağlantı koptu:", e)
+            self.online = False
+            time.sleep(5)
+
+    def on_event(self, event, data):
+        if event == "unlock":
+            with self.lock:
+                self.unlocked_until = iso_to_unix(data["until"])
+                self.lesson_end = data.get("lessonEnd")
+            log("açıldı:", data.get("until"))
+        elif event == "lock":
+            with self.lock:
+                self.unlocked_until = None
+            if data and data.get("reason") == "key":
+                self.forget_key("panelden yenilendi")
+            log("kilitlendi")
+        elif event == "plan":
+            self.fetch_plan()
+        elif event == "update":
+            threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
+
+    # ---------- Durum ve güncelleme ----------
+
+    def health(self):
+        h = {}
+        try:
+            du = shutil.disk_usage("/")
+            h["diskFreeGb"] = round(du.free / 1e9, 1)
+        except OSError:
+            pass
+        h["clockOffsetSec"] = round(self.offset, 1)
+        h["uiAlive"] = time.time() - self.last_ui < 30
+        return h
+
+    def os_name(self):
+        try:
+            with open("/etc/os-release", encoding="utf-8") as f:
+                for line in f:
+                    if line.startswith("PRETTY_NAME="):
+                        return line.split("=", 1)[1].strip().strip('"')
+        except OSError:
+            pass
+        return platform.platform()
+
+    def ensure_ui(self):
+        """Kilit ekranı kapatılmışsa (ör. görev yöneticisinden) etkin oturumda yeniden açılır"""
+        if time.time() - self.last_ui < 20 or not shutil.which("loginctl"):
+            return
+        try:
+            out = subprocess.run(["loginctl", "list-sessions", "--no-legend"], stdout=subprocess.PIPE, universal_newlines=True, timeout=5).stdout
+            for line in out.splitlines():
+                sid = line.split()[0]
+                props = subprocess.run(["loginctl", "show-session", sid, "-p", "Type", "-p", "Active", "-p", "Name", "-p", "Display"], stdout=subprocess.PIPE, universal_newlines=True, timeout=5).stdout
+                p = dict(x.split("=", 1) for x in props.splitlines() if "=" in x)
+                if p.get("Active") == "yes" and p.get("Type") in ("x11", "wayland") and p.get("Name"):
+                    user = p["Name"]
+                    home = os.path.expanduser("~" + user)
+                    env = ["DISPLAY=" + (p.get("Display") or ":0"), "XAUTHORITY=" + os.path.join(home, ".Xauthority")]
+                    subprocess.Popen(["runuser", "-u", user, "--", "env"] + env + ["/usr/bin/okulyayin-tahta-kilit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                    with self.lock:
+                        self.events.append({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "kilit ekranı kapatılmıştı, yeniden açıldı"})
+                    self.last_ui = time.time()
+                    log("kilit ekranı yeniden açıldı:", user)
+                    return
+        except Exception as e:
+            log("kilit ekranı açılamadı:", e)
+
+    def watch_loop(self):
+        time.sleep(60)
+        while not self.stop:
+            if self.state.get("token") and not self.is_open():
+                self.ensure_ui()
+            time.sleep(10)
+
+    def status_loop(self):
+        while not self.stop:
+            if self.state.get("token"):
+                with self.lock:
+                    events, self.events = self.events, []
+                try:
+                    self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "events": events})
+                except Exception:
+                    with self.lock:
+                        self.events = events + self.events
+            time.sleep(300)
+
+    def check_update(self, force=False):
+        plan = self.plan or {}
+        upd = plan.get("update")
+        if not upd:
+            return
+        sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
+        st = planner.bell_status(plan.get("periods"), sec)
+        # Ders saatinde ve açık tahtada kurulmaz
+        if st["kind"] == "lesson" or self.is_open():
+            return
+        if not force and st["kind"] not in ("after", "off", "before"):
+            return
+        try:
+            updater.check_and_install(upd["manifestUrl"], VERSION, STATE_DIR, log)
+        except Exception as e:
+            log("güncelleme olmadı:", e)
+
+    def update_loop(self):
+        time.sleep(120)
+        while not self.stop:
+            self.check_update()
+            time.sleep(3600)
+
+    # ---------- Kilit ----------
+
+    def now(self):
+        # OYT_TIME_SHIFT: yalnızca geliştirmede ekran görüntüsü için saati kaydırır
+        return time.time() + self.offset + float(os.environ.get("OYT_TIME_SHIFT", "0"))
+
+    def is_open(self):
+        with self.lock:
+            return planner.is_unlocked(self.unlocked_until, self.now())
+
+    def try_code(self, code):
+        now = self.now()
+        self.tries = [t for t in self.tries if now - t < TRY_LOCK_SEC]
+        if len(self.tries) >= MAX_TRIES:
+            return {"ok": False, "message": "Çok fazla yanlış kod. 5 dakika sonra tekrar deneyin."}
+        secret = self.state.get("secret")
+        kind = crypto.verify_offline(secret, code, now) if secret else None
+        until = planner.offline_unlock_until(kind, self.plan or {}, now, (self.plan or {}).get("utcOffsetMin", 180)) if kind else None
+        if not until:
+            self.tries.append(now)
+            if len(self.tries) >= MAX_TRIES:
+                with self.lock:
+                    self.events.append({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "art arda yanlış kod"})
+            msg = "Kod doğru ama teneffüste yalnızca idare kodu geçerli." if kind == "lesson" else "Kod yanlış ya da süresi geçti."
+            return {"ok": False, "message": msg}
+        with self.lock:
+            self.unlocked_until = until
+            self.events.append({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "idare kodu" if kind == "admin" else "ders kodu"})
+        self.tries = []
+        return {"ok": True}
+
+    def ui_state(self):
+        self.last_ui = time.time()
+        now = self.now()
+        with self.lock:
+            if not self.state.get("token"):
+                return {"mode": "pairing", "code": (self.pairing or {}).get("code"), "server": self.server, "version": VERSION}
+            plan = self.plan or {}
+            if not self.qr or now > self.qr[1] - 8:
+                self.qr = crypto.qr_text(self.server, self.state["secret"], self.state["boardId"], now)
+            offset_min = plan.get("utcOffsetMin", 180)
+            open_ = planner.is_unlocked(self.unlocked_until, now)
+            return {
+                "mode": "unlocked" if open_ else "locked",
+                "online": self.online,
+                "view": planner.lock_view(plan, now, offset_min) if plan else None,
+                "qr": self.qr[0],
+                "qrLeft": max(0, int(self.qr[1] - now)),
+                "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
+                "version": VERSION,
+            }
+
+
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        agent = self.server.agent
+        for raw in self.rfile:
+            try:
+                msg = json.loads(raw.decode("utf-8"))
+            except ValueError:
+                break
+            op = msg.get("op")
+            if op == "state":
+                out = agent.ui_state()
+            elif op == "code":
+                out = agent.try_code(str(msg.get("code", ""))[:12])
+            else:
+                out = {"error": "bilinmeyen istek"}
+            self.wfile.write((json.dumps(out, ensure_ascii=False) + "\n").encode("utf-8"))
+            self.wfile.flush()
+
+
+class SocketServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+
+def main():
+    updater.rollback_if_needed(STATE_DIR, VERSION, log)
+    os.makedirs(STATE_DIR, exist_ok=True)
+    os.makedirs(RUN_DIR, exist_ok=True)
+    os.chmod(STATE_DIR, 0o700)
+    agent = Agent()
+    if os.path.exists(SOCKET_PATH):
+        os.unlink(SOCKET_PATH)
+    srv = SocketServer(SOCKET_PATH, Handler)
+    srv.agent = agent
+    # Kilit ekranı oturum kullanıcısıyla çalışır: sokete herkes bağlanabilir, gizli bilgi verilmez
+    os.chmod(SOCKET_PATH, 0o666)
+    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.watch_loop):
+        threading.Thread(target=target, daemon=True).start()
+    updater.mark_healthy(STATE_DIR)
+    log("başladı, sürüm", VERSION, "sunucu", agent.server)
+    try:
+        srv.serve_forever()
+    finally:
+        agent.stop = True
+
+
+if __name__ == "__main__":
+    sys.exit(main())

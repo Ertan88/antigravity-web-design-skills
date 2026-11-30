@@ -1,0 +1,7 @@
+#!/bin/sh
+# Kilit ekranı: kapanırsa yeniden açılır (oturum kullanıcısıyla çalışır)
+cd /opt/okulyayin-tahta || exit 1
+while true; do
+  /usr/bin/python3 -m okulyayin_tahta.ui
+  sleep 1
+done

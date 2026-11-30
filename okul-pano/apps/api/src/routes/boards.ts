@@ -107,6 +107,8 @@ export async function boardRoutes(app: FastifyInstance) {
     return {
       serverTime: now.toISOString(),
       timezone: school.timezone,
+      // Okulun saati ile UTC farkı (dakika): tahta saat dilimi kütüphanesine gerek duymadan okulun saatini bilir
+      utcOffsetMin: Math.round((day.secondsOfDay - ((now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) % 86400) + 86400 * 1.5) % 86400 / 60 - 720),
       date: day.date,
       school: { name: schoolFullName(school.name, school.settings?.schoolType) },
       board: { id: board.id, name: board.name, className: board.classGroupId ? (names.get(board.classGroupId) ?? null) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel },

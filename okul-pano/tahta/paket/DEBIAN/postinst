@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+# Hizmet: önyüklemede başlar, kapanırsa yeniden başlar
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+  systemctl enable okulyayin-tahta.service || true
+  systemctl restart okulyayin-tahta.service || true
+fi
+exit 0

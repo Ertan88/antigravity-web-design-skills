@@ -1,0 +1,81 @@
+"""python3 -m unittest discover -s tests (tahta klasöründe)"""
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from okulyayin_tahta import crypto, planner  # noqa: E402
+
+PERIODS = [
+    {"no": 1, "start": "08:30", "end": "09:10"},
+    {"no": 2, "start": "09:30", "end": "10:10"},
+    {"no": 3, "start": "10:30", "end": "11:10"},
+    {"no": 4, "start": "12:00", "end": "12:40"},
+]
+PLAN = {
+    "school": {"name": "Örnek Anadolu Lisesi"},
+    "board": {"name": "10-A tahtası", "className": "10-A", "floor": "1. Kat", "breakExempt": False},
+    "periods": PERIODS,
+    "lessons": [{"no": 2, "subject": "Matematik", "teachers": ["Ayşe Yılmaz"]}, {"no": 3, "subject": "Fizik", "teachers": ["Cem Kaya"]}],
+    "duty": [{"area": "1. Kat", "teacherName": "Burak Demir"}],
+}
+# 2 Aralık 2026 00:00 İstanbul = 1 Aralık 21:00 UTC
+DAY0 = 1796158800
+at = lambda hhmm: DAY0 + planner.clock_sec(hhmm)
+
+
+class CryptoTest(unittest.TestCase):
+    # Sunucudaki hesapla aynı değerler (apps/api/src/lib/boards.ts signQr ve offlineCode ile üretildi)
+    SECRET = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+
+    def test_qr_signature_matches_server(self):
+        sig = crypto.sign_qr(self.SECRET, "0b5c3f0e-1111-4a2b-9c3d-123456789abc", "nonce12345", 1796200000)
+        self.assertEqual(sig, "hLEoGqzGLB5VslKsZQ5L0g")
+        self.assertEqual(len(sig), 22)
+
+    def test_offline_codes(self):
+        t = 1796200000
+        lesson = crypto.offline_code(self.SECRET, "lesson", t)
+        admin = crypto.offline_code(self.SECRET, "admin", t)
+        self.assertNotEqual(lesson, admin)
+        self.assertEqual(crypto.verify_offline(self.SECRET, lesson, t), "lesson")
+        self.assertEqual(crypto.verify_offline(self.SECRET, admin, t + 25), "admin")
+        self.assertIsNone(crypto.verify_offline(self.SECRET, lesson, t + 300))
+        self.assertIsNone(crypto.verify_offline(self.SECRET, "12", t))
+        self.assertEqual(lesson, "192175")
+
+
+class PlannerTest(unittest.TestCase):
+    def test_bell_status(self):
+        self.assertEqual(planner.bell_status(PERIODS, planner.clock_sec("08:00"))["kind"], "before")
+        self.assertEqual(planner.bell_status(PERIODS, planner.clock_sec("09:45"))["kind"], "lesson")
+        self.assertEqual(planner.bell_status(PERIODS, planner.clock_sec("10:15"))["kind"], "break")
+        self.assertEqual(planner.bell_status(PERIODS, planner.clock_sec("11:30"))["kind"], "lunch")
+        self.assertEqual(planner.bell_status(PERIODS, planner.clock_sec("13:00"))["kind"], "after")
+        self.assertEqual(planner.bell_status([], 0)["kind"], "off")
+
+    def test_lock_view_break(self):
+        v = planner.lock_view(PLAN, at("10:15"), 180)
+        self.assertEqual(v["clock"], "10:15")
+        self.assertEqual(v["ring_label"], "TENEFFÜS")
+        self.assertEqual(v["ring"][0], "15:00")
+        self.assertEqual(v["headline"], "Sıradaki: 3. ders · 10:30")
+        self.assertEqual(v["subline"], "Fizik · Cem Kaya")
+        self.assertEqual(v["place"], "10-A dersliği · 1. Kat")
+        self.assertEqual(v["duty"], ("1. Kat", "Burak Demir"))
+
+    def test_offline_unlock_rules(self):
+        self.assertEqual(planner.offline_unlock_until("lesson", PLAN, at("09:45"), 180), at("10:10"))
+        self.assertIsNone(planner.offline_unlock_until("lesson", PLAN, at("10:15"), 180))
+        self.assertEqual(planner.offline_unlock_until("admin", PLAN, at("10:15"), 180), at("10:25"))
+
+    def test_warn(self):
+        self.assertEqual(planner.warn_remaining(at("10:10"), at("10:08")), 120)
+        self.assertIsNone(planner.warn_remaining(at("10:10"), at("10:05")))
+        self.assertIsNone(planner.warn_remaining(None, at("10:05")))
+
+
+if __name__ == "__main__":
+    unittest.main()

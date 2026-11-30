@@ -1,0 +1,107 @@
+"""Uzaktan güncelleme: imzalı paket, ders dışında kurulum, açılmazsa eski sürüme dönüş (docs/tahta-kilidi.md, 6).
+
+Bildirim (tahta.json): {"version": "0.2.0", "file": "okulyayin-tahta_0.2.0_all.deb", "sha256": "...", "sig": "...deb.sig"}
+Paket GPG ile imzalıdır; genel anahtar paketle gelir (/usr/share/okulyayin-tahta/okulyayin-tahta.gpg). İmzası tutmayan
+paket kurulmaz. Kurulum hizmetin dışında (systemd-run) yapılır: paket hizmeti yeniden başlatsa da kurulum yarım kalmaz.
+"""
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import urllib.request
+
+KEYRING = os.environ.get("OYT_KEYRING", "/usr/share/okulyayin-tahta/okulyayin-tahta.gpg")
+MAX_ATTEMPTS = 3
+
+
+def parse_version(v):
+    out = []
+    for part in str(v).split("-")[0].split("."):
+        out.append(int(part) if part.isdigit() else 0)
+    return tuple(out + [0] * (3 - len(out)))
+
+
+def download(url, path, timeout=120):
+    req = urllib.request.Request(url, headers={"User-Agent": "okulyayin-tahta"})
+    with urllib.request.urlopen(req, timeout=timeout) as r, open(path, "wb") as f:
+        shutil.copyfileobj(r, f)
+
+
+def sha256_of(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def gpg_ok(deb, sig):
+    if not os.path.exists(KEYRING) or not shutil.which("gpgv"):
+        return False
+    r = subprocess.run(["gpgv", "--keyring", KEYRING, sig, deb], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return r.returncode == 0
+
+
+def install(deb):
+    """Kurulum hizmetin denetim grubunun dışında çalışır (hizmet yeniden başlarken yarıda kalmasın)"""
+    cmd = ["dpkg", "-i", deb]
+    if shutil.which("systemd-run"):
+        cmd = ["systemd-run", "--unit=okulyayin-tahta-kurulum", "--collect", "--quiet"] + cmd
+    subprocess.run(cmd, check=True)
+
+
+def check_and_install(manifest_url, current, state_dir, log):
+    with urllib.request.urlopen(urllib.request.Request(manifest_url, headers={"User-Agent": "okulyayin-tahta"}), timeout=30) as r:
+        m = json.loads(r.read().decode("utf-8"))
+    if parse_version(m["version"]) <= parse_version(current):
+        return False
+    base = manifest_url.rsplit("/", 1)[0]
+    work = os.path.join(state_dir, "guncelleme")
+    os.makedirs(work, exist_ok=True)
+    deb = os.path.join(work, m["file"])
+    sig = deb + ".sig"
+    download(base + "/" + m["file"], deb)
+    download(base + "/" + m["sig"], sig)
+    if sha256_of(deb) != m["sha256"]:
+        raise RuntimeError("paket özeti tutmuyor")
+    if not gpg_ok(deb, sig):
+        raise RuntimeError("paket imzası doğrulanamadı")
+    # Dönüş için: şu an kurulu sürümün paketi (ilk güncellemede yoksa dönüş yapılamaz)
+    cur = os.path.join(state_dir, "current.deb")
+    pending = {"version": m["version"], "attempts": 0, "prev": os.path.join(state_dir, "prev.deb") if os.path.exists(cur) else None}
+    if os.path.exists(cur):
+        shutil.copyfile(cur, pending["prev"])
+    shutil.copyfile(deb, cur)
+    with open(os.path.join(state_dir, "pending-update.json"), "w") as f:
+        json.dump(pending, f)
+    log("güncelleme kuruluyor:", current, "→", m["version"])
+    install(deb)
+    return True
+
+
+def mark_healthy(state_dir):
+    """Hizmet sorunsuz başladı: bekleyen güncelleme başarılı sayılır"""
+    try:
+        os.unlink(os.path.join(state_dir, "pending-update.json"))
+    except OSError:
+        pass
+
+
+def rollback_if_needed(state_dir, version, log):
+    """Yeni sürüm üst üste açılamadıysa eski pakete dön (hizmet her başlayışta önce bunu çalıştırır)"""
+    path = os.path.join(state_dir, "pending-update.json")
+    try:
+        with open(path) as f:
+            p = json.load(f)
+    except (OSError, ValueError):
+        return
+    p["attempts"] = int(p.get("attempts", 0)) + 1
+    with open(path, "w") as f:
+        json.dump(p, f)
+    if p["attempts"] >= MAX_ATTEMPTS and p.get("prev") and os.path.exists(p["prev"]):
+        log("yeni sürüm açılmadı, eski sürüme dönülüyor")
+        os.unlink(path)
+        shutil.copyfile(p["prev"], os.path.join(state_dir, "current.deb"))
+        install(p["prev"])

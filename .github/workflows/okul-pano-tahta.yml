@@ -1,0 +1,123 @@
+# Okul Yayın · Akıllı tahta: Pardus ETAP tahtalar için kilit programının paketi (.deb).
+# Tahta kodu değişince kendiliğinden çalışır ve "deneme" kanalına yükler; elle çalıştırılıp "kararlı" seçilirse
+# bütün okulların tahtalarına giden kanala da yükler. Paket GPG ile imzalanır; tahta imzası tutmayan güncellemeyi kurmaz.
+#
+# İmza anahtarı: TAHTA_GPG_KEY gizli değeri. Yoksa iş akışı anahtarı bir kez üretir ve SECRETS_TOKEN (yalnızca bu
+# depoda "Secrets: Read and write" yetkili, kısa süreli erişim anahtarı) varsa kendisi kaydeder. İkisi de yoksa paket
+# imzasız derlenir: elle kurulur, ama uzaktan güncelleme bildirimi (tahta.json) yayınlanmaz.
+name: Okul Pano · Akıllı tahta paketi
+
+on:
+  workflow_dispatch:
+    inputs:
+      kanal:
+        description: 'Yayın kanalı'
+        type: choice
+        options: [deneme, kararli]
+        default: deneme
+  push:
+    branches: [claude/okul-dijital-pano-4oao0y]
+    paths:
+      - okul-pano/tahta/**
+      - okul-pano/docs/tahta-kilidi.md
+      - .github/workflows/okul-pano-tahta.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: okul-pano-tahta
+  cancel-in-progress: false
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Tahtanın bağlandığı sunucu (kurulumdan sonra /etc/okulyayin-tahta/config.json içinden değiştirilebilir)
+      PANOKUL_API_URL: ${{ vars.PANOKUL_API_URL || 'https://okul-pano.onrender.com' }}
+    defaults:
+      run:
+        working-directory: okul-pano/tahta
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Testler
+        run: python3 -m unittest discover -s tests -v
+
+      - name: İmza anahtarı
+        id: key
+        env:
+          TAHTA_GPG_KEY: ${{ secrets.TAHTA_GPG_KEY }}
+          SECRETS_TOKEN: ${{ secrets.SECRETS_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 -p "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          if [ -n "$TAHTA_GPG_KEY" ]; then
+            printf '%s' "$TAHTA_GPG_KEY" | base64 -d | gpg --batch --quiet --import
+          elif [ -n "$SECRETS_TOKEN" ]; then
+            gpg --batch --quiet --passphrase '' --quick-gen-key "Okul Yayin Tahta <tahta@okulyayin.invalid>" ed25519 sign never
+            gpg --batch --export-secret-keys | base64 -w0 | GH_TOKEN="$SECRETS_TOKEN" gh secret set TAHTA_GPG_KEY --repo "$REPO"
+            echo "İmza anahtarı üretildi ve TAHTA_GPG_KEY olarak kaydedildi."
+          else
+            echo "::warning::TAHTA_GPG_KEY ve SECRETS_TOKEN yok: paket imzasız derlenecek, uzaktan güncelleme yayınlanmayacak."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gpg --batch --export > "$RUNNER_TEMP/okulyayin-tahta.gpg"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Paket
+        id: deb
+        run: |
+          KEY=""
+          [ "${{ steps.key.outputs.signed }}" = "true" ] && KEY="$RUNNER_TEMP/okulyayin-tahta.gpg"
+          DEB=$(./build-deb.sh "$PANOKUL_API_URL" $KEY | tail -1)
+          VERSION=$(python3 -c 'import okulyayin_tahta as m; print(m.VERSION)')
+          echo "deb=$DEB" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: İmza ve güncelleme bildirimi
+        if: steps.key.outputs.signed == 'true'
+        run: |
+          DEB="${{ steps.deb.outputs.deb }}"
+          NAME=$(basename "$DEB")
+          gpg --batch --yes --detach-sign -o "$DEB.sig" "$DEB"
+          SHA=$(sha256sum "$DEB" | cut -d' ' -f1)
+          printf '{"version":"%s","file":"%s","sha256":"%s","sig":"%s.sig"}\n' "${{ steps.deb.outputs.version }}" "$NAME" "$SHA" "$NAME" > dist/tahta.json
+          cat dist/tahta.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: okulyayin-tahta
+          path: okul-pano/tahta/dist/
+
+      - name: Sürüm sayfasına yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KANAL: ${{ inputs.kanal || 'deneme' }}
+        run: |
+          DEB="${{ steps.deb.outputs.deb }}"
+          NAME=$(basename "$DEB")
+          FILES="$DEB"
+          [ -f "$DEB.sig" ] && FILES="$FILES $DEB.sig dist/tahta.json"
+          # Kurulum için sabit adlı kopya (kurulum komutu bunu indirir)
+          cp "$DEB" dist/okulyayin-tahta.deb
+          FILES="$FILES dist/okulyayin-tahta.deb"
+          publish() {
+            TAG="$1"; TITLE="$2"
+            NOTES="Pardus ETAP akıllı tahta kilidi. Kurulum ve sınırlar: okul-pano/docs/tahta-kilidi.md. Sürüm ${{ steps.deb.outputs.version }}."
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+            else
+              gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES"
+            fi
+            gh release upload "$TAG" $FILES --clobber
+          }
+          publish okul-pano-tahta-beta "Okulyayın · Akıllı tahta (deneme kanalı)"
+          # Kararlı kanal: elle seçilince ya da henüz hiç yayınlanmadıysa (ilk sürüm)
+          if [ "$KANAL" = "kararli" ] || ! gh release view okul-pano-tahta >/dev/null 2>&1; then
+            publish okul-pano-tahta "Okulyayın · Akıllı tahta"
+          fi

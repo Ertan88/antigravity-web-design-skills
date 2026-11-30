@@ -83,6 +83,8 @@ describe('akıllı tahta', () => {
     expect(plan.lessons.find((l: { no: number }) => l.no === 2)).toEqual({ no: 2, subject: 'Matematik', teachers: ['Ayşe Yılmaz'] });
     expect(plan.duty).toEqual([{ area: 'Bahçe', teacherName: 'Burak Demir' }]);
     expect(plan.lock).toBeNull();
+    expect(plan.utcOffsetMin).toBe(180);
+    expect(plan.update.manifestUrl).toMatch(/okul-pano-tahta\/tahta\.json$/);
     expectStatus(await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: 'Bearer obt_yanlis' } }), 401);
   });
 

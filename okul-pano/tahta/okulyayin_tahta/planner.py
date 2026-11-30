@@ -1,0 +1,151 @@
+"""Kilit kararı ve kilit ekranının içeriği: saf fonksiyonlar (sunucudaki zil hesabıyla aynı kural).
+
+Tahta, sunucudan aldığı günün planına (zil, dersler, nöbetçi, kilit durumu) bakar. Tahta yalnızca "açık kalma sonu"
+(unlocked_until) gelecekteyse açıktır; bunun dışında her zaman kilitlidir. Açma kararını sunucu verir (kim açar
+kuralı); internet yoksa tahta ders kodunu yalnızca ders saatinde, idare kodunu her zaman kabul eder.
+"""
+
+import time
+
+LUNCH_MIN = 30
+WARN_SEC = 120
+ADMIN_OFFLINE_MIN = 10
+
+
+def clock_sec(hhmm):
+    h, m = hhmm.split(":")
+    return int(h) * 3600 + int(m) * 60
+
+
+def fmt_clock(sec):
+    sec = max(0, int(sec)) % 86400
+    return "{:02d}:{:02d}".format(sec // 3600, (sec % 3600) // 60)
+
+
+def fmt_mmss(sec):
+    sec = max(0, int(sec))
+    if sec >= 3600:
+        return "{}:{:02d}:{:02d}".format(sec // 3600, (sec % 3600) // 60, sec % 60)
+    return "{:02d}:{:02d}".format(sec // 60, sec % 60)
+
+
+def school_seconds(now_utc, offset_min):
+    """Okulun saatiyle günün saniyesi"""
+    return int(now_utc + offset_min * 60) % 86400
+
+
+def sorted_periods(periods):
+    return sorted(periods or [], key=lambda p: clock_sec(p["start"]))
+
+
+def lunch_index(periods, threshold_min=LUNCH_MIN):
+    """Günün en uzun arası eşikten uzunsa o arayı izleyen dersin sırası (öğle arası)"""
+    best, idx = 0, -1
+    for i in range(1, len(periods)):
+        gap = clock_sec(periods[i]["start"]) - clock_sec(periods[i - 1]["end"])
+        if gap > best:
+            best, idx = gap, i
+    return idx if best >= threshold_min * 60 else -1
+
+
+def bell_status(periods, sec, threshold_min=LUNCH_MIN):
+    """Sunucudaki computeBellStatus ile aynı: off | before | lesson | break | lunch | after"""
+    ps = sorted_periods(periods)
+    if not ps:
+        return {"kind": "off"}
+    first_start = clock_sec(ps[0]["start"])
+    if sec < first_start:
+        return {"kind": "before", "next": ps[0], "remaining": first_start - sec, "total": None}
+    lunch_at = lunch_index(ps, threshold_min)
+    for i, p in enumerate(ps):
+        start, end = clock_sec(p["start"]), clock_sec(p["end"])
+        if start <= sec < end:
+            return {"kind": "lesson", "period": p, "next": ps[i + 1] if i + 1 < len(ps) else None, "remaining": end - sec, "total": end - start}
+        if i + 1 < len(ps):
+            nstart = clock_sec(ps[i + 1]["start"])
+            if end <= sec < nstart:
+                kind = "lunch" if i + 1 == lunch_at else "break"
+                return {"kind": kind, "prev": p, "next": ps[i + 1], "remaining": nstart - sec, "total": nstart - end}
+    return {"kind": "after", "last": ps[-1]}
+
+
+def lesson_info(plan, no):
+    for l in plan.get("lessons") or []:
+        if l.get("no") == no:
+            return l
+    return None
+
+
+def is_unlocked(unlocked_until, now_utc):
+    return unlocked_until is not None and now_utc < unlocked_until
+
+
+def offline_unlock_until(kind, plan, now_utc, offset_min):
+    """İnternetsiz kodla açılış: ders kodu yalnızca ders saatinde (ders sonuna kadar), idare kodu 10 dakika.
+    Açılamıyorsa None."""
+    sec = school_seconds(now_utc, offset_min)
+    st = bell_status(plan.get("periods"), sec)
+    if kind == "admin":
+        return now_utc + ADMIN_OFFLINE_MIN * 60
+    if kind == "lesson" and st["kind"] == "lesson":
+        return now_utc + st["remaining"]
+    if kind == "lesson" and plan.get("board", {}).get("breakExempt") and st["kind"] in ("break", "lunch"):
+        last = sorted_periods(plan.get("periods"))[-1]
+        return now_utc + (clock_sec(last["end"]) - sec)
+    return None
+
+
+def lock_view(plan, now_utc, offset_min):
+    """Kilit ekranında görünenler (tasarım A)"""
+    sec = school_seconds(now_utc, offset_min)
+    st = bell_status(plan.get("periods"), sec)
+    board = plan.get("board") or {}
+    view = {
+        "school": (plan.get("school") or {}).get("name") or "",
+        "place": " · ".join(x for x in [board.get("className") and "{} dersliği".format(board["className"]) or board.get("name"), board.get("floor")] if x),
+        "clock": fmt_clock(sec),
+        "phase": st["kind"],
+        "ring": None,
+        "ring_label": "",
+        "headline": "",
+        "subline": "",
+        "duty": None,
+    }
+    if st["kind"] in ("break", "lunch", "before"):
+        nxt = st["next"]
+        info = lesson_info(plan, nxt["no"])
+        view["ring_label"] = {"break": "TENEFFÜS", "lunch": "ÖĞLE ARASI", "before": "DERSE"}[st["kind"]]
+        view["ring"] = (fmt_mmss(st["remaining"]), 1.0 - (st["remaining"] / st["total"]) if st.get("total") else 0.0)
+        view["headline"] = "Sıradaki: {}. ders · {}".format(nxt["no"], nxt["start"])
+        if info:
+            view["subline"] = " · ".join(x for x in [info.get("subject"), ", ".join(info.get("teachers") or [])] if x)
+    elif st["kind"] == "lesson":
+        p = st["period"]
+        info = lesson_info(plan, p["no"])
+        view["ring_label"] = "DERS"
+        view["ring"] = (fmt_mmss(st["remaining"]), 1.0 - st["remaining"] / st["total"])
+        view["headline"] = "{}. ders · {}–{}".format(p["no"], p["start"], p["end"])
+        view["subline"] = (info or {}).get("subject") or "Dersin öğretmeni okutarak açar"
+    elif st["kind"] == "after":
+        view["headline"] = "Dersler bitti"
+        view["subline"] = "Tahta yarına kadar kilitli"
+    else:
+        view["headline"] = "Bugün ders yok"
+        view["subline"] = "Tahta kilitli"
+    duty = plan.get("duty") or []
+    if duty:
+        d = duty[0]
+        view["duty"] = (d.get("area") or "Nöbetçi", d.get("teacherName") or "")
+    return view
+
+
+def warn_remaining(unlocked_until, now_utc):
+    """Açık tahtada kilitlenmeye kalan süre uyarı aralığındaysa saniye, değilse None"""
+    if unlocked_until is None:
+        return None
+    left = unlocked_until - now_utc
+    return int(left) if 0 < left <= WARN_SEC else None
+
+
+def now():
+    return time.time()

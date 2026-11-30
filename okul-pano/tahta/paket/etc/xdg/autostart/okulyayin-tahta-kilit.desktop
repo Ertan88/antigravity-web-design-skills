@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Okul Yayın tahta kilidi
+Exec=/usr/bin/okulyayin-tahta-kilit
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-AutoRestart=true
