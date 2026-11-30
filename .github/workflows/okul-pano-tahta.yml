@@ -21,6 +21,7 @@ on:
       - okul-pano/tahta/**
       - okul-pano/docs/tahta-kilidi.md
       - .github/workflows/okul-pano-tahta.yml
+      - .github/workflows/okul-pano-tahta.yml
 
 permissions:
   contents: write
@@ -117,7 +118,10 @@ jobs:
             gh release upload "$TAG" $FILES --clobber
           }
           publish okul-pano-tahta-beta "Okulyayın · Akıllı tahta (deneme kanalı)"
-          # Kararlı kanal: elle seçilince ya da henüz hiç yayınlanmadıysa (ilk sürüm)
-          if [ "$KANAL" = "kararli" ] || ! gh release view okul-pano-tahta >/dev/null 2>&1; then
+          # Kararlı kanal: elle seçilince, henüz hiç yayınlanmadıysa (ilk sürüm) ya da orada henüz imzalı sürüm yoksa
+          # (ilk imzalı derleme; tahtalar güncellemeyi kararlı kanaldaki tahta.json'dan okur)
+          STABLE_SIGNED=false
+          gh release view okul-pano-tahta --json assets --jq '.assets[].name' 2>/dev/null | grep -qx tahta.json && STABLE_SIGNED=true
+          if [ "$KANAL" = "kararli" ] || ! gh release view okul-pano-tahta >/dev/null 2>&1 || { [ -f "$DEB.sig" ] && [ "$STABLE_SIGNED" = false ]; }; then
             publish okul-pano-tahta "Okulyayın · Akıllı tahta"
           fi
