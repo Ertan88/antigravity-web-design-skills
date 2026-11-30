@@ -1130,6 +1130,38 @@ export const boards = pgTable(
   (t) => [index('boards_school_idx').on(t.schoolId)],
 );
 
+/** Telefondan tahtaya gönderilen dosya: tahtalar indirene kadar, en çok 1 gün saklanır */
+export const boardFiles = pgTable(
+  'board_files',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    size: integer('size').notNull(),
+    contentType: text('content_type').notNull(),
+    data: bytea('data').notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('board_files_school_idx').on(t.schoolId)],
+);
+
+/** Dosyanın gideceği tahtalar; tahta indirince işaretlenir */
+export const boardFileTargets = pgTable(
+  'board_file_targets',
+  {
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => boardFiles.id, { onDelete: 'cascade' }),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.fileId, t.boardId] }), index('board_file_targets_board_idx').on(t.boardId)],
+);
+
 export const boardPairings = pgTable('board_pairings', {
   id: pk(),
   code: text('code').notNull().unique(),

@@ -8,6 +8,8 @@ soket) gelir; bu süreç hiçbir gizli bilgi tutmaz.
 import json
 import math
 import os
+import shutil
+import subprocess
 import socket
 import sys
 import time
@@ -497,6 +499,96 @@ class NoticeWindow(Gtk.Window):
             text(cr, "İdareden · {} saniye sonra kalkar".format(n.get("left", 0)), 122 * s, 70 * s, 18 * s, alpha=0.65, weight=Pango.Weight.NORMAL, max_w=w - 150 * s)
 
 
+FILE_COLORS = {"pdf": (0.86, 0.15, 0.15), "ppt": (0.92, 0.35, 0.05), "pptx": (0.92, 0.35, 0.05), "odp": (0.92, 0.35, 0.05), "doc": (0.15, 0.39, 0.92), "docx": (0.15, 0.39, 0.92), "odt": (0.15, 0.39, 0.92), "xls": (0.09, 0.64, 0.29), "xlsx": (0.09, 0.64, 0.29), "ods": (0.09, 0.64, 0.29)}
+
+
+def incoming_dir():
+    """Masaüstündeki "Gelen dosyalar" klasörü (oturum kullanıcısının)"""
+    desk = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP) or os.path.join(os.path.expanduser("~"), "Masaüstü")
+    return os.path.join(desk, "Gelen dosyalar")
+
+
+def clean_incoming():
+    """Gelen dosyalar gün sonunda silinir"""
+    today = time.strftime("%Y-%m-%d")
+    d = incoming_dir()
+    try:
+        for name in os.listdir(d):
+            p = os.path.join(d, name)
+            if os.path.isfile(p) and time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(p))) != today:
+                os.remove(p)
+    except OSError:
+        pass
+
+
+class FileToast(Gtk.Window):
+    """Tahta açıkken gelen dosya: sağ altta kutu, "Aç" ve "Sonra" (tasarım A). Dosya masaüstündeki "Gelen dosyalar"
+    klasörüne kopyalanır; "Aç" onu tahtanın kendi programıyla açar."""
+
+    def __init__(self, app):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.app = app
+        self.file = None
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_accept_focus(False)
+        self.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
+        mon = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+        geo = mon.get_geometry()
+        self.s = min(geo.width / 1920.0, geo.height / 1080.0)
+        bw, bh = int(680 * self.s), int(270 * self.s)
+        self.set_default_size(bw, bh)
+        self.move(geo.x + geo.width - bw - int(40 * self.s), geo.y + geo.height - bh - int(90 * self.s))
+        self.area = Gtk.DrawingArea()
+        self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.TOUCH_MASK)
+        self.area.connect("draw", self.on_draw)
+        self.area.connect("button-press-event", lambda w, e: self.press(e.x, e.y))
+        self.area.connect("touch-event", lambda w, e: self.press(e.x, e.y) if e.type == Gdk.EventType.TOUCH_BEGIN else None)
+        self.add(self.area)
+        self.hits = []
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        s = self.s
+        f = self.file or {}
+        self.hits = []
+        cr.set_source_rgb(0.11, 0.1, 0.09)
+        cr.paint()
+        ext = f.get("name", "").rsplit(".", 1)[-1].lower()
+        rrect(cr, 30 * s, 30 * s, 84 * s, 100 * s, 14 * s)
+        cr.set_source_rgb(*FILE_COLORS.get(ext, (0.4, 0.45, 0.55)))
+        cr.fill()
+        text(cr, ext.upper()[:4], 72 * s, 64 * s, 20 * s, align="center")
+        text(cr, f.get("name", ""), 140 * s, 36 * s, 26 * s, max_w=w - 170 * s)
+        size = f.get("size") or 0
+        info = " · ".join(x for x in [(f.get("by") or "") + (" gönderdi" if f.get("by") else ""), ("{} KB".format(max(1, round(size / 1e3))) if size < 1e6 else "{:.1f} MB".format(size / 1e6).replace(".", ",")) if size else ""] if x)
+        more = len(self.app.files) - 1
+        if more > 0:
+            info += " · +{} dosya".format(more)
+        text(cr, info, 140 * s, 84 * s, 18 * s, alpha=0.7, weight=Pango.Weight.NORMAL, max_w=w - 170 * s)
+        bw = (w - 30 * s * 2 - 16 * s) / 2
+        for i, (label, kind) in enumerate((("Aç", "open"), ("Sonra", "later"))):
+            x = 30 * s + i * (bw + 16 * s)
+            y = h - 30 * s - 72 * s
+            rrect(cr, x, y, bw, 72 * s, 16 * s)
+            if kind == "open":
+                cr.set_source_rgb(*GOLD)
+            else:
+                cr.set_source_rgba(1, 1, 1, 0.12)
+            cr.fill()
+            text(cr, label, x + bw / 2, y + 18 * s, 24 * s, align="center", color=(0.11, 0.1, 0.09) if kind == "open" else INK)
+            self.hits.append(((x, y, bw, 72 * s), kind))
+
+    def press(self, x, y):
+        for (hx, hy, hw, hh), kind in self.hits:
+            if hx <= x <= hx + hw and hy <= y <= hy + hh:
+                self.app.file_action(self.file, kind)
+                return True
+        return False
+
+
 def draw_qr(cr, payload, x, y, size):
     qr = _qr_cache.get(payload)
     if qr is None:
@@ -557,7 +649,11 @@ class App:
         self.windows = []
         self.warn = None
         self.notice = None
+        self.toast = None
+        self.files = []
         self.grabbed = False
+        clean_incoming()
+        GLib.timeout_add_seconds(3600, lambda: (clean_incoming(), True)[1])
         display = Gdk.Display.get_default()
         primary = display.get_primary_monitor() or display.get_monitor(0)
         for i in range(display.get_n_monitors()):
@@ -614,6 +710,17 @@ class App:
         elif not notice and self.notice is not None:
             self.notice.destroy()
             self.notice = None
+        # Gelen dosya: yalnızca tahta açıkken, sağ altta
+        self.files = self.state.get("files") or [] if not locked else []
+        if self.files and self.toast is None:
+            self.toast = FileToast(self)
+            self.toast.file = self.files[0]
+            self.toast.show_all()
+        elif self.toast is not None and not self.files:
+            self.toast.destroy()
+            self.toast = None
+        elif self.toast is not None:
+            self.toast.file = self.files[0]
         warn = self.state.get("warn") if not locked else None
         if warn and self.warn is None:
             self.warn = WarnWindow(self)
@@ -648,6 +755,30 @@ class App:
             self.warn.area.queue_draw()
         if self.notice is not None:
             self.notice.area.queue_draw()
+        if self.toast is not None:
+            self.toast.area.queue_draw()
+
+    def file_action(self, f, kind):
+        """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""
+        if not f:
+            return
+        dest = None
+        try:
+            d = incoming_dir()
+            os.makedirs(d, exist_ok=True)
+            base, dot, ext = f["name"].rpartition(".")
+            dest = os.path.join(d, f["name"])
+            n = 2
+            while os.path.exists(dest):
+                dest = os.path.join(d, "{} ({}).{}".format(base, n, ext))
+                n += 1
+            shutil.copyfile(f["path"], dest)
+        except OSError:
+            dest = f.get("path")
+        if kind == "open" and dest and shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", dest], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.client.call({"op": "file-ack", "id": f["id"]})
+        self.tick()
 
 
 def main():

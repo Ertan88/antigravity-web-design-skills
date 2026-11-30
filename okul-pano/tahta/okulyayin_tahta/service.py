@@ -24,6 +24,10 @@ CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
 RUN_DIR = os.environ.get("OYT_RUN_DIR", "/run/okulyayin-tahta")
 SOCKET_PATH = os.path.join(RUN_DIR, "ui.sock")
+# Gelen dosyalar: kilit ekranı (oturum kullanıcısı) okuyabilsin diye gizli bilgilerin klasöründen ayrı
+FILES_DIR = os.environ.get("OYT_FILES_DIR", "/var/lib/okulyayin-tahta-dosyalar")
+# Tahtada açılabilen türler (sunucudakiyle aynı); başka uzantılı dosya indirilmez
+FILE_EXTS = {"pdf", "png", "jpg", "jpeg", "gif", "webp", "ppt", "pptx", "pps", "ppsx", "odp", "doc", "docx", "odt", "xls", "xlsx", "ods", "txt", "mp4", "webm", "mov", "mp3", "m4a", "ogg", "wav"}
 DEFAULT_SERVER = "@@SERVER@@"
 
 MAX_TRIES = 5
@@ -76,6 +80,8 @@ class Agent:
         self.lesson_end = None
         # Sınav sayacı (zamanlar unix): yeniden başlatmada kaybolmasın diye diskte de tutulur
         self.exam = self.parse_exam(load_json(os.path.join(STATE_DIR, "exam.json"), None))
+        self.inbox = load_json(os.path.join(STATE_DIR, "inbox.json"), [])  # indirilmiş, öğretmenin henüz görmediği dosyalar
+        self.files_lock = threading.Lock()
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
         self.pairing = None
@@ -116,6 +122,62 @@ class Agent:
             self.exam = exam
             save_json(os.path.join(STATE_DIR, "exam.json"), raw if exam else None, 0o644)
         log("sınav:", "başladı ya da değişti" if exam else "bitti")
+
+    # ---------- Gelen dosyalar ----------
+
+    def save_inbox(self):
+        save_json(os.path.join(STATE_DIR, "inbox.json"), self.inbox)
+
+    def fetch_files(self):
+        """Bekleyen dosyaları indirir; indirileni sunucuya bildirir (sunucu kopyasını siler)"""
+        if not self.state.get("token") or not self.files_lock.acquire(blocking=False):
+            return
+        try:
+            _, rows = self.request("GET", "/api/board/files")
+            for f in rows or []:
+                name = os.path.basename(str(f.get("name", ""))).strip()
+                ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+                fid = str(f.get("id", ""))
+                if not fid or ext not in FILE_EXTS or name.startswith("."):
+                    continue
+                folder = os.path.join(FILES_DIR, fid)
+                os.makedirs(folder, exist_ok=True)
+                os.chmod(folder, 0o755)
+                path = os.path.join(folder, name)
+                req = urllib.request.Request(self.server + "/api/board/files/" + fid, headers={"Authorization": "Bearer " + self.state["token"], "User-Agent": "okulyayin-tahta/" + VERSION})
+                with urllib.request.urlopen(req, timeout=300) as r, open(path + ".part", "wb") as out:
+                    shutil.copyfileobj(r, out)
+                os.chmod(path + ".part", 0o644)
+                os.replace(path + ".part", path)
+                self.request("POST", "/api/board/files/" + fid + "/received", {})
+                with self.lock:
+                    self.inbox.append({"id": fid, "name": name, "path": path, "by": f.get("by"), "size": f.get("size"), "day": time.strftime("%Y-%m-%d")})
+                    self.save_inbox()
+                log("dosya geldi:", name)
+        except Exception as e:
+            log("dosyalar alınamadı:", e)
+        finally:
+            self.files_lock.release()
+
+    def clean_files(self):
+        """Gelen dosyalar gün sonunda silinir (ertesi derse kalmaz)"""
+        today = time.strftime("%Y-%m-%d")
+        with self.lock:
+            self.inbox = [f for f in self.inbox if f.get("day") == today]
+            self.save_inbox()
+        try:
+            for fid in os.listdir(FILES_DIR):
+                p = os.path.join(FILES_DIR, fid)
+                if time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(p))) != today:
+                    shutil.rmtree(p, ignore_errors=True)
+        except OSError:
+            pass
+
+    def ack_file(self, fid):
+        with self.lock:
+            self.inbox = [f for f in self.inbox if f.get("id") != fid]
+            self.save_inbox()
+        return {"ok": True}
 
     def forget_key(self, why):
         log("anahtar geçersiz:", why)
@@ -180,6 +242,7 @@ class Agent:
                 self.online = False
                 time.sleep(10)
                 continue
+            threading.Thread(target=self.fetch_files, daemon=True).start()
             try:
                 url = self.server + "/api/board/stream?token=" + self.state["token"]
                 req = urllib.request.Request(url, headers={"Accept": "text/event-stream", "User-Agent": "okulyayin-tahta/" + VERSION})
@@ -219,6 +282,8 @@ class Agent:
             with self.lock:
                 self.notice = {"text": str(data.get("text", ""))[:140], "full": bool(data.get("full")), "by": data.get("by"), "until": self.now() + min(120, int(data.get("seconds") or 20))}
             log("anons:", "tam ekran" if self.notice["full"] else "bant")
+        elif event == "file":
+            threading.Thread(target=self.fetch_files, daemon=True).start()
         elif event == "exam":
             self.set_exam((data or {}).get("exam"))
         elif event == "plan":
@@ -283,8 +348,10 @@ class Agent:
         """Gün değişince ve kaçan bildirimlere karşı plan 10 dakikada bir yenilenir"""
         while not self.stop:
             time.sleep(600)
+            self.clean_files()
             if self.state.get("token") and self.online:
                 self.fetch_plan()
+                self.fetch_files()
 
     def status_loop(self):
         while not self.stop:
@@ -305,10 +372,8 @@ class Agent:
             return
         sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
-        # Ders saatinde, açık tahtada ve sınavda kurulmaz
-        if st["kind"] == "lesson" or self.is_open() or self.in_exam():
-            return
-        if not force and st["kind"] not in ("after", "off", "before"):
+        # Ders saatinde, açık tahtada, sınavda ve acil durumda kurulmaz; teneffüste yalnızca 5 dakikadan çok kalmışsa
+        if not planner.update_allowed(st, self.is_open(), self.in_exam() or bool(plan.get("emergency"))):
             return
         try:
             updater.check_and_install(upd["manifestUrl"], VERSION, STATE_DIR, log)
@@ -316,10 +381,11 @@ class Agent:
             log("güncelleme olmadı:", e)
 
     def update_loop(self):
+        # Açılıştan 2 dakika sonra, sonra 10 dakikada bir (kapalıyken yayımlanan sürüm açılınca alınır)
         time.sleep(120)
         while not self.stop:
             self.check_update()
-            time.sleep(3600)
+            time.sleep(600)
 
     # ---------- Kilit ----------
 
@@ -386,6 +452,8 @@ class Agent:
                 "qrLeft": max(0, int(self.qr[1] - now)),
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
                 "notice": notice,
+                # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın)
+                "files": [{"id": f["id"], "name": f["name"], "path": f["path"], "by": f.get("by"), "size": f.get("size")} for f in self.inbox] if open_ else [],
                 "version": VERSION,
             }
 
@@ -401,6 +469,8 @@ class Handler(socketserver.StreamRequestHandler):
             op = msg.get("op")
             if op == "state":
                 out = agent.ui_state()
+            elif op == "file-ack":
+                out = agent.ack_file(str(msg.get("id", ""))[:40])
             elif op == "code":
                 out = agent.try_code(str(msg.get("code", ""))[:12])
             else:
@@ -418,7 +488,10 @@ def main():
     os.makedirs(STATE_DIR, exist_ok=True)
     os.makedirs(RUN_DIR, exist_ok=True)
     os.chmod(STATE_DIR, 0o700)
+    os.makedirs(FILES_DIR, exist_ok=True)
+    os.chmod(FILES_DIR, 0o755)
     agent = Agent()
+    agent.clean_files()
     if os.path.exists(SOCKET_PATH):
         os.unlink(SOCKET_PATH)
     srv = SocketServer(SOCKET_PATH, Handler)

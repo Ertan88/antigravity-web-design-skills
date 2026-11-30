@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { offlineCode, signQr } from '../src/lib/boards.ts';
-import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from './helpers.ts';
+import { client, createTestApp, expectStatus, login, multipartBody, SUPER, type TestCtx } from './helpers.ts';
 
 /*
  * Akıllı tahta kilidi (sentetik okul). Çarşamba 2 Aralık 2026, saatler İstanbul:
@@ -181,6 +181,33 @@ describe('akıllı tahta', () => {
     const n = await owner.post(path('boards/notice'), { text: '6. ders erken bitecek', full: true });
     expectStatus(n, 200);
     expect(n.json()).toMatchObject({ ok: true, count: 1 });
+  });
+
+  it('dosya gönderme: dersin öğretmeni gönderir, türü denetlenir; tahta indirir, indirince sunucudan silinir', async () => {
+    const send = (who: string, name: string, data = Buffer.from('%PDF-1.4 deneme')) => {
+      const m = multipartBody('file', name, data, 'application/octet-stream');
+      return t.app.inject({ method: 'POST', url: path(`boards/${boardId}/files`), headers: { ...m.headers, authorization: `Bearer ${tokens[who]}`, 'x-test-now': LESSON }, payload: m.payload });
+    };
+    expectStatus(await send('Cem', 'odev.pdf'), 403);
+    expect((await send('Ayşe', 'virus.sh')).json().message).toMatch(/türü gönderilemez/);
+    expect((await send('Ayşe', '../../etc/x.desktop')).statusCode).toBe(400);
+    const ok = await send('Ayşe', 'Üçgenler çalışma.pdf');
+    expectStatus(ok, 200);
+    expect(ok.json()).toMatchObject({ ok: true, name: 'Üçgenler çalışma.pdf', count: 1 });
+    const board = (url: string, method: 'GET' | 'POST' = 'GET') => t.app.inject({ method, url, headers: { authorization: `Bearer ${boardToken}` } });
+    const list = (await board('/api/board/files')).json();
+    expect(list).toMatchObject([{ name: 'Üçgenler çalışma.pdf', by: 'Ayşe Yılmaz' }]);
+    const file = await board(`/api/board/files/${list[0].id}`);
+    expect(file.body).toBe('%PDF-1.4 deneme');
+    expectStatus(await board(`/api/board/files/${list[0].id}/received`, 'POST'), 204);
+    expect((await board('/api/board/files')).json()).toEqual([]);
+    expectStatus(await board(`/api/board/files/${list[0].id}`), 404);
+    // İdare bütün okula; "Şimdi güncelle"
+    const m = multipartBody('file', 'tören.jpg', Buffer.from([0xff, 0xd8, 0xff, 0x00]), 'image/jpeg');
+    const all = await t.app.inject({ method: 'POST', url: path('boards/files'), headers: { ...m.headers, authorization: `Bearer ${tokens.owner}` }, payload: m.payload });
+    expect(all.json()).toMatchObject({ ok: true, count: 1 });
+    expect((await owner.post(path('boards/update'), {})).json()).toMatchObject({ ok: true, count: 1 });
+    expectStatus(await as('Ayşe', 'POST', path('boards/update'), LESSON, {}), 403);
   });
 
   it('kayıtlar yalnızca idarede; tahta internetsiz açılışı bildirir', async () => {

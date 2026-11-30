@@ -25,7 +25,52 @@ export type BoardMessage =
   | { type: 'update' }
   | { type: 'exam'; exam: PublicExam | null }
   /** İdareden anons: üstte bant (20 sn) ya da tam ekran (60 sn) */
-  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null };
+  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null }
+  /** Tahtaya dosya gönderildi: tahta bekleyen dosyaları indirir */
+  | { type: 'file' };
+
+/* ---------- Dosya gönderme ---------- */
+
+export const BOARD_FILE_MAX_MB = 50;
+export const BOARD_FILE_KEEP_H = 24;
+/** Tahtada açılabilen türler (çalıştırılabilir dosya, betik, kısayol gönderilemez) */
+export const BOARD_FILE_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  pps: 'application/vnd.ms-powerpoint',
+  ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  odt: 'application/vnd.oasis.opendocument.text',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  txt: 'text/plain',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  ogg: 'audio/ogg',
+  wav: 'audio/wav',
+};
+
+/** Güvenli dosya adı: yol parçaları ve denetim karakterleri atılır; uzantı izinli türlerden olmalı */
+export function boardFileName(raw: string): { name: string; type: string } | null {
+  const base = raw.split(/[\\/]/).pop() ?? '';
+  // eslint-disable-next-line no-control-regex
+  const clean = base.replace(/[\u0000-\u001f<>:"|?*]/g, '').trim().slice(-120);
+  const ext = /\.([a-z0-9]{2,5})$/i.exec(clean)?.[1]?.toLowerCase();
+  if (!ext || !BOARD_FILE_TYPES[ext] || clean.startsWith('.')) return null;
+  return { name: clean, type: BOARD_FILE_TYPES[ext]! };
+}
 
 /* ---------- Sınav sayacı ---------- */
 

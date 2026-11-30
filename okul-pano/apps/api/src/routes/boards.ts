@@ -4,8 +4,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardEvents, boardPairings, boards, examSchedule, schools, users } from '../db/schema.ts';
-import { accessFor, activeExam, boardDay, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
+import { announcements, boardEvents, boardFiles, boardFileTargets, boardPairings, boards, examSchedule, schools, users } from '../db/schema.ts';
+import { accessFor, activeExam, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 
@@ -181,6 +181,45 @@ export async function boardRoutes(app: FastifyInstance) {
       const at = new Date(e.at);
       await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: e.action, note: e.note ?? null, createdAt: Number.isNaN(at.getTime()) ? new Date() : at });
     }
+    return reply.status(204).send();
+  });
+
+  /** Tahtaya gönderilen ve henüz indirilmemiş dosyalar */
+  app.get('/api/board/files', async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const rows = await db
+      .select({ id: boardFiles.id, name: boardFiles.name, size: boardFiles.size, contentType: boardFiles.contentType, at: boardFiles.createdAt, by: users.fullName })
+      .from(boardFileTargets)
+      .innerJoin(boardFiles, eq(boardFiles.id, boardFileTargets.fileId))
+      .leftJoin(users, eq(users.id, boardFiles.userId))
+      .where(and(eq(boardFileTargets.boardId, board.id), isNull(boardFileTargets.deliveredAt), gt(boardFiles.expiresAt, new Date())))
+      .orderBy(asc(boardFiles.createdAt));
+    reply.header('Cache-Control', 'no-store');
+    return rows;
+  });
+
+  app.get('/api/board/files/:id', async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const { id } = req.params as { id: string };
+    if (!UUID_RE.test(id)) throw notFound();
+    const [row] = await db
+      .select({ name: boardFiles.name, contentType: boardFiles.contentType, data: boardFiles.data })
+      .from(boardFileTargets)
+      .innerJoin(boardFiles, eq(boardFiles.id, boardFileTargets.fileId))
+      .where(and(eq(boardFileTargets.boardId, board.id), eq(boardFileTargets.fileId, id), gt(boardFiles.expiresAt, new Date())));
+    if (!row) throw notFound('Dosya bulunamadı ya da süresi doldu.');
+    reply.header('Content-Type', row.contentType).header('Cache-Control', 'no-store');
+    return reply.send(Buffer.from(row.data));
+  });
+
+  /** Tahta dosyayı indirdi: sunucudaki kopya, bütün tahtalar indirince silinir */
+  app.post('/api/board/files/:id/received', async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const { id } = req.params as { id: string };
+    if (!UUID_RE.test(id)) throw notFound();
+    await db.update(boardFileTargets).set({ deliveredAt: new Date() }).where(and(eq(boardFileTargets.boardId, board.id), eq(boardFileTargets.fileId, id)));
+    const left = await db.select({ b: boardFileTargets.boardId }).from(boardFileTargets).where(and(eq(boardFileTargets.fileId, id), isNull(boardFileTargets.deliveredAt)));
+    if (!left.length) await db.delete(boardFiles).where(eq(boardFiles.id, id));
     return reply.status(204).send();
   });
 
@@ -484,6 +523,66 @@ export async function boardRoutes(app: FastifyInstance) {
     examMessage(updated!, nowFor(req));
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'exam-stop' });
     return { ok: true };
+  });
+
+  /* ---------- Dosya gönderme ---------- */
+
+  /** Bir dosyayı okur ve kaydeder; hedef tahtalara canlı haber verir */
+  async function storeFile(req: FastifyRequest, targets: string[]) {
+    await db.delete(boardFiles).where(lt(boardFiles.expiresAt, new Date()));
+    let file;
+    try {
+      file = await req.file({ limits: { fileSize: BOARD_FILE_MAX_MB * 1024 * 1024, files: 1 } });
+    } catch {
+      throw badRequest('Dosya okunamadı.');
+    }
+    if (!file) throw badRequest('Dosya bulunamadı.');
+    const meta = boardFileName(file.filename);
+    if (!meta) throw badRequest('Bu dosya türü gönderilemez. PDF, resim, sunu, Word, Excel, ses ya da video gönderin.');
+    let data: Buffer;
+    try {
+      data = await file.toBuffer();
+    } catch {
+      throw badRequest(`Dosya en çok ${BOARD_FILE_MAX_MB} MB olabilir.`);
+    }
+    if (!data.length) throw badRequest('Dosya boş.');
+    if (!targets.length) throw badRequest('Gönderilecek tahta yok.');
+    const [row] = await db
+      .insert(boardFiles)
+      .values({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, name: meta.name, size: data.length, contentType: meta.type, data, expiresAt: new Date(Date.now() + BOARD_FILE_KEEP_H * 3600_000) })
+      .returning({ id: boardFiles.id });
+    await db.insert(boardFileTargets).values(targets.map((boardId) => ({ fileId: row!.id, boardId })));
+    for (const id of targets) {
+      boardHub.send(id, { type: 'file' });
+      await db.insert(boardEvents).values({ schoolId: req.ctx.schoolId, boardId: id, userId: req.ctx.userId, action: 'file', note: meta.name.slice(0, 120) });
+    }
+    return { ok: true, name: meta.name, size: data.length, count: targets.length, online: targets.filter((id) => boardHub.isOnline(id)).length };
+  }
+
+  /** Açtığı tahtaya: idare ya da tahtayı o an açabilen / açmış öğretmen (sınav sayacıyla aynı kural) */
+  app.post(`${base}/:id/files`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const b = await loadBoard(req);
+    if (!(await canStartExam(req, b))) throw forbidden('Dosyayı tahtayı açan öğretmen, dersin öğretmeni, nöbetçi ya da idare gönderir.');
+    return storeFile(req, [b.id]);
+  });
+
+  /** İdare: bütün okula ya da bir kata (kapalı tahtalar açılınca alır) */
+  app.post(`${base}/files`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    if (!isAdmin(req)) throw forbidden('Birden çok tahtaya dosyayı idare gönderir.');
+    const { floor } = req.query as { floor?: string };
+    const rows = await db.select({ id: boards.id, floor: boards.floor }).from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
+    return storeFile(req, rows.filter((b) => !floor || b.floor === floor).map((b) => b.id));
+  });
+
+  /* ---------- Güncelleme ---------- */
+
+  /** "Şimdi güncelle": tahta ders dışında ve kilitliyken ilk uygun anda yeni sürümü kurar */
+  app.post(`${base}/update`, manage, async (req) => {
+    const { boardId } = parse(z.object({ boardId: z.uuid().nullable().optional() }), req.body ?? {});
+    const rows = await db.select({ id: boards.id }).from(boards).where(and(eq(boards.schoolId, req.ctx.schoolId), ...(boardId ? [eq(boards.id, boardId)] : [])));
+    for (const b of rows) boardHub.send(b.id, { type: 'update' });
+    await audit(req, 'update', 'Akıllı tahta güncellemesi', req.ctx.schoolId, boardId ? '1 tahta' : 'bütün tahtalar');
+    return { ok: true, count: rows.length, online: rows.filter((b) => boardHub.isOnline(b.id)).length };
   });
 
   /* ---------- İdareden anons ---------- */

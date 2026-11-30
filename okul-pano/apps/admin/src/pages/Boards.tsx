@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { Copy, KeyRound, Lock, LockOpen, Plus, Presentation } from '../components/icons.tsx';
+import { Copy, KeyRound, Lock, LockOpen, Plus, Presentation, RefreshCw } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Toggle } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
@@ -55,6 +55,7 @@ const ACTION: Record<string, string> = {
   'auto-lock': 'Zil ile kilitlendi',
   'exam-start': 'Sınav sayacını başlattı',
   'exam-stop': 'Sınavı bitirdi',
+  file: 'Dosya gönderdi',
 };
 const VIA: Record<string, string> = { lesson: 'dersin öğretmeni', cover: 'görevlendirilen', duty: 'nöbetçi', admin: 'idare', shared: 'ortak derslik', teacher: 'öğretmen, karekodla' };
 
@@ -229,6 +230,15 @@ export function BoardsPage() {
     }
   };
 
+  const update = async (b: Board | null) => {
+    try {
+      const r = await api<{ count: number; online: number }>(`${path}/update`, { method: 'POST', body: { boardId: b?.id ?? null } });
+      toast.success(r.online ? `${r.online} tahta ilk uygun anda güncellenecek` : 'Tahta çevrimdışı; açılınca kendisi güncellenir');
+    } catch (e) {
+      toast.error(errorText(e, 'Olmadı'));
+    }
+  };
+
   const remove = async (b: Board) => {
     try {
       await api(`${path}/${b.id}`, { method: 'DELETE' });
@@ -328,6 +338,13 @@ export function BoardsPage() {
                 <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-[11px] break-all dark:bg-white/5">{INSTALL}</code>
                 <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Kurulum komutunu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL).then(() => toast.success('Kopyalandı'))} />
               </div>
+              <div className="mt-4 border-t border-slate-100 pt-4 dark:border-white/10">
+                <h3 className="text-sm font-bold">Güncelleme</h3>
+                <p className="mt-0.5 text-xs text-slate-500">Tahtalar yeni sürümü kendileri alır: ders dışında, kilitliyken ya da 5 dakikadan uzun teneffüste. Kapalı tahta açılınca alır.</p>
+                <Button variant="secondary" size="sm" className="mt-2" icon={<RefreshCw className="size-4" />} onClick={() => void update(null)}>
+                  Bütün tahtaları şimdi güncelle
+                </Button>
+              </div>
             </Card>
           </div>
         </div>
@@ -382,6 +399,9 @@ export function BoardsPage() {
               )}
               <Button variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => void act(editing, 'reset')}>
                 Anahtarı yenile
+              </Button>
+              <Button variant="secondary" icon={<RefreshCw className="size-4" />} onClick={() => void update(editing)}>
+                Şimdi güncelle
               </Button>
             </div>
           )}

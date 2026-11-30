@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
+import { FilePanel } from './boardFiles.tsx';
 import { useSchoolQuery } from './data.ts';
 import { rememberBoard } from './lastBoard.ts';
 import { storage } from './storage.ts';
@@ -244,6 +245,7 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
   const [busy, setBusy] = useState<'extend' | 'lock' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exam, setExam] = useState(false);
+  const [files, setFiles] = useState(false);
   useEffect(() => {
     if (result.ok) rememberBoard({ id: result.boardId, name: result.board });
   }, [result]);
@@ -279,6 +281,7 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
     );
   }
   if (exam) return <ExamPanel boardId={result.boardId} boardName={result.board} onClose={() => setExam(false)} />;
+  if (files) return <FilePanel boardId={result.boardId} boardName={result.board} onClose={() => setFiles(false)} />;
   return (
     <Card style={{ gap: 12, paddingVertical: 20 }}>
       <View style={{ alignItems: 'center', gap: 6 }}>
@@ -317,6 +320,9 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
           Şimdi kilitle
         </Button>
       </View>
+      <Button variant="secondary" icon="paperclip" onPress={() => setFiles(true)}>
+        Dosya gönder
+      </Button>
       <Button variant="secondary" icon="hourglass-outline" onPress={() => setExam(true)}>
         Sınav sayacı
       </Button>

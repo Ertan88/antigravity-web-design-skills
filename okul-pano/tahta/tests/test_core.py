@@ -92,6 +92,16 @@ class PlannerTest(unittest.TestCase):
         self.assertEqual(v["endNote"], "Sınav bitti. Kâğıdınızı teslim ediniz.")
         self.assertEqual(planner.exam_view(dict(exam, note="Optik form", endNote="Kalemler bırakılsın"), PLAN, at("09:50"), 180)["endNote"], "Kalemler bırakılsın")
 
+    def test_update_allowed(self):
+        st = lambda h: planner.bell_status(PERIODS, planner.clock_sec(h))
+        self.assertTrue(planner.update_allowed(st("08:00"), False, False))  # dersten önce
+        self.assertTrue(planner.update_allowed(st("09:12"), False, False))  # teneffüs, 18 dk kaldı
+        self.assertFalse(planner.update_allowed(st("09:27"), False, False))  # teneffüs, 3 dk kaldı
+        self.assertTrue(planner.update_allowed(st("11:20"), False, False))  # öğle arası
+        self.assertFalse(planner.update_allowed(st("09:45"), False, False))  # ders
+        self.assertFalse(planner.update_allowed(st("13:00"), True, False))  # açık tahta
+        self.assertFalse(planner.update_allowed(st("13:00"), False, True))  # sınav ya da acil durum
+
     def test_lock_view_announcements(self):
         plan = dict(PLAN, announcements=[{"title": "Veli toplantısı", "body": None}])
         v = planner.lock_view(plan, at("10:15"), 180)

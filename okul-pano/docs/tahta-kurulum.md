@@ -62,12 +62,19 @@ Paket, konsola geçişi (Ctrl+Alt+F1…F6) ve Ctrl+Alt+Backspace'i kendisi kapat
 - **Tahtalara anons:** İdare ve duyuru yetkisi olanlar telefonda Akıllı tahtalar ekranındaki hoparlör düğmesiyle
   bütün okula ya da bir kata anons gönderir: üstte bant (20 saniye, dersi bölmez) ya da yalnızca idare için tam ekran
   (60 saniye).
+- **Dosya gönderme:** Tahtayı açan öğretmen açılma kartındaki "Dosya gönder" ile telefondan PDF, resim, sunu, Word,
+  Excel, ses ya da video gönderir (bir dosya en çok 50 MB). Tahta açıkken sağ altta "Aç / Sonra" kutusu çıkar; dosya
+  masaüstündeki "Gelen dosyalar" klasörüne iner ve gün sonunda silinir. Kilitli tahtada dosya bekler. İdare bir kata ya
+  da bütün okula gönderebilir; kapalı tahtalar açılınca alır. Sunucudaki kopya tahtalar indirince, en geç 1 günde
+  silinir.
 - **Acil durum:** Panoda acil durum başlatılınca bütün tahtalarda kırmızı ekran ve talimatlar çıkar; tahta açık ya
   da sınavda olsa da üstte durur, kapatılamaz, acil durum bitince kalkar.
 
 ## 5. Güncelleme
 
-Program kendini günceller: ders saatinde değil, ders dışında. Paket imzalıdır; imzası tutmayan güncelleme kurulmaz.
+Program kendini günceller: açılıştan 2 dakika sonra ve 10 dakikada bir yeni sürüme bakar; tahta kilitliyken ders
+dışında, öğle arasında ya da 5 dakikadan uzun teneffüste kurar (ders, sınav ve acil durumda kurmaz). Kapalı tahta
+açılınca yeni sürümü alır. Panelde "Şimdi güncelle" tek tahtayı ya da bütün tahtaları hemen denetletir. Paket imzalıdır; imzası tutmayan güncelleme kurulmaz.
 Yeni sürüm üst üste açılamazsa önceki sürüme döner. Panelde her tahtanın sürümü görünür; bir tahtayı **deneme
 kanalına** alarak yeni sürümü önce orada deneyebilirsiniz.
 

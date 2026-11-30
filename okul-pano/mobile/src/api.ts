@@ -287,21 +287,29 @@ function sendForm(path: string, form: FormData, onProgress?: (p: UploadProgress)
   });
 }
 
-async function upload<T>(path: string, form: FormData, onProgress?: (p: UploadProgress) => void): Promise<T> {
+async function upload<T>(path: string, form: FormData, onProgress?: (p: UploadProgress) => void, what = 'Fotoğraf'): Promise<T> {
   let res: { status: number; json: { message?: string } | null };
   try {
     if (!accessToken && refreshToken) await refresh();
     res = await sendForm(path, form, onProgress);
     if (res.status === 401 && refreshToken && (await refresh())) res = await sendForm(path, form, onProgress);
   } catch {
-    throw new ApiError('Fotoğraf gönderilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.', 0);
+    throw new ApiError(`${what} gönderilemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.`, 0);
   }
   if (res.status === 401) {
     await session.setTokens(null, null);
     onSignedOut?.();
   }
-  if (res.status < 200 || res.status >= 300) throw new ApiError(res.json?.message ?? `Fotoğraf yüklenemedi (${res.status})`, res.status);
+  if (res.status < 200 || res.status >= 300) throw new ApiError(res.json?.message ?? `${what} yüklenemedi (${res.status})`, res.status);
   return res.json as T;
+}
+
+/** Herhangi bir dosya (tahtaya gönderme): telefonda { uri, name, type }, web sürümünde tarayıcının dosyası */
+export async function uploadFile<T>(path: string, asset: { uri: string; name: string; mimeType?: string | null; file?: File }, onProgress?: (p: UploadProgress) => void): Promise<T> {
+  const form = new FormData();
+  if (asset.file) form.append('file', asset.file);
+  else form.append('file', { uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'application/octet-stream' } as unknown as Blob);
+  return upload<T>(path, form, onProgress, 'Dosya');
 }
 
 export async function uploadImage(

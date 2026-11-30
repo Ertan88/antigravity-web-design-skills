@@ -181,6 +181,19 @@ def exam_view(exam, plan, now_utc, offset_min):
     }
 
 
+UPDATE_BREAK_MIN_SEC = 5 * 60
+
+
+def update_allowed(st, is_open, busy):
+    """Güncelleme kurulabilir mi: tahta kilitli, sınav ve acil durum yok; ders dışında ya da teneffüste
+    (öğle arası dahil) en az 5 dakika kalmışsa. Kurulum yarım dakika kadar sürer."""
+    if is_open or busy or st["kind"] == "lesson":
+        return False
+    if st["kind"] in ("after", "off", "before"):
+        return True
+    return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= UPDATE_BREAK_MIN_SEC
+
+
 def warn_remaining(unlocked_until, now_utc):
     """Açık tahtada kilitlenmeye kalan süre uyarı aralığındaysa saniye, değilse None"""
     if unlocked_until is None:

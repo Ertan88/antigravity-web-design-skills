@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
+import { FilePanel } from '../../src/boardFiles.tsx';
 import { ExamPanel, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
@@ -33,6 +34,8 @@ export default function Tahtalar() {
   const admin = role === 'owner' || role === 'admin';
   const canNotice = admin || can('announcements.manage');
   const [notice, setNotice] = useState(false);
+  const [sendAll, setSendAll] = useState(false);
+  const [fileFor, setFileFor] = useState(false);
   const qc = useQueryClient();
   const base = useSchoolPath('boards');
   const [floor, setFloor] = useState<string | null>(null);
@@ -91,6 +94,7 @@ export default function Tahtalar() {
               {floor ? 'Kattakileri kilitle' : 'Hepsini kilitle'}
             </Button>
             {canNotice && <Button variant="secondary" icon="megaphone-outline" onPress={() => setNotice(true)} accessibilityLabel="Tahtalara anons" />}
+            {admin && <Button variant="secondary" icon="paperclip" onPress={() => setSendAll(true)} accessibilityLabel="Tahtalara dosya gönder" />}
           </View>
         ) : undefined
       }
@@ -139,6 +143,7 @@ export default function Tahtalar() {
                   onPress={() => {
                     setResult(null);
                     setExam(Boolean(b.exam));
+                    setFileFor(false);
                     setOpen(b);
                   }}
                   style={{ width: '31.5%', minHeight: 74, borderRadius: 14, padding: 10, backgroundColor: t.bg, justifyContent: 'center', gap: 3 }}
@@ -155,6 +160,11 @@ export default function Tahtalar() {
           </View>
         </>
       )}
+      {sendAll && (
+        <Sheet open onClose={() => setSendAll(false)}>
+          <FilePanel floors={floors} onClose={() => setSendAll(false)} />
+        </Sheet>
+      )}
       {notice && (
         <Sheet open onClose={() => setNotice(false)}>
           <NoticePanel floors={floors} admin={admin} onClose={() => setNotice(false)} />
@@ -162,7 +172,9 @@ export default function Tahtalar() {
       )}
       {open && (
         <Sheet open onClose={() => setOpen(null)}>
-          {exam ? (
+          {fileFor ? (
+            <FilePanel boardId={open.id} boardName={open.name} onClose={() => setFileFor(false)} />
+          ) : exam ? (
             <ExamPanel boardId={open.id} boardName={open.name} onClose={() => setExam(false)} />
           ) : result ? (
             <UnlockCard
@@ -187,6 +199,9 @@ export default function Tahtalar() {
                 <>
                   <Button loading={busy} onPress={() => void act(open, 'lock')}>
                     Kilitle
+                  </Button>
+                  <Button variant="secondary" icon="paperclip" onPress={() => setFileFor(true)}>
+                    Dosya gönder
                   </Button>
                   <Button variant="secondary" icon="hourglass-outline" onPress={() => setExam(true)}>
                     Sınav sayacı
