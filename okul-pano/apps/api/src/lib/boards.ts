@@ -25,7 +25,7 @@ export type BoardMessage =
   | { type: 'update' }
   | { type: 'exam'; exam: PublicExam | null }
   /** İdareden anons: üstte bant (20 sn) ya da tam ekran (60 sn) */
-  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null; speak?: boolean; voice?: string }
+  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null; voice?: string }
   /** Tahtaya dosya gönderildi: tahta bekleyen dosyaları indirir */
   | { type: 'file' }
   /** Programı tahtadan kaldır */

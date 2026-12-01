@@ -12,7 +12,7 @@ import { rememberBoard } from './lastBoard.ts';
 import { storage } from './storage.ts';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
-import { Button, Card, Chip, Field, Icon, Loading, T, ToggleRow } from './ui.tsx';
+import { Button, Card, Chip, Field, Icon, Loading, T } from './ui.tsx';
 
 /*
  * Akıllı tahta (mobil): tahta listesi, açma sonucu ve açık tahtanın denetimleri (docs/tahta-kilidi.md).
@@ -445,7 +445,6 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
   const [text, setText] = useState('');
   const [floor, setFloor] = useState<string | null>(null);
   const [full, setFull] = useState(false);
-  const [speak, setSpeak] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
@@ -453,7 +452,7 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor, speak } });
+      const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor } });
       setSent(r.count ? `${r.online} tahtada göründü${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.` : 'Gönderilecek tahta yok.');
       setText('');
     } catch (e) {
@@ -495,7 +494,6 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
               <Chip label="Tam ekran" selected={full} onPress={() => setFull(true)} />
             </View>
           )}
-          <ToggleRow label="Sesli de okunsun" description="Tahta metni Türkçe sentetik sesle okur." value={speak} onChange={setSpeak} />
           <Button icon="megaphone-outline" loading={busy} disabled={!text.trim() || busy} onPress={() => void send()}>
             Gönder
           </Button>

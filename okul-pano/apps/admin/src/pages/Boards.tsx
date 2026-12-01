@@ -454,12 +454,11 @@ function NoticeModal({ open, onClose, floors }: { open: boolean; onClose: () => 
   const [text, setText] = useState('');
   const [floor, setFloor] = useState('');
   const [full, setFull] = useState(false);
-  const [speak, setSpeak] = useState(false);
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
     try {
-      const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor: floor || null, speak } });
+      const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor: floor || null } });
       if (!r.count) toast.error('Gönderilecek tahta yok.');
       else toast.success(`${r.online} tahtada göründü${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.`);
       setText('');
@@ -494,7 +493,6 @@ function NoticeModal({ open, onClose, floors }: { open: boolean; onClose: () => 
         <div>
           <Segmented value={full ? 'full' : 'band'} onChange={(v) => setFull(v === 'full')} options={[{ value: 'band', label: 'Üstte bant' }, { value: 'full', label: 'Tam ekran' }]} />
         </div>
-        <Toggle checked={speak} onChange={setSpeak} label="Sesli de okunsun" description="Tahta metni Türkçe sentetik sesle okur. Ses kaydıyla anons telefondan gönderilir." />
       </div>
     </Modal>
   );

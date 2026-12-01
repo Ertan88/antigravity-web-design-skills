@@ -423,7 +423,6 @@ class Agent:
                     "full": bool(data.get("full")),
                     "by": data.get("by"),
                     "until": self.now() + min(120, int(data.get("seconds") or 20)),
-                    "speak": bool(data.get("speak")),
                     "voice": voice,
                 }
             log("anons:", "tam ekran" if self.notice["full"] else "bant")
@@ -730,7 +729,7 @@ class Agent:
                 return {"mode": "emergency", "online": self.online, "emergency": em, "version": VERSION}
             notice = None
             if self.notice and now < self.notice["until"]:
-                notice = {"id": self.notice.get("id"), "text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now), "speak": self.notice.get("speak"), "voice": self.notice.get("voice")}
+                notice = {"id": self.notice.get("id"), "text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now), "voice": self.notice.get("voice")}
             if planner.exam_active(self.exam, now):
                 return {"mode": "exam", "online": self.online, "exam": planner.exam_view(self.exam, plan, now, offset_min), "notice": notice, "version": VERSION}
             open_ = planner.is_unlocked(self.unlocked_until, now)

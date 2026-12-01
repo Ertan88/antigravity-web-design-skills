@@ -983,15 +983,13 @@ class LockButton(_TapWindow):
 
 
 def play_notice(n):
-    """Anons sesi: kayıt varsa çalar (GStreamer), "sesli oku" ise metni Türkçe okur (espeak-ng). Bir kez."""
+    """Anons sesi: telefondan gönderilen kayıt bir kez çalınır (GStreamer)"""
     try:
         if n.get("voice") and os.path.exists(n["voice"]):
             player = shutil.which("gst-play-1.0") or shutil.which("ffplay") or shutil.which("mpv")
             if player:
                 args = [player, "--no-interactive", n["voice"]] if player.endswith("gst-play-1.0") else [player, "-nodisp", "-autoexit", n["voice"]] if player.endswith("ffplay") else [player, "--no-video", n["voice"]]
                 subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        elif n.get("speak") and n.get("text") and shutil.which("espeak-ng"):
-            subprocess.Popen(["espeak-ng", "-v", "tr", "-s", "150", n["text"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
         pass
 

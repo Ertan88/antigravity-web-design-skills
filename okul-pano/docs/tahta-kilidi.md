@@ -101,8 +101,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 
 - **USB bellek** (Ayarlar): "Kilitliyken kapalı" (varsayılan), "Her zaman açık", "Her zaman kapalı". Yalnızca depolama
   sürücüleri (usb-storage, uas) kapatılır; fare, klavye ve dokunmatik etkilenmez.
-- **Sesli duyuru:** idare duyuruyu yazılı gönderirken "Sesli de okunsun" seçebilir (tahtada espeak-ng ile Türkçe
-  okunur) ya da telefondan en çok 30 saniyelik ses kaydı gönderir (sunucuda 10 dakika tutulur, sonra silinir).
+- **Sesli duyuru:** idare telefondan en çok 30 saniyelik ses kaydı gönderir (sunucuda 10 dakika tutulur, sonra silinir).
   Her duyuru tahtada bir kez çalınır.
 - **Hava uyarısı:** panodaki hava uyarısı ayarı açıksa ve okulun konumu girilmişse kilit ekranının üstünde turuncu
   bantta gösterilir.

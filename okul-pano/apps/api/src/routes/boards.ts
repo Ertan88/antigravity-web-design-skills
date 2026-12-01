@@ -868,8 +868,6 @@ export async function boardRoutes(app: FastifyInstance) {
         full: z.boolean().default(false),
         floor: z.string().trim().max(40).nullable().optional(),
         boardIds: z.array(z.uuid()).max(500).optional(),
-        /** Tahta metni sesli okur (Türkçe sentetik ses) */
-        speak: z.boolean().default(false),
       }),
       req.body,
     );
@@ -882,7 +880,7 @@ export async function boardRoutes(app: FastifyInstance) {
     const target = rows.filter((b) => !body.floor || b.floor === body.floor);
     const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
     const seconds = body.full ? 60 : 20;
-    for (const b of target) boardHub.send(b.id, { type: 'notice', text: body.text, full: body.full, seconds, by: me?.fullName ?? null, speak: body.speak });
+    for (const b of target) boardHub.send(b.id, { type: 'notice', text: body.text, full: body.full, seconds, by: me?.fullName ?? null });
     await audit(req, 'publish', 'Tahtalara anons', req.ctx.schoolId, body.text.slice(0, 60));
     return { ok: true, count: target.length, online: target.filter((b) => boardHub.isOnline(b.id)).length };
   });
