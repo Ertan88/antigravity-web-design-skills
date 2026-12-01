@@ -173,6 +173,8 @@ export const schoolSettingsSchema = z.object({
   boardAfterHoursMin: z.number().int().min(10).max(240).default(30),
   /** Akıllı tahta: son dersten bu süre sonra kilitli ve kullanılmayan tahta kendini kapatır */
   boardAutoShutdown: z.boolean().default(true),
+  /** Akıllı tahta: ses üst sınırı (yüzde); 100 sınır yok. Tahtaya özel sınır tahtanın ayarında */
+  boardVolumeMax: z.number().int().min(10).max(100).default(100),
   /** Akıllı tahta: bina dışındaki nöbet yerleri (tahta katı listesinde çıkmaz) */
   boardOutdoorAreas: z.array(z.string().trim().max(60)).max(100).default([]),
   /** İkili öğretim: sabahçı ve öğlenci sınıfların zilleri ayrı */

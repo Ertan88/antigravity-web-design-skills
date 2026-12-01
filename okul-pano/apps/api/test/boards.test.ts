@@ -1,3 +1,4 @@
+import { runBoardUsage } from '../src/lib/boardUsage.ts';
 import { boardCondition } from '../src/lib/boards.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { offlineCode, signQr } from '../src/lib/boards.ts';
@@ -180,6 +181,25 @@ describe('akıllı tahta', () => {
     const list = Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? []);
     expect(list.filter((n: { kind: string }) => n.kind === 'board-problem')).toHaveLength(1);
     expectStatus(await t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: true } } }), 204);
+  });
+
+  it('kullanım raporu: ders dakikası ve açık dakika sayılır, açılma sayısı artar; ses sınırı ve kat yeri kaydedilir', async () => {
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    expect(await runBoardUsage(t.app.deps, new Date(LESSON))).toBe(1);
+    expect(await runBoardUsage(t.app.deps, new Date(LESSON))).toBe(0);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+    await runBoardUsage(t.app.deps, new Date(Date.parse(LESSON) + 60_000));
+    const r = (await owner.get(path('boards/report?from=2026-12-01&to=2026-12-03'))).json();
+    expect(r.boards[0]).toMatchObject({ lessonMin: 2, openMin: 1, share: 50 });
+    expect(r.opens).toBeGreaterThanOrEqual(1);
+    expect(r.heat.find((h: { weekday: number; periodNo: number }) => h.weekday === 3 && h.periodNo === 2).share).toBe(50);
+    expectStatus(await owner.get(path('boards/report.xlsx?from=2026-12-01&to=2026-12-03')), 200);
+    // Ses sınırı tahtaya özel; kat planı yeri
+    const cur = (await owner.get(path('boards'))).json()[0];
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, volumeMax: 60 }), 200);
+    expect((await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().volumeMax).toBe(60);
+    expectStatus(await owner.put(path('boards/positions'), [{ id: boardId, row: 'top', order: 2 }]), 200);
+    expect((await owner.get(path('boards'))).json()[0].planPos).toEqual({ row: 'top', order: 2 });
   });
 
   it('sınav sayacı: dersin öğretmeni başlatır; başkası bitiremez; planda görünür, süre ayarlanır, biter', async () => {

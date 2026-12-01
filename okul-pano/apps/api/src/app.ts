@@ -1,3 +1,4 @@
+import { runBoardUsage, runBoardUsageRetention } from './lib/boardUsage.ts';
 import { runSpecialDayNotices } from './lib/specialDayNotices.ts';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -238,6 +239,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       void runIssuePhotoRetention(deps).catch((err) => app.log.error(err, 'sorun fotoğrafı saklama süresi'));
       // Özel günlerde telefona bir kez bildirim (okulun saatiyle 08.00'den sonra)
       void runSpecialDayNotices(deps).catch((err) => app.log.error(err, 'özel gün bildirimi'));
+      void runBoardUsageRetention(deps).catch((err) => app.log.error(err, 'tahta kullanım özeti saklama süresi'));
       // MEB çalışma takvimi: haziran ortasından itibaren yayımlanır; her yıl için günde bir deneme
       if (deps.env.MEB_INDEX_URLS) void runMebCalendarJob(deps).catch((err) => app.log.error(err, 'MEB çalışma takvimi'));
     };
@@ -253,6 +255,8 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       void runExamReminders(deps).catch((err) => app.log.error(err, 'sınav hatırlatması'));
       // Ders saatlerinde bağlantısı kopan pano: ekranları yönetenlere bildirim
       void runScreenOfflineAlerts(deps).catch((err) => app.log.error(err, 'pano kopma bildirimi'));
+      // Akıllı tahta kullanım raporu: ders saatinde tahta başına dakika sayımı
+      void runBoardUsage(deps).catch((err) => app.log.error(err, 'tahta kullanım sayımı'));
     }, 60_000);
     minutely.unref();
     first.unref();

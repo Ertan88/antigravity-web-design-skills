@@ -9,6 +9,8 @@ import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 import { tell } from '../lib/push.ts';
+import { boardUsageReport, recordBoardOpen } from '../lib/boardUsage.ts';
+import { exportFileName, newWorkbook, sendXlsx, styleHeader, toBuffer } from '../lib/excel.ts';
 
 /*
  * Akıllı tahta kilidi (docs/tahta-kilidi.md):
@@ -30,6 +32,8 @@ const boardSchema = z.object({
   floor: z.string().trim().max(40).nullable().optional(),
   breakExempt: z.boolean().optional(),
   channel: z.enum(['stable', 'beta']).optional(),
+  /** Tahtaya özel ses üst sınırı; null: okulun sınırı */
+  volumeMax: z.number().int().min(10).max(100).nullable().optional(),
 });
 
 const statusSchema = z.object({
@@ -145,6 +149,8 @@ export async function boardRoutes(app: FastifyInstance) {
       emergency: school.emergency ? { title: EMERGENCY_INFO[school.emergency.type].title, instructions: EMERGENCY_INFO[school.emergency.type].instructions, message: school.emergency.message } : null,
       // Güncelleme: kanalın bildirimi (sürüm, paket, imza); kurulum ders saatinde yapılmaz
       // Dersler bittikten sonra: açılan tahta bu kadar dakika sonra kilitlenir; kullanılmayan tahta kendini kapatır
+      // Ses üst sınırı (yüzde): tahtaya özel ya da okulun; 100 sınır yok
+      volumeMax: board.volumeMax ?? school.settings?.boardVolumeMax ?? 100,
       afterHours: { minutes: school.settings?.boardAfterHoursMin ?? 30, shutdown: school.settings?.boardAutoShutdown ?? true },
       update: { channel: board.channel, manifestUrl: `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${board.channel === 'beta' ? '-beta' : ''}/tahta.json` },
     };
@@ -204,6 +210,13 @@ export async function boardRoutes(app: FastifyInstance) {
     for (const e of body.events ?? []) {
       const at = new Date(e.at);
       await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: e.action, note: e.note ?? null, createdAt: Number.isNaN(at.getTime()) ? new Date() : at });
+    }
+    // Kurcalama (art arda yanlış kod, kaldırma koduyla silme, kilit ekranının kapatılması): idareye, tahta başına saatte bir
+    const tamper = (body.events ?? []).filter((e) => e.action === 'tamper');
+    if (tamper.length) {
+      const admins = await db.select({ userId: memberships.userId }).from(memberships).where(and(eq(memberships.schoolId, board.schoolId), inArray(memberships.role, ['owner', 'admin'])));
+      const what = [...new Set(tamper.map((e) => e.note ?? 'kurcalama'))].join(', ');
+      await tell(app.deps, school.id, admins.map((a) => a.userId), { kind: 'board-problem', title: `${board.name}: kurcalama`, body: `${board.name}: ${what}.`, to: '/akilli-tahtalar', url: '/tahta', key: `board-tamper:${board.id}:${now.toISOString().slice(0, 13)}` });
     }
     return reply.status(204).send();
   });
@@ -351,6 +364,8 @@ export async function boardRoutes(app: FastifyInstance) {
       // Öğretmenin kendi açtığı (ya da sınavını başlattığı) tahta: Bugün'deki "Tahta" düğmesi doğrudan buna gider
       mine: Boolean((b.unlockedBy === req.ctx.userId && b.unlockedUntil && b.unlockedUntil > now) || (b.exam?.byUserId === req.ctx.userId && activeExam(b, now))),
       lessonEnd: b.unlockedUntil && b.unlockedUntil > now ? b.lessonEnd : null,
+      volumeMax: b.volumeMax ?? null,
+      planPos: b.planPos ?? null,
     }));
   }
 
@@ -494,6 +509,7 @@ export async function boardRoutes(app: FastifyInstance) {
         ...(body.floor !== undefined ? { floor: body.floor || null } : {}),
         ...(body.breakExempt !== undefined ? { breakExempt: body.breakExempt } : {}),
         ...(body.channel !== undefined ? { channel: body.channel } : {}),
+        ...(body.volumeMax !== undefined ? { volumeMax: body.volumeMax } : {}),
       })
       .where(eq(boards.id, b.id))
       .returning();
@@ -532,6 +548,7 @@ export async function boardRoutes(app: FastifyInstance) {
     const until = todayAt(now, school.timezone, access.until);
     const lessonEnd = periodNow(day)?.end ?? null;
     await db.update(boards).set({ unlockedUntil: until, unlockedBy: req.ctx.userId, lessonEnd }).where(eq(boards.id, b.id));
+    await recordBoardOpen(db, b, (req.ctx.school as typeof schools.$inferSelect).timezone, now).catch(() => undefined);
     boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: null, lessonEnd });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'unlock', via: access.as, note: how === 'remote' ? 'uzaktan' : null });
     await purge();
@@ -588,6 +605,54 @@ export async function boardRoutes(app: FastifyInstance) {
     boardHub.send(b.id, { type: 'lock', reason: 'manual' });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock' });
     return { ok: true, delivered: boardHub.isOnline(b.id) };
+  });
+
+  /** Kat planı: tahtaların koridordaki yeri (üst / alt sıra ve sırası); sürükle bırakla toplu kaydedilir */
+  app.put(`${base}/positions`, manage, async (req) => {
+    const list = parse(z.array(z.object({ id: z.uuid(), row: z.enum(['top', 'bottom']).nullable(), order: z.number().int().min(0).max(200) })).max(500), req.body);
+    for (const p of list) {
+      await db
+        .update(boards)
+        .set({ planPos: p.row ? { row: p.row, order: p.order } : null })
+        .where(and(eq(boards.id, p.id), eq(boards.schoolId, req.ctx.schoolId)));
+    }
+    return { ok: true };
+  });
+
+  /** Kullanım raporu: kişi bilgisi yok; tahta tahta ve gün × ders saati (idare) */
+  const reportRange = (req: FastifyRequest) => {
+    const q = parse(z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }), req.query ?? {});
+    const today = zonedParts(nowFor(req), req.ctx.school.timezone).isoDate;
+    const from = q.from ?? new Date(Date.parse(`${today}T12:00:00Z`) - 29 * 86400_000).toISOString().slice(0, 10);
+    return { from, to: q.to ?? today };
+  };
+  app.get(`${base}/report`, manage, async (req) => {
+    const { from, to } = reportRange(req);
+    return boardUsageReport(db, req.ctx.schoolId, from, to);
+  });
+  app.get(`${base}/report.xlsx`, manage, async (req, reply) => {
+    const { from, to } = reportRange(req);
+    const r = await boardUsageReport(db, req.ctx.schoolId, from, to);
+    const wb = newWorkbook();
+    const ws = wb.addWorksheet('Tahta kullanımı');
+    ws.columns = [
+      { header: 'Tahta', width: 28 },
+      { header: 'Derslerde açık (%)', width: 18 },
+      { header: 'Açık (dakika)', width: 14 },
+      { header: 'Ders (dakika)', width: 14 },
+      { header: 'Açılma', width: 10 },
+    ];
+    styleHeader(ws);
+    for (const b of r.boards) ws.addRow([b.name, b.share ?? '', b.openMin, b.lessonMin, b.opens]);
+    ws.addRow([]);
+    ws.addRow([`${from} – ${to}. Öğretmen adı içermez; derslerde tahtanın açık olduğu süreden hesaplanır.`]);
+    const hw = wb.addWorksheet('Gün ve ders saati');
+    const days = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'];
+    hw.columns = [{ header: 'Gün', width: 14 }, ...r.periods.map((p) => ({ header: `${p}. ders (%)`, width: 12 }))];
+    styleHeader(hw);
+    for (let d = 1; d <= 5; d++) hw.addRow([days[d], ...r.periods.map((p) => r.heat.find((h) => h.weekday === d && h.periodNo === p)?.share ?? '')]);
+    await audit(req, 'export', 'Akıllı tahta kullanım raporu', null, `${from} – ${to}`);
+    return sendXlsx(reply, await toBuffer(wb), exportFileName('tahta-kullanimi', req.ctx.school.name));
   });
 
   /** Kattaki (ya da okuldaki) bütün tahtaları kilitle: idare ve bugünün nöbetçisi */

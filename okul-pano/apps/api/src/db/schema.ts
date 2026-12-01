@@ -1123,6 +1123,10 @@ export const boards = pgTable(
     needsSetup: boolean('needs_setup').notNull().default(false),
     /** Programın tahtadan kaldırılması istendi (tahta açılınca kaldırır) */
     removeRequestedAt: timestamp('remove_requested_at', { withTimezone: true }),
+    /** Tahtaya özel ses üst sınırı (yüzde); boşsa okulun sınırı */
+    volumeMax: integer('volume_max'),
+    /** Kat planındaki yeri: koridorun üst ya da alt sırası ve sıradaki konumu */
+    planPos: jsonb('plan_pos').$type<{ row: 'top' | 'bottom'; order: number } | null>(),
     tokenHash: text('token_hash').unique(),
     /** Karekod imzası ve internetsiz kod anahtarı; şifreli (JWT_SECRET) */
     secret: text('secret'),
@@ -1203,6 +1207,27 @@ export const boardPairings = pgTable('board_pairings', {
 });
 
 /** Tahtayı kim, ne zaman açtı ya da kilitledi (yalnızca idare görür; 30 gün saklanır) */
+/**
+ * Tahtanın günlük kullanım özeti (kullanım raporu): kişi bilgisi içermez, öğretim yılı boyunca saklanır. Dakikada bir
+ * ders saatindeki tahtalar için o dersin "ders dakikası" ve açıksa "açık dakikası" artar; açılma sayısı açılışta artar.
+ */
+export const boardUsageDays = pgTable(
+  'board_usage_days',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    date: text('date').notNull(),
+    weekday: integer('weekday').notNull(),
+    /** Ders saati numarası → { lesson: ders dakikası, open: açık dakika } */
+    periods: jsonb('periods').$type<Record<string, { lesson: number; open: number }>>().notNull().default({}),
+    opens: integer('opens').notNull().default(0),
+  },
+  (t) => [uniqueIndex('board_usage_days_uniq').on(t.boardId, t.date), index('board_usage_days_school_idx').on(t.schoolId, t.date)],
+);
+
 export const boardEvents = pgTable(
   'board_events',
   {

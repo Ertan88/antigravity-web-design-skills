@@ -1,3 +1,4 @@
+import { FloorPlan, UsageReport, VolumeCard } from './BoardsExtra.tsx';
 import { errorText, sharedRoomLabels, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,6 +31,8 @@ interface Board {
   online: boolean;
   /** off kapalı (ders dışında, sorun değil), offline ders saatinde bağlantı yok, ui kilit ekranı çalışmıyor, unlocked kilitlenmedi */
   condition?: 'ok' | 'off' | 'offline' | 'ui' | 'unlocked';
+  volumeMax?: number | null;
+  planPos?: { row: 'top' | 'bottom'; order: number } | null;
   lastSeenAt: string | null;
   agentVersion: string | null;
   health: Record<string, unknown> | null;
@@ -50,7 +53,7 @@ interface BoardOptions {
   classSubjects?: Record<string, string[]>;
 }
 
-type FormValue = { name: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta' };
+type FormValue = { name: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta'; volumeMax: number | null };
 
 const chip = (on: boolean) => clsx('inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors', on ? 'border-ink bg-ink text-surface' : 'border-slate-200 text-slate-600 hover:border-slate-400');
 
@@ -118,6 +121,7 @@ function useRoomLabels() {
 
 function BoardForm({ value, onChange, classes, options }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined }) {
   const room = useRoomLabels();
+  const schoolVolume = useSchool().data?.settings.boardVolumeMax ?? 100;
   const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
   const levels = useMemo(() => {
     const m = new Map<string, ClassGroup[]>();
@@ -216,6 +220,19 @@ function BoardForm({ value, onChange, classes, options }: { value: FormValue; on
         </Field>
       </div>
       <Toggle checked={value.breakExempt} onChange={(v) => onChange({ ...value, breakExempt: v })} label="Teneffüste açık kalabilir" description="Ör. kütüphane: ders günü boyunca açık kalır; ders dışında yine kilitlenir." />
+      <Field label="Ses üst sınırı" help="Konferans salonu, müzik sınıfı gibi yerlerde okulun sınırından farklı olabilir.">
+        {(id) => (
+          <Select id={id} value={value.volumeMax === null ? '' : String(value.volumeMax)} onChange={(e) => onChange({ ...value, volumeMax: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">{`Okulun sınırı (${schoolVolume >= 100 ? 'sınır yok' : `%${schoolVolume}`})`}</option>
+            {[50, 60, 70, 80, 90].map((n) => (
+              <option key={n} value={n}>
+                %{n}
+              </option>
+            ))}
+            <option value="100">Sınır yok</option>
+          </Select>
+        )}
+      </Field>
       <div>
         <div className="mb-1.5 text-sm font-semibold text-slate-700">Güncelleme kanalı</div>
         <Segmented
@@ -568,7 +585,7 @@ function Stat({ n, label, cls }: { n: number; label: string; cls: string }) {
   );
 }
 
-type Tab = 'boards' | 'events' | 'settings';
+type Tab = 'boards' | 'events' | 'report' | 'settings';
 
 export function BoardsPage() {
   const { school, schoolId } = useAuth();
@@ -583,7 +600,7 @@ export function BoardsPage() {
   const [floor, setFloor] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Board | null>(null);
-  const empty: FormValue & { code: string } = { code: '', name: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', breakExempt: false, channel: 'stable' };
+  const empty: FormValue & { code: string } = { code: '', name: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', breakExempt: false, channel: 'stable', volumeMax: null };
   const [form, setForm] = useState<FormValue & { code: string }>(empty);
   const options = useQuery({ queryKey: [schoolId, 'boards', 'options'], queryFn: () => api<BoardOptions>(`${path}/options`) });
   const [busy, setBusy] = useState(false);
@@ -613,10 +630,22 @@ export function BoardsPage() {
   }, [all, floors, room.many]);
   const shown = groups.filter((x) => !floor || x.key === floor);
   const [tab, setTab] = useState<Tab>('boards');
+  const [view, setView] = useState<'boxes' | 'plan'>('boxes');
+  const box = (b: Board) => {
+    const st = status(b);
+    return (
+      <button key={b.id} type="button" onClick={() => openEdit(b)} className={clsx('w-full rounded-2xl p-4 text-left transition hover:brightness-95', st.cls)}>
+        <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
+        <div className="mt-0.5 text-xs font-bold">{st.label}</div>
+        <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
+        {updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>}
+      </button>
+    );
+  };
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
   const openEdit = (b: Board) => {
-    setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel });
+    setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null });
     setError(null);
     setEditing(b);
   };
@@ -638,7 +667,7 @@ export function BoardsPage() {
     }
   };
 
-  const payload = () => ({ name: form.name.trim(), kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel });
+  const payload = () => ({ name: form.name.trim(), kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel, volumeMax: form.volumeMax });
 
   const save = async () => {
     setBusy(true);
@@ -731,6 +760,7 @@ export function BoardsPage() {
             [
               ['boards', 'Tahtalar'],
               ['events', 'Kayıtlar'],
+              ['report', 'Rapor'],
               ['settings', 'Ayarlar'],
             ] as const
           ).map(([v, l]) => (
@@ -773,23 +803,25 @@ export function BoardsPage() {
                       ))}
                   </div>
                 )}
-                {shown.map((g) => (
+                {floors.length > 0 && (
+                  <Segmented
+                    value={view}
+                    onChange={setView}
+                    options={[
+                      { value: 'boxes', label: 'Kutular' },
+                      { value: 'plan', label: 'Kat planı' },
+                    ]}
+                  />
+                )}
+                {view === 'plan' ? (
+                  <FloorPlan floors={floors.filter((f) => !floor || f === floor)} boards={all.filter((b) => b.kind === 'class')} render={box} onSaved={() => void refresh()} />
+                ) : shown.map((g) => (
                   <Card key={g.key || 'none'} className="p-5">
                     <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">
                       {g.title.toLocaleUpperCase('tr-TR')} · {g.rows.length} TAHTA
                     </h2>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                      {g.rows.map((b) => {
-                        const st = status(b);
-                        return (
-                          <button key={b.id} type="button" onClick={() => openEdit(b)} className={clsx('rounded-2xl p-4 text-left transition hover:brightness-95', st.cls)}>
-                            <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
-                            <div className="mt-0.5 text-xs font-bold">{st.label}</div>
-                            <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
-                            {updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>}
-                          </button>
-                        );
-                      })}
+                      {g.rows.map(box)}
                     </div>
                   </Card>
                 ))}
@@ -828,6 +860,8 @@ export function BoardsPage() {
         </div>
       )}
 
+      {tab === 'report' && isAdmin && <UsageReport />}
+
       {tab === 'events' && isAdmin && (
         <Card className="p-5">
           <h2 className="text-base font-bold">Son kayıtlar</h2>
@@ -854,6 +888,7 @@ export function BoardsPage() {
           <div className="space-y-5">
             <RulesCard />
             <AfterHoursCard />
+            <VolumeCard />
             <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />
           </div>
           <div className="space-y-5">

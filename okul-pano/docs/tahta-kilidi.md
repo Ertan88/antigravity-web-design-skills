@@ -86,6 +86,17 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - Kanal: kararlı ve deneme. Panelden bir tahta deneme kanalına alınır; yeni sürüm önce orada çalışır.
 - Kurulum ders saatinde yapılmaz (gece 03.00 ya da ders dışı); yeni sürüm açılmazsa eski sürüme dönülür.
 
+## 6b. Ses sınırı, kullanım raporu, kat planı, kurcalama
+
+- **Ses üst sınırı:** okul geneli (Ayarlar) ve tahtaya özel (tahtanın ayarı). Kilit ekranı programı üç saniyede bir
+  Pardus sesini (pactl) denetler, sınırı aşan sesi sınıra indirir. Tahtanın Android'i ve kasadaki ses tuşları dışarıda kalır.
+- **Kullanım raporu** (Akıllı tahtalar › Rapor): dakikada bir ders saatindeki tahtalar için ders dakikası ve açık dakika
+  sayılır, açılışta açılma sayısı artar. Kişi bilgisi içermeyen bu günlük özet öğretim yılı boyunca saklanır (1 Eylül'de
+  silinir); kimin açtığını gösteren kayıtlar yine 30 günde silinir. Tahta tahta oran, gün × ders saati ısı haritası, Excel.
+- **Kat planı:** Tahtalar sekmesinde "Kat planı"; her katta koridorun üst ve alt sırası, sürükle bırakla yerleşir.
+- **Kurcalama bildirimi:** art arda yanlış kod, kaldırma koduyla silme ve kilit ekranının kapatılması idareye bildirilir
+  (tahta başına saatte bir). Kilit ekranı çalışmıyor ve kilitlenmedi durumları da bildirilir.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

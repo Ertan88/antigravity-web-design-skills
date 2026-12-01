@@ -1,0 +1,258 @@
+import { errorText, type SchoolSettings } from '@okulpano/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { useState, type ReactNode } from 'react';
+import { FileSpreadsheet } from '../components/icons.tsx';
+import { useToast } from '../components/Toast.tsx';
+import { Button, Card, Segmented, Spinner } from '../components/ui.tsx';
+import { api, downloadFile } from '../lib/api.ts';
+import { useAuth } from '../lib/auth.tsx';
+import { useSchool, useSchoolPath, type School } from '../lib/data.ts';
+
+/*
+ * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı (Ayarlar), kullanım raporu (Rapor sekmesi) ve kat planı
+ * (Tahtalar sekmesinde "Kat planı" görünümü).
+ */
+
+/* ---------------- Ses üst sınırı ---------------- */
+
+export function VolumeCard() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const saved = school.data?.settings.boardVolumeMax ?? 100;
+  const [value, setValue] = useState<number | null>(null);
+  const v = value ?? saved;
+  const save = async (n: number) => {
+    if (n === saved) return;
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings: { boardVolumeMax: n } satisfies Partial<SchoolSettings> } });
+      qc.setQueryData([schoolId, 'school'], data);
+      toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setValue(null);
+    }
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Ses üst sınırı</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Tahtanın sesi bu düzeyin üstüne çıkamaz. Konferans salonu, müzik sınıfı gibi yerlere tahtanın kendi ayarından ayrı sınır verilir.</p>
+      <div className="mt-4 flex items-center gap-3">
+        <input
+          type="range"
+          min={30}
+          max={100}
+          step={5}
+          value={v}
+          disabled={!school.data}
+          aria-label="Ses üst sınırı"
+          onChange={(e) => setValue(Number(e.target.value))}
+          onPointerUp={() => void save(v)}
+          onKeyUp={() => void save(v)}
+          className="h-2 flex-1 cursor-pointer accent-ink"
+        />
+        <span className="w-24 text-right text-sm font-extrabold tabular-nums">{v >= 100 ? 'Sınır yok' : `%${v}`}</span>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">Tahtanın kendi Android'i ve kasadaki ses tuşları bu sınırın dışında kalır.</p>
+    </Card>
+  );
+}
+
+/* ---------------- Kullanım raporu ---------------- */
+
+interface Report {
+  from: string;
+  to: string;
+  openShare: number | null;
+  opens: number;
+  boards: { id: string; name: string; lessonMin: number; openMin: number; share: number | null; opens: number }[];
+  heat: { weekday: number; periodNo: number; share: number | null }[];
+  periods: number[];
+}
+
+const DAYS = ['', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum'];
+const isoDaysAgo = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
+const yearStart = () => {
+  const d = new Date();
+  return `${d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1}-09-01`;
+};
+
+/** Isı haritası rengi: açık oranı arttıkça koyulaşır (tema tokenlarıyla, iki temada da okunur) */
+const heatCls = (share: number | null) =>
+  share === null ? 'bg-slate-50' : share >= 75 ? 'bg-brand-700 text-white' : share >= 50 ? 'bg-brand-500 text-white' : share >= 25 ? 'bg-brand-200' : share > 0 ? 'bg-brand-50' : 'bg-slate-100';
+
+export function UsageReport() {
+  const path = useSchoolPath('boards');
+  const { schoolId } = useAuth();
+  const [range, setRange] = useState<'30' | 'year'>('30');
+  const from = range === '30' ? isoDaysAgo(29) : yearStart();
+  const q = useQuery({ queryKey: [schoolId, 'boards', 'report', from], queryFn: () => api<Report>(`${path}/report?from=${from}`) });
+  const r = q.data;
+  const unused = r?.boards.filter((b) => b.lessonMin > 0 && b.openMin === 0).length ?? 0;
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented
+          value={range}
+          onChange={setRange}
+          options={[
+            { value: '30', label: 'Son 30 gün' },
+            { value: 'year', label: 'Bu öğretim yılı' },
+          ]}
+        />
+        <div className="flex-1" />
+        <Button variant="secondary" icon={<FileSpreadsheet className="size-4" />} onClick={() => void downloadFile(`${path}/report.xlsx?from=${from}`, 'tahta-kullanimi.xlsx')}>
+          Excel indir
+        </Button>
+      </div>
+      {!r ? (
+        <Spinner />
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-3">
+            <Tile n={r.openShare === null ? '—' : `%${r.openShare}`} label="derslerde açık" cls="bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200" />
+            <Tile n={String(r.opens)} label="açılma" cls="bg-slate-100 text-slate-800" />
+            <Tile n={String(unused)} label="hiç açılmayan" cls="bg-orange-50 text-orange-900 ring-1 ring-orange-200" />
+          </div>
+          <Card className="p-5">
+            <h2 className="text-base font-bold">Tahta tahta</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Derslerin yüzde kaçında tahtanın açık olduğu. Öğretmen adı içermez.</p>
+            <div className="mt-3 space-y-2">
+              {r.boards.map((b) => (
+                <div key={b.id} className="flex items-center gap-3 text-sm">
+                  <span className="w-40 shrink-0 truncate font-bold">{b.name}</span>
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-brand-600" style={{ width: `${b.share ?? 0}%` }} />
+                  </div>
+                  <span className="w-28 shrink-0 text-right text-xs text-slate-500 tabular-nums">{b.share === null ? 'veri yok' : `%${b.share} · ${b.opens} açılma`}</span>
+                </div>
+              ))}
+              {!r.boards.length && <p className="text-sm text-slate-500">Henüz tahta yok.</p>}
+            </div>
+          </Card>
+          {r.periods.length > 0 && (
+            <Card className="p-5">
+              <h2 className="text-base font-bold">Gün ve ders saatine göre</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Koyu kutu: o saatte tahtaların çoğu açık. Kutunun üstüne gelince oran görünür.</p>
+              <div className="mt-3 overflow-x-auto">
+                <table className="border-separate border-spacing-1 text-xs">
+                  <thead>
+                    <tr>
+                      <th />
+                      {r.periods.map((p) => (
+                        <th key={p} className="px-1 font-semibold text-slate-500">
+                          {p}. ders
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[1, 2, 3, 4, 5].map((d) => (
+                      <tr key={d}>
+                        <td className="pr-2 font-semibold text-slate-500">{DAYS[d]}</td>
+                        {r.periods.map((p) => {
+                          const share = r.heat.find((h) => h.weekday === d && h.periodNo === p)?.share ?? null;
+                          return (
+                            <td key={p} title={share === null ? 'Veri yok' : `%${share}`} className={clsx('h-7 w-14 rounded-md text-center font-bold tabular-nums', heatCls(share))}>
+                              {share === null ? '' : share}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+          <p className="text-xs text-slate-500">Kimin açtığını gösteren kayıtlar 30 gün sonra silinir; bu rapor kişi bilgisi içermeyen günlük özetten hesaplanır ve öğretim yılı boyunca saklanır.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Tile({ n, label, cls }: { n: string; label: string; cls: string }) {
+  return (
+    <div className={clsx('rounded-2xl px-4 py-3', cls)}>
+      <div className="text-2xl font-extrabold tabular-nums">{n}</div>
+      <div className="text-xs font-bold">{label}</div>
+    </div>
+  );
+}
+
+/* ---------------- Kat planı (basit ızgara) ---------------- */
+
+export interface PlanBoard {
+  id: string;
+  floor: string | null;
+  planPos?: { row: 'top' | 'bottom'; order: number } | null;
+}
+
+/**
+ * Her kat: koridorun üst ve alt sırası. Tahtalar sürükle bırakla yerleşir (yerleşmemişler altta bekler); kutunun
+ * rengi canlı durumdur, tıklayınca tahtanın ayarı açılır.
+ */
+export function FloorPlan<B extends PlanBoard>({ floors, boards, render, onSaved }: { floors: string[]; boards: B[]; render: (b: B) => ReactNode; onSaved: () => void }) {
+  const path = useSchoolPath('boards');
+  const toast = useToast();
+  const [drag, setDrag] = useState<string | null>(null);
+  const rowOf = (floor: string, row: 'top' | 'bottom') =>
+    boards.filter((b) => b.floor === floor && b.planPos?.row === row).sort((a, b) => (a.planPos!.order ?? 0) - (b.planPos!.order ?? 0));
+  const move = async (floor: string, row: 'top' | 'bottom' | null, before: string | null) => {
+    if (!drag) return;
+    const moving = boards.find((b) => b.id === drag);
+    setDrag(null);
+    if (!moving || moving.floor !== floor) return toast.error('Tahta yalnızca kendi katında yerleşir.');
+    const updates: { id: string; row: 'top' | 'bottom' | null; order: number }[] = [];
+    if (row) {
+      const list = rowOf(floor, row).filter((b) => b.id !== moving.id);
+      const at = before ? Math.max(0, list.findIndex((b) => b.id === before)) : list.length;
+      list.splice(at, 0, moving);
+      list.forEach((b, i) => updates.push({ id: b.id, row, order: i }));
+    } else updates.push({ id: moving.id, row: null, order: 0 });
+    try {
+      await api(`${path}/positions`, { method: 'PUT', body: updates });
+      onSaved();
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    }
+  };
+  const cell = (b: B) => (
+    <div key={b.id} draggable onDragStart={() => setDrag(b.id)} onDragEnd={() => setDrag(null)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.stopPropagation(), void move(b.floor ?? '', b.planPos?.row ?? null, b.id))} className={clsx('w-36 shrink-0 cursor-grab', drag === b.id && 'opacity-40')}>
+      {render(b)}
+    </div>
+  );
+  const row = (floor: string, r: 'top' | 'bottom') => (
+    <div onDragOver={(e) => e.preventDefault()} onDrop={() => void move(floor, r, null)} className={clsx('flex min-h-24 gap-2 overflow-x-auto rounded-2xl p-2 ring-1 ring-dashed ring-slate-200', drag && 'ring-brand-400')}>
+      {rowOf(floor, r).map(cell)}
+      {!rowOf(floor, r).length && <span className="m-auto text-xs text-slate-400">Tahtayı buraya sürükleyin</span>}
+    </div>
+  );
+  return (
+    <div className="space-y-5">
+      {floors.map((f) => {
+        const waiting = boards.filter((b) => b.floor === f && !b.planPos);
+        return (
+          <Card key={f} className="p-5">
+            <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">{f.toLocaleUpperCase('tr-TR')}</h2>
+            {row(f, 'top')}
+            <div className="my-2 rounded-xl bg-slate-100 py-2 text-center text-[11px] font-bold tracking-widest text-slate-400">KORİDOR</div>
+            {row(f, 'bottom')}
+            {waiting.length > 0 && (
+              <div className="mt-3" onDragOver={(e) => e.preventDefault()} onDrop={() => void move(f, null, null)}>
+                <div className="mb-1.5 text-xs font-bold text-slate-500">Yerleştirilmemiş: sürükleyip koridorun bir yanına bırakın</div>
+                <div className="flex flex-wrap gap-2">{waiting.map(cell)}</div>
+              </div>
+            )}
+          </Card>
+        );
+      })}
+      {!floors.length && <Card className="p-5 text-sm text-slate-500">Kat planı için tahtaların katı seçilmeli (tahtanın ayarından).</Card>}
+    </div>
+  );
+}

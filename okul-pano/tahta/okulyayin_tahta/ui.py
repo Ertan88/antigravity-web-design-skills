@@ -8,6 +8,7 @@ soket) gelir; bu süreç hiçbir gizli bilgi tutmaz.
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import socket
@@ -967,6 +968,20 @@ class LockButton(_TapWindow):
         self.hits = [((0, 0, w, h), "lock-now")]
 
 
+def enforce_volume(limit):
+    """Ses üst sınırı: varsayılan çıkışın sesi sınırı aşıyorsa sınıra indirilir (pactl: PulseAudio / PipeWire).
+    Tahtanın kendi Android'i ve donanım ses tuşları bunun dışındadır."""
+    if not limit or limit >= 100 or not shutil.which("pactl"):
+        return
+    try:
+        out = subprocess.run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=3).stdout
+        levels = [int(x) for x in re.findall(r"(\d+)%", out)]
+        if levels and max(levels) > limit:
+            subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "{}%".format(limit)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+
+
 def _mmss(sec):
     sec = max(0, int(sec))
     return "{}:{:02d}".format(sec // 60, sec % 60)
@@ -1027,6 +1042,10 @@ class App:
 
     def tick(self):
         st = self.client.call({"op": "state"})
+        # Ses üst sınırı üç saniyede bir denetlenir
+        self.vol_tick = getattr(self, "vol_tick", 0) + 1
+        if st and self.vol_tick % 3 == 0:
+            enforce_volume(st.get("volumeMax"))
         # Hizmete ulaşılamıyorsa güvenli taraf: kilitli kal
         self.state = st if st else {"mode": "locked", "view": None, "online": False}
         locked = self.state.get("mode") != "unlocked"

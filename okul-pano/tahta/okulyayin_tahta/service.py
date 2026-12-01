@@ -697,6 +697,7 @@ class Agent:
                 # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın); kilitliyken yalnızca sayısı
                 "files": self.file_rows() if open_ else [],
                 "waiting": len(self.inbox) + len(self.pending),
+                "volumeMax": int(plan.get("volumeMax") or 100),
                 "version": VERSION,
             }
 
