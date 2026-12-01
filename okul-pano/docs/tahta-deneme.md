@@ -1,0 +1,39 @@
+# Akıllı tahta: gerçek tahtada deneme listesi
+
+Bu işlevler yalnızca bilgisayarda ve testlerle denendi; gerçek bir Pardus ETAP tahtasında denenmedi. Her madde
+denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
+
+## Kurulum
+
+- [ ] Paket kuruluyor (`okulyayin-tahta.deb`); ek paketler (gstreamer, pulseaudio-utils) okul ağından iniyor.
+- [ ] Tahta karekodla ya da kurulum anahtarıyla bağlanıyor; panelde çevrimiçi görünüyor.
+
+## Gürültü uyarısı
+
+- [ ] Tahtada mikrofon var mı? (`parec` ya da `arecord` ile ses alınabiliyor mu)
+- [ ] Panelde açınca kilitli tahtada teneffüste ölçüm başlıyor; tahta açılınca mikrofon kapanıyor.
+- [ ] Sınıfta yüksek sesle konuşulunca 6 saniye içinde "Ses çok yüksek" kartı ve uyarı sesi çıkıyor.
+- [ ] Tek bir kapı çarpması ya da kısa gülme uyarı vermiyor.
+- [ ] Az / orta / çok hassasiyetin sınıfta hangisinin doğru olduğu not edilir.
+- [ ] Uyarı sesi kendi kendini tetiklemiyor; 90 saniye içinde ikinci uyarı gelmiyor.
+- [ ] Tahtanın ayarından "Gürültü uyarısı" kapatılınca o tahtada çalışmıyor.
+
+## USB bellek
+
+- [ ] "Kilitliyken engelle": kilitliyken takılan bellek görünmüyor, tahta açılınca görünüyor.
+- [ ] "Her zaman engelle" ve "Engelleme" seçenekleri doğru çalışıyor.
+- [ ] Dokunmatik ekran, klavye ve fare hiçbir seçenekte etkilenmiyor.
+
+## Ses
+
+- [ ] Ses üst sınırı: tahtada ses sınırın üstüne çıkarılınca birkaç saniye içinde sınıra iniyor.
+- [ ] Telefondan ses kaydıyla anons tahtada bir kez çalıyor (kilitliyken ve açıkken).
+
+## Gün akışı
+
+- [ ] Ders saatinde karekodla açma, teneffüste kendiliğinden kilitlenme, üstteki "+2 dk" ve "Şimdi kilitle".
+- [ ] Sağ alttaki "Kilitle" düğmesi çalışıyor.
+- [ ] Dersler bittikten sonra öğretmen açabiliyor; ayarlanan dakika sonra kilitleniyor.
+- [ ] Son dersten sonra kullanılmayan tahta geri sayımla kendiliğinden kapanıyor.
+- [ ] Hava uyarısı varsa kilit ekranının üstünde turuncu bantta görünüyor.
+- [ ] Panelde tahta durumları (kapalı, bağlantı yok, kilit ekranı çalışmıyor, kilitlenmedi) doğru görünüyor.
