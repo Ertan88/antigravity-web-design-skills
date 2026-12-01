@@ -26,6 +26,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
@@ -114,6 +115,13 @@ class MainActivity : Activity() {
         watchNetwork()
         // İlk açılış soruları pano yüklendikten biraz sonra (sırayla, tek pencere)
         handler.postDelayed({ firstRunChecks() }, 2500)
+        applyWakeFlags(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyWakeFlags(intent)
     }
 
     override fun onStart() {
@@ -126,13 +134,15 @@ class MainActivity : Activity() {
         super.onResume()
         hideSystemUi()
         applyKiosk()
+        checkWakeResult()
     }
 
     // Ana ekran ya da kaynak tuşuyla panodan çıkıldı: pano birkaç dakika sonra kendiliğinden geri gelir
     override fun onStop() {
         super.onStop()
         stopped = true
-        if (!leaving && !isChangingConfigurations && Prefs.returnToBoard(this)) {
+        // Uyku saatinde ekran kapandı (pano kapattı ya da TV beklemeye geçti): geri dönüş kurulmaz
+        if (!leaving && !isChangingConfigurations && Prefs.returnToBoard(this) && isInteractive()) {
             // Ağ değişikliğinin hemen ardından öne çıkan TV ekranı (ör. "ağ bağlantısı yok" uyarısı) kişinin
             // seçimi değildir: pano 2 dakika değil, birkaç saniye sonra geri gelir
             scheduleReturn(if (SystemClock.elapsedRealtime() - lastNetChange < NET_GRACE_MS) QUICK_RETURN_MS else null)
@@ -358,6 +368,22 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun version(): String = BuildConfig.VERSION_NAME
 
+        /** Pano uyku saatine girdi: TV beklemeye alınır, uyanma saatinde açılmaya çalışılır (okul ayarı açıksa) */
+        @JavascriptInterface
+        fun power(json: String) {
+            try {
+                val o = JSONObject(json)
+                if (o.optString("key") != bridgeKey || !o.optBoolean("off")) return
+                val wakeAt = o.optLong("wakeAt")
+                runOnUiThread { powerOff(wakeAt) }
+            } catch (_: Exception) {
+            }
+        }
+
+        /** Panelde görünen durum: noadmin, untested, ok, failed */
+        @JavascriptInterface
+        fun powerStatus(key: String): String = if (key != bridgeKey) "" else powerState()
+
         /**
          * Cihaz kimliği (ANDROID_ID): sunucu, aynı TV'nin başka okulların deneme sürümünde kullanılıp kullanılmadığına
          * bakar. Yalnızca anahtarı bilen pano ana sayfasına verilir; gömülü çerçeveler alamaz. Sunucu kimliği özetleyerek
@@ -441,6 +467,7 @@ class MainActivity : Activity() {
         if (!kiosk) entries += "Ana ekran uygulaması: ${if (isHomeEnabled()) "Açık" else "Kapalı"}" to { toggleHome() }
         entries += "Panoya geri dönüş (2 dk): ${if (back) "Açık" else "Kapalı"}${if (back && needsPermission) " (izin gerekli)" else ""}" to { toggleReturn() }
         entries += "Kiosk modu: ${if (kiosk) "Açık" else "Kapalı"}" to { if (kiosk) confirmKioskOff() else showKioskHelp() }
+        entries += "TV'yi kapatıp açma: ${powerLabel()}" to { powerMenu() }
         entries += "TV ayarlarını aç (bakım, 15 dk)" to { openTvSettings() }
         entries += "Uygulama bilgisi" to { showInfo() }
         entries += "Uygulamadan çık" to { exitApp() }
@@ -587,6 +614,136 @@ class MainActivity : Activity() {
             toast("Pano 15 dakika sonra kendiliğinden geri gelir")
         } catch (_: Exception) {
             toast("Bu TV'de ayarlar buradan açılamıyor")
+        }
+    }
+
+    /* ---------------- Uyku saatinde TV'yi kapatıp açma ---------------- */
+
+    private fun isInteractive(): Boolean = try {
+        (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+    } catch (_: Exception) {
+        true
+    }
+
+    private fun canLock(): Boolean = try {
+        dpm().isAdminActive(adminComponent())
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun powerState(): String = if (!canLock()) "noadmin" else Prefs.powerResult(this)
+
+    private fun wakePending(): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        return PendingIntent.getBroadcast(this, WAKE_REQUEST, Intent(this, WakeReceiver::class.java), flags)
+    }
+
+    /**
+     * Uyanma alarmını kurar ve ekranı kapatır. TV bir kez sabah kendini açamadıysa bir daha kapatılmaz (pano ekran
+     * koruyucuda kalır). Gece biri TV'yi elle açtıysa bir saat kapatılmaz.
+     */
+    private fun powerOff(wakeAt: Long) {
+        val now = System.currentTimeMillis()
+        if (wakeAt < now + 10 * 60_000L || wakeAt > now + 15 * 86_400_000L) return
+        if (!canLock() || Prefs.powerResult(this) == "failed" || now < Prefs.manualWakeUntil(this)) return
+        if (Prefs.pendingWakeAt(this) == wakeAt && !isInteractive()) return
+        try {
+            val alarms = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val exact = if (Build.VERSION.SDK_INT >= 31) alarms.canScheduleExactAlarms() else true
+            if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wakeAt, wakePending())
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wakeAt, wakePending())
+        } catch (_: Exception) {
+            return
+        }
+        Prefs.setPendingWakeAt(this, wakeAt)
+        try {
+            dpm().lockNow()
+        } catch (_: Exception) {
+            // Yetki yok (ör. eski kurulumda kiosk modu): alarm geri alınır
+            (getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(wakePending())
+            Prefs.setPendingWakeAt(this, 0L)
+        }
+    }
+
+    /** Uyanma alarmıyla gelindiyse ekran açılır (kilit ekranının üstünde) */
+    private fun applyWakeFlags(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_WAKE, false) != true) return
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+        }
+        // Bir dakika sonra bırakılır: başka bir nedenle öne gelince ekranı açmasın
+        handler.postDelayed({
+            if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(false)
+            else {
+                @Suppress("DEPRECATION")
+                window.clearFlags(WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+            }
+        }, 60_000L)
+        handler.postDelayed({ checkWakeResult() }, 5_000L)
+    }
+
+    /**
+     * Sonuç: uyanma saatinde alarm geldi ve ekran açıldıysa "çalışıyor". Uyanma saatinden çok sonra (biri TV'yi elle
+     * açınca) ilk kez bakılıyorsa "TV kendini açamadı". Uyanma saatinden önce açıldıysa biri elle açmıştır.
+     */
+    private fun checkWakeResult() {
+        val pending = Prefs.pendingWakeAt(this)
+        if (pending <= 0L || !isInteractive()) return
+        val now = System.currentTimeMillis()
+        val woke = Prefs.wokeAt(this)
+        when {
+            woke >= pending - 5 * 60_000L && now - woke < 10 * 60_000L -> {
+                Prefs.setPowerResult(this, "ok")
+                Prefs.setPendingWakeAt(this, 0L)
+            }
+            now > pending + 20 * 60_000L -> {
+                Prefs.setPowerResult(this, "failed")
+                Prefs.setPendingWakeAt(this, 0L)
+            }
+            now < pending - 60_000L -> Prefs.setManualWakeUntil(this, now + 60 * 60_000L)
+        }
+    }
+
+    private fun powerLabel(): String = when (powerState()) {
+        "noadmin" -> "İzin verilmedi"
+        "ok" -> "Çalışıyor"
+        "failed" -> "Bu TV kendini açamıyor"
+        else -> "Henüz denenmedi"
+    }
+
+    /** Gizli ayarlar: izin ver ya da (TV açamadıysa) yeniden dene */
+    private fun powerMenu() {
+        when (powerState()) {
+            "noadmin" -> {
+                if (isKiosk()) {
+                    dialog()
+                        .setTitle("TV'yi kapatıp açma")
+                        .setMessage("Kiosk modundaki bu TV'de izin, kiosk modu kapatılıp bilgisayardan yeniden açılınca gelir.")
+                        .setPositiveButton("Tamam", null)
+                        .showTracked()
+                    return
+                }
+                try {
+                    startActivity(
+                        Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                            .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent())
+                            .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Pano, uyku saatinde TV'yi beklemeye alır ve sabah açmaya çalışır."),
+                    )
+                } catch (_: ActivityNotFoundException) {
+                    toast("Bu TV bu izni vermiyor; TV'nin kendi açma-kapama zamanlayıcısını kullanın")
+                }
+            }
+            "failed" -> dialog()
+                .setTitle("TV'yi kapatıp açma")
+                .setMessage("Bu TV sabah kendini açamadı; pano gece ekran koruyucuda kalıyor. TV'nin ayarlarında hızlı açılış ya da ağ üzerinden açma varsa açıp yeniden deneyebilirsiniz.")
+                .setPositiveButton("Yeniden dene") { _, _ -> Prefs.setPowerResult(this, "untested"); toast("Bu gece yeniden denenecek") }
+                .setNegativeButton("Kapat", null)
+                .showTracked()
+            else -> toast("TV'yi kapatıp açma: ${powerLabel()}")
         }
     }
 
@@ -922,6 +1079,8 @@ class MainActivity : Activity() {
         /** Gizli ayarlardan TV ayarları açılınca geri dönüş bu kadar bekler */
         private const val MAINTENANCE_MS = 15 * 60_000L
         private const val RETURN_REQUEST = 41
+        private const val WAKE_REQUEST = 42
+        const val EXTRA_WAKE = "okulyayin.wake"
         private const val RENDER_JS = "(function(){var r=document.getElementById('root');return !!(r&&r.childElementCount>0)})()"
         private const val SSL_TEXT = "Güvenli bağlantı kurulamadı. Okul ağı (MEB) bağlantıyı kendi sertifikasıyla açıyor olabilir; o sertifika TV'ye yüklü olmalı. TV'nin tarih ve saati yanlışsa da bu hata görülür (Ayarlar › Tarih ve saat › Otomatik)."
     }

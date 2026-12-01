@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { pairScreenSchema, screenSchema } from '@okulpano/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, KeyRound, LayoutTemplate, MonitorSmartphone, Plus, RectangleHorizontal, RectangleVertical, RefreshCw, ScanEye } from '../components/icons.tsx';
@@ -149,6 +150,13 @@ function AddScreen({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+const POWER_TEXT = {
+  ok: 'TV kapatma ve açma: çalışıyor',
+  untested: 'TV kapatma ve açma: ilk gece denenecek',
+  noadmin: "TV kapatma ve açma: TV'de izin verilmedi (gizli ayarlar)",
+  failed: "Bu TV sabah kendini açamıyor; TV'nin zamanlayıcısını kullanın",
+} as const;
+
 export function Screens() {
   const { schoolId, can } = useAuth();
   const path = useSchoolPath('screens');
@@ -266,6 +274,11 @@ export function Screens() {
               </div>
               <h2 className="mt-4 font-semibold">{s.name}</h2>
               <p className="text-sm text-slate-500">{s.location ?? 'Konum belirtilmemiş'}</p>
+              {school.data?.settings.sleepPowerOff && school.data.settings.sleepMode !== 'off' && s.live?.power && (
+                <p className={clsx('mt-1 text-xs font-semibold', s.live.power === 'ok' ? 'text-emerald-700' : s.live.power === 'untested' ? 'text-slate-500' : 'text-amber-700')}>
+                  {POWER_TEXT[s.live.power]}
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"

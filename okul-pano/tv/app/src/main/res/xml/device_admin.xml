@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kiosk modu yalnızca kilitli görev modunu kullanır; başka bir cihaz yönetimi yetkisi istenmez -->
+<!-- Kiosk modu kilitli görev modunu kullanır; "ekranı kapat" yetkisi yalnızca uyku saatinde TV'yi beklemeye almak için -->
 <device-admin>
-    <uses-policies />
+    <uses-policies>
+        <force-lock />
+    </uses-policies>
 </device-admin>

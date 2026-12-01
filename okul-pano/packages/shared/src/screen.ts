@@ -82,3 +82,25 @@ export function isSleepTime(o: {
   const sleep = toSec(sorted[sorted.length - 1]!.end) + s.sleepAfterMin * 60;
   return o.secondsOfDay < wake || o.secondsOfDay >= sleep;
 }
+
+/**
+ * Uyku bitişi: şimdiden sonra panonun ilk uyanık olduğu an (okulun günü ve saati). Gün gün ilerler; her gün için
+ * `dayAt` o günün zil çizelgesini ve tatil olup olmadığını verir. 14 gün içinde uyanık an yoksa null.
+ */
+export function nextWake(o: {
+  settings: SleepSettings;
+  fromIsoDate: string;
+  fromSecondsOfDay: number;
+  addDays: (isoDate: string, n: number) => string;
+  dayAt: (isoDate: string) => { periods: readonly Period[] | null; offDay: boolean };
+}): { isoDate: string; secondsOfDay: number } | null {
+  if (o.settings.sleepMode === 'off') return null;
+  for (let i = 0; i <= 14; i++) {
+    const isoDate = o.addDays(o.fromIsoDate, i);
+    const day = o.dayAt(isoDate);
+    for (let sec = i === 0 ? Math.ceil(o.fromSecondsOfDay / 60) * 60 : 0; sec < 86400; sec += 60) {
+      if (!isSleepTime({ settings: o.settings, periods: day.periods, secondsOfDay: sec, offDay: day.offDay })) return { isoDate, secondsOfDay: sec };
+    }
+  }
+  return null;
+}

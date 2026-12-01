@@ -117,6 +117,8 @@ export const schoolSettingsSchema = z.object({
   sleepAfterMin: z.number().int().min(0).max(240).default(30),
   sleepBeforeMin: z.number().int().min(0).max(240).default(30),
   sleepOffDays: z.boolean().default(true),
+  /** Uyku saatinde Pano TV uygulaması TV'yi beklemeye alır ve uyanma saatinde açmayı dener (destekleyen TV'lerde) */
+  sleepPowerOff: z.boolean().default(false),
   /** Elle uygulanan özel gün teması (filigranı da gösterilir); renkler değişince temizlenir */
   specialTheme: z.string().max(20).nullable().default(null),
   /** Onay akışı: açıkken onay yetkisi olmayanların eklediği duyurular onaylanınca yayına çıkar */
@@ -823,6 +825,8 @@ export const screenLiveStatusSchema = z.object({
   paused: z.boolean(),
   sleeping: z.boolean(),
   mode: z.enum(['board', 'slides', 'clock', 'emergency']),
+  /** TV'yi kapatıp açma (Pano TV uygulaması): izin yok, henüz denenmedi, çalışıyor, TV kendini açamadı */
+  power: z.enum(['noadmin', 'untested', 'ok', 'failed']).nullable().optional(),
 });
 
 /** Nöbet yerine görevlendirme (izinli öğretmenin nöbetini başka öğretmen tutar) */

@@ -41,4 +41,26 @@ object Prefs {
     fun warnedWebView(c: Context): String? = sp(c).getString("warnedWebView", null)
 
     fun setWarnedWebView(c: Context, v: String) = sp(c).edit().putString("warnedWebView", v).apply()
+
+    /* ---------- Uyku saatinde TV'yi kapatıp açma ---------- */
+
+    /** untested: henüz denenmedi, ok: TV sabah kendini açtı, failed: açamadı (bir daha kapatılmaz, ekran koruyucu kalır) */
+    fun powerResult(c: Context): String = sp(c).getString("powerResult", "untested") ?: "untested"
+
+    fun setPowerResult(c: Context, v: String) = sp(c).edit().putString("powerResult", v).apply()
+
+    /** Kurulan uyanma saati (0: yok) */
+    fun pendingWakeAt(c: Context): Long = sp(c).getLong("pendingWakeAt", 0L)
+
+    fun setPendingWakeAt(c: Context, v: Long) = sp(c).edit().putLong("pendingWakeAt", v).apply()
+
+    /** Uyanma alarmının geldiği an */
+    fun wokeAt(c: Context): Long = sp(c).getLong("wokeAt", 0L)
+
+    fun setWokeAt(c: Context, v: Long) = sp(c).edit().putLong("wokeAt", v).apply()
+
+    /** Gece biri TV'yi elle açtıysa bu zamana kadar yeniden kapatılmaz */
+    fun manualWakeUntil(c: Context): Long = sp(c).getLong("manualWakeUntil", 0L)
+
+    fun setManualWakeUntil(c: Context, v: Long) = sp(c).edit().putLong("manualWakeUntil", v).apply()
 }

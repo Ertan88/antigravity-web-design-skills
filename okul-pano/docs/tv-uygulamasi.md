@@ -14,8 +14,21 @@ onu kesintisiz ve kumandayla çıkılamaz biçimde açık tutar. Pano güncellen
 6. Ekranda çıkan 6 haneli kodu telefonda **Panolar › QR okut** ile ya da panelde **Panolar › Pano ekle** ile girin.
 7. Panelde **Panolar › Pano ayarları › TV uygulaması** bölümünden bir **gizli ayarlar şifresi** belirleyin.
 
-TV'nin kendi ayarlarında **otomatik bekleme / enerji tasarrufu** kapatılmalı, açılış-kapanış için TV'nin
-zamanlayıcısı kullanılmalıdır (uygulama ekranı kapatamaz; panonun gece modu ekranı karartır).
+TV'nin kendi ayarlarında **otomatik bekleme / enerji tasarrufu** kapatılmalıdır.
+
+### Uyku saatinde TV'yi kapatıp açma (sürüm 1.5.0)
+
+Panelde **Panolar › Pano ayarları › Gece modu** açıksa ve **"Uyku saatinde TV'yi kapat, açılış saatinde aç"**
+seçiliyse, uyku saati gelince uygulama TV'yi beklemeye alır ve zil çizelgesine göre hesaplanan açılış saatinde
+(hafta sonu ve tatiller atlanır) TV'yi açmayı dener.
+
+- TV'de bir kez **gizli ayarlar › TV'yi kapatıp açma** ile izin verilir (Android "cihaz yöneticisi" izni).
+- Her TV kendini açamaz: TV beklemede Android'i tamamen uyutuyorsa sabah alarmı gelmez. Uygulama ilk sabah
+  sonucu öğrenir; TV açılamadıysa o TV'de kapatmayı bırakır, pano gece ekran koruyucuda kalır ve panelde
+  **Panolar** sayfasında "Bu TV sabah kendini açamıyor" yazar. Bu TV'lerde TV'nin kendi açma-kapama zamanlayıcısı
+  kullanılır. TV ayarlarında hızlı açılış ya da ağ üzerinden açma varsa açıp gizli ayarlardan yeniden denenebilir.
+- Gece biri TV'yi elle açarsa bir saat kapatılmaz.
+- Elektrik kesilirse ya da TV fişten çekilirse hiçbir uygulama TV'yi açamaz.
 
 ## Gizli ayarlar
 

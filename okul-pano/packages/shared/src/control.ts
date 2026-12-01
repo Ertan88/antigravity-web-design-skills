@@ -20,6 +20,8 @@ export interface ScreenLiveStatus {
   lite?: boolean;
   paused: boolean;
   sleeping: boolean;
+  /** TV'yi kapatıp açma durumu (Pano TV uygulaması; tarayıcıda yok) */
+  power?: 'noadmin' | 'untested' | 'ok' | 'failed' | null;
   mode: 'board' | 'slides' | 'clock' | 'emergency';
   /** Sunucunun durumu aldığı an */
   at: string;

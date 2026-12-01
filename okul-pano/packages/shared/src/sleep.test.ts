@@ -39,3 +39,27 @@ describe('resolveScreenDisplay', () => {
     expect(resolveScreenDisplay({ orientation: 'portrait', mode: 'slides' })).toEqual({ orientation: 'portrait', mode: 'slides', classIds: [], animations: 'auto' });
   });
 });
+
+describe('nextWake ve zonedToEpoch', () => {
+  const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+  // 2026-12-04 Cuma, 05-06 hafta sonu, 07 Pazartesi
+  const dayAt = (d: string) => {
+    const wd = new Date(`${d}T00:00:00Z`).getUTCDay();
+    return wd === 0 || wd === 6 ? { periods: null, offDay: true } : { periods, offDay: false };
+  };
+  it('akşam uyuyunca ertesi ders gününün ilk dersinden 30 dk önce uyanır; hafta sonu atlanır', async () => {
+    const { nextWake } = await import('./screen.ts');
+    expect(nextWake({ settings, fromIsoDate: '2026-12-03', fromSecondsOfDay: at('16:00'), addDays, dayAt })).toEqual({ isoDate: '2026-12-04', secondsOfDay: at('08:00') });
+    expect(nextWake({ settings, fromIsoDate: '2026-12-04', fromSecondsOfDay: at('16:00'), addDays, dayAt })).toEqual({ isoDate: '2026-12-07', secondsOfDay: at('08:00') });
+    // Sabah erken: aynı gün
+    expect(nextWake({ settings, fromIsoDate: '2026-12-07', fromSecondsOfDay: at('06:10'), addDays, dayAt })).toEqual({ isoDate: '2026-12-07', secondsOfDay: at('08:00') });
+    // Hafta sonu uyumuyorsa gece yarısı uyanır
+    expect(nextWake({ settings: { ...settings, sleepOffDays: false }, fromIsoDate: '2026-12-04', fromSecondsOfDay: at('16:00'), addDays, dayAt })).toEqual({ isoDate: '2026-12-05', secondsOfDay: 0 });
+    expect(nextWake({ settings: { ...settings, sleepMode: 'off' }, fromIsoDate: '2026-12-04', fromSecondsOfDay: at('16:00'), addDays, dayAt })).toBeNull();
+  });
+  it('okul saatini gerçek zamana çevirir (İstanbul UTC+3)', async () => {
+    const { zonedToEpoch } = await import('./time.ts');
+    expect(new Date(zonedToEpoch('2026-12-07', at('08:00'), 'Europe/Istanbul')).toISOString()).toBe('2026-12-07T05:00:00.000Z');
+    expect(new Date(zonedToEpoch('2026-03-29', at('03:30'), 'Europe/Berlin')).toISOString()).toBe('2026-03-29T01:30:00.000Z');
+  });
+});

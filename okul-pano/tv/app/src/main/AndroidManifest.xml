@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Android 10 ve sonrası: açılışta uygulamayı öne getirebilmek için ("diğer uygulamaların üzerinde göster") -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Uyku saatinden sonra TV'yi beklemeden çıkarmayı denemek için -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- TV'de de, dokunmatik ekranlı panolarda da kurulabilsin -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -60,6 +62,11 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
+
+        <!-- Uyanma saati alarmı (yalnızca bu uygulama tetikler) -->
+        <receiver
+            android:name=".WakeReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".BootReceiver"

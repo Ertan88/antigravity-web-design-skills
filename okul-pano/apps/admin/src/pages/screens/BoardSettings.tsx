@@ -292,6 +292,12 @@ export function Appearance({ editable }: { editable: boolean }) {
               </Field>
             </div>
             <Toggle checked={s.sleepOffDays} onChange={(x) => set('sleepOffDays', x)} label="Hafta sonu ve tatil günlerinde gün boyu uyusun" />
+            <Toggle
+              checked={s.sleepPowerOff}
+              onChange={(x) => set('sleepPowerOff', x)}
+              label="Uyku saatinde TV'yi kapat, açılış saatinde aç"
+              description="Yalnızca Okul Yayın Pano TV uygulamasında. TV'de bir kez gizli ayarlardan izin verilir. Her TV kendini açamaz: uygulama ilk sabah dener, açamazsa o TV'de kapatmayı bırakır ve durumu Panolar sayfasında gösterir. Açamayan TV'de TV'nin kendi zamanlayıcısını kullanın."
+            />
           </>
         )}
       </Section>

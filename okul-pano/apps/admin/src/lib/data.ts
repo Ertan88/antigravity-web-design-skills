@@ -148,7 +148,7 @@ export interface Screen {
   /** Ekran biçimi: yatay / dikey, yalnızca duyurular, video duvarı */
   display: ScreenDisplay;
   /** Panonun bildirdiği anlık durum (gösterilen içerik, duraklatma, uyku) */
-  live?: { slideIndex: number; slideCount: number; slideTitle: string | null; paused: boolean; sleeping: boolean; mode: string; webview?: number | null; lite?: boolean } | null;
+  live?: { slideIndex: number; slideCount: number; slideTitle: string | null; paused: boolean; sleeping: boolean; mode: string; webview?: number | null; lite?: boolean; power?: 'noadmin' | 'untested' | 'ok' | 'failed' | null } | null;
   createdAt: string;
 }
 export interface School {

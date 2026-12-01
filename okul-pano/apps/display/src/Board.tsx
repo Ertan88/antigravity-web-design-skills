@@ -16,6 +16,8 @@ import {
   otherBells,
   schoolDay,
   isSleepTime,
+  nextWake,
+  zonedToEpoch,
   quoteOfDay,
   SPECIAL_THEMES,
   todayInHistory,
@@ -514,6 +516,24 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
   const scheduledSleep = !identifying && isSleepTime({ settings: s, periods, secondsOfDay: today.secondsOfDay, offDay });
   const forcedSleep = power === 'sleep' && !identifying;
   const sleeping = forcedSleep || (scheduledSleep && power !== 'wake');
+  // Uyku saatinde TV'yi kapat ve uyanma saatinde aç (Pano TV uygulaması; okul ayarı açıksa)
+  const wakeAt =
+    scheduledSleep && !forcedSleep && power !== 'wake' && s.sleepPowerOff
+      ? cachedWake(`${today.isoDate}|${Math.floor(today.secondsOfDay / 60)}|${s.sleepBeforeMin}|${s.sleepAfterMin}|${s.sleepOffDays}|${Math.round(offsetMs / 60000)}`, () => {
+          const w = nextWake({
+            settings: s,
+            fromIsoDate: today.isoDate,
+            fromSecondsOfDay: today.secondsOfDay,
+            addDays: addIsoDays,
+            dayAt: (d) => {
+              const sd = schoolDay(d, calendar);
+              return { periods: sd.periods.length ? sd.periods : null, offDay: sd.weekday >= 6 || Boolean(sd.holiday) };
+            },
+          });
+          return w ? zonedToEpoch(w.isoDate, w.secondsOfDay, school.timezone) - offsetMs : null;
+        })
+      : null;
+  const powerKick = <TvPower wakeAt={wakeAt} />;
   const reporter = (
     <StatusReporter
       auth={auth}
@@ -535,6 +555,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
     return (
       <Stage className={`${classes} mode-emergency`} style={themeVars} width={stageW} height={stageH}>
         {reporter}
+        {powerKick}
         <EmergencyScreen
           emergency={state.emergency}
           now={now}
@@ -554,6 +575,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
     return (
       <Stage className="theme-dark" width={stageW} height={stageH}>
         {reporter}
+        {powerKick}
         <div className="splash">
           <BrandMark size={120} className="splash-mark" />
           <div className="splash-title">{splitSchoolName(school.name, s.schoolType).name}</div>
@@ -568,6 +590,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
     return (
       <Stage className={classes} style={themeVars} width={stageW} height={stageH}>
         {reporter}
+        {powerKick}
         <Screensaver now={now} timezone={school.timezone} schoolName={school.name} schoolType={s.schoolType} logoUrl={school.logoUrl} />
       </Stage>
     );
@@ -610,6 +633,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
     return (
       <Stage className={`${classes} mode-clock`} style={themeVars} width={stageW} height={stageH}>
         {reporter}
+        {powerKick}
         <ClockScreen now={now} timezone={school.timezone} bell={bell} day={bellDay} schoolName={school.name} schoolType={s.schoolType} logoUrl={school.logoUrl} />
         {overlays}
       </Stage>
@@ -621,6 +645,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
     return (
       <Stage className={`${classes} mode-slides`} style={themeVars} width={stageW} height={stageH}>
         {reporter}
+        {powerKick}
         {slideshow(true)}
         <div className="corner-clock">{time}</div>
         {overlays}
@@ -631,6 +656,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
   return (
     <Stage className={classes} style={themeVars} width={stageW} height={stageH}>
       {reporter}
+        {powerKick}
       <Header
         schoolName={school.name}
         schoolType={s.schoolType}
@@ -674,14 +700,53 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
 }
 
 /** Panonun anlık durumunu bildiren görünmez bileşen (her görünümde aynı kanca çalışsın diye) */
-function StatusReporter({ auth, status, animations }: { auth: DisplayAuth; status: Omit<ScreenLiveStatus, 'at' | 'webview' | 'lite'>; animations: ScreenDisplay['animations'] }) {
+/** Uyanma saati dakikada bir hesaplanır (her saniye yeniden taranmasın) */
+let wakeCache: { key: string; value: number | null } | null = null;
+function cachedWake(key: string, compute: () => number | null): number | null {
+  if (wakeCache?.key !== key) wakeCache = { key, value: compute() };
+  return wakeCache.value;
+}
+
+type TvBridge = { power?(json: string): void; powerStatus?(key: string): string };
+
+/** TV uygulamasının kapatıp açma durumu (tarayıcıda ya da eski uygulama sürümünde null) */
+function tvPowerStatus(): ScreenLiveStatus['power'] {
+  const w = window as { OkulYayinTV?: TvBridge; __okulYayinTvKey?: string };
+  try {
+    const v = w.OkulYayinTV?.powerStatus && w.__okulYayinTvKey ? w.OkulYayinTV.powerStatus(w.__okulYayinTvKey) : '';
+    return v === 'noadmin' || v === 'untested' || v === 'ok' || v === 'failed' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Uyku başlayınca TV uygulamasına "kapat, şu saatte aç" der (bir kez; uyanma saati değişirse yeniden) */
+function TvPower({ wakeAt }: { wakeAt: number | null }) {
+  useEffect(() => {
+    if (!wakeAt) return;
+    const w = window as { OkulYayinTV?: TvBridge; __okulYayinTvKey?: string };
+    if (!w.OkulYayinTV?.power || !w.__okulYayinTvKey) return;
+    // Uyku ekranı bir an görünsün diye kısa bekleme; o arada uyku biterse gönderilmez
+    const t = setTimeout(() => {
+      try {
+        w.OkulYayinTV?.power?.(JSON.stringify({ key: w.__okulYayinTvKey, off: true, wakeAt }));
+      } catch {
+        /* eski uygulama sürümü */
+      }
+    }, 15_000);
+    return () => clearTimeout(t);
+  }, [wakeAt]);
+  return null;
+}
+
+function StatusReporter({ auth, status, animations }: { auth: DisplayAuth; status: Omit<ScreenLiveStatus, 'at' | 'webview' | 'lite' | 'power'>; animations: ScreenDisplay['animations'] }) {
   // Hafif mod pano ayarına ve TV'nin WebView sürümüne göre (adreste ?hafif=1 her zaman hafif)
   const forced = new URLSearchParams(location.search).get('hafif') === '1';
   const lite = forced || isLiteMode(animations, navigator.userAgent);
   useEffect(() => {
     document.documentElement.classList.toggle('tv-lite', lite);
   }, [lite]);
-  useStatusReport(auth, { ...status, webview: webViewVersion(navigator.userAgent), lite });
+  useStatusReport(auth, { ...status, webview: webViewVersion(navigator.userAgent), lite, power: tvPowerStatus() });
   return null;
 }
 

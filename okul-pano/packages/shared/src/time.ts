@@ -126,3 +126,18 @@ export function isBirthdayToday(birthMonthDay: string, today: ZonedParts): boole
   if (birthMonthDay === today.monthDay) return true;
   return birthMonthDay === '02-29' && today.monthDay === '02-28' && !isLeapYear(today.year);
 }
+
+/** Okulun saat dilimindeki bir gün ve saatin gerçek zamanı (epoch ms); yaz saati geçişlerinde de doğru */
+export function zonedToEpoch(isoDate: string, secondsOfDay: number, timeZone: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number) as [number, number, number];
+  const wall = Date.UTC(y, m - 1, d) + secondsOfDay * 1000;
+  let guess = wall;
+  for (let i = 0; i < 3; i++) {
+    const p = zonedParts(new Date(guess), timeZone);
+    const shown = Date.UTC(p.year, p.month - 1, p.day) + p.secondsOfDay * 1000;
+    const diff = wall - shown;
+    if (!diff) break;
+    guess += diff;
+  }
+  return guess;
+}
