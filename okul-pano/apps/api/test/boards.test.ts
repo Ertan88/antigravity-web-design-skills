@@ -240,6 +240,26 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardFaultContacts: [] } }), 200);
   });
 
+  it('tahtadan telefona dosya: yalnızca açan öğretmene gider; kilitliyken gönderilemez', async () => {
+    const send = (name: string) => {
+      const m = multipartBody('file', name, Buffer.from('ders-notu'), 'application/pdf');
+      return t.app.inject({ method: 'POST', url: '/api/board/outbox', headers: { ...m.headers, authorization: `Bearer ${boardToken}` }, payload: m.payload });
+    };
+    expect((await send('Ders notu.pdf')).statusCode).toBe(409);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    expectStatus(await send('Ders notu.pdf'), 200);
+    expect((await send('zararli.sh')).statusCode).toBe(400);
+    const mine = (await as('Ayşe', 'GET', path('boards/outbox'), LESSON)).json();
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ name: 'Ders notu.pdf', size: 9 });
+    const got = await as('Ayşe', 'GET', path(`boards/outbox/${mine[0].id}`), LESSON);
+    expect(got.statusCode).toBe(200);
+    expect(got.body).toBe('ders-notu');
+    expect((await as('Burak', 'GET', path('boards/outbox'), LESSON)).json()).toHaveLength(0);
+    expect((await as('Burak', 'GET', path(`boards/outbox/${mine[0].id}`), LESSON)).statusCode).toBe(404);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+  });
+
   it('sesli anons: idare kaydı gönderir, tahta indirir; öğretmen gönderemez', async () => {
     const m = multipartBody('file', 'anons.m4a', Buffer.from('ses-verisi'), 'audio/mp4');
     const sendAs = (token: string) => t.app.inject({ method: 'POST', url: path('boards/voice'), headers: { ...m.headers, authorization: `Bearer ${token}` }, payload: m.payload });

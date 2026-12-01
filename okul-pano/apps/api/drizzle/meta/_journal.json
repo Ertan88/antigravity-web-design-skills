@@ -484,6 +484,13 @@
       "when": 1798050000000,
       "tag": "0068_board_faults",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798060000000,
+      "tag": "0069_board_outbox",
+      "breakpoints": true
     }
   ]
 }

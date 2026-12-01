@@ -68,6 +68,18 @@ export type UnlockResult =
   | { ok: true; boardId: string; board: string; as: 'lesson' | 'cover' | 'duty' | 'admin' | 'shared' | 'teacher'; until: string; lessonEnd: string | null; online: boolean; offlineCode: string | null }
   | { ok: false; boardId: string; board: string; phase: string; reason: string; nextOpen: string | null; online: boolean };
 
+/** Tahtadan öğretmenin telefonuna gelen dosyalar (24 saat) */
+export interface OutboxFile {
+  id: string;
+  boardName: string;
+  name: string;
+  size: number;
+  contentType: string;
+  createdAt: string;
+  expiresAt: string;
+}
+export const useOutbox = () => useSchoolQuery<OutboxFile[]>('boards/outbox', { refetchInterval: 30_000 });
+
 export const useBoards = (opts: { refetchInterval?: number } = {}) => useSchoolQuery<BoardRow[]>('boards', opts);
 
 const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));

@@ -10,7 +10,7 @@ import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { BigCard } from '../../src/lesson.tsx';
-import { useBoards, type UnlockResult } from '../../src/boards.tsx';
+import { useBoards, useOutbox, type UnlockResult } from '../../src/boards.tsx';
 import { rememberBoard, takeLastResult } from '../../src/lastBoard.ts';
 import { Text } from '../../src/text.tsx';
 import { colors, dark } from '../../src/theme.ts';
@@ -57,6 +57,7 @@ export default function TahtaKontrol() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { school, role } = useAuth();
   const admin = role === 'owner' || role === 'admin';
+  const outbox = useOutbox();
   // Anons ve tahta listesi yalnızca idarede
   const q = useBoards({ refetchInterval: 15_000 });
   const qc = useQueryClient();
@@ -186,6 +187,11 @@ export default function TahtaKontrol() {
         <T size={13} color={colors.danger}>
           {error}
         </T>
+      )}
+      {(outbox.data?.length ?? 0) > 0 && (
+        <Button variant="secondary" icon="download-outline" onPress={() => router.push('/tahta/gelen')}>
+          {`Tahtadan gelen dosyalar (${outbox.data!.length})`}
+        </Button>
       )}
       <Button variant="secondary" icon="tool" onPress={() => router.push(`/tahta/ariza?id=${b.id}`)}>
         Arıza bildir

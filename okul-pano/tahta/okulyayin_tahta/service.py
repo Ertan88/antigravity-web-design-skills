@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import VERSION, crypto, planner, updater
+from . import VERSION, crypto, outbox, planner, updater
 
 CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
@@ -116,6 +116,10 @@ class Agent:
         self.tries = []
         self.events = []
         self.last_ui = 0.0
+        # Tahtadan telefona dosya: açıldığı an (bu derste kaydedilenler), açan biliniyor mu (internetsiz kodda bilinmez)
+        self.opened_at = None
+        self.opened_known = False
+        self.outbox_state = None  # {"total", "done", "error", "busy", "at"}
         self.qr = None
         self.stop = False
 
@@ -422,6 +426,11 @@ class Agent:
                 self.lesson_end = data.get("lessonEnd")
                 self.unlock_admin = bool(data.get("admin"))
             # Yeni açılış (süre uzatma değil): açanın izi gelir; başka biri açtıysa önceki oturum temizlenir
+            if not was_open:
+                with self.lock:
+                    self.opened_at = self.now()
+                    self.opened_known = bool(data.get("who"))
+                    self.outbox_state = None
             if not was_open and "who" in data:
                 self.after_unlock(data.get("who"))
             log("açıldı:", data.get("until"))
@@ -587,6 +596,66 @@ class Agent:
         with self.lock:
             return planner.exam_active(self.exam, self.now())
 
+    # ---------- Tahtadan telefona dosya ----------
+
+    def upload_file(self, path):
+        """Dosyayı tahtayı açan öğretmene gönderir (çok parçalı form)"""
+        boundary = "----okulyayin" + os.urandom(12).hex()
+        name = os.path.basename(path).replace('"', "'")
+        with open(path, "rb") as f:
+            content = f.read()
+        head = '--{}\r\nContent-Disposition: form-data; name="file"; filename="{}"\r\nContent-Type: application/octet-stream\r\n\r\n'.format(boundary, name).encode("utf-8")
+        body = head + content + "\r\n--{}--\r\n".format(boundary).encode("utf-8")
+        req = urllib.request.Request(
+            self.server + "/api/board/outbox",
+            data=body,
+            method="POST",
+            headers={"Content-Type": "multipart/form-data; boundary=" + boundary, "Authorization": "Bearer " + self.state["token"], "User-Agent": "okulyayin-tahta/" + VERSION},
+        )
+        with urllib.request.urlopen(req, timeout=120) as r:
+            r.read()
+
+    def outbox_send(self, paths):
+        """Kilit ekranı programının seçtiği dosyalar: denetlenir, sırayla gönderilir"""
+        if not self.is_open() or not self.opened_known:
+            return {"ok": False, "message": "Tahta internetsiz kodla açıldığı için dosya telefona gönderilemez."}
+        if not self.online:
+            return {"ok": False, "message": "Tahta internete bağlı değil."}
+        files = [p for p in (outbox.allowed_path(x) for x in (paths or [])[: outbox.MAX_FILES]) if p]
+        if not files:
+            return {"ok": False, "message": "Gönderilecek dosya seçilmedi."}
+        with self.lock:
+            if self.outbox_state and self.outbox_state.get("busy"):
+                return {"ok": False, "message": "Gönderim sürüyor."}
+            self.outbox_state = {"total": len(files), "done": 0, "error": None, "busy": True, "at": time.time()}
+
+        def run():
+            for p in files:
+                try:
+                    self.upload_file(p)
+                    with self.lock:
+                        self.outbox_state["done"] += 1
+                except urllib.error.HTTPError as e:
+                    msg = "Gönderilemedi."
+                    try:
+                        msg = json.loads(e.read().decode("utf-8")).get("message") or msg
+                    except Exception:
+                        pass
+                    with self.lock:
+                        self.outbox_state["error"] = msg
+                    break
+                except Exception:
+                    with self.lock:
+                        self.outbox_state["error"] = "Gönderilemedi. İnternet bağlantısını denetleyin."
+                    break
+            with self.lock:
+                self.outbox_state["busy"] = False
+                self.outbox_state["at"] = time.time()
+            log("telefona gönderildi:", self.outbox_state["done"], "/", len(files))
+
+        threading.Thread(target=run, daemon=True).start()
+        return {"ok": True}
+
     # ---------- Oturum temizliği ----------
 
     def request_clean(self, why, new_session):
@@ -654,7 +723,11 @@ class Agent:
             self.unlocked_until = until
             self.events.append({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "idare kodu" if kind == "admin" else "ders kodu"})
         self.tries = []
-        # İnternetsiz kodla açanın kim olduğu bilinmez: önceki oturum temizlenir
+        # İnternetsiz kodla açanın kim olduğu bilinmez: önceki oturum temizlenir, dosya telefona gönderilemez
+        with self.lock:
+            self.opened_at = now
+            self.opened_known = False
+            self.outbox_state = None
         self.after_unlock(None)
         return {"ok": True}
 
@@ -811,6 +884,8 @@ class Agent:
                 "volumeMax": int(plan.get("volumeMax") or 100),
                 "weather": [str(x)[:120] for x in (plan.get("weatherAlerts") or [])][:4],
                 "clean": self.clean_id,
+                # Tahtadan telefona dosya: tahta açıkken; açan biliniyorsa ve internet varsa gönderilir
+                "outbox": {"since": self.opened_at or now, "can": bool(self.opened_known and self.online), "state": self.outbox_state} if open_ else None,
                 # Gürültü uyarısı: kilitliyken teneffüste, öğle arasında ve boş derste (hassasiyet ya da None)
                 "noise": planner.noise_watch(plan, now, offset_min) if not open_ and plan else None,
                 "version": VERSION,
@@ -863,6 +938,8 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.try_code(str(msg.get("code", ""))[:12])
             elif op == "lock-now":
                 out = agent.lock_now()
+            elif op == "outbox-send":
+                out = agent.outbox_send(msg.get("paths"))
             elif op == "extend":
                 out = agent.extend_now()
             else:

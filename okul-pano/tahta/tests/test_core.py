@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from okulyayin_tahta import crypto, planner, sessions  # noqa: E402
+from okulyayin_tahta import crypto, outbox, planner, sessions  # noqa: E402
 
 PERIODS = [
     {"no": 1, "start": "08:30", "end": "09:10"},
@@ -245,4 +245,38 @@ class SessionCleanTest(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(ch, n)), n)
         for n in ("Bookmarks", "Preferences"):
             self.assertTrue(os.path.exists(os.path.join(ch, n)), n)
+
+
+class OutboxTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        import time as _t
+
+        self.root = tempfile.mkdtemp()
+        self.home = os.path.join(self.root, "ogretmen")
+        desk = os.path.join(self.home, "Masaüstü")
+        os.makedirs(os.path.join(desk, "Fizik"))
+        os.makedirs(os.path.join(self.home, ".gizli"))
+        now = _t.time()
+        self.since = now - 600
+        for rel, age in (("Masaüstü/Ders notu.pdf", 60), ("Masaüstü/Fizik/Deney.xlsx", 120), ("Masaüstü/eski.pdf", 7200), ("Masaüstü/betik.sh", 10), (".gizli/sir.pdf", 10)):
+            path = os.path.join(self.home, rel)
+            with open(path, "w") as f:
+                f.write("x" * 100)
+            os.utime(path, (now - age, now - age))
+
+    def test_recent_files_since_unlock(self):
+        names = [f["name"] for f in outbox.recent_files(self.home, self.since)]
+        self.assertEqual(names, ["Ders notu.pdf", "Deney.xlsx"])  # eski dosya, betik ve gizli klasör yok
+
+    def test_allowed_path(self):
+        ok = os.path.join(self.home, "Masaüstü", "Ders notu.pdf")
+        self.assertEqual(outbox.allowed_path(ok, self.root), os.path.realpath(ok))
+        self.assertIsNone(outbox.allowed_path(os.path.join(self.home, "Masaüstü", "betik.sh"), self.root))
+        self.assertIsNone(outbox.allowed_path(os.path.join(self.home, ".gizli", "sir.pdf"), self.root))
+        self.assertIsNone(outbox.allowed_path("/etc/passwd", self.root))
+        self.assertIsNone(outbox.allowed_path(os.path.join(self.home, "Masaüstü", "..", "..", "..", "etc", "passwd"), self.root))
+        link = os.path.join(self.home, "Masaüstü", "kisayol.pdf")
+        os.symlink("/etc/hostname", link)
+        self.assertIsNone(outbox.allowed_path(link, self.root))
 

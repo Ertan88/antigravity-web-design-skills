@@ -1249,6 +1249,28 @@ export const boardEvents = pgTable(
   (t) => [index('board_events_board_idx').on(t.boardId, t.createdAt)],
 );
 
+/** Tahtadan öğretmenin telefonuna dosya: yalnızca tahtayı açan öğretmene gider, 24 saat sonra silinir */
+export const boardOutbox = pgTable(
+  'board_outbox',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    size: integer('size').notNull(),
+    contentType: text('content_type').notNull(),
+    data: bytea('data').notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('board_outbox_user_idx').on(t.userId, t.createdAt)],
+);
+
 /** Tahta arıza bildirimleri: öğretmen telefondan bildirir, tahta sorumlusu ya da idare "Giderildi" der */
 export const boardFaults = pgTable(
   'board_faults',

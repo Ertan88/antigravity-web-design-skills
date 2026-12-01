@@ -118,6 +118,12 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   çerezler, kayıtlı şifreler, oturumlar, site verileri ve geçmiş silinir. Aynı öğretmen sonraki derste yeniden açarsa
   hiçbir şey silinmez. Yer imleri ve tarayıcı ayarları kalır. Sunucu tahtaya kişinin adını değil, tahtaya özel bir iz
   gönderir. Firefox, Chromium, Chrome, Brave, Yandex, Opera ve Vivaldi desteklenir.
+- **Tahtadan telefona dosya:** tahta açıkken sağ altta "Kilitle"nin yanında "Telefona al" düğmesi var. Bu derste
+  (tahta açıldığından beri) Masaüstü, Belgeler, İndirilenler ve Resimler klasörlerine kaydedilen dosyalar listelenir.
+  Seçilenler yalnızca tahtayı açan öğretmenin telefonuna gider; telefonda "Tahtadan gelen dosyalar"da durur ve 24 saat
+  sonra sunucudan silinir. Kilitlenmeye 2 dakika kala bu derste kaydedilen dosya varsa tahta kendisi sorar (bir kez).
+  İnternetsiz kodla açılan tahtada kimin açtığı bilinmediği için gönderilemez. Hizmet yalnızca kullanıcı klasöründeki,
+  gizli klasörde olmayan, izinli türdeki ve en çok 50 MB olan dosyaları gönderir.
 - **Hava uyarısı:** panodaki hava uyarısı ayarı açıksa ve okulun konumu girilmişse kilit ekranının üstünde turuncu
   bantta gösterilir.
 
@@ -134,7 +140,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 2. Okul entegrasyonu: duyuru (kilit ekranı, ders üstünde bant, tam ekran anons), dosya gönderme, acil durum, sınav
    modu, ses üst sınırı, kurcalama bildirimi, kat planı, kullanım raporu.
 3. Ek: sağlık durumu, USB'yi kapatma, sesli duyuru (ses kaydı), gürültü uyarısı, arıza bildirimi, tarayıcı hesaplarının
-   kapatılması, hava uyarısı (yapıldı). Öğretmen araçları (sayaç, kronometre) dikkat dağıttığı için yapılmadı. Metni
+   kapatılması, tahtadan telefona dosya, hava uyarısı (yapıldı). Öğretmen araçları (sayaç, kronometre) dikkat dağıttığı için yapılmadı. Metni
    sentetik sesle okuma kaldırıldı. Telefon ekranını yansıtma ve telefonu
    kumanda yapma denendi, kaldırıldı. Sabah kendiliğinden açma yapılmayacak (okul kararı: tahtayı nöbetçi ya da
    öğretmen açar); ders bitince kendiliğinden kapanma vardır.

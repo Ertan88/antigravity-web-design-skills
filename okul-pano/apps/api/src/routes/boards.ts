@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardEnrollKeys, boardEvents, boardFaults, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
+import { announcements, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
 import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
@@ -260,6 +260,44 @@ export async function boardRoutes(app: FastifyInstance) {
     return reply.status(204).send();
   });
 
+  /* ---------- Tahtadan telefona dosya ---------- */
+
+  /** Tahta, açık olduğu sırada seçilen dosyayı tahtayı açan öğretmene gönderir (internetsiz kodla açılan tahtada kimin
+   * açtığı bilinmediği için gönderilemez). Dosya 24 saat tutulur. */
+  app.post('/api/board/outbox', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const { board, school } = await resolveBoard(req);
+    const now = new Date();
+    if (!board.unlockedBy || !board.unlockedUntil || board.unlockedUntil <= now) throw new HttpError(409, 'Tahtayı açan öğretmen bilinmiyor. Dosya, karekodla açılmış tahtadan telefona gönderilir.');
+    await db.delete(boardOutbox).where(lt(boardOutbox.expiresAt, now));
+    let file;
+    try {
+      file = await req.file({ limits: { fileSize: BOARD_FILE_MAX_MB * 1024 * 1024, files: 1 } });
+    } catch {
+      throw badRequest('Dosya okunamadı.');
+    }
+    if (!file) throw badRequest('Dosya bulunamadı.');
+    const meta = boardFileName(file.filename);
+    if (!meta) throw badRequest('Bu dosya türü gönderilemez.');
+    let data: Buffer;
+    try {
+      data = await file.toBuffer();
+    } catch {
+      throw badRequest(`Dosya en çok ${BOARD_FILE_MAX_MB} MB olabilir.`);
+    }
+    if (!data.length) throw badRequest('Dosya boş.');
+    await db.insert(boardOutbox).values({ schoolId: board.schoolId, boardId: board.id, userId: board.unlockedBy, name: meta.name, size: data.length, contentType: meta.type, data, expiresAt: new Date(now.getTime() + BOARD_FILE_KEEP_H * 3600_000) });
+    await tell(app.deps, school.id, [board.unlockedBy], {
+      kind: 'board-outbox',
+      title: `${board.name}: dosyanız geldi`,
+      body: 'Tahtadan gönderdiğiniz dosyalar telefonunuzda. 24 saat içinde kaydedin.',
+      to: '/',
+      url: '/tahta/gelen',
+      // Aynı dakikada gelen dosyalar tek bildirim
+      key: `board-outbox:${board.id}:${board.unlockedBy}:${now.toISOString().slice(0, 16)}`,
+    });
+    return { ok: true, name: meta.name };
+  });
+
   /** Tahtaya gönderilen ve henüz indirilmemiş dosyalar */
   app.get('/api/board/files', async (req, reply) => {
     const { board } = await resolveBoard(req);
@@ -396,6 +434,28 @@ export async function boardRoutes(app: FastifyInstance) {
     // Açık arızalar tahtanın kartında görünür
     const open = await db.select({ boardId: boardFaults.boardId, category: boardFaults.category }).from(boardFaults).where(and(eq(boardFaults.schoolId, req.ctx.schoolId), isNull(boardFaults.resolvedAt)));
     return list.map((b) => ({ ...b, openFaults: [...new Set(open.filter((f) => f.boardId === b.id).map((f) => f.category))] }));
+  });
+
+  /** Öğretmenin tahtadan gelen dosyaları (24 saat) */
+  app.get(`${base}/outbox`, member, async (req) => {
+    const rows = await db
+      .select({ id: boardOutbox.id, boardName: boards.name, name: boardOutbox.name, size: boardOutbox.size, contentType: boardOutbox.contentType, createdAt: boardOutbox.createdAt, expiresAt: boardOutbox.expiresAt })
+      .from(boardOutbox)
+      .innerJoin(boards, eq(boards.id, boardOutbox.boardId))
+      .where(and(eq(boardOutbox.schoolId, req.ctx.schoolId), eq(boardOutbox.userId, req.ctx.userId), gt(boardOutbox.expiresAt, new Date())))
+      .orderBy(desc(boardOutbox.createdAt));
+    return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), expiresAt: r.expiresAt.toISOString() }));
+  });
+  app.get(`${base}/outbox/:fileId`, member, async (req, reply) => {
+    const { fileId } = req.params as { fileId: string };
+    if (!UUID_RE.test(fileId)) throw notFound();
+    const [row] = await db
+      .select({ name: boardOutbox.name, contentType: boardOutbox.contentType, data: boardOutbox.data })
+      .from(boardOutbox)
+      .where(and(eq(boardOutbox.id, fileId), eq(boardOutbox.schoolId, req.ctx.schoolId), eq(boardOutbox.userId, req.ctx.userId), gt(boardOutbox.expiresAt, new Date())));
+    if (!row) throw notFound('Dosya bulunamadı ya da süresi doldu.');
+    reply.header('Content-Type', row.contentType).header('Cache-Control', 'no-store').header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(row.name)}`);
+    return reply.send(Buffer.from(row.data));
   });
 
   /* ---------- Arıza bildirimi ---------- */

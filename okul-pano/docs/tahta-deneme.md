@@ -42,6 +42,14 @@ denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 - [ ] Tahtada hangi tarayıcının kullanıldığı not edilir (Firefox / Chromium / Chrome).
 - [ ] Ayar kapatılınca hiçbir şey silinmiyor.
 
+## Tahtadan telefona dosya
+
+- [ ] Tahta karekodla açılınca sağ altta "Telefona al" görünüyor; internetsiz kodla açılınca görünmüyor.
+- [ ] Derste Masaüstüne kaydedilen dosya listede çıkıyor; eski dosyalar çıkmıyor.
+- [ ] "Telefonuma gönder" sonrası telefona bildirim geliyor; "Tahtadan gelen dosyalar"dan kaydediliyor.
+- [ ] Kilitlenmeye 2 dk kala tahta kendisi soruyor (bir kez).
+- [ ] OpenBoard ile hazırlanan dersin dosyası nereye kaydediliyor, not edilir.
+
 ## Gün akışı
 
 - [ ] Ders saatinde karekodla açma, teneffüste kendiliğinden kilitlenme, üstteki "+2 dk" ve "Şimdi kilitle".

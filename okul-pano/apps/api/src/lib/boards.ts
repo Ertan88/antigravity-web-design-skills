@@ -49,6 +49,8 @@ export const BOARD_FILE_TYPES: Record<string, string> = {
   pps: 'application/vnd.ms-powerpoint',
   ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
   odp: 'application/vnd.oasis.opendocument.presentation',
+  // OpenBoard belgesi (tahtada hazırlanan ders)
+  ubz: 'application/octet-stream',
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   odt: 'application/vnd.oasis.opendocument.text',

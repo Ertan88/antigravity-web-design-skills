@@ -26,7 +26,7 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
-from . import planner, qrcodegen, sessions  # noqa: E402
+from . import outbox, planner, qrcodegen, sessions  # noqa: E402
 
 SOCKET_PATH = os.environ.get("OYT_SOCKET", "/run/okulyayin-tahta/ui.sock")
 FONT = "Plus Jakarta Sans, Noto Sans, DejaVu Sans"
@@ -987,6 +987,112 @@ class LockButton(_TapWindow):
         self.hits = [((0, 0, w, h), "lock-now")]
 
 
+class OutButton(_TapWindow):
+    """Tahta açıkken "Kilitle"nin solunda "Telefona al" (tasarım A): bu derste kaydedilen dosyalar öğretmenin telefonuna"""
+
+    def __init__(self, app):
+        super().__init__(app)
+        s = self.s
+        bw, bh = int(230 * s), int(58 * s)
+        self.set_default_size(bw, bh)
+        wa = self.work
+        self.move(wa.x + wa.width - int(200 * s) - int(16 * s) - int(12 * s) - bw, wa.y + wa.height - bh - int(10 * s))
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        s = self.s
+        cr.set_source_rgb(*TEAL)
+        cr.paint()
+        text(cr, "Telefona al", w / 2, (h - 28 * s) / 2, 24 * s, align="center", max_w=w - 20 * s)
+        self.hits = [((0, 0, w, h), "out-open")]
+
+
+class OutPanel(_TapWindow):
+    """Bu derste kaydedilen dosyalar: seçilir, "Telefonuma gönder" (A); kilitlenmeye 2 dk kala kendiliğinden açılır (C)"""
+
+    ROW = 78
+
+    def __init__(self, app, files, auto):
+        super().__init__(app)
+        s = self.s
+        self.files = files
+        self.auto = auto
+        self.selected = set(range(len(files)))
+        self.message = None
+        self.sent_at = None
+        rows = max(1, len(files))
+        bw, bh = int(780 * s), int((120 + rows * self.ROW + 110) * s)
+        self.set_default_size(bw, bh)
+        if auto:
+            # Üstteki uyarı hapının altında, ortada
+            self.move(self.geo.x + (self.geo.width - bw) // 2, self.geo.y + int(120 * s))
+        else:
+            wa = self.work
+            self.move(wa.x + wa.width - bw - int(16 * s), wa.y + wa.height - bh - int(84 * s))
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        s = self.s
+        st = ((self.app.state or {}).get("outbox") or {}).get("state") or {}
+        self.hits = []
+        cr.set_source_rgb(0.12, 0.14, 0.17)
+        cr.paint()
+        cr.set_source_rgba(1, 1, 1, 0.18)
+        cr.set_line_width(2 * s)
+        cr.rectangle(s, s, w - 2 * s, h - 2 * s)
+        cr.stroke()
+        text(cr, "Dosyalarınızı almak ister misiniz?" if self.auto else "Telefona al", 28 * s, 22 * s, 28 * s, max_w=w - 56 * s)
+        text(cr, "Bu derste kaydedilen dosyalar" if self.files else "Bu derste kaydedilen dosya yok", 28 * s, 68 * s, 20 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
+        y = 110 * s
+        if not self.files:
+            text(cr, "Dosyayı Masaüstüne ya da Belgeler'e kaydedip yeniden deneyin.", 28 * s, y + 18 * s, 21 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=w - 56 * s, lines=2)
+        for i, f in enumerate(self.files):
+            ry = y + i * self.ROW * s
+            on = i in self.selected
+            rrect(cr, 28 * s, ry + 18 * s, 36 * s, 36 * s, 8 * s)
+            if on:
+                cr.set_source_rgb(0.02, 0.59, 0.41)
+                cr.fill()
+                text(cr, "✓", 46 * s, ry + 20 * s, 24 * s, align="center")
+            else:
+                cr.set_source_rgba(1, 1, 1, 0.45)
+                cr.set_line_width(3 * s)
+                cr.stroke()
+            text(cr, f["name"], 84 * s, ry + 12 * s, 23 * s, max_w=w - 112 * s)
+            text(cr, outbox.fmt_size(f["size"]), 84 * s, ry + 46 * s, 17 * s, alpha=0.6, weight=Pango.Weight.NORMAL)
+            self.hits.append(((0, ry, w, self.ROW * s), "out-toggle:{}".format(i)))
+        by = h - 92 * s
+        # Durum satırı: gönderiliyor / gönderildi / hata
+        status, color = None, INK
+        if self.message:
+            status, color = self.message, RED
+        elif self.sent_at and st:
+            if st.get("busy"):
+                status = "Gönderiliyor {}/{}…".format(st.get("done", 0), st.get("total", 0))
+            elif st.get("error"):
+                status, color = st["error"], RED
+            else:
+                status, color = "Gönderildi. Telefonunuzdaki bildirimden kaydedin.", GREEN
+        if status:
+            text(cr, status, 28 * s, by - 36 * s, 19 * s, color=color, max_w=w - 56 * s)
+        cw = 170 * s
+        rrect(cr, w - 28 * s - cw, by, cw, 62 * s, 16 * s)
+        cr.set_source_rgba(1, 1, 1, 0.12)
+        cr.fill()
+        text(cr, "Kapat", w - 28 * s - cw / 2, by + 16 * s, 23 * s, align="center")
+        self.hits.append(((w - 28 * s - cw, by, cw, 62 * s), "out-close"))
+        if self.files:
+            sw = w - 56 * s - cw - 16 * s
+            n = len(self.selected)
+            busy = bool(self.sent_at and st.get("busy"))
+            rrect(cr, 28 * s, by, sw, 62 * s, 16 * s)
+            cr.set_source_rgba(1, 1, 1, 1.0 if n and not busy else 0.35)
+            cr.fill()
+            text(cr, "Telefonuma gönder ({})".format(n), 28 * s + sw / 2, by + 16 * s, 23 * s, align="center", color=(0.1, 0.1, 0.12))
+            if n and not busy:
+                self.hits.append(((28 * s, by, sw, 62 * s), "out-send"))
+
+
 def play_notice(n):
     """Anons sesi: telefondan gönderilen kayıt bir kez çalınır (GStreamer)"""
     try:
@@ -1217,6 +1323,9 @@ class App:
         self.opening_until = 0.0
         self.opening_view = None
         self.opening_logo = None
+        self.out_button = None
+        self.out_panel = None
+        self.out_offered = None
         self.noise = NoiseMonitor()
         self.noise_until = 0.0
         GLib.timeout_add(50, self.smooth)
@@ -1328,6 +1437,7 @@ class App:
         elif not warn and self.warn is not None:
             self.warn.destroy()
             self.warn = None
+        self.out_tick(locked)
         # Tahta açıkken sağ altta "Kilitle"
         if not locked and self.lock_button is None:
             self.lock_button = LockButton(self)
@@ -1438,11 +1548,82 @@ class App:
 
     def board_action(self, kind):
         """Üstteki hap ve sağ alttaki düğme: Şimdi kilitle ya da +2 dk"""
+        if kind.startswith("out-"):
+            self.out_action(kind)
+            return
         out = self.client.call({"op": kind}) or {}
         if kind == "extend" and not out.get("ok") and self.warn is not None:
             self.warn.message = out.get("message") or "Uzatılamadı."
             self.warn.message_until = time.monotonic() + 4
         self.tick()
+
+    # ---------- Tahtadan telefona dosya ----------
+
+    def open_out_panel(self, auto):
+        ob = (self.state or {}).get("outbox") or {}
+        files = outbox.recent_files(os.path.expanduser("~"), float(ob.get("since") or time.time()))
+        if auto and not files:
+            return
+        self.close_out_panel()
+        self.out_panel = OutPanel(self, files, auto)
+        self.out_panel.show_all()
+
+    def close_out_panel(self):
+        if self.out_panel is not None:
+            self.out_panel.destroy()
+            self.out_panel = None
+
+    def out_action(self, kind):
+        p = self.out_panel
+        if kind == "out-open":
+            if p is not None and not p.auto:
+                self.close_out_panel()
+            else:
+                self.open_out_panel(False)
+            return
+        if p is None:
+            return
+        if kind == "out-close":
+            self.close_out_panel()
+        elif kind.startswith("out-toggle:"):
+            i = int(kind.split(":", 1)[1])
+            p.selected.symmetric_difference_update({i})
+            p.message = None
+        elif kind == "out-send":
+            paths = [p.files[i]["path"] for i in sorted(p.selected) if i < len(p.files)]
+            out = self.client.call({"op": "outbox-send", "paths": paths}) or {}
+            if out.get("ok"):
+                p.sent_at = time.time()
+                p.message = None
+            else:
+                p.message = out.get("message") or "Gönderilemedi."
+        if self.out_panel is not None:
+            self.out_panel.area.queue_draw()
+
+    def out_tick(self, locked):
+        ob = (self.state or {}).get("outbox") if not locked else None
+        can = bool(ob and ob.get("can"))
+        if can and self.out_button is None:
+            self.out_button = OutButton(self)
+            self.out_button.show_all()
+        elif not can and self.out_button is not None:
+            self.out_button.destroy()
+            self.out_button = None
+        if not can:
+            self.close_out_panel()
+            return
+        # Kilitlenmeye 2 dk kala bu derste kaydedilen dosya varsa tahta kendisi sorar (bir kez)
+        if self.state.get("warn") and self.out_offered != ob.get("since") and self.out_panel is None:
+            self.out_offered = ob.get("since")
+            self.open_out_panel(True)
+        p = self.out_panel
+        if p is not None:
+            st = ob.get("state") or {}
+            # Gönderim bitti ve hata yoksa 3 sn sonra kapanır
+            if p.sent_at and st and not st.get("busy") and not st.get("error") and time.time() - float(st.get("at") or 0) > 3:
+                self.close_out_panel()
+            else:
+                p.area.queue_draw()
 
     def file_action(self, f, kind):
         """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""
