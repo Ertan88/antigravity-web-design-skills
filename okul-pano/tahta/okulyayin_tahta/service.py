@@ -85,6 +85,8 @@ class Agent:
         self.exam = self.parse_exam(load_json(os.path.join(STATE_DIR, "exam.json"), None))
         self.inbox = load_json(os.path.join(STATE_DIR, "inbox.json"), [])  # indirilmiş, öğretmenin henüz görmediği dosyalar
         self.files_lock = threading.Lock()
+        self.files_again = False  # indirme sürerken yeni dosya haberi geldi
+        self.pending = {}  # indirilmekte olanlar: id -> {"name", "by", "size", "got"}
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
         self.pairing = None
@@ -132,35 +134,75 @@ class Agent:
         save_json(os.path.join(STATE_DIR, "inbox.json"), self.inbox)
 
     def fetch_files(self):
-        """Bekleyen dosyaları indirir; indirileni sunucuya bildirir (sunucu kopyasını siler)"""
-        if not self.state.get("token") or not self.files_lock.acquire(blocking=False):
+        """Bekleyen dosyaları indirir; indirileni sunucuya bildirir (sunucu kopyasını siler). Dosya listesi gelir
+        gelmez kutu görünür (indirme yüzdesiyle); büyük dosyada öğretmen 10-15 saniye boş beklemez."""
+        if not self.state.get("token"):
+            return
+        if not self.files_lock.acquire(blocking=False):
+            self.files_again = True
             return
         try:
+            while True:
+                self.files_again = False
+                self._fetch_files_once()
+                if not self.files_again:
+                    break
+        finally:
+            self.files_lock.release()
+
+    def _fetch_files_once(self):
+        try:
             _, rows = self.request("GET", "/api/board/files")
-            for f in rows or []:
-                name = os.path.basename(str(f.get("name", ""))).strip()
-                ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-                fid = str(f.get("id", ""))
-                if not fid or ext not in FILE_EXTS or name.startswith("."):
-                    continue
+        except Exception as e:
+            log("dosyalar alınamadı:", e)
+            return
+        todo = []
+        known = {f.get("id") for f in self.inbox}
+        for f in rows or []:
+            name = os.path.basename(str(f.get("name", ""))).strip()
+            ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+            fid = str(f.get("id", ""))
+            if not fid or ext not in FILE_EXTS or name.startswith(".") or fid in known:
+                continue
+            todo.append((fid, name, f))
+            with self.lock:
+                self.pending[fid] = {"name": name, "by": f.get("by"), "size": f.get("size"), "got": 0}
+        for fid, name, f in todo:
+            try:
                 folder = os.path.join(FILES_DIR, fid)
                 os.makedirs(folder, exist_ok=True)
                 os.chmod(folder, 0o755)
                 path = os.path.join(folder, name)
                 req = urllib.request.Request(self.server + "/api/board/files/" + fid, headers={"Authorization": "Bearer " + self.state["token"], "User-Agent": "okulyayin-tahta/" + VERSION})
                 with urllib.request.urlopen(req, timeout=300) as r, open(path + ".part", "wb") as out:
-                    shutil.copyfileobj(r, out)
+                    while True:
+                        chunk = r.read(256 * 1024)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        self.pending[fid]["got"] += len(chunk)
                 os.chmod(path + ".part", 0o644)
                 os.replace(path + ".part", path)
                 self.request("POST", "/api/board/files/" + fid + "/received", {})
                 with self.lock:
                     self.inbox.append({"id": fid, "name": name, "path": path, "by": f.get("by"), "size": f.get("size"), "day": time.strftime("%Y-%m-%d")})
                     self.save_inbox()
+                    self.pending.pop(fid, None)
                 log("dosya geldi:", name)
-        except Exception as e:
-            log("dosyalar alınamadı:", e)
-        finally:
-            self.files_lock.release()
+            except Exception as e:
+                with self.lock:
+                    self.pending.pop(fid, None)
+                log("dosya alınamadı:", name, e)
+
+    def file_rows(self):
+        """Kutuda gösterilecekler: önce inenler, sonra inmekte olanlar (yüzdeyle)"""
+        with self.lock:
+            done = [{"id": f["id"], "name": f["name"], "path": f["path"], "by": f.get("by"), "size": f.get("size")} for f in self.inbox]
+            busy = [
+                {"id": fid, "name": p["name"], "path": None, "by": p.get("by"), "size": p.get("size"), "percent": min(99, int(p["got"] * 100 / p["size"])) if p.get("size") else None}
+                for fid, p in self.pending.items()
+            ]
+        return done + busy
 
     def clean_files(self):
         """Gelen dosyalar gün sonunda silinir (ertesi derse kalmaz)"""
@@ -548,8 +590,9 @@ class Agent:
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
                 "notice": notice,
                 "logo": os.path.join(LOGO_DIR, "logo") if os.path.exists(os.path.join(LOGO_DIR, "logo")) else None,
-                # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın)
-                "files": [{"id": f["id"], "name": f["name"], "path": f["path"], "by": f.get("by"), "size": f.get("size")} for f in self.inbox] if open_ else [],
+                # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın); kilitliyken yalnızca sayısı
+                "files": self.file_rows() if open_ else [],
+                "waiting": len(self.inbox) + len(self.pending),
                 "version": VERSION,
             }
 

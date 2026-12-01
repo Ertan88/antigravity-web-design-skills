@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowUpRight, BookOpen, CalendarCheck2, CalendarPlus, ClipboardCheck, ShieldCheck, UserMinus } from '../../components/icons.tsx';
+import { ArrowUpRight, BookOpen, CalendarCheck2, CalendarPlus, ClipboardCheck, ShieldCheck, UserMinus } from '../../components/icons.tsx';
 import { Button } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
@@ -69,7 +69,9 @@ export function MyDay() {
   const now = useNow(30_000);
   const [asking, setAsking] = useState(false);
 
-  const actions = (withLeave: boolean) => (
+  // "Sorun bildir" yalnızca soldaki menüde (Okul Sorunları); burada tek başına kalmasın
+  const actions = (withLeave: boolean) =>
+    (hasTeacher && withLeave) || can('conduct.counsel') ? (
     <div className="flex flex-wrap gap-2">
       {hasTeacher && withLeave && (
         <Button icon={<CalendarPlus className="size-4" />} onClick={() => setAsking(true)}>
@@ -81,11 +83,8 @@ export function MyDay() {
           <ClipboardCheck className="size-4" /> Gözlem gir
         </Link>
       )}
-      <Link to="/sorunlar?yeni=1" className="inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm font-bold ring-1 ring-slate-200 hover:bg-slate-100 dark:ring-white/15 dark:hover:bg-white/10">
-        <AlertTriangle className="size-4" /> Sorun bildir
-      </Link>
     </div>
-  );
+    ) : null;
 
   const d = me.data;
   if (!hasTeacher || !d) {

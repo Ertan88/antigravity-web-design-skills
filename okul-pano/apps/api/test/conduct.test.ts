@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { conductEntries } from '../src/db/schema.ts';
 import { sentPushes } from '../src/lib/push.ts';
 import { runConductRetention } from '../src/routes/conduct.ts';
@@ -217,6 +218,22 @@ describe('gözlem', () => {
     await t.database.db.insert(conductEntries).values({ ...any!, id: undefined, studentId: student!, createdAt: new Date('2020-05-01T10:00:00Z') });
     const deleted = await runConductRetention(t.app.deps);
     expect(deleted).toBe(1);
+  });
+
+  it('geriye dönük giriş: bu dönem içinde olur, ileri ve önceki dönem olmaz; geri alma girildiği andan sayılır', async () => {
+    const t1 = teachers[0]!;
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const day = (n: number) => iso(new Date(Date.now() + n * 86400_000));
+    const body = (date: string) => ({ studentIds: [ids['Ela Kaya']], criterionId: plusId, date });
+    expect((await t1.post(`${base}/conduct/entries`, body(day(2)))).statusCode).toBe(400);
+    expect((await t1.post(`${base}/conduct/entries`, body('2020-03-02'))).statusCode).toBe(400);
+    const back = await t1.post(`${base}/conduct/entries`, body(day(-1)));
+    expectStatus(back, 200);
+    expect(back.json().date).toBe(day(-1));
+    const [row] = await t.database.db.select().from(conductEntries).where(eq(conductEntries.batchId, back.json().batchId));
+    expect(Date.now() - row!.createdAt.getTime()).toBeGreaterThan(6 * 3600_000);
+    expect(Date.now() - row!.enteredAt.getTime()).toBeLessThan(60_000);
+    expect((await t1.del(`${base}/conduct/batches/${back.json().batchId}`)).json()).toEqual({ deleted: 1 });
   });
 });
 

@@ -339,6 +339,14 @@ export async function conductRoutes(app: FastifyInstance) {
 
   /* ---------- Kayıtlar ---------- */
 
+  /** Geriye dönük giriş: bugün ve bu dönemin başı (form gün şeridini buna göre gösterir) */
+  app.get(`${base}/entry-range`, member, async (req) => {
+    const today = zonedParts(new Date(), req.ctx.school.timezone).isoDate;
+    const startYear = academicYearOf(today);
+    const term2Start = await term2StartFor(deps, req.ctx.school.settings, startYear);
+    return { today, from: conductTermRange(startYear, today >= term2Start ? 2 : 1, term2Start).from };
+  });
+
   app.post(`${base}/entries`, member, async (req) => {
     requireRecorder(req);
     const body = parse(conductEntrySchema, req.body);
@@ -367,6 +375,18 @@ export async function conductRoutes(app: FastifyInstance) {
       const names = found.filter((s) => mineHidden.some((h) => h.studentId === s.id)).map((s) => s.fullName);
       throw badRequest(`${names.join(', ')} listenizden çıkarıldı; gözlem girmek için önce listenize geri alın.`);
     }
+    // Geriye dönük giriş: bugünden ileri olamaz, bu dönemin başından eski olamaz
+    const tz = req.ctx.school.timezone;
+    const today = zonedParts(new Date(), tz).isoDate;
+    let day: string | null = null;
+    if (body.date && body.date !== today) {
+      if (body.date > today) throw badRequest('İleri tarihli gözlem girilemez.');
+      const startYear = academicYearOf(today);
+      const term2Start = await term2StartFor(deps, req.ctx.school.settings, startYear);
+      const range = conductTermRange(startYear, today >= term2Start ? 2 : 1, term2Start);
+      if (body.date < range.from) throw badRequest('Gözlem yalnızca bu dönem içindeki bir güne girilebilir.');
+      day = body.date;
+    }
     const batchId = randomUUID();
     const name = await userName(deps, req.ctx.userId);
     await db.insert(conductEntries).values(
@@ -381,6 +401,7 @@ export async function conductRoutes(app: FastifyInstance) {
         userId: req.ctx.userId,
         userName: name,
         batchId,
+        ...(day ? { createdAt: sql`(${`${day} 12:00`})::timestamp AT TIME ZONE ${tz}` } : {}),
       })),
     );
     const sign = criterion.points > 0 ? '+' : '';
@@ -389,10 +410,10 @@ export async function conductRoutes(app: FastifyInstance) {
       'create',
       'Gözlem',
       batchId,
-      found.length === 1 ? `${found[0]!.fullName}: ${sign}${criterion.points} ${criterion.label}` : `${found.length} öğrenciye ${sign}${criterion.points} ${criterion.label}`,
+      (found.length === 1 ? `${found[0]!.fullName}: ${sign}${criterion.points} ${criterion.label}` : `${found.length} öğrenciye ${sign}${criterion.points} ${criterion.label}`) + (day ? ` (${day} tarihli)` : ''),
     );
     if (criterion.points < 0) await checkConductAlerts(deps, req.ctx.school, ids);
-    return { batchId, count: found.length, label: criterion.label, points: criterion.points, names: found.map((s) => s.fullName) };
+    return { batchId, count: found.length, label: criterion.label, points: criterion.points, names: found.map((s) => s.fullName), date: day ?? today };
   });
 
   /** Geri al: kaydı giren UNDO_MINUTES dakika içinde, idare her zaman */
@@ -400,12 +421,12 @@ export async function conductRoutes(app: FastifyInstance) {
     requireRecorder(req);
     const batchId = idParam(req, 'batchId');
     const rows = await db
-      .select({ id: conductEntries.id, userId: conductEntries.userId, createdAt: conductEntries.createdAt })
+      .select({ id: conductEntries.id, userId: conductEntries.userId, enteredAt: conductEntries.enteredAt })
       .from(conductEntries)
       .where(and(eq(conductEntries.batchId, batchId), eq(conductEntries.schoolId, req.ctx.schoolId)));
     if (!rows.length) throw notFound();
     const manager = req.ctx.permissions.includes('conduct.manage');
-    const fresh = rows.every((r) => r.userId === req.ctx.userId && Date.now() - r.createdAt.getTime() < UNDO_MINUTES * 60_000);
+    const fresh = rows.every((r) => r.userId === req.ctx.userId && Date.now() - r.enteredAt.getTime() < UNDO_MINUTES * 60_000);
     if (!manager && !fresh) throw forbidden(`Kaydı yalnızca giren öğretmen ${UNDO_MINUTES} dakika içinde geri alabilir.`);
     await db.delete(conductEntries).where(and(eq(conductEntries.batchId, batchId), eq(conductEntries.schoolId, req.ctx.schoolId)));
     await audit(req, 'delete', 'Gözlem', batchId, `${rows.length} kayıt geri alındı`);
@@ -422,7 +443,7 @@ export async function conductRoutes(app: FastifyInstance) {
       .where(and(eq(conductEntries.id, id), eq(conductEntries.schoolId, req.ctx.schoolId)));
     if (!row) throw notFound();
     const manager = req.ctx.permissions.includes('conduct.manage');
-    if (!manager && (row.userId !== req.ctx.userId || Date.now() - row.createdAt.getTime() > DELETE_OWN_HOURS * 3600_000)) {
+    if (!manager && (row.userId !== req.ctx.userId || Date.now() - row.enteredAt.getTime() > DELETE_OWN_HOURS * 3600_000)) {
       throw forbidden(`Kaydı yalnızca giren öğretmen ${DELETE_OWN_HOURS} saat içinde silebilir.`);
     }
     await db.delete(conductEntries).where(eq(conductEntries.id, id));

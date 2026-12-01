@@ -862,6 +862,8 @@ export const conductEntrySchema = z.object({
   studentIds: z.array(id).min(1, 'Öğrenci seçin').max(200, 'Tek seferde en fazla 200 öğrenci'),
   criterionId: id,
   note: optionalText(200),
+  /** Geriye dönük giriş: gözlemin günü (yalnızca bu dönem içinde, bugün dahil) */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Geçersiz tarih').optional(),
 });
 
 /** Ayın öğrencisi seçimi: panodaki "Ayın öğrencisi" şablonuna gider */

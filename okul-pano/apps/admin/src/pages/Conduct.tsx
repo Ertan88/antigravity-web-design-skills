@@ -9,6 +9,7 @@ import {
   CONDUCT_TEACHER_CAP,
   SCHOOL_LEVELS,
   conductCriterionSchema,
+  conductEntryDays,
   type ConductBand,
   type ConductGroup,
   type ConductTerm,
@@ -130,6 +131,46 @@ function Avatar({ name, size = 'size-10' }: { name: string; size?: string }) {
   );
 }
 
+/* ---------- Gözlem günü (geriye dönük giriş, tasarım B) ---------- */
+
+const dayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' });
+const dateFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const utc = (iso: string) => new Date(`${iso}T12:00:00Z`);
+
+/** Son 5 iş günü tek dokunuşla, daha eskisi "Diğer"den (bu dönem içinde). `value` null ise bugün. */
+function DayStrip({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
+  const path = useSchoolPath('conduct');
+  const { schoolId } = useAuth();
+  const range = useQuery({ queryKey: [schoolId, 'conduct', 'entry-range'], queryFn: () => api<{ today: string; from: string }>(`${path}/entry-range`), staleTime: 3600_000 });
+  const [more, setMore] = useState(false);
+  if (!range.data) return null;
+  const days = conductEntryDays(range.data.today, range.data.from);
+  const today = range.data.today;
+  const sel = value ?? today;
+  const shown = more ? days : days.slice(0, 5).reverse();
+  const chipCls = (on: boolean) => clsx('min-w-14 rounded-xl px-2.5 py-1.5 text-center text-xs font-extrabold transition', on ? 'bg-ink text-surface' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+  return (
+    <div className="mb-4">
+      <div className="mb-1.5 text-[11px] font-extrabold tracking-wider text-slate-500">GÜN</div>
+      <div className={clsx('flex gap-1.5', more ? 'max-h-40 flex-wrap overflow-auto' : 'flex-wrap')}>
+        {shown.map((d) => (
+          <button key={d} type="button" className={chipCls(sel === d)} onClick={() => onChange(d === today ? null : d)}>
+            {d === today ? 'Bugün' : dayFmt.format(utc(d))}
+            <span className="block text-[10px] font-bold opacity-70">{utc(d).getUTCDate()}</span>
+          </button>
+        ))}
+        {days.length > 5 && (
+          <button type="button" className="min-w-14 rounded-xl border border-dashed border-slate-300 px-2.5 py-1.5 text-xs font-extrabold text-slate-600" onClick={() => setMore(!more)}>
+            {more ? 'Son günler' : 'Diğer'}
+            <span className="block text-[10px] font-bold opacity-70">{more ? '' : 'bu dönem'}</span>
+          </button>
+        )}
+      </div>
+      {value && value !== today && <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">{dateFmt.format(utc(value))} tarihli kaydedilecek</div>}
+    </div>
+  );
+}
+
 /* ---------- Öğrenci kartı (panel) ---------- */
 
 /** Mobildeki gibi Akademik, Davranış, Sosyal başlıkları altında; boş grup yazılmaz */
@@ -157,9 +198,10 @@ function BulkGive({ names, studentIds, className, criteria, onClose, onDone }: {
   const toast = useToast();
   const [pick, setPick] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [day, setDay] = useState<string | null>(null);
   const picked = criteria.find((c) => c.id === pick);
   const give = useMutation({
-    mutationFn: () => api<{ count: number; label: string; points: number }>(`${path}/entries`, { method: 'POST', body: { studentIds, criterionId: pick, note: note || null } }),
+    mutationFn: () => api<{ count: number; label: string; points: number }>(`${path}/entries`, { method: 'POST', body: { studentIds, criterionId: pick, note: note || null, ...(day ? { date: day } : {}) } }),
     onSuccess: (r) => {
       toast.success(`${r.count} öğrenciye ${signed(r.points)} ${r.label}`);
       void qc.invalidateQueries({ queryKey: [schoolId, 'conduct'] });
@@ -185,6 +227,7 @@ function BulkGive({ names, studentIds, className, criteria, onClose, onDone }: {
         </>
       }
     >
+      <DayStrip value={day} onChange={setDay} />
       {criteria.length ? (
         <GroupedRows
           items={criteria}
@@ -226,9 +269,10 @@ function StudentCard({ studentId, month, criteria, onClose, readOnly }: { studen
   });
   const [pick, setPick] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [day, setDay] = useState<string | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: [schoolId, 'conduct'] });
   const give = useMutation({
-    mutationFn: () => api<{ label: string; points: number }>(`${path}/entries`, { method: 'POST', body: { studentIds: [studentId], criterionId: pick, note: note || null } }),
+    mutationFn: () => api<{ label: string; points: number }>(`${path}/entries`, { method: 'POST', body: { studentIds: [studentId], criterionId: pick, note: note || null, ...(day ? { date: day } : {}) } }),
     onSuccess: (r) => {
       toast.success(`${signed(r.points)} ${r.label}`);
       setPick(null);
@@ -354,6 +398,7 @@ function StudentCard({ studentId, month, criteria, onClose, readOnly }: { studen
           {!readOnly && !passive && (
           <div className="rounded-3xl p-4 ring-1 ring-slate-200">
             <div className="mb-2 text-sm font-extrabold">Puan ver</div>
+            <DayStrip value={day} onChange={setDay} />
             <GroupedRows
               items={criteria}
               render={(c) => (

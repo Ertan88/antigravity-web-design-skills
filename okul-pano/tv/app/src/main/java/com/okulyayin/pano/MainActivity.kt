@@ -17,11 +17,13 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -73,6 +75,11 @@ class MainActivity : Activity() {
     private val retry = Runnable { load() }
     /** Pano ön plandan çıkınca birkaç dakika sonra geri getirilir (gizli ayarlardan çıkılmadıysa) */
     private val bringBack = Runnable { bringToFront() }
+    /** Pano arkada mı (TV'nin başka ekranı önde) */
+    private var stopped = false
+    /** Son ağ değişikliği (SystemClock.elapsedRealtime) */
+    private var lastNetChange = 0L
+    private var netCallback: ConnectivityManager.NetworkCallback? = null
     /** Gizli ayarlardan "Uygulamadan çık" seçildi: geri dönüş kurulmaz */
     private var leaving = false
     private var dialogOpen = false
@@ -89,6 +96,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashReturn()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         root = FrameLayout(this).apply { setBackgroundColor(BG) }
         status = TextView(this).apply {
@@ -103,12 +111,14 @@ class MainActivity : Activity() {
         createWebView()
         root.addView(status, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         load()
+        watchNetwork()
         // İlk açılış soruları pano yüklendikten biraz sonra (sırayla, tek pencere)
         handler.postDelayed({ firstRunChecks() }, 2500)
     }
 
     override fun onStart() {
         super.onStart()
+        stopped = false
         cancelReturn()
     }
 
@@ -121,7 +131,12 @@ class MainActivity : Activity() {
     // Ana ekran ya da kaynak tuşuyla panodan çıkıldı: pano birkaç dakika sonra kendiliğinden geri gelir
     override fun onStop() {
         super.onStop()
-        if (!leaving && !isChangingConfigurations && Prefs.returnToBoard(this)) scheduleReturn()
+        stopped = true
+        if (!leaving && !isChangingConfigurations && Prefs.returnToBoard(this)) {
+            // Ağ değişikliğinin hemen ardından öne çıkan TV ekranı (ör. "ağ bağlantısı yok" uyarısı) kişinin
+            // seçimi değildir: pano 2 dakika değil, birkaç saniye sonra geri gelir
+            scheduleReturn(if (SystemClock.elapsedRealtime() - lastNetChange < NET_GRACE_MS) QUICK_RETURN_MS else null)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -131,6 +146,13 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        netCallback?.let {
+            try {
+                (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it)
+            } catch (_: Exception) {
+            }
+        }
+        netCallback = null
         web?.destroy()
         web = null
         super.onDestroy()
@@ -473,8 +495,8 @@ class MainActivity : Activity() {
      * İki yoldan kurulur: uygulama çalışıyorsa zamanlayıcı (Handler), Android uygulamayı kapatırsa sistem alarmı.
      * Gizli ayarlardan TV ayarları açıldıysa bakım süresi bitene kadar beklenir.
      */
-    private fun scheduleReturn() {
-        val delay = maxOf(RETURN_MS, Prefs.returnPausedUntil(this) - System.currentTimeMillis())
+    private fun scheduleReturn(quick: Long? = null) {
+        val delay = maxOf(quick ?: RETURN_MS, Prefs.returnPausedUntil(this) - System.currentTimeMillis())
         handler.removeCallbacks(bringBack)
         handler.postDelayed(bringBack, delay)
         try {
@@ -489,6 +511,58 @@ class MainActivity : Activity() {
         try {
             (getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(returnPending())
         } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Beklenmeyen bir hata uygulamayı kapatırsa pano 3 saniye sonra sistem alarmıyla yeniden açılır (TV ana ekranında
+     * kalmaz). "Uygulamadan çık" ile bilerek çıkıldıysa açılmaz.
+     */
+    private fun installCrashReturn() {
+        if (crashHandlerSet) return
+        crashHandlerSet = true
+        val app = applicationContext
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                if (!leaving && Prefs.returnToBoard(app)) {
+                    val alarms = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                    alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 3_000, returnPending())
+                }
+            } catch (_: Throwable) {
+            }
+            previous?.uncaughtException(t, e)
+        }
+    }
+
+    /**
+     * Ağ izlenir: bağlantı gidip gelince an kaydedilir (bkz. onStop). Bağlantı geri gelince pano öndeyse yeniden
+     * yüklenir; arkada kaldıysa hemen öne getirilir.
+     */
+    private fun watchNetwork() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    lastNetChange = SystemClock.elapsedRealtime()
+                    handler.post {
+                        if (leaving) return@post
+                        if (stopped) {
+                            if (Prefs.returnToBoard(this@MainActivity) && System.currentTimeMillis() >= Prefs.returnPausedUntil(this@MainActivity)) bringToFront()
+                        } else if (status.visibility == View.VISIBLE && status.text.toString() != LOADING) {
+                            load()
+                        }
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    lastNetChange = SystemClock.elapsedRealtime()
+                }
+            }
+            cm.registerDefaultNetworkCallback(cb)
+            netCallback = cb
+        } catch (_: Exception) {
+            // Ağ izlenemezse 15 saniyelik yeniden deneme ve 2 dakikalık geri dönüş yine çalışır
         }
     }
 
@@ -841,6 +915,10 @@ class MainActivity : Activity() {
         private const val MIN_WEBVIEW = 111
         /** Panodan çıkıldıktan sonra geri gelme süresi */
         private const val RETURN_MS = 2 * 60_000L
+        /** Ağ değişikliğinin ardından panodan çıkılırsa bu kadar sonra geri gelir */
+        private const val QUICK_RETURN_MS = 5_000L
+        private const val NET_GRACE_MS = 20_000L
+        private var crashHandlerSet = false
         /** Gizli ayarlardan TV ayarları açılınca geri dönüş bu kadar bekler */
         private const val MAINTENANCE_MS = 15 * 60_000L
         private const val RETURN_REQUEST = 41

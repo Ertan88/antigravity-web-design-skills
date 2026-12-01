@@ -636,7 +636,10 @@ export const conductEntries = pgTable(
     userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
     userName: text('user_name').notNull(),
     batchId: uuid('batch_id').notNull(),
+    /** Gözlemin günü (geriye dönük girişte seçilen gün, öğlen 12.00) */
     createdAt: createdAt(),
+    /** Kaydın gerçekten girildiği an: geri alma ve silme süresi buna göre */
+    enteredAt: timestamp('entered_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('conduct_entries_student_idx').on(t.studentId, t.createdAt),

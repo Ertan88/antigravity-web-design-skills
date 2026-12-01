@@ -115,6 +115,33 @@ def lesson_details(info, board):
     return rows
 
 
+def workshop_today(plan, sec):
+    """Atölyenin günü (tasarım A): aynı sınıf ve dersin art arda saatleri tek satırda birleşir.
+    Her satır: (saat aralığı, "11-B · Ders · Öğretmen", durum) durum: "past", "now" (sürüyor ya da sıradaki), "later"."""
+    blocks = []
+    for p in sorted_periods(plan.get("periods")):
+        info = lesson_info(plan, p.get("no"))
+        if not info or not (info.get("subject") or info.get("className")):
+            continue
+        key = (info.get("className"), info.get("subject"), tuple(info.get("teachers") or []))
+        if blocks and blocks[-1]["key"] == key and blocks[-1]["last"] == p["no"] - 1:
+            blocks[-1]["end"] = p["end"]
+            blocks[-1]["last"] = p["no"]
+        else:
+            blocks.append({"key": key, "start": p["start"], "end": p["end"], "last": p["no"]})
+    rows, marked = [], False
+    for b in blocks:
+        label = " · ".join(x for x in [b["key"][0], b["key"][1], ", ".join(b["key"][2])] if x)
+        if clock_sec(b["end"]) <= sec:
+            state = "past"
+        elif not marked:
+            state, marked = "now", True
+        else:
+            state = "later"
+        rows.append(("{}–{}".format(b["start"], b["end"]), label, state))
+    return rows
+
+
 def lock_view(plan, now_utc, offset_min):
     """Kilit ekranında görünenler (tasarım A)"""
     sec = school_seconds(now_utc, offset_min)
@@ -169,6 +196,9 @@ def lock_view(plan, now_utc, offset_min):
     else:
         view["headline"] = "Bugün ders yok"
         view["subline"] = "Tahta kilitli"
+    # Atölye ve laboratuvarda nöbetçi yerine günün dersleri (tasarım A)
+    if board.get("kind") == "workshop" and not board.get("needsSetup"):
+        view["today"] = workshop_today(plan, sec)
     # Atölye ve laboratuvarda nöbetçi gösterilmez
     duty = [] if board.get("kind") == "workshop" else (plan.get("duty") or [])
     anns = [a for a in (plan.get("announcements") or []) if a.get("title")]

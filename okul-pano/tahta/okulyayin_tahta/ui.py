@@ -467,8 +467,9 @@ class LockWindow(Gtk.Window):
         # Sınıf, ders, öğretmen alt alta; başta başlığı
         for label, value in v.get("details") or []:
             text(cr, label, lx, y + 7 * s, 19 * s, alpha=0.55, weight=Pango.Weight.SEMIBOLD)
-            text(cr, value, lx + 190 * s, y, 27 * s, max_w=col_w - 190 * s)
-            y += 48 * s
+            # Uzun ders adı iki satıra bölünür
+            _, th = text(cr, value, lx + 190 * s, y, 27 * s, max_w=col_w - 190 * s, lines=2)
+            y += max(48 * s, th + 14 * s)
         content_top = max(top + 330 * s, y + 24 * s)
         # Duyuru varsa geniş duyuru alanı (tasarım B; nöbetçi üst satırda), yoksa nöbetçi kartı
         anns = v.get("announcements") or []
@@ -482,13 +483,49 @@ class LockWindow(Gtk.Window):
             label = "DUYURU" + (" · {} / {}".format(i + 1, len(anns)) if len(anns) > 1 else "")
             text(cr, label, ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
             _, th = text(cr, a.get("title", ""), ax + 40 * s, ay + 66 * s, 34 * s, max_w=aw - 80 * s, lines=2)
-            if a.get("body"):
-                text(cr, a["body"], ax + 40 * s, ay + 76 * s + th, 22 * s, alpha=0.78, weight=Pango.Weight.NORMAL, max_w=aw - 80 * s, lines=2)
+            # Atölyede duyurunun altında tek satır: sonraki dersler (sıradaki ders zaten üstte yazıyor)
+            later = [r for r in (v.get("today") or []) if r[2] == "later"][:2]
+            room = ay + ah - (110 if later else 50) * s - (ay + 76 * s + th)
+            if a.get("body") and room > 30 * s:
+                text(cr, a["body"], ax + 40 * s, ay + 76 * s + th, 22 * s, alpha=0.78, weight=Pango.Weight.NORMAL, max_w=aw - 80 * s, lines=1 if room < 70 * s else 2)
+            if later:
+                cr.set_source_rgba(1, 1, 1, 0.12)
+                cr.rectangle(ax + 40 * s, ay + ah - 96 * s, aw - 80 * s, 1.5 * s)
+                cr.fill()
+                line = "   ·   ".join("{} {}".format(r[0].split("–")[0], r[1]) for r in later)
+                tw, _ = text(cr, "Sonra", ax + 40 * s, ay + ah - 80 * s, 20 * s, color=GOLD)
+                text(cr, line, ax + 40 * s + tw + 14 * s, ay + ah - 80 * s, 20 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=aw - 100 * s - tw)
             if len(anns) > 1:
                 for k in range(len(anns)):
                     rrect(cr, ax + 40 * s + k * 30 * s + (26 * s if k > i else 0), ay + ah - 36 * s, (40 if k == i else 14) * s, 12 * s, 6 * s)
                     cr.set_source_rgba(1, 1, 1, 1 if k == i else 0.3)
                     cr.fill()
+        elif v.get("today") is not None:
+            # Atölye: bugün bu atölyede (tasarım A)
+            rows = v["today"]
+            ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
+            ah = max(200 * s, h - 60 * s - ay)
+            glass(cr, ax, ay, aw, ah, 28 * s)
+            text(cr, "BUGÜN BU ATÖLYEDE", ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
+            if not rows:
+                text(cr, "Bugün bu atölyede ders yok", ax + 40 * s, ay + 76 * s, 26 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
+            # Sığmayan geçmiş satırlar düşer; sürüyor ya da sıradaki ders hep görünür
+            fit = max(1, int((ah - 90 * s) // (52 * s)))
+            start = 0
+            cur = next((i for i, r in enumerate(rows) if r[2] != "past"), len(rows))
+            if len(rows) > fit:
+                start = max(0, min(cur, len(rows) - fit))
+            ry = ay + 76 * s
+            for k, (span, label, state) in enumerate(rows[start:start + fit]):
+                col = GOLD if state == "now" else INK
+                al = 0.45 if state == "past" else 1.0
+                text(cr, span, ax + 40 * s, ry + 3 * s, 20 * s, color=col, alpha=al * (0.9 if state != "now" else 1), weight=Pango.Weight.SEMIBOLD)
+                text(cr, label, ax + 250 * s, ry, 25 * s, color=col, alpha=al, weight=Pango.Weight.BOLD if state == "now" else Pango.Weight.NORMAL, max_w=aw - 290 * s)
+                if k < fit - 1 and start + k < len(rows) - 1:
+                    cr.set_source_rgba(1, 1, 1, 0.08)
+                    cr.rectangle(ax + 40 * s, ry + 44 * s, aw - 80 * s, 1.5 * s)
+                    cr.fill()
+                ry += 52 * s
         elif duty:
             dy = content_top + 30 * s
             glass(cr, pad, dy, 900 * s, 140 * s, 24 * s)
@@ -517,6 +554,19 @@ class LockWindow(Gtk.Window):
         rrect(cr, bx, by, max(8 * s, bw * min(1.0, left / 30.0)), 8 * s, 4 * s)
         cr.set_source_rgb(*GREEN)
         cr.fill()
+        # Kilitliyken gelen dosyalar: karekod kartında rozet (tasarım C); tahta açılınca sağ altta kutuda bekler
+        waiting = st.get("waiting") or 0
+        if waiting and st.get("online"):
+            label = "{} dosya bekliyor".format(waiting)
+            lw, _ = text(cr, label, -10000, -10000, 20 * s)
+            pw2 = lw + 64 * s
+            px, py = cxk + (cw - pw2) / 2, by + 34 * s
+            rrect(cr, px, py, pw2, 48 * s, 24 * s)
+            cr.set_source_rgba(GREEN[0], GREEN[1], GREEN[2], 0.18)
+            cr.fill()
+            draw_clip(cr, px + 22 * s, py + 14 * s, 20 * s, GREEN)
+            text(cr, label, px + 50 * s, py + 11 * s, 20 * s, color=GREEN)
+            text(cr, "Tahta açılınca sağ altta", cxk + cw / 2, py + 60 * s, 16 * s, alpha=0.65, weight=Pango.Weight.NORMAL, align="center")
         # Kod ile giriş yalnızca tahtanın interneti yokken (internet varken karekod yeter; öğrenci tuşlarla oynayamaz)
         if not st.get("online"):
             kx, kw, kh = cxk + 50 * s, cw - 100 * s, 72 * s
@@ -599,6 +649,19 @@ def cairo_gradient(cr, w, h):
 
 
 _qr_cache = {}
+
+
+def draw_clip(cr, x, y, size, color):
+    """Küçük ataş simgesi"""
+    cr.new_path()
+    cr.set_source_rgb(*color)
+    cr.set_line_width(max(1.5, size * 0.12))
+    r = size * 0.22
+    cr.arc(x + r, y + size - r, r, math.pi * 0.0, math.pi)
+    cr.line_to(x, y + r)
+    cr.arc(x + r, y + r, r, math.pi, 0)
+    cr.line_to(x + 2 * r, y + size * 0.62)
+    cr.stroke()
 
 
 def draw_notice_band(cr, w, s, n):
@@ -738,6 +801,18 @@ class FileToast(Gtk.Window):
         if more > 0:
             info += " · +{} dosya".format(more)
         text(cr, info, 140 * s, 84 * s, 18 * s, alpha=0.7, weight=Pango.Weight.NORMAL, max_w=w - 170 * s)
+        if not f.get("path"):
+            # İniyor: kutu hemen görünür, yüzde dolar; inince "Aç" gelir
+            pct = f.get("percent")
+            text(cr, "İndiriliyor" + (" %{}".format(pct) if pct is not None else "…"), 30 * s, h - 30 * s - 72 * s, 20 * s, alpha=0.8)
+            bx, by, bwid = 30 * s, h - 30 * s - 22 * s, w - 60 * s
+            rrect(cr, bx, by, bwid, 10 * s, 5 * s)
+            cr.set_source_rgba(1, 1, 1, 0.15)
+            cr.fill()
+            rrect(cr, bx, by, max(10 * s, bwid * (pct or 3) / 100.0), 10 * s, 5 * s)
+            cr.set_source_rgb(*GREEN)
+            cr.fill()
+            return
         bw = (w - 30 * s * 2 - 16 * s) / 2
         for i, (label, kind) in enumerate((("Aç", "open"), ("Sonra", "later"))):
             x = 30 * s + i * (bw + 16 * s)
@@ -973,7 +1048,7 @@ class App:
 
     def file_action(self, f, kind):
         """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""
-        if not f:
+        if not f or not f.get("path"):
             return
         dest = None
         try:

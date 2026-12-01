@@ -141,13 +141,17 @@ export function SpecialDayPopup() {
   const { school, me } = useAuth();
   const info = useSchoolInfo();
   const [open, setOpen] = useState(false);
-  const key = day && school ? `special-day:${school.id}:${me?.user.id ?? ''}:${day.occurrence}` : null;
+  const key = day && school ? `okulpano.specialDay.${school.id}.${me?.user.id ?? ''}.${day.occurrence.replace(':', '.')}` : null;
   const emergency = Boolean((info.data as { emergency?: unknown } | undefined)?.emergency);
 
   useEffect(() => {
     if (!key || emergency) return;
     let alive = true;
-    void storage.get(key).then((seen) => alive && !seen && setOpen(true));
+    // Okunamazsa da pencere açılır (bir kez fazla görünmesi, hiç görünmemesinden iyidir)
+    void storage
+      .get(key)
+      .catch(() => null)
+      .then((seen) => alive && !seen && setOpen(true));
     return () => {
       alive = false;
     };
@@ -156,7 +160,7 @@ export function SpecialDayPopup() {
   if (!day) return null;
   const close = () => {
     setOpen(false);
-    if (key) void storage.set(key, '1');
+    if (key) void storage.set(key, '1').catch(() => undefined);
   };
   const celebration = day.def.kind === 'celebration';
   return (

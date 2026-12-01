@@ -112,3 +112,11 @@ class PlannerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkshopTodayTest(unittest.TestCase):
+    def test_blocks_merge_and_mark_next(self):
+        per = [{"no": 1, "start": "08:30", "end": "09:10"}, {"no": 2, "start": "09:20", "end": "10:00"}, {"no": 3, "start": "10:10", "end": "10:50"}]
+        les = [{"no": 1, "subject": "Elektrik", "className": "10-A", "teachers": ["Can Er"]}, {"no": 2, "subject": "Elektrik", "className": "10-A", "teachers": ["Can Er"]}, {"no": 3, "subject": "Pano", "className": "12-A", "teachers": ["Ali Kaya"]}]
+        rows = planner.workshop_today({"periods": per, "lessons": les}, planner.clock_sec("10:05"))
+        self.assertEqual(rows, [("08:30–10:00", "10-A · Elektrik · Can Er", "past"), ("10:10–10:50", "12-A · Pano · Ali Kaya", "now")])

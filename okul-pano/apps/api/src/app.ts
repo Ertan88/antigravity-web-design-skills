@@ -1,3 +1,4 @@
+import { runSpecialDayNotices } from './lib/specialDayNotices.ts';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import cookie from '@fastify/cookie';
@@ -235,6 +236,8 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       void runContactRetention(deps).catch((err) => app.log.error(err, 'iletişim talebi saklama süresi'));
       void runTrialMarkRetention(deps).catch((err) => app.log.error(err, 'deneme işareti saklama süresi'));
       void runIssuePhotoRetention(deps).catch((err) => app.log.error(err, 'sorun fotoğrafı saklama süresi'));
+      // Özel günlerde telefona bir kez bildirim (okulun saatiyle 08.00'den sonra)
+      void runSpecialDayNotices(deps).catch((err) => app.log.error(err, 'özel gün bildirimi'));
       // MEB çalışma takvimi: haziran ortasından itibaren yayımlanır; her yıl için günde bir deneme
       if (deps.env.MEB_INDEX_URLS) void runMebCalendarJob(deps).catch((err) => app.log.error(err, 'MEB çalışma takvimi'));
     };

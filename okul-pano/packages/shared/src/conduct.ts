@@ -180,6 +180,24 @@ export function conductTermRange(startYear: number, term: ConductTerm, term2Star
   return term === 1 ? { from: `${startYear}-09-01`, to: term2Start } : { from: term2Start, to: `${startYear + 1}-09-01` };
 }
 
+/**
+ * Geriye dönük gözlem için seçilebilecek günler: bugünden dönem başına kadar hafta içi günler (yeniden eskiye).
+ * Hafta sonu listede yer almaz; sunucu yine de her günü kabul eder (ör. hafta sonu gezisi).
+ */
+export function conductEntryDays(today: string, from: string): string[] {
+  const out: string[] = [];
+  const d = new Date(`${today}T12:00:00Z`);
+  for (let i = 0; i < 200; i++) {
+    const iso = d.toISOString().slice(0, 10);
+    if (iso < from) break;
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6) out.push(iso);
+    d.setUTCDate(d.getUTCDate() - 1);
+  }
+  if (out[0] !== today) out.unshift(today);
+  return out;
+}
+
 /** İkinci dönemin ilk günü: okulun ayarı ("02-09") > MEB takvimi > 1 Şubat */
 export function resolveTerm2Start(startYear: number, override?: string | null, meb?: string | null): string {
   if (override) return `${startYear + 1}-${override}`;

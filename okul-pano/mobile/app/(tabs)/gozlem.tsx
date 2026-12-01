@@ -1,6 +1,6 @@
 import { errorText } from '@okulpano/shared';
-import { CONDUCT_GROUPS } from '@okulpano/shared/conduct';
-import { useQueryClient } from '@tanstack/react-query';
+import { CONDUCT_GROUPS, conductEntryDays } from '@okulpano/shared/conduct';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
@@ -232,9 +232,9 @@ export default function Gozlem() {
         net={chosen.length === 1 ? chosen[0]!.net : null}
         className={classLabel(s?.class.name ?? '')}
         onClose={() => setSheet(false)}
-        onSave={async (criterion, note) => {
+        onSave={async (criterion, note, date) => {
           const r = await api<{ batchId: string; count: number; label: string; points: number; names: string[] }>(`${path}/entries`, {
-            body: { studentIds: selected, criterionId: criterion.id, note: note || null },
+            body: { studentIds: selected, criterionId: criterion.id, note: note || null, ...(date ? { date } : {}) },
           });
           setSheet(false);
           setMulti(false);
@@ -352,10 +352,11 @@ function EntrySheet({
   net: number | null;
   className: string;
   onClose: () => void;
-  onSave: (c: ConductCriterion, note: string) => Promise<void>;
+  onSave: (c: ConductCriterion, note: string, date: string | null) => Promise<void>;
 }) {
   const [pick, setPick] = useState<ConductCriterion | null>(null);
   const [note, setNote] = useState('');
+  const [day, setDay] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const wasOpen = useRef(false);
@@ -363,6 +364,7 @@ function EntrySheet({
     if (open && !wasOpen.current) {
       setPick(null);
       setNote('');
+      setDay(null);
       setError(null);
     }
     wasOpen.current = open;
@@ -375,7 +377,7 @@ function EntrySheet({
     setBusy(true);
     setError(null);
     try {
-      await onSave(pick, note.trim());
+      await onSave(pick, note.trim(), day);
     } catch (e) {
       setError(errorText(e, 'Kaydedilemedi'));
     } finally {
@@ -397,6 +399,7 @@ function EntrySheet({
         </View>
       </View>
       <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 6, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+        <DayStrip value={day} onChange={setDay} />
         {!criteria.length && <T color={colors.faint}>Bu sınıfın düzeyi için kriter tanımlanmamış. Okul yönetimi panelden Gözlem Kriterleri'ni eklemeli.</T>}
         {groups.map(({ g, items }) => (
           <View key={g}>
@@ -448,6 +451,69 @@ function EntrySheet({
         </Pressable>
       </ScrollView>
     </Sheet>
+  );
+}
+
+const dayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' });
+const dateFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const utc = (iso: string) => new Date(`${iso}T12:00:00Z`);
+
+/** Gözlem günü (geriye dönük giriş, tasarım B): son 5 iş günü, daha eskisi "Diğer"den (bu dönem içinde) */
+function DayStrip({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
+  const { school } = useAuth();
+  const path = useSchoolPath('conduct');
+  const range = useQuery({ queryKey: [school?.id, 'conduct', 'entry-range'], queryFn: () => api<{ today: string; from: string }>(`${path}/entry-range`), staleTime: 3600_000 });
+  const [more, setMore] = useState(false);
+  if (!range.data) return null;
+  const today = range.data.today;
+  const days = conductEntryDays(today, range.data.from);
+  const sel = value ?? today;
+  const chip = (d: string) => {
+    const on = sel === d;
+    return (
+      <Pressable
+        key={d}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={d === today ? 'Bugün' : dateFmt.format(utc(d))}
+        onPress={() => onChange(d === today ? null : d)}
+        style={{ minWidth: 50, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 12, alignItems: 'center', backgroundColor: on ? colors.primary : colors.primarySoft }}
+      >
+        <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{d === today ? 'Bugün' : dayFmt.format(utc(d))}</Text>
+        <Text style={{ fontSize: 10.5, fontWeight: '700', color: on ? colors.onPrimary : colors.faint }}>{utc(d).getUTCDate()}</Text>
+      </Pressable>
+    );
+  };
+  const other = days.length > 5 && (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => setMore(!more)}
+      style={{ minWidth: 50, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong }}
+    >
+      <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.ink }}>{more ? 'Son günler' : 'Diğer'}</Text>
+      <Text style={{ fontSize: 10.5, fontWeight: '700', color: colors.faint }}>{more ? ' ' : 'bu dönem'}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.faint, marginBottom: 6, letterSpacing: 0.3 }}>GÜN</Text>
+      {more ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          {other}
+          {days.map(chip)}
+        </ScrollView>
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {days.slice(0, 5).reverse().map(chip)}
+          {other}
+        </View>
+      )}
+      {value && value !== today && (
+        <View style={{ marginTop: 8, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: colors.warningSoft }}>
+          <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.warning }}>{dateFmt.format(utc(value))} tarihli kaydedilecek</Text>
+        </View>
+      )}
+    </View>
   );
 }
 
