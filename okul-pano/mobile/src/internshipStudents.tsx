@@ -1,4 +1,5 @@
 import { compareClassNames, errorText, trCompare } from "@okulpano/shared";
+import { classLabel } from "./day.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -90,7 +91,7 @@ export function InternName({
           style={{ fontSize: 12.5, fontWeight: "800", color: colors.faint }}
         >
           {no}
-          {className ? ` · ${className}` : ""}
+          {className ? ` · ${classLabel(className)}` : ""}
           {"  "}
         </Text>
         {name}
@@ -468,7 +469,7 @@ export function AddStudentsSheet({
               {classes.map((c) => (
                 <Chip
                   key={c.id}
-                  label={c.name}
+                  label={classLabel(c.name)}
                   selected={activeClass === c.id}
                   onPress={() => setClassId(c.id)}
                 />

@@ -1,4 +1,5 @@
 import { CONDUCT_GROUPS } from '@okulpano/shared/conduct';
+import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -68,7 +69,7 @@ export default function StudentCard() {
   return (
     <Screen
       title={d?.student.fullName ?? 'Öğrenci'}
-      subtitle={d ? `${d.student.className ?? 'Sınıfsız'} · No ${d.student.schoolNo}` : undefined}
+      subtitle={d ? `${d.student.className ? classLabel(d.student.className) : 'Sınıfsız'} · No ${d.student.schoolNo}` : undefined}
       back
       refreshing={card.isRefetching}
       onRefresh={() => void card.refetch()}

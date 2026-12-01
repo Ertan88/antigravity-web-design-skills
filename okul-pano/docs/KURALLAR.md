@@ -212,6 +212,17 @@ Silme, değiştirme ve geri dönüşü olmayan işlemler tek tıkla, fark edilme
 - Basılı tutma düğmesi yazı yazılmadan açılmaz; istek başarısız olursa yeniden kullanılabilir.
 - Yeni bir silme ya da toplu işlem eklenirken seviyesi belirlenir ve bu tabloya uygun koruma konur.
 
+### 3.6 Sınıf adları
+
+- Okulda en çok sınıfı olan programın öneki (çoğunlukla e-Okul'daki "AMP") yazılmaz: "AMP 11-B" → "11-B". Öbür
+  programlar ayırt edilsin diye önekiyle kalır: "ATP 11-B". Ana program okulun sınıflarından çıkar; okula özel sabit
+  yazılmaz. Web: `classLabel` (`apps/admin/src/lib/classLabel.ts`); mobil: `classLabel` (`mobile/src/day.ts`); sunucu ve
+  pano: `classDisplayName` / `shortClassLabeler` (`packages/shared/src/grade.ts`).
+- Sınıflar düzeye göre gruplanırken başlık "9. Sınıf", "10. Sınıf"; ana program dışındakiler "ATP 10. Sınıf"
+  (`gradeLabel`).
+- Tam ad (önekiyle) yalnızca **Ders programı** ve **Sınıflar** sayfalarında görünür. Yeni eklenen her ekran, liste,
+  bildirim ve belge bu kurala uyar.
+
 ## 4. Mobil uygulama (Android)
 
 ### 4.1 İzinler ve Google Play politikaları

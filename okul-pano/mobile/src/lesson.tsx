@@ -182,7 +182,8 @@ export function LiveLesson({ data, link }: { data: MeToday; link?: boolean }) {
 }
 
 /** Büyük kart: üst etiket, başlık, alt satır, kalan dakika ve (varsa) ilerleme çubuğu */
-function BigCard(p: {
+/** Uygulamanın büyük durum kartı (Bugün'deki "Şu an" kartı); tahta kontrolü de bunu kullanır */
+export function BigCard(p: {
   tone: TileTone;
   kicker: string;
   /** Üst etiketin yanında küçük etiket (ör. izinli yerine girilen derste "GÖREV") */

@@ -1,3 +1,4 @@
+import { classLabel } from '../lib/classLabel.ts';
 import {
   addIsoDays,
   bellClassDays,
@@ -370,7 +371,7 @@ function ClassScope({ classes, value, onChange, lessonCount, days }: { classes: 
                       aria-pressed={picked.has(c.id)}
                       className={clsx('rounded-full px-3 py-1 text-xs font-semibold ring-1', picked.has(c.id) ? 'bg-ink text-surface ring-ink' : 'text-slate-600 ring-slate-200 hover:bg-slate-50')}
                     >
-                      {c.name}
+                      {classLabel(c.name)}
                     </button>
                   ))}
                 </div>

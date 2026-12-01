@@ -4,7 +4,8 @@ import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth.tsx';
-import { useInternshipAccess, useSchool } from '../lib/data.ts';
+import { useInternshipAccess, useList, useSchool, type ClassGroup } from '../lib/data.ts';
+import { setClassNames } from '../lib/classLabel.ts';
 import { openCount, useCoverDay } from '../pages/covers/Covers.tsx';
 import { findNav, NAV, type NavItem } from '../lib/nav.ts';
 import { isPhoneWidth, openAppView, panelChosenOnPhone } from '../lib/appView.ts';
@@ -335,6 +336,11 @@ export function Layout() {
   // Öğretmen görünümündeki kişi telefonda uygulamanın web sürümüne (/app) geçer (kural mobil uygulamayla ortak: appView).
   // Bilgisayarda herkes panelde kalır: öğretmenin Genel Bakış'ı (Bugünüm), gözlem, kadro ve ders programı paneldedir.
   const { me, school } = useAuth();
+  // Sınıf adı kuralı: okulun ana programı sınıflardan çıkar (classLabel)
+  const classList = useList<ClassGroup>('classes');
+  useEffect(() => {
+    if (classList.data) setClassNames(classList.data.map((c) => c.name));
+  }, [classList.data]);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!me || !school || school.support || me.user.isSuperAdmin) return;

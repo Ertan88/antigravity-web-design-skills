@@ -1,4 +1,5 @@
 import { compareClassNames, layoutModules, normalizeClassName, resolveLayout, studentSchema, errorText } from '@okulpano/shared';
+import { classLabel } from '../lib/classLabel.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Cake, FileUp, Search, Trash2 } from '../components/icons.tsx';
 import { useRef, useState } from 'react';
@@ -44,7 +45,7 @@ function AdvisorOption({ advisors, checked, onChange }: { advisors: Advisor[]; c
             title={a.current && a.match && a.current !== a.match.fullName ? `Şu an: ${a.current}` : undefined}
             className={a.match ? 'rounded-full bg-surface px-2.5 py-0.5 ring-1 ring-slate-200' : 'rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800 ring-1 ring-amber-200'}
           >
-            <b>{a.className}</b> · {a.match?.fullName ?? `${a.teacherName} (kadroda yok)`}
+            <b>{classLabel(a.className)}</b> · {a.match?.fullName ?? `${a.teacherName} (kadroda yok)`}
           </span>
         ))}
       </div>
@@ -66,7 +67,7 @@ function ExcelImport({ file, onClose }: { file: File | null; onClose: () => void
       columns={[
         { header: 'Okul no', cell: (r) => <span className="font-semibold tabular-nums">{r.schoolNo}</span> },
         { header: 'Ad soyad', cell: (r) => <span className="font-medium whitespace-nowrap text-ink">{r.fullName}</span> },
-        { header: 'Sınıf', cell: (r) => r.className ?? '—' },
+        { header: 'Sınıf', cell: (r) => (r.className ? classLabel(r.className) : '—') },
         { header: 'Doğum tarihi', cell: (r) => <span className="whitespace-nowrap">{formatDate(r.birthDate)}</span> },
       ]}
       stats={(p) => [
@@ -247,7 +248,7 @@ export function Students() {
                 .sort((a, b) => compareClassNames(a.name, b.name))
                 .map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {classLabel(c.name)}
                   </option>
                 ))}
               <option value="none">Sınıfsız</option>
@@ -328,7 +329,7 @@ export function Students() {
                     <option value="">Sınıfsız</option>
                     {(classes.data ?? []).map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name}
+                        {classLabel(c.name)}
                       </option>
                     ))}
                   </Select>

@@ -180,7 +180,7 @@ export interface BoardDay {
   secondsOfDay: number;
   periods: Period[];
   /** Tahtanın sınıfının o günkü dersleri: ders saati numarası → öğretmenler ve ders */
-  lessons: Map<number, { teacherIds: string[]; subject: string }>;
+  lessons: Map<number, { teacherIds: string[]; subject: string; className?: string }>;
   covers: Map<number, string[]>;
   /** Bugün tahtanın katında nöbetçi olanlar (kat seçilmemişse bütün nöbetçiler) */
   dutyTeacherIds: string[];
@@ -200,7 +200,7 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
   const cls = zilClass ? ctx.classes.find((c) => c.id === zilClass) : undefined;
   const bell = classBell(dayBells(date, ctx.cal), zilClass, cls?.shift ?? null);
   const periods = bell?.periods ?? [];
-  const lessons = new Map<number, { teacherIds: string[]; subject: string }>();
+  const lessons = new Map<number, { teacherIds: string[]; subject: string; className?: string }>();
   if (workshop && roomClasses.length) {
     // Atölye: o saatte atölyeyi kullanan sınıflardan birinin atölye dersi; iki sınıf birden eşleşirse belirsiz (yazılmaz)
     const subjects = (board.roomSubjects ?? []).map((x) => normalizeName(x));
@@ -210,7 +210,7 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
       if (l.weekday !== z.weekday || !roomClasses.includes(l.classGroupId)) continue;
       if (subjects.length && !subjects.includes(normalizeName(l.subject))) continue;
       const per = byPeriod.get(l.periodNo) ?? new Map();
-      const cur = per.get(l.classGroupId) ?? { teacherIds: [], subject: `${names.get(l.classGroupId) ?? ''} · ${l.subject}` };
+      const cur = per.get(l.classGroupId) ?? { teacherIds: [], subject: l.subject, className: names.get(l.classGroupId) ?? '' };
       if (l.teacherId && !cur.teacherIds.includes(l.teacherId)) cur.teacherIds.push(l.teacherId);
       per.set(l.classGroupId, cur);
       byPeriod.set(l.periodNo, per);

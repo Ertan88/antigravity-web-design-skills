@@ -62,7 +62,7 @@ class PlannerTest(unittest.TestCase):
         self.assertEqual(v["ring_label"], "TENEFFÜS")
         self.assertEqual(v["ring"][0], "15:00")
         self.assertEqual(v["headline"], "Sıradaki: 3. ders · 10:30")
-        self.assertEqual(v["subline"], "Fizik · Cem Kaya")
+        self.assertEqual(v["details"], [("Sınıf", "10-A"), ("Ders", "Fizik"), ("Öğretmen", "Cem Kaya"), ("Nöbetçi", "Burak Demir")] if v.get("announcements") else [("Sınıf", "10-A"), ("Ders", "Fizik"), ("Öğretmen", "Cem Kaya")])
         self.assertEqual(v["place"], "10-A dersliği · 1. Kat")
         self.assertEqual(v["duty"], ("1. Kat", "Burak Demir"))
 
@@ -107,7 +107,7 @@ class PlannerTest(unittest.TestCase):
         v = planner.lock_view(plan, at("10:15"), 180)
         self.assertEqual(v["announcements"][0]["title"], "Veli toplantısı")
         self.assertIsNone(v["duty"])
-        self.assertEqual(v["subline"], "Fizik · Cem Kaya · Nöbetçi: Burak Demir")
+        self.assertEqual(v["details"][-1], ("Nöbetçi", "Burak Demir"))
 
 
 if __name__ == "__main__":

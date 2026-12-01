@@ -1,4 +1,5 @@
 import { compareClassNames, MIN_SMOOTH_WEBVIEW, resolveScreenDisplay, type ScreenDisplay, errorText } from '@okulpano/shared';
+import { classLabel } from '../../lib/classLabel.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Clock, Images, LayoutDashboard, RectangleHorizontal, RectangleVertical, type LucideIcon } from '../../components/icons.tsx';
@@ -208,7 +209,7 @@ export function ScreenFormatDialog({ screen, onClose }: { screen: Screen | null;
                             onClick={() => set({ classIds: on ? d.classIds.filter((x) => x !== c.id) : [...d.classIds, c.id] })}
                             className={clsx('rounded-full px-3 py-1 text-xs font-bold transition', on ? 'bg-ink text-surface' : 'bg-surface text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300')}
                           >
-                            {c.name}
+                            {classLabel(c.name)}
                           </button>
                         );
                       })}

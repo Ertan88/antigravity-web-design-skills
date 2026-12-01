@@ -1,4 +1,5 @@
 import { relativeDayWord, WEEKDAY_NAMES } from '@okulpano/shared';
+import { classLabel } from '../../lib/classLabel.ts';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
@@ -101,9 +102,9 @@ export function MyDay() {
   const current = day.lessons.find((l) => l.state === 'now');
   const next = day.lessons.find((l) => l.state === 'next');
   const lessonTile = current
-    ? { label: `Şu an · ${hm(current.period.start)}–${hm(current.period.end)}`, title: `${current.className} ${current.subject}`, hint: `${minutesText(toSec(current.period.end) - day.now)} kaldı${next ? ` · sonra ${next.className}` : ''}` }
+    ? { label: `Şu an · ${hm(current.period.start)}–${hm(current.period.end)}`, title: `${classLabel(current.className)} ${current.subject}`, hint: `${minutesText(toSec(current.period.end) - day.now)} kaldı${next ? ` · sonra ${classLabel(next.className)}` : ''}` }
     : next
-      ? { label: `Sıradaki ders · ${hm(next.period.start)}`, title: `${next.className} ${next.subject}`, hint: `${minutesText(toSec(next.period.start) - day.now)} sonra${next.coverFor ? ` · ${next.coverFor} yerine` : ''}` }
+      ? { label: `Sıradaki ders · ${hm(next.period.start)}`, title: `${classLabel(next.className)} ${next.subject}`, hint: `${minutesText(toSec(next.period.start) - day.now)} sonra${next.coverFor ? ` · ${next.coverFor} yerine` : ''}` }
       : day.holiday
         ? { label: 'Bugün', title: 'Ders yok', hint: day.holiday }
         : { label: 'Bugün', title: day.lessons.length ? 'Dersleriniz bitti' : 'Bugün dersiniz yok', hint: null };
@@ -121,7 +122,7 @@ export function MyDay() {
 
   // İzinli yerine görev
   const a = assign.data;
-  const tasks = a ? [...a.lessons.map((l) => ({ title: `${l.periodNo}. ders · ${l.className}`, who: l.absentName })), ...a.duties.map((x) => ({ title: `${x.area} nöbeti`, who: x.absentName }))] : [];
+  const tasks = a ? [...a.lessons.map((l) => ({ title: `${l.periodNo}. ders · ${classLabel(l.className)}`, who: l.absentName })), ...a.duties.map((x) => ({ title: `${x.area} nöbeti`, who: x.absentName }))] : [];
   const coverTile = tasks.length
     ? { label: `Yerine görev · ${relativeDayWord(a!.date, a!.today)}`, title: tasks[0]!.title, hint: [tasks[0]!.who ? `${tasks[0]!.who} yerine` : null, tasks.length > 1 ? `${tasks.length - 1} görev daha` : null].filter(Boolean).join(' · ') || null }
     : { label: 'Yerine görev', title: 'Göreviniz yok', hint: null };

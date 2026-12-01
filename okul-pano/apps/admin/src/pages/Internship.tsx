@@ -1,4 +1,5 @@
 import { SettingsLink } from '../components/SettingsLink.tsx';
+import { classLabel } from '../lib/classLabel.ts';
 import { errorText } from '@okulpano/shared';
 import {
   INTERN_HALF_SHORT,
@@ -394,7 +395,7 @@ export function InternshipSheet() {
             <div className="mr-auto">
               <div className="text-lg font-extrabold tracking-tight">
                 {monthTitle(month)}
-                {className ? ` · ${className}` : ""}
+                {className ? ` · ${classLabel(className)}` : ""}
               </div>
               <div className="text-xs font-semibold text-slate-500">
                 İşletmelerde Mesleki Eğitim Devam Çizelgesi
@@ -642,7 +643,7 @@ function SheetTable({
                 {s.schoolNo}
               </td>
               <td className="px-2 pt-1.5 align-bottom text-[13px] font-bold whitespace-nowrap text-slate-600">
-                {s.className ?? "–"}
+                {s.className ? classLabel(s.className) : "–"}
               </td>
               <td className="px-2 pt-1.5 align-bottom text-[13px] font-extrabold whitespace-nowrap">
                 {s.fullName}
@@ -1084,7 +1085,7 @@ function SendDialog({ rows, onClose, onDone }: { rows: PendingMark[]; onClose: (
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold">
                     {r.fullName}
-                    {r.className ? ` · ${r.className}` : ""}
+                    {r.className ? ` · ${classLabel(r.className)}` : ""}
                     {r.businessName ? <span className="font-medium text-slate-500"> · {r.businessName}</span> : null}
                   </span>
                   <span className="block text-xs text-slate-500">
@@ -1500,7 +1501,7 @@ export function Businesses() {
                 <option value="">Bütün alanlar · {all.length}</option>
                 {areaChips.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} · {c.n}
+                    {classLabel(c.name)} · {c.n}
                   </option>
                 ))}
                 {noArea > 0 && areaChips.length > 0 && <option value="none">Alanı seçilmemiş · {noArea}</option>}
@@ -2387,7 +2388,7 @@ function AssignStudents({
                   {s.schoolNo}
                 </span>
                 <span className="w-20 text-xs font-semibold text-slate-500">
-                  {s.className}
+                  {classLabel(s.className)}
                 </span>
                 <span className="flex-1 font-semibold">{s.fullName}</span>
                 {elsewhere && (

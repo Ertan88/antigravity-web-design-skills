@@ -1,4 +1,5 @@
 import { classDisplayName, compareClassNames, EXAM_KINDS, mainClassProgram, examGroupClasses, examGroupPeriods, gradeOf, groupExams, parseClassName, type ExamKind, type ScheduledExam, errorText } from '@okulpano/shared';
+import { classLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Fragment, useMemo, useRef, useState } from 'react';
@@ -507,7 +508,7 @@ function ExamGrid({
                     <tr key={c.id}>
                       <th className="pr-2 pl-3 text-left text-[13px] font-bold text-slate-500">
                         <span className="mr-1 text-slate-400">↳</span>
-                        {c.name}
+                        {classLabel(c.name)}
                       </th>
                       {days.map((d) => {
                         const cell = exams.filter((e) => e.classGroupId === c.id && e.date === d).sort((a, b) => a.periodNo - b.periodNo);
@@ -710,7 +711,7 @@ function ExamDialog({ exam, options, onClose }: { exam: Partial<ScheduledExam> &
                       const on = classIds.includes(c.id);
                       return (
                         <button key={c.id} type="button" aria-pressed={on} onClick={() => toggleClass(c.id)} className={clsx(chip, on ? chipOn : chipOff)}>
-                          {c.name}
+                          {classLabel(c.name)}
                         </button>
                       );
                     })}
@@ -726,7 +727,7 @@ function ExamDialog({ exam, options, onClose }: { exam: Partial<ScheduledExam> &
                 <option value="">Sınıf seçin</option>
                 {sortedClasses.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {classLabel(c.name)}
                   </option>
                 ))}
               </Select>

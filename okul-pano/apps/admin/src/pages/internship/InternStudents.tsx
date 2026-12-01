@@ -1,4 +1,5 @@
 import { compareClassNames, errorText, INTERN_END_REASONS, INTERN_END_REASON_KEYS, type InternEndReason } from '@okulpano/shared';
+import { classLabel } from '../../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
@@ -78,7 +79,7 @@ export function InternStudentsPanel({ adding, onCloseAdding }: { adding: boolean
             {unplaced.data!.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <span className="text-slate-500 tabular-nums">
-                  {u.schoolNo} · {u.className ?? '—'}
+                  {u.schoolNo} · {u.className ? classLabel(u.className) : '—'}
                 </span>
                 <span className="font-bold text-ink">{u.fullName}</span>
                 <Badge tone="slate">
@@ -155,7 +156,7 @@ export function InternStudentsPanel({ adding, onCloseAdding }: { adding: boolean
             {shown.map((x) => (
               <tr key={x.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => setRecord(x)}>
                 <Td className="whitespace-nowrap text-slate-500 tabular-nums">
-                  {x.schoolNo} · {x.className ?? '—'}
+                  {x.schoolNo} · {x.className ? classLabel(x.className) : '—'}
                 </Td>
                 <Td>
                   <button type="button" className="text-left font-bold text-ink hover:underline" onClick={() => setRecord(x)}>
@@ -234,7 +235,7 @@ function InternRecordDialog({ student, onClose, onMove }: { student: Intern | nu
       onClose={onClose}
       size="lg"
       title={student ? student.fullName : 'Öğrenci'}
-      description={student ? `${student.className ?? ''} · No ${student.schoolNo}` : undefined}
+      description={student ? `${classLabel(student.className)} · No ${student.schoolNo}` : undefined}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -597,7 +598,7 @@ function AddStudentsDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 <option value="">Bütün sınıflar</option>
                 {cand.data!.classes.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {classLabel(c.name)}
                   </option>
                 ))}
               </Select>
@@ -628,7 +629,7 @@ function AddStudentsDialog({ open, onClose }: { open: boolean; onClose: () => vo
                         }
                       />
                       <span className="w-24 shrink-0 text-sm text-slate-500 tabular-nums">
-                        {x.schoolNo} · {x.className ?? '—'}
+                        {x.schoolNo} · {x.className ? classLabel(x.className) : '—'}
                       </span>
                       <span className="text-sm font-semibold text-ink">{x.fullName}</span>
                       {x.businessName && <Badge tone="slate">{x.businessName}</Badge>}

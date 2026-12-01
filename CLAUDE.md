@@ -56,6 +56,11 @@ Böyle bir durum varsa kullanıcı **onaylanmaz**. Yanlış açıkça söylenir;
   Tek tıkla silme yoktur. Ayrıntı ve liste: `KURALLAR.md` 3.5.
 - **Ortak arayüz standartları** (acil düğmesi yalnızca ana sayfada, menüde açıklama yok, kısa düğme yazıları,
   "Md. Yrd." kısaltması, okul adı türüyle, formlarda "Ayşe YILMAZ" yazımı): `KURALLAR.md` 3.3 ve 3.4.
+- **Sınıf adı:** ana programın öneki (AMP) yazılmaz, diğerleri (ATP) yazılır; düzey başlığı "9. Sınıf". Tam ad yalnızca
+  Ders programı ve Sınıflar sayfalarında: `KURALLAR.md` 3.6.
+- **Her işte kurallar taranır:** Bir şey yaparken önce bu belge ve `KURALLAR.md` gözden geçirilir.
+- **Yeni işlev eklemeden önce sorulur:** İstenmeyen bir işlev kendiliğinden eklenmez; tasarım gerekenler görsel
+  örneklerle, işlev seçenekleri seçilebilir seçenekler hâlinde sunulur.
 - **Okul adı her yerde türüyle yazılır** (menü, hesap listesi, başlık, bildirim, e-posta, platform listeleri, API
   yanıtı): `schoolFullName(ad, schoolType)`, dar yerde `shortSchoolName`. Yalnızca `name` tek başına gösterilmez.
 

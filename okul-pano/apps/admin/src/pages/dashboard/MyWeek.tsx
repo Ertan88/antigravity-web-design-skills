@@ -1,4 +1,5 @@
 import { errorText, WEEKDAY_NAMES } from '@okulpano/shared';
+import { classLabel } from '../../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CalendarClock, CalendarPlus } from '../../components/icons.tsx';
@@ -239,7 +240,7 @@ export function MySchedule({ onAsk }: { onAsk: () => void }) {
                     {hm(l.period.start)}–{hm(l.period.end)}
                   </span>
                   <span className={past ? 'text-sm font-semibold' : 'text-sm font-semibold text-ink'}>
-                    {l.period.no}. ders · {l.className} {l.subject}
+                    {l.period.no}. ders · {classLabel(l.className)} {l.subject}
                   </span>
                   {l.coverFor && <Badge tone="amber">{l.coverFor} yerine</Badge>}
                   {live && <Badge tone="blue">Şu an</Badge>}

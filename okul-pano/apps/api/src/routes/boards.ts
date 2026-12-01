@@ -1,4 +1,4 @@
-import { BOARD_EMERGENCY_MIN, branchIsVocational, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_EMERGENCY_MIN, branchIsVocational, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
@@ -119,6 +119,10 @@ export async function boardRoutes(app: FastifyInstance) {
     const now = nowFor(req);
     const day = await boardDay(db, school, board, now);
     const names = await classNames(db, board.classGroupId ? [board.classGroupId] : []);
+    // Sınıf adı kuralı (KURALLAR 3.6): ana programın öneki yazılmaz
+    const allClasses = await db.select({ name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, school.id));
+    const main = mainClassProgram(allClasses.map((c) => c.name));
+    const label = (n: string | null | undefined) => (n ? classDisplayName(n, main) : null);
     const open = board.unlockedUntil && board.unlockedUntil > now;
     reply.header('Cache-Control', 'no-store');
     return {
@@ -129,10 +133,10 @@ export async function boardRoutes(app: FastifyInstance) {
       date: day.date,
       // Okul adı panodaki gibi: ad ve türü ayrı satırda; logo panoya yüklenen logo
       school: { ...splitSchoolName(school.name, school.settings?.schoolType), logoUrl: school.logoUrl ?? null, primary: school.settings?.primaryColor ?? null },
-      board: { id: board.id, name: board.name, className: board.classGroupId ? (names.get(board.classGroupId) ?? null) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all', kind: board.kind, needsSetup: board.needsSetup },
+      board: { id: board.id, name: board.name, className: board.classGroupId ? label(names.get(board.classGroupId)) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all', kind: board.kind, needsSetup: board.needsSetup },
       remove: Boolean(board.removeRequestedAt),
       periods: day.periods,
-      lessons: [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean) })),
+      lessons: [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean), ...(l.className ? { className: label(l.className) } : {}) })),
       duty: day.duty,
       lock: open ? { unlockedUntil: board.unlockedUntil!.toISOString(), lessonEnd: board.lessonEnd } : null,
       exam: activeExam(board, now),

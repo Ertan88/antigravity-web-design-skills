@@ -418,14 +418,24 @@ class LockWindow(Gtk.Window):
         text(cr, "TAHTA KİLİTLİ", lx + 26 * s, top + 50 * s, 24 * s, color=RED)
         col_w = w - pad - 520 * s - 60 * s - lx
         text(cr, v.get("headline", ""), lx, top + 124 * s, 42 * s, max_w=col_w)
-        text(cr, v.get("subline", ""), lx, top + 190 * s, 30 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w, lines=2)
+        y = top + 200 * s
+        if v.get("subline"):
+            text(cr, v["subline"], lx, y, 28 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w, lines=2)
+            y += 50 * s
+        # Sınıf, ders, öğretmen alt alta; başta başlığı
+        for label, value in v.get("details") or []:
+            text(cr, label, lx, y + 7 * s, 19 * s, alpha=0.55, weight=Pango.Weight.SEMIBOLD)
+            text(cr, value, lx + 190 * s, y, 27 * s, max_w=col_w - 190 * s)
+            y += 48 * s
+        content_top = max(top + 330 * s, y + 24 * s)
         # Duyuru varsa geniş duyuru alanı (tasarım B; nöbetçi üst satırda), yoksa nöbetçi kartı
         anns = v.get("announcements") or []
         duty = v.get("duty")
         if anns:
             i = int(time.time() // 8) % len(anns)
             a = anns[i]
-            ax, ay, aw, ah = pad, top + 330 * s, w - pad - 520 * s - 60 * s - pad, 320 * s
+            ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
+            ah = max(200 * s, h - 60 * s - ay)
             glass(cr, ax, ay, aw, ah, 28 * s)
             label = "DUYURU" + (" · {} / {}".format(i + 1, len(anns)) if len(anns) > 1 else "")
             text(cr, label, ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
@@ -438,13 +448,14 @@ class LockWindow(Gtk.Window):
                     cr.set_source_rgba(1, 1, 1, 1 if k == i else 0.3)
                     cr.fill()
         elif duty:
-            glass(cr, pad, top + 360 * s, 900 * s, 140 * s, 24 * s)
-            text(cr, tr_upper("Nöbetçi · {}".format(duty[0])), pad + 32 * s, top + 385 * s, 22 * s, alpha=0.6)
-            text(cr, duty[1], pad + 32 * s, top + 420 * s, 38 * s)
+            dy = content_top + 30 * s
+            glass(cr, pad, dy, 900 * s, 140 * s, 24 * s)
+            text(cr, tr_upper("Nöbetçi · {}".format(duty[0])), pad + 32 * s, dy + 25 * s, 22 * s, alpha=0.6)
+            text(cr, duty[1], pad + 32 * s, dy + 60 * s, 38 * s)
         # Sağ: karekod kartı (karekod, yenilenme çubuğu, "İnternet yoksa kod girin")
         cw = 520 * s
         cxk, cyk = w - pad - cw, 220 * s
-        ch = h - 96 * s - 40 * s - cyk
+        ch = h - 60 * s - cyk
         glass(cr, cxk, cyk, cw, ch, 32 * s)
         qsize = min(420 * s, ch - 260 * s)
         qx, qy = cxk + (cw - qsize) / 2, cyk + 40 * s
@@ -472,12 +483,8 @@ class LockWindow(Gtk.Window):
         text(cr, "İnternet yoksa: kod ile giriniz", kx + kw / 2, ky + 24 * s, 16 * s, align="center", max_w=kw - 20 * s)
         self.hits.append(((kx, ky, kw, kh), ("keypad", None)))
         if not st.get("online"):
-            text(cr, "● Çevrimdışı · kodla açılabilir", pad, top + 540 * s, 24 * s, color=GOLD)
-        # Alt bant
-        cr.rectangle(0, h - 96 * s, w, 96 * s)
-        cr.set_source_rgba(0, 0, 0, 0.35)
-        cr.fill()
-        text(cr, v.get("band") or "Teneffüste tahta kilitli kalır.", pad, h - 70 * s, 26 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=w - 2 * pad)
+            text(cr, "● Çevrimdışı · kodla açılabilir", cxk + cw / 2, cyk - 34 * s, 20 * s, color=GOLD, align="center")
+        # Alttaki sabit açıklama yok: ekranın tamamı bilgiye ayrılır
 
     def draw_keypad(self, cr, w, h, s):
         cr.rectangle(0, 0, w, h)
@@ -492,17 +499,17 @@ class LockWindow(Gtk.Window):
         cr.set_line_width(2)
         cr.stroke()
         text(cr, "Telefondaki 6 haneli kod", px + pw / 2, py + 22 * s, 30 * s, align="center")
-        text(cr, "Karekodu okutunca tahta internete bağlı değilse telefonda kod çıkar.", px + pw / 2, py + 66 * s, 17 * s, alpha=0.7, weight=Pango.Weight.NORMAL, align="center", max_w=pw - 40 * s)
+        text(cr, "Karekodu okutunca tahta internete bağlı değilse telefonda kod çıkar.", px + pw / 2, py + 62 * s, 16 * s, alpha=0.7, weight=Pango.Weight.NORMAL, align="center", max_w=pw - 60 * s, lines=2)
         code = self.app.keypad
         for i in range(6):
             bx = px + 50 * s + i * 88 * s
-            rrect(cr, bx, py + 100 * s, 72 * s, 92 * s, 14 * s)
+            rrect(cr, bx, py + 116 * s, 72 * s, 92 * s, 14 * s)
             cr.set_source_rgba(1, 1, 1, 0.12)
             cr.fill()
             if i < len(code):
-                text(cr, code[i], bx + 36 * s, py + 112 * s, 52 * s, align="center")
+                text(cr, code[i], bx + 36 * s, py + 128 * s, 52 * s, align="center")
         if self.app.message:
-            text(cr, self.app.message, px + pw / 2, py + 210 * s, 22 * s, color=GOLD, align="center", max_w=pw - 40 * s)
+            text(cr, self.app.message, px + pw / 2, py + 220 * s, 20 * s, color=GOLD, align="center", max_w=pw - 40 * s)
         keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Sil", "0", "Tamam"]
         kw, kh = 160 * s, 112 * s
         for i, k in enumerate(keys):

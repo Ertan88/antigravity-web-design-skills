@@ -1,4 +1,5 @@
 import { CONDUCT_BANDS, CONDUCT_HIGH_SHARE, CONDUCT_MIN_TEACHERS } from '@okulpano/shared/conduct';
+import { classLabel } from '../src/day.ts';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -104,7 +105,7 @@ export default function Donem() {
                   color: on ? colors.onPrimary : colors.ink,
                 }}
               >
-                {c.name}
+                {classLabel(c.name)}
               </Text>
             </Pressable>
           );

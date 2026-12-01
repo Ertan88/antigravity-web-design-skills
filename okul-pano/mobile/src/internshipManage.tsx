@@ -1,4 +1,5 @@
 import { compareClassNames, errorText, parseClassName, trCompare } from '@okulpano/shared';
+import { classLabel } from "./day.ts";
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -325,7 +326,7 @@ export function SettingsTab() {
             {list.map((c) => (
               <Chip
                 key={c.id}
-                label={c.name}
+                label={classLabel(c.name)}
                 selected={tech.classIds.includes(c.id)}
                 onPress={() => setV({ ...v, internshipTechnical: { ...tech, classIds: tech.classIds.includes(c.id) ? tech.classIds.filter((x) => x !== c.id) : [...tech.classIds, c.id] } })}
               />

@@ -234,7 +234,7 @@ describe('akıllı tahta', () => {
     const got = (await t.app.inject({ method: 'GET', url: `/api/board/pairings/${id}`, headers: { 'x-poll-secret': pollSecret } })).json();
     const plan = (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${got.token}`, 'x-test-now': LESSON } })).json();
     // 10-A'nın Fizik dersi 3. ve 4. saatte; 2. saatteki Matematik atölye dersi sayılmaz
-    expect(plan.lessons.map((l: { no: number; subject: string }) => `${l.no}|${l.subject}`)).toEqual(['3|10-A · Fizik', '4|10-A · Fizik']);
+    expect(plan.lessons.map((l: { no: number; subject: string; className?: string }) => `${l.no}|${l.className}|${l.subject}`)).toEqual(['3|10-A|Fizik', '4|10-A|Fizik']);
     expect(plan.board).toMatchObject({ kind: 'workshop' });
     // Kat listesi nöbet yerlerinden; bina dışı işaretlenince çıkmaz
     expect((await owner.get(path('boards/options'))).json()).toMatchObject({ floors: ['Bahçe'], canEditRoom: true });

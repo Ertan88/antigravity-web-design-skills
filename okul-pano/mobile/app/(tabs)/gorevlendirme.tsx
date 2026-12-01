@@ -1,4 +1,5 @@
 import { errorText } from '@okulpano/shared';
+import { classLabel } from '../../src/day.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { relativeDayWord } from '@okulpano/shared/coverText';
@@ -164,7 +165,7 @@ export default function Gorevlendirme() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <T size={15.5} weight="800">
-                    {l.periodNo}. ders{l.start ? ` · ${l.start}` : ''} · {l.className}
+                    {l.periodNo}. ders{l.start ? ` · ${l.start}` : ''} · {classLabel(l.className)}
                   </T>
                   <T size={13} color={colors.muted}>
                     {l.subject} · {l.absentName} yerine

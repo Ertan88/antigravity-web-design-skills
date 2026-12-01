@@ -1,4 +1,5 @@
 import { errorText } from '@okulpano/shared';
+import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -6,7 +7,7 @@ import { Pressable, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
-import { BoardHero as Hero } from '../../src/boardHero.tsx';
+import { BigCard } from '../../src/lesson.tsx';
 import { useBoards, type UnlockResult } from '../../src/boards.tsx';
 import { rememberBoard, takeLastResult } from '../../src/lastBoard.ts';
 import { Text } from '../../src/text.tsx';
@@ -52,9 +53,9 @@ function Tile({ icon, bg, title, text, onPress, disabled }: { icon: IconName; bg
 
 export default function TahtaKontrol() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { school, role, can } = useAuth();
+  const { school, role } = useAuth();
   const admin = role === 'owner' || role === 'admin';
-  const canNotice = admin || can('announcements.manage');
+  // Anons ve tahta listesi yalnızca idarede
   const q = useBoards({ refetchInterval: 15_000 });
   const qc = useQueryClient();
   const base = useSchoolPath('boards');
@@ -89,16 +90,38 @@ export default function TahtaKontrol() {
 
   const left = b.unlocked ? Math.max(0, Math.round((Date.parse(b.unlocked.until) - now) / 60000)) : 0;
   const examLeft = b.exam ? Math.max(0, Math.floor((Date.parse(b.exam.until) - now) / 1000)) : 0;
-  const sub = [b.kind === 'workshop' ? 'Atölye / laboratuvar' : b.className, b.floor].filter(Boolean).join(' · ');
+  const d = new Date(now);
+  const nowMin = d.getHours() * 60 + d.getMinutes();
+  const sub = [b.kind === 'workshop' ? 'Atölye / laboratuvar' : b.className ? classLabel(b.className) : null, b.floor].filter(Boolean).join(' · ');
 
   return (
     <Screen back title={b.name} subtitle={sub || undefined} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
+      {/* Uygulamanın "Şu an" kart stili: sınavda sarı, açıkken yeşil, kilitliyken sade */}
       {b.exam ? (
-        <Hero tone="amber" pill="SINAV SÜRÜYOR" big={`${String(Math.floor(examLeft / 60)).padStart(2, '0')}:${String(examLeft % 60).padStart(2, '0')}`} sub={`Bitiş ${hhmm(b.exam.until)} · tahta dokunmaya kapalı`} />
+        <BigCard
+          tone="sun"
+          kicker="SINAV SAYACI"
+          badge="Sınav"
+          title={b.exam.title ?? 'Sınav'}
+          subtitle={`Bitiş ${hhmm(b.exam.until)} · tahta dokunmaya kapalı`}
+          left={Math.ceil(examLeft / 60)}
+          caption="dk kaldı"
+          from={hhmm(b.exam.startedAt)}
+          to={hhmm(b.exam.until)}
+          nowMin={nowMin}
+        />
       ) : b.unlocked ? (
-        <Hero pill={b.lessonEnd ? 'AÇIK · ZİLE KADAR' : 'AÇIK'} big={hhmm(b.unlocked.until)} sub={`kalan ${left} dk${b.unlocked.by ? ` · ${b.unlocked.by} açtı` : ''}`} />
+        <BigCard
+          tone="mint"
+          kicker={b.lessonEnd ? 'TAHTA AÇIK · ZİLE KADAR' : 'TAHTA AÇIK'}
+          badge="Açık"
+          title={b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}
+          subtitle={`${hhmm(b.unlocked.until)}'de kilitlenir${b.unlocked.by ? ` · ${b.unlocked.by} açtı` : ''}`}
+          left={left}
+          caption="dk sonra kilitlenir"
+        />
       ) : (
-        <Hero tone="slate" pill={b.online ? 'KİLİTLİ' : 'ÇEVRİMDIŞI · KİLİTLİ'} big="Kilitli" sub="Açmak için tahtadaki karekodu okutun" />
+        <BigCard tone="paper" kicker={b.online ? 'TAHTA KİLİTLİ' : 'TAHTA KİLİTLİ · ÇEVRİMDIŞI'} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
       )}
 
       {result && !result.ok && (
@@ -131,7 +154,7 @@ export default function TahtaKontrol() {
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Tile icon="add" bg={dark ? '#1e2547' : '#eef2ff'} title="+5 dk uzat" text={b.unlocked ? `${hhmm(b.unlocked.until)}'den sonra` : 'Tahta açık değil'} disabled={!b.unlocked || !b.lessonEnd || busy === 'extend'} onPress={() => void run('extend')} />
-            {canNotice ? (
+            {admin ? (
               <Tile icon="megaphone-outline" bg={dark ? '#10301e' : '#f0fdf4'} title="Anons" text="Tahtaların üstünde" onPress={() => router.push('/tahta?anons=1')} />
             ) : (
               <Tile icon="qr-code-outline" bg={dark ? '#2a2620' : '#f5f5f4'} title="Yeniden okut" text="Başka tahta" onPress={() => router.push('/tahta/okut')} />

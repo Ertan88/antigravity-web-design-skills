@@ -1,4 +1,5 @@
 import { errorText } from '@okulpano/shared';
+import { classLabel } from '../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -91,7 +92,7 @@ export default function Rehberlik() {
                     fontWeight: '600',
                   }}
                 >
-                  {a.student.className ?? 'Sınıfsız'} · No {a.student.schoolNo} · {stamp(a.createdAt)}
+                  {a.student.className ? classLabel(a.student.className) : 'Sınıfsız'} · No {a.student.schoolNo} · {stamp(a.createdAt)}
                 </Text>
               </View>
             </Pressable>

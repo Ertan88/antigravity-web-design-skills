@@ -1,4 +1,5 @@
 import { compareClassNames, joinClassNames, latestClasses, scheduleLessonCount, WEEKDAY_NAMES, WEEKDAY_SHORT, type Period, type Shift, errorText } from '@okulpano/shared';
+import { classLabel } from '../../lib/classLabel.ts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Lock, Settings2 } from '../../components/icons.tsx';
@@ -367,7 +368,7 @@ export function BellClassSettings({ classes, editable }: { classes: ClassGroup[]
           <div className="flex flex-wrap items-center gap-1.5">
             {exempt.map((c) => (
               <span key={c.id} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
-                {c.name}
+                {classLabel(c.name)}
               </span>
             ))}
             {!exempt.length && <span className="text-xs text-slate-500">Yok.</span>}
@@ -464,7 +465,7 @@ function ClassPicker({
               }}
               className={clsx('rounded-full px-3 py-1 text-xs font-bold transition', on ? 'bg-ink text-surface' : 'bg-surface text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300')}
             >
-              {c.name}
+              {classLabel(c.name)}
             </button>
           );
         })}

@@ -1,4 +1,5 @@
-import { errorText, parseClassName } from '@okulpano/shared';
+import { errorText } from '@okulpano/shared';
+import { classLabel, gradeLabel } from '../../src/day.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -25,10 +26,8 @@ interface Options {
   canEditRoom: boolean;
 }
 
-const levelOf = (name: string) => {
-  const p = parseClassName(name);
-  return p ? (p.program ? `${p.program} ${p.grade}` : String(p.grade)) : 'Diğer';
-};
+/** Düzey sekmesi: "9. Sınıf"; ana program dışındakiler önekiyle ("ATP 10. Sınıf") */
+const levelOf = (name: string) => gradeLabel(name);
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -74,7 +73,7 @@ function ClassPicker({ classes, selected, onToggle, single }: { classes: { id: s
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {list.map((c) => (
-          <Chip key={c.id} label={c.name} selected={selected.includes(c.id)} onPress={() => onToggle(c.id)} />
+          <Chip key={c.id} label={classLabel(c.name)} selected={selected.includes(c.id)} onPress={() => onToggle(c.id)} />
         ))}
       </View>
     </View>
@@ -118,7 +117,7 @@ export default function TahtaBagla() {
   const className = useMemo(() => classes.find((c) => c.id === classId)?.name, [classes, classId]);
   // Sınıf seçilince ad kendiliğinden dolar (elle değiştirilmediyse)
   useEffect(() => {
-    if (kind === 'class' && className && !named) setName(`${className} tahtası`);
+    if (kind === 'class' && className && !named) setName(`${classLabel(className)} tahtası`);
   }, [kind, className, named]);
   // Atölye dersleri: yalnızca seçilen sınıfların dersleri
   const offered = useMemo(() => [...new Set(roomClasses.flatMap((c) => opts.data?.classSubjects?.[c] ?? []))].sort((a, b) => a.localeCompare(b, 'tr')), [roomClasses, opts.data]);
@@ -190,7 +189,7 @@ export default function TahtaBagla() {
           <Section title="Kullanan sınıflar">
             <ClassPicker classes={classes} selected={roomClasses} onToggle={(c) => setRoomClasses(toggle(roomClasses, c))} />
           </Section>
-          <Section title={`Atölye dersleri${roomClasses.length ? ` · ${classes.filter((c) => roomClasses.includes(c.id)).map((c) => c.name).join(', ')}` : ''}`}>
+          <Section title={`Atölye dersleri${roomClasses.length ? ` · ${classes.filter((c) => roomClasses.includes(c.id)).map((c) => classLabel(c.name)).join(', ')}` : ''}`}>
             {offered.length ? (
               <>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

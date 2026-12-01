@@ -1,4 +1,5 @@
 import { compareClassNames, parseClassName } from '@okulpano/shared';
+import { classLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -194,7 +195,7 @@ export function InternshipSettingsDialog({ open, onClose, inline }: { open: bool
                         on ? 'bg-ink text-surface ring-ink' : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-300 dark:bg-white/5 dark:text-slate-200 dark:ring-white/15',
                       )}
                     >
-                      {c.name}
+                      {classLabel(c.name)}
                     </button>
                   );
                 })}

@@ -249,12 +249,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           next = upsert(next, { ...target, refresh: null });
           return next;
         });
-        qc.clear();
+        // Önce yeni hesabın anahtarı yerleşir, sonra önbellek temizlenir: açık ekranlar arada eski hesabın anahtarıyla
+        // veri çekip (aynı okulda) yeni hesaba gösteremesin
+        await qc.cancelQueries();
         await session.setServer(target.server);
         setServer(session.server);
         await session.setTokens(null, target.refresh);
+        qc.clear();
         try {
           await loadMe(null);
+          // Hesap yüklenirken başlamış istekler de atılır
+          qc.removeQueries();
         } catch (e) {
           // Oturum düşmüşse önceki hesaba dönülür
           await updateAccounts((list) => upsert(list, { ...target, refresh: null }));

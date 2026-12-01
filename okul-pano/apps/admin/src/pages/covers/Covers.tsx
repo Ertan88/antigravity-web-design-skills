@@ -1,4 +1,5 @@
 import { coverBandText, errorText, relativeDayWord } from '@okulpano/shared';
+import { classLabel } from '../../lib/classLabel.ts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState } from 'react';
@@ -162,7 +163,7 @@ function CoverDayList({ date }: { date?: string }) {
         <div key={`${l.periodNo}-${l.classGroupId}`} className={clsx('rounded-2xl p-3 ring-1', l.cover ? 'ring-slate-200' : 'bg-rose-50/60 ring-rose-200')}>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-bold text-ink">
-              {l.periodNo}. ders{l.start ? ` · ${l.start}` : ''} · {l.className} {l.subject}
+              {l.periodNo}. ders{l.start ? ` · ${l.start}` : ''} · {classLabel(l.className)} {l.subject}
             </span>
             <span className="text-xs text-slate-500">{l.absentName} yerine</span>
             {l.cover && (
@@ -332,7 +333,7 @@ function ClassHistory({ open, onClose }: { open: boolean; onClose: () => void })
   });
   const cls = list.data?.classes.find((c) => c.classGroupId === classId);
   return (
-    <Modal open={open} onClose={onClose} title={cls ? `${cls.className} · izinli yerine girilen dersler` : 'Sınıf geçmişi'} description="Hangi sınıfa izinli öğretmen yerine kaç ders girildi.">
+    <Modal open={open} onClose={onClose} title={cls ? `${classLabel(cls.className)} · izinli yerine girilen dersler` : 'Sınıf geçmişi'} description="Hangi sınıfa izinli öğretmen yerine kaç ders girildi.">
       {!classId ? (
         <div className="grid gap-1.5">
           {(list.data?.classes ?? []).map((c) => (
@@ -383,7 +384,7 @@ export function MyAssignmentsCard() {
   const word = relativeDayWord(d.date, d.today);
   const instead = (name: string) => (name ? `, ${name} yerine` : '');
   const rows = [
-    ...d.lessons.map((l) => `${l.periodNo}. ders${l.start ? ` (${l.start})` : ''} ${l.className} ${l.subject}${instead(l.absentName)}.`),
+    ...d.lessons.map((l) => `${l.periodNo}. ders${l.start ? ` (${l.start})` : ''} ${classLabel(l.className)} ${l.subject}${instead(l.absentName)}.`),
     ...d.duties.map((x) => `${x.area} nöbeti${instead(x.absentName)}.`),
   ];
   return (

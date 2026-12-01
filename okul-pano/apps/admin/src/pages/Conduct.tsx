@@ -1,4 +1,5 @@
 import { confirm } from '../components/confirm.tsx';
+import { classLabel } from '../lib/classLabel.ts';
 import { SettingsLink } from '../components/SettingsLink.tsx';
 import {
   CONDUCT_BANDS,
@@ -172,7 +173,7 @@ function BulkGive({ names, studentIds, className, criteria, onClose, onDone }: {
       onClose={onClose}
       size="lg"
       title={`${studentIds.length} öğrenciye puan ver`}
-      description={`${className} · ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` ve ${names.length - 6} öğrenci daha` : ''}`}
+      description={`${classLabel(className)} · ${names.slice(0, 6).join(', ')}${names.length > 6 ? ` ve ${names.length - 6} öğrenci daha` : ''}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -263,7 +264,7 @@ function StudentCard({ studentId, month, criteria, onClose, readOnly }: { studen
   });
   const passive = Boolean(d && (d.student.hidden || (d.student.status ?? 'active') !== 'active'));
   return (
-    <Modal open={Boolean(studentId)} onClose={onClose} size="lg" title={d ? d.student.fullName : 'Öğrenci'} description={d ? `${d.student.className ?? 'Sınıfsız'} · No ${d.student.schoolNo} · ${monthLabel(month)}` : undefined}>
+    <Modal open={Boolean(studentId)} onClose={onClose} size="lg" title={d ? d.student.fullName : 'Öğrenci'} description={d ? `${d.student.className ? classLabel(d.student.className) : 'Sınıfsız'} · No ${d.student.schoolNo} · ${monthLabel(month)}` : undefined}>
       {!d ? (
         <Spinner />
       ) : (
@@ -482,7 +483,7 @@ function ClassPicker({ classes, active, onPick }: { classes: ConductClass[]; act
               c.id === active ? 'bg-brand-600 text-white' : 'bg-surface text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100',
             )}
           >
-            {c.name}
+            {classLabel(c.name)}
             <span className="ml-1.5 text-xs opacity-60">{c.students}</span>
           </button>
         ))}
@@ -727,7 +728,7 @@ export function MonthStudent() {
           <Select value={effectiveKey} onChange={(e) => setKey(e.target.value)} aria-label="Sınıf">
             {(classes.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {classLabel(c.name)}
               </option>
             ))}
           </Select>
@@ -782,7 +783,7 @@ export function MonthStudent() {
                       <span className="min-w-0">
                         <span className="block truncate font-extrabold">{c.student.fullName}</span>
                         <span className="text-xs font-semibold opacity-60">
-                          {c.student.className ?? 'Sınıfsız'} · No {c.student.schoolNo}
+                          {c.student.className ? classLabel(c.student.className) : 'Sınıfsız'} · No {c.student.schoolNo}
                         </span>
                       </span>
                     </button>
@@ -828,7 +829,7 @@ export function MonthStudent() {
         open={Boolean(choosing)}
         onClose={() => setChoosing(null)}
         title="Ayın öğrencisi seçilsin mi?"
-        description={choosing ? `${choosing.student.fullName} · ${choosing.student.className ?? ''}` : undefined}
+        description={choosing ? `${choosing.student.fullName} · ${classLabel(choosing.student.className)}` : undefined}
         footer={
           <>
             <Button variant="secondary" onClick={() => setChoosing(null)}>
@@ -1404,7 +1405,7 @@ export function ConductAlerts() {
                     <span className="block font-extrabold text-ink">
                       {a.student.fullName}
                       <span className="font-semibold text-slate-500">
-                        {a.student.className ? ` · ${a.student.className}` : ''} · No {a.student.schoolNo}
+                        {a.student.className ? ` · ${classLabel(a.student.className)}` : ''} · No {a.student.schoolNo}
                       </span>
                     </span>
                     <span className="block text-sm text-slate-500">

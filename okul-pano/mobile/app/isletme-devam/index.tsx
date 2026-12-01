@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { classLabel } from '../../src/day.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useInternshipAccess, useSchoolQuery } from '../../src/data.ts';
@@ -296,7 +297,7 @@ function StudentDay({ s, cells, date, future, busy, onCode, onMore }: { s: Sheet
         <Pressable accessibilityRole="button" accessibilityLabel={`${s.fullName} öğrenci sayfası`} onPress={() => router.push(`/stajyer/${s.id}`)} style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
             {s.fullName}
-            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.faint }}> · {s.className ?? s.schoolNo}</Text>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.faint }}> · {s.className ? classLabel(s.className) : s.schoolNo}</Text>
           </Text>
         </Pressable>
         {s.editable && (

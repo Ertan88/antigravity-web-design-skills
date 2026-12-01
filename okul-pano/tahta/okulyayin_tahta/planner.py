@@ -100,6 +100,21 @@ def offline_unlock_until(kind, plan, now_utc, offset_min):
     return None
 
 
+def lesson_details(info, board):
+    """Ders bilgisi alt alta: sınıf (atölyede o saatte gelen sınıf), ders, öğretmen"""
+    if not info:
+        return []
+    rows = []
+    cls = info.get("className") or (board.get("className") if board.get("kind") != "workshop" else None)
+    if cls:
+        rows.append(("Sınıf", cls))
+    if info.get("subject"):
+        rows.append(("Ders", info["subject"]))
+    if info.get("teachers"):
+        rows.append(("Öğretmen", ", ".join(info["teachers"])))
+    return rows
+
+
 def lock_view(plan, now_utc, offset_min):
     """Kilit ekranında görünenler (tasarım A)"""
     sec = school_seconds(now_utc, offset_min)
@@ -120,6 +135,8 @@ def lock_view(plan, now_utc, offset_min):
         "headline": "",
         "subline": "",
         "duty": None,
+        # Alt alta bilgi satırları: (başlık, değer) ör. ("Sınıf", "11-A"), ("Ders", "Matematik"), ("Öğretmen", "Ayşe Yılmaz")
+        "details": [],
         "band": "Ders saatinde öğretmenler, nöbetçi ve idare karekodu okutarak açar. Teneffüste tahta kilitli kalır."
         if board.get("openers", "all") == "all"
         else "Tahtayı dersin öğretmeni, nöbetçi öğretmen ya da idare açar. Teneffüste tahta kilitli kalır.",
@@ -136,14 +153,16 @@ def lock_view(plan, now_utc, offset_min):
         view["ring"] = (fmt_mmss(st["remaining"]), 1.0 - (st["remaining"] / st["total"]) if st.get("total") else 0.0)
         view["headline"] = "Sıradaki: {}. ders · {}".format(nxt["no"], nxt["start"])
         if info:
-            view["subline"] = " · ".join(x for x in [info.get("subject"), ", ".join(info.get("teachers") or [])] if x)
+            view["details"] = lesson_details(info, board)
     elif st["kind"] == "lesson":
         p = st["period"]
         info = lesson_info(plan, p["no"])
         view["ring_label"] = "DERS"
         view["ring"] = (fmt_mmss(st["remaining"]), 1.0 - st["remaining"] / st["total"])
         view["headline"] = "{}. ders · {}–{}".format(p["no"], p["start"], p["end"])
-        view["subline"] = " · ".join(x for x in [(info or {}).get("subject"), ", ".join((info or {}).get("teachers") or [])] if x) or "Öğretmen karekodu okutarak açar"
+        view["details"] = lesson_details(info, board)
+        if not view["details"]:
+            view["subline"] = "Öğretmen karekodu okutarak açar"
     elif st["kind"] == "after":
         view["headline"] = "Dersler bitti"
         view["subline"] = "Tahta yarına kadar kilitli"
@@ -157,7 +176,7 @@ def lock_view(plan, now_utc, offset_min):
         # Duyuru alanı açılır; nöbetçi üst satıra taşınır (tasarım B)
         view["announcements"] = anns
         if duty and duty[0].get("teacherName"):
-            view["subline"] = " · ".join(x for x in [view["subline"], "Nöbetçi: " + duty[0]["teacherName"]] if x)
+            view["details"] = view["details"] + [("Nöbetçi", duty[0]["teacherName"])]
     elif duty:
         d = duty[0]
         view["duty"] = (d.get("area") or "Nöbetçi", d.get("teacherName") or "")

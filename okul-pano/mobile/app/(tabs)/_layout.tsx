@@ -1,4 +1,6 @@
 import { router, Tabs } from "expo-router";
+import { setClassNames } from "../../src/day.ts";
+import { useSchoolQuery } from "../../src/data.ts";
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactElement } from "react";
 import { useTabsBackGuard } from "../../src/exitGuard.ts";
 import { useDutyReminders, useExamReminders } from "../../src/reminders.ts";
@@ -250,6 +252,11 @@ export default function TabsLayout() {
     (center.data?.pending.announcements ?? 0) +
     (center.data?.pending.leaves ?? 0);
   const scan = useScanButton();
+  // Sınıf adı kuralı: okulun ana programı sınıflardan çıkar (classLabel)
+  const classList = useSchoolQuery<{ name: string }[]>('classes');
+  useEffect(() => {
+    if (classList.data) setClassNames(classList.data.map((c) => c.name));
+  }, [classList.data]);
   const visible = visibleTabs(role, can, isTeacher, scan);
   const shown = new Set(visible);
   // Rolde olmayan sekmenin yalnızca düğmesi gizlenir (href: null rotayı da kapatır; bildirimden ya da Menü'den açılamaz)

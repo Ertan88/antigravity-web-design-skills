@@ -1,4 +1,5 @@
 import { INTERN_END_REASONS, type InternEndReason } from "@okulpano/shared";
+import { classLabel } from "../../src/day.ts";
 import { errorText } from "@okulpano/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
@@ -213,7 +214,7 @@ export default function InternRecord() {
       title={s?.fullName ?? "Öğrenci"}
       subtitle={
         s
-          ? `No ${s.schoolNo}${s.className ? ` · ${s.className}` : ""}${b?.areaName ? ` · ${b.areaName}` : ""}`
+          ? `No ${s.schoolNo}${s.className ? ` · ${classLabel(s.className)}` : ""}${b?.areaName ? ` · ${b.areaName}` : ""}`
           : undefined
       }
       back

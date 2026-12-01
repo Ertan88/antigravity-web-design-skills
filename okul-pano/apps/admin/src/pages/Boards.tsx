@@ -1,4 +1,5 @@
 import { errorText, type SchoolSettings } from '@okulpano/shared';
+import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
@@ -44,6 +45,7 @@ interface BoardOptions {
   floors: string[];
   outdoorAreas: string[];
   subjects: string[];
+  classSubjects?: Record<string, string[]>;
 }
 
 type FormValue = { name: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta' };
@@ -92,6 +94,16 @@ function status(b: Board): { label: string; cls: string } {
 
 function BoardForm({ value, onChange, classes, options }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined }) {
   const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+  const levels = useMemo(() => {
+    const m = new Map<string, ClassGroup[]>();
+    for (const c of classes) m.set(gradeLabel(c.name), [...(m.get(gradeLabel(c.name)) ?? []), c]);
+    return [...m.entries()];
+  }, [classes]);
+  const [level, setLevel] = useState<string | null>(null);
+  const firstSel = classes.find((c) => value.roomClassIds.includes(c.id));
+  const activeLevel = level ?? (firstSel ? gradeLabel(firstSel.name) : (levels[0]?.[0] ?? null));
+  // Atölye dersleri yalnızca seçilen sınıfların derslerinden
+  const offered = [...new Set(value.roomClassIds.flatMap((c) => options?.classSubjects?.[c] ?? []))].sort((a, b) => a.localeCompare(b, 'tr'));
   const floors = [...(options?.floors ?? []), ...(value.floor && !options?.floors.includes(value.floor) ? [value.floor] : [])];
   return (
     <div className="grid gap-4">
@@ -114,13 +126,13 @@ function BoardForm({ value, onChange, classes, options }: { value: FormValue; on
               value={value.classGroupId}
               onChange={(e) => {
                 const c = classes.find((x) => x.id === e.target.value);
-                onChange({ ...value, classGroupId: e.target.value, name: !value.name || value.name.endsWith(' tahtası') ? (c ? `${c.name} tahtası` : value.name) : value.name });
+                onChange({ ...value, classGroupId: e.target.value, name: !value.name || value.name.endsWith(' tahtası') ? (c ? `${classLabel(c.name)} tahtası` : value.name) : value.name });
               }}
             >
               <option value="">Sınıf seçin</option>
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {classLabel(c.name)}
                 </option>
               ))}
             </Select>
@@ -130,19 +142,31 @@ function BoardForm({ value, onChange, classes, options }: { value: FormValue; on
         <>
           <div>
             <div className="mb-1.5 text-sm font-semibold text-slate-700">Bu atölyeyi kullanan sınıflar</div>
+            {/* Düzey sekmeleri: "9. Sınıf"; ana program dışındakiler önekiyle (KURALLAR 3.6) */}
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {levels.map(([l, cs]) => {
+                const n = cs.filter((c) => value.roomClassIds.includes(c.id)).length;
+                return (
+                  <button key={l} type="button" onClick={() => setLevel(l)} className={clsx('rounded-lg px-3 py-1.5 text-xs font-extrabold', l === activeLevel ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')}>
+                    {l}
+                    {n ? ` · ${n}` : ''}
+                  </button>
+                );
+              })}
+            </div>
             <div className="flex flex-wrap gap-1.5">
-              {classes.map((c) => (
+              {(levels.find(([l]) => l === activeLevel)?.[1] ?? []).map((c) => (
                 <button key={c.id} type="button" className={chip(value.roomClassIds.includes(c.id))} onClick={() => onChange({ ...value, roomClassIds: toggle(value.roomClassIds, c.id) })}>
-                  {c.name}
+                  {classLabel(c.name)}
                 </button>
               ))}
             </div>
           </div>
           <div>
             <div className="mb-1.5 text-sm font-semibold text-slate-700">Atölyede yapılan dersler</div>
-            <p className="mb-1.5 text-xs text-slate-500">O saatte bu sınıflardan birinin bu derslerden biri varsa tahtada dersi ve öğretmeni yazar. Seçilmezse sınıfların bütün dersleri sayılır.</p>
+            <p className="mb-1.5 text-xs text-slate-500">{offered.length ? 'Seçilen sınıfların dersleri. O saatte bu derslerden biri varsa tahtada dersi ve öğretmeni yazar.' : 'Önce atölyeyi kullanan sınıfları seçin; o sınıfların dersleri burada listelenir.'}</p>
             <div className="flex max-h-48 flex-wrap gap-1.5 overflow-auto">
-              {(options?.subjects ?? []).map((x) => (
+              {offered.map((x) => (
                 <button key={x} type="button" className={chip(value.roomSubjects.includes(x))} onClick={() => onChange({ ...value, roomSubjects: toggle(value.roomSubjects, x) })}>
                   {x}
                 </button>

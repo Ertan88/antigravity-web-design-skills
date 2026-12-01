@@ -1,6 +1,7 @@
 import { errorText } from '@okulpano/shared';
+import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api } from '../../src/api.ts';
@@ -32,6 +33,13 @@ function toneOf(b: BoardRow): Tone {
 }
 
 export default function Tahtalar() {
+  const { role: who } = useAuth();
+  // Tahta listesi yalnızca idarede; öğretmen kendi açtığı tahtaya Bugün'deki "ET Tahta" düğmesinden ulaşır
+  if (who !== 'owner' && who !== 'admin') return <Redirect href="/tahta/benim" />;
+  return <TahtaListesi />;
+}
+
+function TahtaListesi() {
   const q = useBoards({ refetchInterval: 20_000 });
   const { school, role, can } = useAuth();
   const admin = role === 'owner' || role === 'admin';
@@ -148,7 +156,7 @@ export default function Tahtalar() {
                   style={{ width: '31.5%', minHeight: 74, borderRadius: 14, padding: 10, backgroundColor: t.bg, justifyContent: 'center', gap: 3 }}
                 >
                   <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
-                    {b.className ?? b.name}
+                    {b.className ? classLabel(b.className) : b.name}
                   </Text>
                   <Text style={{ fontSize: 11, fontWeight: '700', color: t.fg }} numberOfLines={1}>
                     {t.label}
