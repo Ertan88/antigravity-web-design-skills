@@ -302,5 +302,67 @@ def warn_remaining(unlocked_until, now_utc):
     return int(left) if 0 < left <= WARN_SEC else None
 
 
+# ---------- Gürültü uyarısı ----------
+
+# Hassasiyete göre eşik (dBFS, mikrofonun tam ölçeğine göre): az hassas daha yüksek ses ister
+NOISE_DB = {"low": -12.0, "mid": -18.0, "high": -24.0}
+NOISE_WINDOW_SEC = 6.0  # son 6 saniyenin
+NOISE_RATIO = 0.6  # en az %60'ı eşiğin üstündeyse (tek bir kapı çarpması uyarı vermez)
+NOISE_COOLDOWN_SEC = 90  # iki uyarı arasında en az
+NOISE_CARD_SEC = 6  # uyarı kartı ekranda kalır
+
+
+def noise_watch(plan, now_utc, offset_min):
+    """Gürültü ölçülür mü: okul (ve tahta) açtıysa; teneffüs, öğle arası ya da ders saatinde (tahta kilitliyse boş
+    ders). Ders öncesi, sonrası ve ders olmayan gün ölçülmez. Kilitli olup olmadığına çağıran bakar."""
+    n = (plan or {}).get("noise") or {}
+    if not n.get("on"):
+        return None
+    st = bell_status(plan.get("periods"), school_seconds(now_utc, offset_min))
+    if st["kind"] not in ("break", "lunch", "lesson"):
+        return None
+    return n.get("level") if n.get("level") in NOISE_DB else "mid"
+
+
+class NoiseDetector:
+    """Ses düzeyleri (dBFS, zamanla) gelir; son pencerenin çoğu eşiğin üstündeyse ve bekleme süresi geçtiyse uyarır.
+    Ses kaydedilmez: yalnızca o anki düzey tutulur, birkaç saniyelik pencere dışındakiler atılır."""
+
+    def __init__(self):
+        self.samples = []
+        self.last_alert = -1e9
+
+    def reset(self):
+        self.samples = []
+
+    def feed(self, db, t, level):
+        threshold = NOISE_DB.get(level, NOISE_DB["mid"])
+        self.samples.append((t, db >= threshold))
+        self.samples = [x for x in self.samples if x[0] > t - NOISE_WINDOW_SEC]
+        span = self.samples[-1][0] - self.samples[0][0]
+        if span < NOISE_WINDOW_SEC * 0.8 or t - self.last_alert < NOISE_COOLDOWN_SEC:
+            return False
+        loud = sum(1 for _, x in self.samples if x)
+        if loud >= len(self.samples) * NOISE_RATIO:
+            self.last_alert = t
+            self.samples = []
+            return True
+        return False
+
+
+def level_db(pcm):
+    """16 bit işaretli, tek kanallı ham sesin düzeyi (dBFS); sessizlik -90"""
+    import array
+
+    a = array.array("h")
+    a.frombytes(pcm[: len(pcm) - len(pcm) % 2])
+    if not a:
+        return -90.0
+    import math
+
+    rms = math.sqrt(sum(x * x for x in a) / len(a))
+    return 20 * math.log10(rms / 32768.0) if rms > 0 else -90.0
+
+
 def now():
     return time.time()

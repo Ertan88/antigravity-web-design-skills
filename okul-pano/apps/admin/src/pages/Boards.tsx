@@ -1,4 +1,4 @@
-import { FloorPlan, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
+import { FloorPlan, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
 import { errorText, sharedRoomLabels, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -32,6 +32,7 @@ interface Board {
   /** off kapalı (ders dışında, sorun değil), offline ders saatinde bağlantı yok, ui kilit ekranı çalışmıyor, unlocked kilitlenmedi */
   condition?: 'ok' | 'off' | 'offline' | 'ui' | 'unlocked';
   volumeMax?: number | null;
+  noiseOff?: boolean;
   planPos?: { row: 'top' | 'bottom'; order: number } | null;
   lastSeenAt: string | null;
   agentVersion: string | null;
@@ -53,7 +54,7 @@ interface BoardOptions {
   classSubjects?: Record<string, string[]>;
 }
 
-type FormValue = { name: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta'; volumeMax: number | null };
+type FormValue = { name: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta'; volumeMax: number | null; noiseOff: boolean };
 
 const chip = (on: boolean) => clsx('inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors', on ? 'border-ink bg-ink text-surface' : 'border-slate-200 text-slate-600 hover:border-slate-400');
 
@@ -121,7 +122,8 @@ function useRoomLabels() {
 
 function BoardForm({ value, onChange, classes, options }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined }) {
   const room = useRoomLabels();
-  const schoolVolume = useSchool().data?.settings.boardVolumeMax ?? 100;
+  const settings = useSchool().data?.settings;
+  const schoolVolume = settings?.boardVolumeMax ?? 100;
   const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
   const levels = useMemo(() => {
     const m = new Map<string, ClassGroup[]>();
@@ -233,6 +235,9 @@ function BoardForm({ value, onChange, classes, options }: { value: FormValue; on
           </Select>
         )}
       </Field>
+      {settings?.boardNoise && (
+        <Toggle checked={!value.noiseOff} onChange={(v) => onChange({ ...value, noiseOff: !v })} label="Gürültü uyarısı" description="Atölye, kütüphane gibi yerlerde kapatılabilir." />
+      )}
       <div>
         <div className="mb-1.5 text-sm font-semibold text-slate-700">Güncelleme kanalı</div>
         <Segmented
@@ -600,7 +605,7 @@ export function BoardsPage() {
   const [floor, setFloor] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Board | null>(null);
-  const empty: FormValue & { code: string } = { code: '', name: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', breakExempt: false, channel: 'stable', volumeMax: null };
+  const empty: FormValue & { code: string } = { code: '', name: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', breakExempt: false, channel: 'stable', volumeMax: null, noiseOff: false };
   const [form, setForm] = useState<FormValue & { code: string }>(empty);
   const options = useQuery({ queryKey: [schoolId, 'boards', 'options'], queryFn: () => api<BoardOptions>(`${path}/options`) });
   const [busy, setBusy] = useState(false);
@@ -645,7 +650,7 @@ export function BoardsPage() {
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
   const openEdit = (b: Board) => {
-    setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null });
+    setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null, noiseOff: b.noiseOff ?? false });
     setError(null);
     setEditing(b);
   };
@@ -667,7 +672,7 @@ export function BoardsPage() {
     }
   };
 
-  const payload = () => ({ name: form.name.trim(), kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel, volumeMax: form.volumeMax });
+  const payload = () => ({ name: form.name.trim(), kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel, volumeMax: form.volumeMax, noiseOff: form.noiseOff });
 
   const save = async () => {
     setBusy(true);
@@ -889,6 +894,7 @@ export function BoardsPage() {
             <RulesCard />
             <AfterHoursCard />
             <VolumeCard />
+            <NoiseCard />
             <UsbCard />
             <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />
           </div>

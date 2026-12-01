@@ -97,12 +97,17 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - **Kurcalama bildirimi:** art arda yanlış kod, kaldırma koduyla silme ve kilit ekranının kapatılması idareye bildirilir
   (tahta başına saatte bir). Kilit ekranı çalışmıyor ve kilitlenmedi durumları da bildirilir.
 
-## 6c. USB, sesli duyuru, hava uyarısı
+## 6c. USB, sesli duyuru, gürültü uyarısı, hava uyarısı
 
 - **USB bellek** (Ayarlar): "Kilitliyken kapalı" (varsayılan), "Her zaman açık", "Her zaman kapalı". Yalnızca depolama
   sürücüleri (usb-storage, uas) kapatılır; fare, klavye ve dokunmatik etkilenmez.
 - **Sesli duyuru:** idare telefondan en çok 30 saniyelik ses kaydı gönderir (sunucuda 10 dakika tutulur, sonra silinir).
   Her duyuru tahtada bir kez çalınır.
+- **Gürültü uyarısı** (Ayarlar, varsayılan kapalı): tahta kilitliyken teneffüste, öğle arasında ve boş derste
+  mikrofondan anlık ses düzeyi ölçülür. Son 6 saniyenin çoğunda ses eşiğin üstündeyse ortada "Ses çok yüksek" kartı
+  6 saniye görünür ve kısa bir uyarı sesi çalar; iki uyarı arasında en az 90 saniye geçer. Hassasiyet: az, orta, çok.
+  Tahtanın ayarından tek tek kapatılabilir (atölye, kütüphane). Ses kaydedilmez, hiçbir yere gönderilmez; mikrofon
+  yalnızca ölçüm gereken saatlerde açılır. Tahtada mikrofon yoksa çalışmaz. Ses üst sınırı uyarı sesine de uygulanır.
 - **Hava uyarısı:** panodaki hava uyarısı ayarı açıksa ve okulun konumu girilmişse kilit ekranının üstünde turuncu
   bantta gösterilir.
 
@@ -118,6 +123,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 1. Çekirdek: kilit, okutma, internetsiz kod, kural, nöbetçi ekranı, panel, güncelleme.
 2. Okul entegrasyonu: duyuru (kilit ekranı, ders üstünde bant, tam ekran anons), dosya gönderme, acil durum, sınav
    modu, ses üst sınırı, kurcalama bildirimi, kat planı, kullanım raporu.
-3. Ek: sağlık durumu, USB'yi kapatma, sesli duyuru, hava uyarısı (yapıldı). Telefon ekranını yansıtma ve telefonu
+3. Ek: sağlık durumu, USB'yi kapatma, sesli duyuru (ses kaydı), gürültü uyarısı, hava uyarısı (yapıldı). Metni
+   sentetik sesle okuma kaldırıldı. Telefon ekranını yansıtma ve telefonu
    kumanda yapma denendi, kaldırıldı. Sabah kendiliğinden açma yapılmayacak (okul kararı: tahtayı nöbetçi ya da
    öğretmen açar); ders bitince kendiliğinden kapanma vardır.

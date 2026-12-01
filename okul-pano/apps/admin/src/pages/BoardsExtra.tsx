@@ -4,13 +4,13 @@ import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { FileSpreadsheet } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Button, Card, Segmented, Spinner } from '../components/ui.tsx';
+import { Button, Card, Segmented, Spinner, Toggle } from '../components/ui.tsx';
 import { api, downloadFile } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useSchool, useSchoolPath, type School } from '../lib/data.ts';
 
 /*
- * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı (Ayarlar), kullanım raporu (Rapor sekmesi) ve kat planı
+ * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı ve gürültü uyarısı (Ayarlar), kullanım raporu (Rapor sekmesi) ve kat planı
  * (Tahtalar sekmesinde "Kat planı" görünümü).
  */
 
@@ -58,6 +58,57 @@ export function VolumeCard() {
         <span className="w-24 text-right text-sm font-extrabold tabular-nums">{v >= 100 ? 'Sınır yok' : `%${v}`}</span>
       </div>
       <p className="mt-2 text-xs text-slate-500">Tahtanın kendi Android'i ve kasadaki ses tuşları bu sınırın dışında kalır.</p>
+    </Card>
+  );
+}
+
+/* ---------------- Gürültü uyarısı ---------------- */
+
+export function NoiseCard() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const on = school.data?.settings.boardNoise ?? false;
+  const level = school.data?.settings.boardNoiseLevel ?? 'mid';
+  const save = async (settings: Partial<SchoolSettings>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings } });
+      qc.setQueryData([schoolId, 'school'], data);
+      toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Gürültü uyarısı</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Tahta kilitliyken teneffüste, öğle arasında ve boş derste sınıfta ses uzun süre yüksek kalırsa tahtada uyarı çıkar ve kısa bir uyarı sesi çalar.</p>
+      <div className="mt-3">
+        <Toggle checked={on} disabled={busy || !school.data} onChange={(v) => void save({ boardNoise: v })} label="Gürültü uyarısı açık" description="Atölye, kütüphane gibi yerlerde tahtanın kendi ayarından kapatılabilir." />
+      </div>
+      {on && (
+        <div className="mt-4">
+          <div className="mb-1.5 text-sm font-semibold text-slate-700">Hassasiyet</div>
+          <Segmented
+            value={level}
+            onChange={(v) => void save({ boardNoiseLevel: v })}
+            options={[
+              { value: 'low', label: 'Az' },
+              { value: 'mid', label: 'Orta' },
+              { value: 'high', label: 'Çok' },
+            ]}
+          />
+          <p className="mt-2 text-xs text-slate-500">Uyarı sık çıkıyorsa hassasiyeti azaltın. Tahtada mikrofon yoksa uyarı çalışmaz.</p>
+        </div>
+      )}
+      <p className="mt-3 text-xs text-slate-500">Ses kaydedilmez ve hiçbir yere gönderilmez; tahta yalnızca anlık ses düzeyini ölçer.</p>
     </Card>
   );
 }

@@ -750,6 +750,8 @@ class Agent:
                 "waiting": len(self.inbox) + len(self.pending),
                 "volumeMax": int(plan.get("volumeMax") or 100),
                 "weather": [str(x)[:120] for x in (plan.get("weatherAlerts") or [])][:4],
+                # Gürültü uyarısı: kilitliyken teneffüste, öğle arasında ve boş derste (hassasiyet ya da None)
+                "noise": planner.noise_watch(plan, now, offset_min) if not open_ and plan else None,
                 "version": VERSION,
             }
 

@@ -13,7 +13,10 @@ import shutil
 import subprocess
 import socket
 import sys
+import tempfile
+import threading
 import time
+import wave
 
 import gi
 
@@ -23,7 +26,7 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
-from . import qrcodegen  # noqa: E402
+from . import planner, qrcodegen  # noqa: E402
 
 SOCKET_PATH = os.environ.get("OYT_SOCKET", "/run/okulyayin-tahta/ui.sock")
 FONT = "Plus Jakarta Sans, Noto Sans, DejaVu Sans"
@@ -349,6 +352,8 @@ class LockWindow(Gtk.Window):
             draw_weather_band(cr, w, s, st["weather"])
         elif st.get("shutdownIn") is not None and mode == "locked":
             draw_notice_band(cr, w, s, {"text": "Dersler bitti. Tahta {} sonra kapanacak.".format(_mmss(st["shutdownIn"])), "sub": "Kullanmak için karekodu okutun; tahta açılınca kapanmaz."})
+        if mode == "locked" and self.app.noise_until > time.monotonic():
+            draw_noise_card(cr, w, h, s, self.app.noise.db)
 
     def draw_emergency(self, cr, w, h, s, em):
         """Acil durum: bütün tahtalarda kırmızı tam ekran, panodaki talimatlar; kapatılamaz"""
@@ -1013,6 +1018,185 @@ def _mmss(sec):
     return "{}:{:02d}".format(sec // 60, sec % 60)
 
 
+# ---------- Gürültü uyarısı ----------
+
+
+class NoiseMonitor:
+    """Mikrofondan anlık ses düzeyi. Ses kaydedilmez ve hiçbir yere gönderilmez: her çeyrek saniyelik parçanın yalnızca
+    düzeyi hesaplanır, parça atılır. Mikrofon yalnızca ölçüm gerekirken (kilitli tahtada teneffüs, öğle arası, boş
+    ders) açık tutulur. Mikrofon yoksa dakikada bir yeniden denenir."""
+
+    CHUNK = 16000 * 2 // 4
+
+    def __init__(self):
+        self.proc = None
+        self.db = -90.0
+        self.level = "mid"
+        self.alert = False
+        self.mute_until = 0.0
+        self.failed_at = -1e9
+        self.detector = planner.NoiseDetector()
+
+    def running(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def start(self, level):
+        self.level = level
+        if self.running() or time.monotonic() - self.failed_at < 60:
+            return
+        if shutil.which("parec"):
+            cmd = ["parec", "--raw", "--format=s16le", "--rate=16000", "--channels=1", "--latency-msec=250"]
+        elif shutil.which("arecord"):
+            cmd = ["arecord", "-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"]
+        else:
+            self.failed_at = time.monotonic()
+            return
+        try:
+            self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except OSError:
+            self.failed_at = time.monotonic()
+            return
+        self.detector.reset()
+        threading.Thread(target=self.read, args=(self.proc,), daemon=True).start()
+
+    def read(self, proc):
+        got = False
+        while True:
+            try:
+                data = proc.stdout.read(self.CHUNK)
+            except (OSError, ValueError):
+                break
+            if not data:
+                break
+            got = True
+            t = time.monotonic()
+            self.db = planner.level_db(data)
+            if t < self.mute_until:
+                continue
+            if self.detector.feed(self.db, t, self.level):
+                self.alert = True
+        if proc is self.proc:
+            # Mikrofon açılamadı ya da kapandı: bir dakika sonra yeniden denenir
+            self.proc = None
+            self.db = -90.0
+            if not got:
+                self.failed_at = time.monotonic()
+
+    def stop(self):
+        proc, self.proc = self.proc, None
+        self.db = -90.0
+        self.alert = False
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+
+
+BEEP_PATH = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir(), "okulyayin-uyari.wav")
+
+
+def beep_file():
+    """Kısa ve yumuşak iki notalı uyarı sesi (bir kez üretilir)"""
+    if os.path.exists(BEEP_PATH):
+        return BEEP_PATH
+    rate = 22050
+    frames = bytearray()
+
+    def tone(freq, ms):
+        n = int(rate * ms / 1000)
+        fade = int(rate * 0.02)
+        for i in range(n):
+            env = min(1.0, i / fade, (n - i) / fade)
+            v = int(0.32 * 32767 * env * math.sin(2 * math.pi * freq * i / rate))
+            frames.extend(int(v).to_bytes(2, "little", signed=True))
+
+    def gap(ms):
+        frames.extend(b"\x00\x00" * int(rate * ms / 1000))
+
+    tone(880, 200)
+    gap(110)
+    tone(660, 320)
+    try:
+        with wave.open(BEEP_PATH + ".part", "wb") as f:
+            f.setnchannels(1)
+            f.setsampwidth(2)
+            f.setframerate(rate)
+            f.writeframes(bytes(frames))
+        os.replace(BEEP_PATH + ".part", BEEP_PATH)
+    except OSError:
+        return None
+    return BEEP_PATH
+
+
+def play_beep():
+    path = beep_file()
+    player = shutil.which("paplay") or shutil.which("gst-play-1.0") or shutil.which("aplay")
+    if not path or not player:
+        return
+    args = [player, "--no-interactive", path] if player.endswith("gst-play-1.0") else [player, "-q", path] if player.endswith("aplay") else [player, path]
+    try:
+        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+def draw_speaker(cr, x, y, size, color):
+    """Hoparlör simgesi ve ses dalgaları"""
+    cr.set_source_rgb(*color)
+    cr.rectangle(x, y + size * 0.3, size * 0.3, size * 0.4)
+    cr.fill()
+    cr.move_to(x + size * 0.3, y + size * 0.3)
+    cr.line_to(x + size * 0.6, y)
+    cr.line_to(x + size * 0.6, y + size)
+    cr.line_to(x + size * 0.3, y + size * 0.7)
+    cr.close_path()
+    cr.fill()
+    cr.set_line_width(size * 0.08)
+    for r in (0.22, 0.4):
+        cr.new_sub_path()
+        cr.arc(x + size * 0.68, y + size * 0.5, size * r, -0.9, 0.9)
+        cr.stroke()
+
+
+def draw_meter(cr, x, y, w, h, value, bars=16):
+    """Yeşilden kırmızıya ses göstergesi (value 0-1)"""
+    gap = w * 0.012
+    bw = (w - gap * (bars - 1)) / bars
+    for i in range(bars):
+        on = i < value * bars
+        if not on:
+            cr.set_source_rgba(1, 1, 1, 0.14)
+        elif i < bars * 0.5:
+            cr.set_source_rgb(0.13, 0.77, 0.37)
+        elif i < bars * 0.75:
+            cr.set_source_rgb(0.98, 0.8, 0.08)
+        else:
+            cr.set_source_rgb(0.94, 0.27, 0.27)
+        bh = h * (0.35 + 0.65 * i / (bars - 1))
+        rrect(cr, x + i * (bw + gap), y + h - bh, bw, bh, min(6, bw / 3))
+        cr.fill()
+
+
+def draw_noise_card(cr, w, h, s, db):
+    """Gürültü uyarısı (tasarım B): arka plan kararır, ortada ses göstergeli kart birkaç saniye kalır"""
+    cr.set_source_rgba(0, 0, 0, 0.62)
+    cr.paint()
+    cw, ch = 1000 * s, 580 * s
+    x, y = (w - cw) / 2, (h - ch) / 2
+    rrect(cr, x, y, cw, ch, 40 * s)
+    cr.set_source_rgb(0.12, 0.09, 0.09)
+    cr.fill_preserve()
+    cr.set_source_rgb(*RED)
+    cr.set_line_width(6 * s)
+    cr.stroke()
+    draw_speaker(cr, w / 2 - 60 * s, y + 40 * s, 120 * s, RED)
+    text(cr, "Ses çok yüksek", w / 2, y + 175 * s, 72 * s, align="center")
+    text(cr, "Lütfen sessiz olalım.", w / 2, y + 300 * s, 40 * s, alpha=0.85, weight=Pango.Weight.NORMAL, align="center")
+    value = max(0.0, min(1.0, (db + 60.0) / 54.0))
+    draw_meter(cr, x + 150 * s, y + 400 * s, cw - 300 * s, 110 * s, value)
+
+
 class App:
     def __init__(self):
         self.client = Client()
@@ -1033,7 +1217,11 @@ class App:
         self.opening_until = 0.0
         self.opening_view = None
         self.opening_logo = None
+        self.noise = NoiseMonitor()
+        self.noise_until = 0.0
         GLib.timeout_add(50, self.smooth)
+        # Gürültü kartı açıkken ses göstergesi akıcı güncellenir
+        GLib.timeout_add(150, self.noise_anim)
         self.grabbed = False
         clean_incoming()
         GLib.timeout_add_seconds(3600, lambda: (clean_incoming(), True)[1])
@@ -1104,7 +1292,8 @@ class App:
         else:
             self.ungrab()
             self.keypad = None
-        # Anonsun sesi (kayıt ya da sesli okuma) bir kez çalar; kilitliyken de
+        self.noise_tick()
+        # Anonsun sesi (telefondan kayıt) bir kez çalar; kilitliyken de
         n = self.state.get("notice") or {}
         if n.get("id") and n.get("id") != getattr(self, "played_notice", None):
             self.played_notice = n["id"]
@@ -1146,6 +1335,31 @@ class App:
             self.lock_button.destroy()
             self.lock_button = None
         self.redraw()
+        return True
+
+    def noise_tick(self):
+        """Gürültü uyarısı: ölçüm gerekiyorsa mikrofon açılır, değilse kapanır; eşik aşılınca kart ve uyarı sesi"""
+        level = self.state.get("noise") if self.state.get("mode") == "locked" and not self.opening_until else None
+        if not level:
+            self.noise.stop()
+            self.noise_until = 0.0
+            return
+        self.noise.start(level)
+        if self.noise.alert:
+            self.noise.alert = False
+            # Anons gösterilirken ya da kod yazılırken uyarı çıkmaz
+            if not self.state.get("notice") and self.keypad is None:
+                now = time.monotonic()
+                self.noise_until = now + planner.NOISE_CARD_SEC
+                # Kendi uyarı sesini gürültü sanmasın
+                self.noise.mute_until = now + 3
+                play_beep()
+
+    def noise_anim(self):
+        if self.noise_until > time.monotonic():
+            for w in self.windows:
+                if w.primary and w.get_visible():
+                    w.area.queue_draw()
         return True
 
     def grab(self):

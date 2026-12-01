@@ -177,6 +177,10 @@ export const schoolSettingsSchema = z.object({
   boardVolumeMax: z.number().int().min(10).max(100).default(100),
   /** Akıllı tahta: USB bellek. locked: kilitliyken engellenir; always: her zaman (yalnızca idare açınca kullanılır); off */
   boardUsb: z.enum(['locked', 'always', 'off']).default('locked'),
+  /** Akıllı tahta: gürültü uyarısı (kilitliyken teneffüs, öğle arası, boş ders); tahtanın ayarından tek tek kapatılabilir */
+  boardNoise: z.boolean().default(false),
+  /** Gürültü uyarısının hassasiyeti: low az (yalnızca çok yüksek ses), mid orta, high çok */
+  boardNoiseLevel: z.enum(['low', 'mid', 'high']).default('mid'),
   /** Akıllı tahta: bina dışındaki nöbet yerleri (tahta katı listesinde çıkmaz) */
   boardOutdoorAreas: z.array(z.string().trim().max(60)).max(100).default([]),
   /** İkili öğretim: sabahçı ve öğlenci sınıfların zilleri ayrı */

@@ -110,6 +110,46 @@ class PlannerTest(unittest.TestCase):
         self.assertEqual(v["details"][-1], ("Nöbetçi", "Burak Demir"))
 
 
+class NoiseTest(unittest.TestCase):
+    def test_watch_only_in_break_lunch_and_lesson(self):
+        plan = dict(PLAN, noise={"on": True, "level": "high"})
+        self.assertEqual(planner.noise_watch(plan, at("09:15"), 180), "high")  # teneffüs
+        self.assertEqual(planner.noise_watch(plan, at("09:45"), 180), "high")  # ders saati (tahta kilitliyse boş ders)
+        self.assertEqual(planner.noise_watch(plan, at("11:30"), 180), "high")  # öğle arası
+        self.assertIsNone(planner.noise_watch(plan, at("08:00"), 180))  # ders öncesi
+        self.assertIsNone(planner.noise_watch(plan, at("13:00"), 180))  # dersler bitti
+        self.assertIsNone(planner.noise_watch(dict(PLAN, noise={"on": False}), at("09:15"), 180))
+        self.assertIsNone(planner.noise_watch(PLAN, at("09:15"), 180))
+
+    def test_detector_needs_sustained_noise_and_cooldown(self):
+        d = planner.NoiseDetector()
+        t = 0.0
+        # Tek bir yüksek ses (kapı çarpması) uyarı vermez
+        fired = []
+        for i in range(40):
+            t = i * 0.25
+            fired.append(d.feed(-5.0 if i == 20 else -40.0, t, "mid"))
+        self.assertFalse(any(fired))
+        # Altı saniye süren gürültü uyarır
+        fired = [d.feed(-10.0, t + 0.25 * (i + 1), "mid") for i in range(30)]
+        self.assertTrue(any(fired))
+        t += 0.25 * 30
+        # Bekleme süresi dolmadan yeniden uyarmaz
+        self.assertFalse(any(d.feed(-10.0, t + 0.25 * (i + 1), "mid") for i in range(100)))
+        # Az hassas ayarda aynı ses eşiğin altında kalır
+        d2 = planner.NoiseDetector()
+        self.assertFalse(any(d2.feed(-16.0, 0.25 * i, "low") for i in range(60)))
+        d3 = planner.NoiseDetector()
+        self.assertTrue(any(d3.feed(-16.0, 0.25 * i, "mid") for i in range(60)))
+
+    def test_level_db(self):
+        import struct
+
+        self.assertAlmostEqual(planner.level_db(struct.pack("<4h", 16384, -16384, 16384, -16384)), -6.02, places=1)
+        self.assertEqual(planner.level_db(b"\x00\x00" * 100), -90.0)
+        self.assertEqual(planner.level_db(b""), -90.0)
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -200,6 +200,16 @@ describe('akıllı tahta', () => {
     expect((await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().volumeMax).toBe(60);
     expectStatus(await owner.put(path('boards/positions'), [{ id: boardId, row: 'top', order: 2 }]), 200);
     expect((await owner.get(path('boards'))).json()[0].planPos).toEqual({ row: 'top', order: 2 });
+    // Gürültü uyarısı: varsayılan kapalı; okul açınca tahtaya gider, tahtanın ayarından kapatılır
+    const plan = async () => (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().noise;
+    expect(await plan()).toEqual({ on: false, level: 'mid' });
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardNoise: true, boardNoiseLevel: 'high' } }), 200);
+    expect(await plan()).toEqual({ on: true, level: 'high' });
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, noiseOff: true }), 200);
+    expect(await plan()).toEqual({ on: false, level: 'high' });
+    expect((await owner.get(path('boards'))).json()[0].noiseOff).toBe(true);
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, noiseOff: false }), 200);
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardNoise: false, boardNoiseLevel: 'mid' } }), 200);
   });
 
   it('sesli anons: idare kaydı gönderir, tahta indirir; öğretmen gönderemez', async () => {

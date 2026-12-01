@@ -35,6 +35,8 @@ const boardSchema = z.object({
   channel: z.enum(['stable', 'beta']).optional(),
   /** Tahtaya özel ses üst sınırı; null: okulun sınırı */
   volumeMax: z.number().int().min(10).max(100).nullable().optional(),
+  /** Gürültü uyarısı bu tahtada kapalı */
+  noiseOff: z.boolean().optional(),
 });
 
 const statusSchema = z.object({
@@ -156,6 +158,8 @@ export async function boardRoutes(app: FastifyInstance) {
       volumeMax: board.volumeMax ?? school.settings?.boardVolumeMax ?? 100,
       // USB bellek: kilitliyken engel (varsayılan), her zaman engel (idare açınca serbest) ya da engel yok
       usb: school.settings?.boardUsb ?? 'locked',
+      // Gürültü uyarısı: okul açtıysa ve tahtada kapatılmadıysa; tahta kilitliyken teneffüs, öğle arası ve boş derste ölçer
+      noise: { on: school.settings?.boardNoise === true && !board.noiseOff, level: school.settings?.boardNoiseLevel ?? 'mid' },
       // Hava uyarıları (panodaki gibi; okul kayan yazıda kapattıysa yok): kilit ekranının üstünde bant
       weatherAlerts:
         school.settings?.tickerWeatherAlerts !== false && school.latitude != null && school.longitude != null
@@ -375,6 +379,7 @@ export async function boardRoutes(app: FastifyInstance) {
       mine: Boolean((b.unlockedBy === req.ctx.userId && b.unlockedUntil && b.unlockedUntil > now) || (b.exam?.byUserId === req.ctx.userId && activeExam(b, now))),
       lessonEnd: b.unlockedUntil && b.unlockedUntil > now ? b.lessonEnd : null,
       volumeMax: b.volumeMax ?? null,
+      noiseOff: b.noiseOff,
       planPos: b.planPos ?? null,
     }));
   }
@@ -520,6 +525,7 @@ export async function boardRoutes(app: FastifyInstance) {
         ...(body.breakExempt !== undefined ? { breakExempt: body.breakExempt } : {}),
         ...(body.channel !== undefined ? { channel: body.channel } : {}),
         ...(body.volumeMax !== undefined ? { volumeMax: body.volumeMax } : {}),
+        ...(body.noiseOff !== undefined ? { noiseOff: body.noiseOff } : {}),
       })
       .where(eq(boards.id, b.id))
       .returning();
