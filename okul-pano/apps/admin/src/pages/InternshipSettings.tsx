@@ -1,3 +1,4 @@
+import { DateInput } from '../components/pickers.tsx';
 import { compareClassNames, parseClassName } from '@okulpano/shared';
 import { classLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -203,10 +204,10 @@ export function InternshipSettingsDialog({ open, onClose, inline }: { open: bool
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Staj başlangıcı">
-                {(id) => <Input id={id} type="date" value={tech.start ?? ''} onChange={(e) => setV({ ...v, internshipTechnical: { ...tech, start: e.target.value || null } })} />}
+                {(id) => <DateInput id={id} value={tech.start ?? ''} onChange={(e) => setV({ ...v, internshipTechnical: { ...tech, start: e.target.value || null } })} />}
               </Field>
               <Field label="Staj bitişi">
-                {(id) => <Input id={id} type="date" value={tech.end ?? ''} onChange={(e) => setV({ ...v, internshipTechnical: { ...tech, end: e.target.value || null } })} />}
+                {(id) => <DateInput id={id} value={tech.end ?? ''} onChange={(e) => setV({ ...v, internshipTechnical: { ...tech, end: e.target.value || null } })} />}
               </Field>
             </div>
             {badRange && <Alert tone="amber">Bitiş tarihi başlangıçtan önce olamaz.</Alert>}

@@ -1,3 +1,5 @@
+import { DateField } from '../../src/datePick.tsx';
+import { TimeField } from '../../src/timePick.tsx';
 import { galleryPermission } from '../../src/gallery.ts';
 import { errorText } from '@okulpano/shared';
 import type { Permission } from '@okulpano/shared/permissions';
@@ -125,7 +127,6 @@ function parseDate(v: string): string | null {
   const m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(t);
   return m ? `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}` : null;
 }
-const toInput = (iso: string) => (ISO.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : iso);
 
 /**
  * İçerik: kayan yazı, başarılar, etkinlikler, sınavlar, haftanın kitabı. Listeden aç/kapat, düzenle, sil; yeni kayıt
@@ -292,9 +293,9 @@ function Editor({ kind, row, path, onDone }: { kind: Kind; row: Row | null; path
       const raw = row?.[f.key] ?? kind.defaults?.[f.key];
       if (f.type === 'datetime') {
         const d = typeof raw === 'string' ? new Date(raw) : null;
-        v[f.key] = d ? toInput(localIso(d)) : '';
+        v[f.key] = d ? localIso(d) : '';
         v[`${f.key}__time`] = d ? clock(raw as string) : '';
-      } else if (f.type === 'date') v[f.key] = typeof raw === 'string' ? toInput(raw) : '';
+      } else if (f.type === 'date') v[f.key] = typeof raw === 'string' ? raw.slice(0, 10) : '';
       else v[f.key] = typeof raw === 'string' ? raw : '';
     }
     return v;
@@ -334,12 +335,12 @@ function Editor({ kind, row, path, onDone }: { kind: Kind; row: Row | null; path
       if ('required' in f && f.required && !v) return setError(`${f.label} boş olamaz.`);
       if (f.type === 'date') {
         const d = parseDate(v);
-        if (v && !d) return setError(`${f.label} GG.AA.YYYY biçiminde olmalı (ör. 29.10.2026).`);
+        if (v && !d) return setError(`${f.label}: takvimden bir gün seçin.`);
         body[f.key] = d;
       } else if (f.type === 'datetime') {
         const d = parseDate(v);
         const t = (values[`${f.key}__time`] ?? '').trim() || '09:00';
-        if (!d || !/^\d{1,2}[:.]\d{2}$/.test(t)) return setError(`${f.label}: tarihi GG.AA.YYYY, saati SS:DD biçiminde yazın.`);
+        if (!d || !/^\d{1,2}[:.]\d{2}$/.test(t)) return setError(`${f.label}: takvimden gün, kadrandan saat seçin.`);
         const [h, m] = t.split(/[:.]/).map(Number);
         const local = new Date(`${d}T00:00:00`);
         local.setHours(h!, m!, 0, 0);
@@ -413,39 +414,15 @@ function Editor({ kind, row, path, onDone }: { kind: Kind; row: Row | null; path
           );
         }
         if (f.type === 'date')
-          return (
-            <Field
-              key={f.key}
-              label={f.label}
-              value={values[f.key]}
-              onChangeText={(v) => set(f.key, v)}
-              placeholder="29.10.2026"
-              keyboardType="numbers-and-punctuation"
-              maxLength={10}
-            />
-          );
+          return <DateField key={f.key} label={f.label} value={values[f.key] || null} clearable={!('required' in f && f.required)} onChange={(v) => set(f.key, v ?? '')} />;
         if (f.type === 'datetime')
           return (
             <View key={f.key} style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 3 }}>
-                <Field
-                  label={f.label}
-                  value={values[f.key]}
-                  onChangeText={(v) => set(f.key, v)}
-                  placeholder="29.10.2026"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={10}
-                />
+                <DateField label={f.label} value={values[f.key] || null} onChange={(v) => set(f.key, v ?? '')} />
               </View>
               <View style={{ flex: 2 }}>
-                <Field
-                  label="Saat"
-                  value={values[`${f.key}__time`]}
-                  onChangeText={(v) => set(`${f.key}__time`, v)}
-                  placeholder="09:00"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={5}
-                />
+                <TimeField label="Saat" value={values[`${f.key}__time`] || null} placeholder="09:00" onChange={(v) => set(`${f.key}__time`, v ?? '')} />
               </View>
             </View>
           );

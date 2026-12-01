@@ -1,3 +1,4 @@
+import { TimeField } from '../src/timePick.tsx';
 import { galleryPermission } from '../src/gallery.ts';
 import { errorText } from '@okulpano/shared';
 import { parseYouTubeUrl } from '@okulpano/shared/youtube';
@@ -7,7 +8,6 @@ import {
   DEFAULT_UNTIL,
   endOfDay,
   hasAdvancedPlan,
-  normalizeTime,
   PLAN_WEEKDAYS,
   planConflict,
   planSentence,
@@ -134,8 +134,6 @@ export default function DuyuruYeni() {
   // Cumartesi ve pazar varsayılan gizli (çoğu okulda ders yok); hafta sonu kursu olan okul "+ Hafta sonu" ile açar
   const [weekendOpen, setWeekendOpen] = useState(false);
   const [picking, setPicking] = useState<'end' | 'start' | null>(null);
-  const [fromText, setFromText] = useState('');
-  const [toText, setToText] = useState('');
   const [duration, setDuration] = useState<number | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   // Çıkış sorusu için: taslağın açıldığı hâli (değişiklikleri atınca geri yazılır) ve karşılaştırma noktası
@@ -167,8 +165,6 @@ export default function DuyuruYeni() {
     setScreenIds(x.screenIds ?? []);
     const sch = x.schedule ?? EMPTY_SCHEDULE;
     setSchedule(sch);
-    setFromText(sch.from ?? '');
-    setToText(sch.to ?? '');
     // Hazır süre taslağın açıldığı güne göre yeniden hesaplanır; elle tarih olduğu gibi kalır
     const preset = UNTIL_PRESETS.find((p) => p.key === x.until);
     const end = preset ? presetEnd(preset.days) : x.until === 'none' ? null : x.endsAt ? new Date(x.endsAt) : presetEnd(7);
@@ -204,8 +200,6 @@ export default function DuyuruYeni() {
     // Yayın planı web panelinde ayarlanmış olabilir: hepsi olduğu gibi yüklenir (günler, saatler, başlangıç, bitiş)
     const sch = a.schedule ?? EMPTY_SCHEDULE;
     setSchedule(sch);
-    setFromText(sch.from ?? '');
-    setToText(sch.to ?? '');
     if (duzenle) {
       captureBaseline.current = true;
       setEditing(a);
@@ -775,34 +769,10 @@ export default function DuyuruYeni() {
                 <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Günün saatleri</Text>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <Field
-                      label="Şu saatten"
-                      value={fromText}
-                      onChangeText={setFromText}
-                      onBlur={() => {
-                        const v = normalizeTime(fromText);
-                        setFromText(v ?? '');
-                        setSchedule({ ...schedule, from: v });
-                      }}
-                      placeholder="08:30"
-                      keyboardType="numbers-and-punctuation"
-                      maxLength={5}
-                    />
+                    <TimeField label="Şu saatten" value={schedule.from} clearable placeholder="Gün başı" onChange={(v) => setSchedule({ ...schedule, from: v })} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Field
-                      label="Şu saate kadar"
-                      value={toText}
-                      onChangeText={setToText}
-                      onBlur={() => {
-                        const v = normalizeTime(toText);
-                        setToText(v ?? '');
-                        setSchedule({ ...schedule, to: v });
-                      }}
-                      placeholder="16:00"
-                      keyboardType="numbers-and-punctuation"
-                      maxLength={5}
-                    />
+                    <TimeField label="Şu saate kadar" value={schedule.to} clearable placeholder="Gün sonu" onChange={(v) => setSchedule({ ...schedule, to: v })} />
                   </View>
                 </View>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Zil durumu</Text>

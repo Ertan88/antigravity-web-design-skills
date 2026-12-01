@@ -2,6 +2,7 @@ import { bellScheduleSchema, compareClassNames, generatePeriods, shiftPeriods, s
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Sheet, SheetScroll } from './sheet.tsx';
+import { TimeField } from './timePick.tsx';
 import { centeredText, Text } from './text.tsx';
 import { colors } from './theme.ts';
 import { Button, Chip, Field, Icon, T } from './ui.tsx';
@@ -170,8 +171,12 @@ export function PeriodSheet({ period, onClose, onApply }: { period: Period | nul
       <View style={{ gap: 12 }}>
         <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{p.no}. Ders</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Stepper label="Başlangıç" value={toMin(p.start)} display={p.start} onChange={(v) => setP({ ...p, start: fmt(v), end: fmt(v + len) })} />
-          <Stepper label="Bitiş" value={toMin(p.end)} display={p.end} min={toMin(p.start) + 5} onChange={(v) => setP({ ...p, end: fmt(v) })} />
+          <View style={{ flex: 1 }}>
+            <TimeField label="Başlangıç" value={p.start} bells={false} onChange={(v) => v && setP({ ...p, start: v, end: fmt(toMin(v) + len) })} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <TimeField label="Bitiş" value={p.end} bells={false} onChange={(v) => v && toMin(v) >= toMin(p.start) + 5 && setP({ ...p, end: v })} />
+          </View>
         </View>
         <T size={12} color={colors.muted}>
           Başlangıç değişince ders süresi ({len} dk) korunur; bitişle süre değişir.
@@ -286,7 +291,9 @@ export function ScheduleEditorSheet({ open, title, initial, classes, shift, dual
           <Field label="Ad" value={v.name} onChangeText={(name) => setV({ ...v, name })} placeholder="8 derslik gün" maxLength={60} />
           <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Kuraldan oluştur</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Stepper label="İlk ders" value={toMin(rule.firstStart)} display={rule.firstStart} onChange={(m) => changeRule({ firstStart: fmt(m) })} />
+            <View style={{ flex: 1 }}>
+              <TimeField label="İlk ders" value={rule.firstStart} bells={false} onChange={(v) => v && changeRule({ firstStart: v })} />
+            </View>
             <Stepper label="Ders sayısı" value={rule.count} step={1} min={1} max={16} suffix="" onChange={(count) => changeRule({ count })} />
           </View>
           <View style={{ flexDirection: 'row', gap: 8 }}>

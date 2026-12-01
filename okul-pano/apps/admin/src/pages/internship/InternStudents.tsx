@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/pickers.tsx';
 import { compareClassNames, errorText, INTERN_END_REASONS, INTERN_END_REASON_KEYS, type InternEndReason } from '@okulpano/shared';
 import { classLabel } from '../../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -482,7 +483,7 @@ function MoveDialog({ target, onClose }: { target: MoveTarget | null; onClose: (
           label={removing ? 'Ayrılış tarihi' : target?.place ? 'Başlangıç tarihi' : 'Geçiş tarihi'}
           help={removing ? 'Bu tarihten itibaren işletmede sayılmaz; çizelge bir gün önce kapanır.' : 'Bu tarihten itibaren yeni işletmede devam eder.'}
         >
-          {(id) => <Input id={id} type="date" className="max-w-52" value={date} onChange={(e) => setDate(e.target.value)} />}
+          {(id) => <DateInput id={id} className="max-w-52" value={date} onChange={(e) => setDate(e.target.value)} />}
         </Field>
         {!target?.place && <ReasonPicker value={reason} onChange={setReason} />}
         {date && !target?.place && (
@@ -659,7 +660,7 @@ function AddStudentsDialog({ open, onClose }: { open: boolean; onClose: () => vo
             }
           </Field>
           <Field label="Başlangıç tarihi" help="Başka işletmedeki öğrenci bu tarihten itibaren yeni işletmede sayılır; eski çizelge bir gün önce kapanır.">
-            {(id) => <Input id={id} type="date" className="max-w-52" value={date} onChange={(e) => setDate(e.target.value)} />}
+            {(id) => <DateInput id={id} className="max-w-52" value={date} onChange={(e) => setDate(e.target.value)} />}
           </Field>
           {error && <Alert tone="red">{error}</Alert>}
         </div>

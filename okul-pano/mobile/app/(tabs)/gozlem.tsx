@@ -1,3 +1,4 @@
+import { DatePickSheet, dateOfIso, isoOfDate } from '../../src/datePick.tsx';
 import { errorText } from '@okulpano/shared';
 import { CONDUCT_GROUPS, conductEntryDays } from '@okulpano/shared/conduct';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -457,62 +458,60 @@ function EntrySheet({
 const dayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' });
 const dateFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const utc = (iso: string) => new Date(`${iso}T12:00:00Z`);
+const shortFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-/** Gözlem günü (geriye dönük giriş, tasarım B): son 5 iş günü, daha eskisi "Diğer"den (bu dönem içinde) */
+/** Gözlem günü (geriye dönük giriş): son 4 iş günü ve Bugün; daha eskisi takvimden (bu dönem içinde) */
 function DayStrip({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
   const { school } = useAuth();
   const path = useSchoolPath('conduct');
   const range = useQuery({ queryKey: [school?.id, 'conduct', 'entry-range'], queryFn: () => api<{ today: string; from: string }>(`${path}/entry-range`), staleTime: 3600_000 });
-  const [more, setMore] = useState(false);
+  const [cal, setCal] = useState(false);
   if (!range.data) return null;
   const today = range.data.today;
-  const days = conductEntryDays(today, range.data.from);
+  const recent = conductEntryDays(today, range.data.from).slice(0, 5).reverse();
   const sel = value ?? today;
-  const chip = (d: string) => {
-    const on = sel === d;
-    return (
-      <Pressable
-        key={d}
-        accessibilityRole="button"
-        accessibilityState={{ selected: on }}
-        accessibilityLabel={d === today ? 'Bugün' : dateFmt.format(utc(d))}
-        onPress={() => onChange(d === today ? null : d)}
-        style={{ minWidth: 50, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 12, alignItems: 'center', backgroundColor: on ? colors.primary : colors.primarySoft }}
-      >
-        <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{d === today ? 'Bugün' : dayFmt.format(utc(d))}</Text>
-        <Text style={{ fontSize: 10.5, fontWeight: '700', color: on ? colors.onPrimary : colors.faint }}>{utc(d).getUTCDate()}</Text>
-      </Pressable>
-    );
-  };
-  const other = days.length > 5 && (
+  const older = !recent.includes(sel);
+  const chip = (key: string, top: string, bottom: string, on: boolean, press: () => void, label: string) => (
     <Pressable
+      key={key}
       accessibilityRole="button"
-      onPress={() => setMore(!more)}
-      style={{ minWidth: 50, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong }}
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={label}
+      onPress={press}
+      style={{ minWidth: 50, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 12, alignItems: 'center', backgroundColor: on ? colors.primary : colors.primarySoft }}
     >
-      <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.ink }}>{more ? 'Son günler' : 'Diğer'}</Text>
-      <Text style={{ fontSize: 10.5, fontWeight: '700', color: colors.faint }}>{more ? ' ' : 'bu dönem'}</Text>
+      <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{top}</Text>
+      <Text style={{ fontSize: 10.5, fontWeight: '700', color: on ? colors.onPrimary : colors.faint }}>{bottom}</Text>
     </Pressable>
   );
   return (
     <View style={{ marginTop: 12 }}>
       <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.faint, marginBottom: 6, letterSpacing: 0.3 }}>GÜN</Text>
-      {more ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {other}
-          {days.map(chip)}
-        </ScrollView>
-      ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {days.slice(0, 5).reverse().map(chip)}
-          {other}
-        </View>
-      )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {recent.map((d) =>
+          chip(d, d === today ? 'Bugün' : dayFmt.format(utc(d)), String(utc(d).getUTCDate()), sel === d, () => onChange(d === today ? null : d), d === today ? 'Bugün' : dateFmt.format(utc(d))),
+        )}
+        {chip('cal', older ? shortFmt.format(utc(sel)) : 'Takvim', older ? dayFmt.format(utc(sel)) : 'daha eski', older, () => setCal(true), 'Takvimden gün seç')}
+      </View>
       {value && value !== today && (
         <View style={{ marginTop: 8, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: colors.warningSoft }}>
           <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.warning }}>{dateFmt.format(utc(value))} tarihli kaydedilecek</Text>
         </View>
       )}
+      <DatePickSheet
+        open={cal}
+        title="Gözlem günü"
+        value={dateOfIso(sel)}
+        min={dateOfIso(range.data.from)}
+        max={dateOfIso(today)}
+        hint="Bu dönemin günleri seçilebilir; ileri günler kapalı."
+        onClose={() => setCal(false)}
+        onPick={(d) => {
+          const iso = isoOfDate(d);
+          onChange(iso === today ? null : iso);
+          setCal(false);
+        }}
+      />
     </View>
   );
 }

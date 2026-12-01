@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/pickers.tsx';
 import { errorText, WEEKDAY_NAMES } from '@okulpano/shared';
 import { classLabel } from '../../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -136,9 +137,9 @@ export function LeaveDialog({ open, onClose, path }: { open: boolean; onClose: (
     >
       <div className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Başlangıç">{(id) => <Input id={id} type="date" min={todayIso()} value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
+          <Field label="Başlangıç">{(id) => <DateInput id={id} min={todayIso()} value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
           <Field label="Bitiş" help="Tek günse boş bırakın.">
-            {(id) => <Input id={id} type="date" min={start || todayIso()} value={end} onChange={(e) => setEnd(e.target.value)} />}
+            {(id) => <DateInput id={id} min={start || todayIso()} value={end} onChange={(e) => setEnd(e.target.value)} />}
           </Field>
         </div>
         {bad && <Alert tone="amber">Bitiş tarihi başlangıçtan önce olamaz.</Alert>}

@@ -1,3 +1,4 @@
+import { DateInput } from '../components/pickers.tsx';
 import { compareClassNames, layoutModules, normalizeClassName, resolveLayout, studentSchema, errorText } from '@okulpano/shared';
 import { classLabel } from '../lib/classLabel.ts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -336,7 +337,7 @@ export function Students() {
                 )}
               </Field>
               <Field label="Doğum tarihi" error={errors.birthDate}>
-                {(id) => <Input id={id} type="date" value={v.birthDate} onChange={(e) => set('birthDate', e.target.value)} invalid={Boolean(errors.birthDate)} />}
+                {(id) => <DateInput id={id} value={v.birthDate} onChange={(e) => set('birthDate', e.target.value)} invalid={Boolean(errors.birthDate)} />}
               </Field>
             </div>
           </>

@@ -1,3 +1,4 @@
+import { TimeInput } from '../components/pickers.tsx';
 import { PlaceSelect } from '../components/PlaceSelect.tsx';
 import { RESPONSIBILITY_AREAS, SCHOOL_TYPE_OPTIONS, shortTitle, SPECIAL_DAYS, type Member, type ResponsibilityArea, specialDayFor, splitSchoolName, updateSchoolSchema, type SchoolSettings, type EnrollRole, errorText } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -576,7 +577,7 @@ export function Settings() {
               />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Arifede son zil" help="Kamuda arife 13.00'ten itibaren tatildir. Bu saatten sonra başlayan dersler yapılmaz.">
-                  {(id) => <Input id={id} type="time" className="max-w-40" value={s.halfDayEnd ?? '13:00'} onChange={(e) => setting('halfDayEnd', e.target.value)} />}
+                  {(id) => <TimeInput id={id} bells={false} className="max-w-40" value={s.halfDayEnd ?? '13:00'} onChange={(e) => setting('halfDayEnd', e.target.value)} />}
                 </Field>
                 <Field label="Öğle arası eşiği (dakika)" help="Günün en uzun arası bundan uzunsa panoda 'Öğle Arası' yazar; öteki aralar teneffüstür.">
                   {(id) => <Input id={id} type="number" min={10} max={180} className="max-w-40" value={s.lunchThresholdMin} onChange={(e) => setting('lunchThresholdMin', Number(e.target.value))} />}

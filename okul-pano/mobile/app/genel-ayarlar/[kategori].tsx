@@ -1,3 +1,4 @@
+import { TimeField } from '../../src/timePick.tsx';
 import { errorText } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
@@ -170,7 +171,12 @@ export default function AyarKategorisi() {
           <Card style={{ gap: 14 }}>
             <ToggleRow label="MEB takvimindeki tatilleri uygula" description="Ara tatiller, yarıyıl ve yaz tatili okulda tatil sayılır." value={s.followMebCalendar !== false} onChange={(v) => set({ followMebCalendar: v })} />
           </Card>
-          <Field label="Arifede son zil" value={s.halfDayEnd ?? '13:00'} onChangeText={(t) => set({ halfDayEnd: t })} maxLength={5} placeholder="13:00" help="Kamuda arife 13:00'ten itibaren tatildir." />
+          <View style={{ gap: 4 }}>
+            <TimeField label="Arifede son zil" value={s.halfDayEnd ?? '13:00'} bells={false} onChange={(t) => t && set({ halfDayEnd: t })} />
+            <T size={12} color={colors.faint}>
+              Kamuda arife 13:00'ten itibaren tatildir.
+            </T>
+          </View>
           <Field label="Öğle arası eşiği (dakika)" value={String(s.lunchThresholdMin ?? 30)} onChangeText={(t) => set({ lunchThresholdMin: num(t, 10, 180, s.lunchThresholdMin ?? 30) })} keyboardType="number-pad" help="Günün en uzun arası bundan uzunsa panoda 'Öğle Arası' yazar." />
           <Card style={{ paddingVertical: 4, gap: 0 }}>
             <ListRow title="Eğitim düzeni" subtitle="Tam gün ya da ikili eğitim, Zil saatleri ekranında" onPress={() => router.push('/zil-saatleri')} last />

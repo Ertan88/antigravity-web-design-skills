@@ -1,3 +1,4 @@
+import { TimeInput } from '../../components/pickers.tsx';
 import { announcementSchema, autoSlideSeconds, designTemplate, hasAdvancedPlan, PLAN_WEEKDAYS, planConflict, planSentence, presetEnd, UNTIL_PRESETS, untilChoiceOf, type UntilChoice, designTitle, parseYouTubeUrl, youTubeThumbnail, type AnnouncementDesign } from '@okulpano/shared';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
@@ -500,10 +501,10 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
             </Field>
             <div className="grid max-w-md gap-4 sm:grid-cols-2">
               <Field label="Günün şu saatinden" error={errors.schedule}>
-                {(id) => <Input id={id} type="time" value={s.from ?? ''} onChange={(e) => set('schedule', { ...s, from: e.target.value || null })} />}
+                {(id) => <TimeInput id={id} value={s.from ?? ''} onChange={(e) => set('schedule', { ...s, from: e.target.value || null })} />}
               </Field>
               <Field label="şu saatine kadar">
-                {(id) => <Input id={id} type="time" value={s.to ?? ''} onChange={(e) => set('schedule', { ...s, to: e.target.value || null })} />}
+                {(id) => <TimeInput id={id} value={s.to ?? ''} onChange={(e) => set('schedule', { ...s, to: e.target.value || null })} />}
               </Field>
             </div>
             <Field label="Zil durumu">

@@ -1,3 +1,4 @@
+import { DateInput } from '../components/pickers.tsx';
 import { classDisplayName, compareClassNames, EXAM_KINDS, mainClassProgram, examGroupClasses, examGroupPeriods, gradeOf, groupExams, parseClassName, type ExamKind, type ScheduledExam, errorText } from '@okulpano/shared';
 import { classLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -670,7 +671,7 @@ function ExamDialog({ exam, options, onClose }: { exam: Partial<ScheduledExam> &
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tarih">{(id) => <Input id={id} type="date" value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />}</Field>
+        <Field label="Tarih">{(id) => <DateInput id={id} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />}</Field>
         <Field label="Ders saati">
           {(id) => (
             <Select id={id} value={String(v.periodNo)} onChange={(e) => setV({ ...v, periodNo: Number(e.target.value) })}>

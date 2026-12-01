@@ -1,3 +1,4 @@
+import { DateInput } from '../components/pickers.tsx';
 import { layoutModules, leaveSchema, resolveLayout, errorText } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, UserMinus, X } from '../components/icons.tsx';
@@ -121,9 +122,8 @@ export function Leaves() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Başlangıç" error={errors.startDate}>
               {(id) => (
-                <Input
+                <DateInput
                   id={id}
-                  type="date"
                   value={v.startDate}
                   onChange={(e) => {
                     set('startDate', e.target.value);
@@ -133,7 +133,7 @@ export function Leaves() {
               )}
             </Field>
             <Field label="Bitiş (dahil)" error={errors.endDate}>
-              {(id) => <Input id={id} type="date" value={v.endDate} min={v.startDate} onChange={(e) => set('endDate', e.target.value)} invalid={Boolean(errors.endDate)} />}
+              {(id) => <DateInput id={id} value={v.endDate} min={v.startDate} onChange={(e) => set('endDate', e.target.value)} invalid={Boolean(errors.endDate)} />}
             </Field>
           </div>
           <Field

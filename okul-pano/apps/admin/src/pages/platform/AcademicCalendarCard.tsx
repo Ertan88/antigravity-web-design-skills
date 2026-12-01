@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/pickers.tsx';
 import { calendarLeaves, semesterBreak, type AcademicCalendarData, type LeafKind } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Check, ExternalLink, Pencil, Plus, RefreshCw, Trash2, X } from '../../components/icons.tsx';
@@ -309,7 +310,7 @@ export function AcademicCalendarCard() {
                 ] as const
               ).map(([k, label]) => (
                 <Field key={k} label={label}>
-                  {(id) => <Input id={id} type="date" value={editing.data[k]} onChange={(e) => setField(k, e.target.value)} />}
+                  {(id) => <DateInput id={id} value={editing.data[k]} onChange={(e) => setField(k, e.target.value)} />}
                 </Field>
               ))}
             </div>
@@ -319,8 +320,8 @@ export function AcademicCalendarCard() {
                 {editing.data.breaks.map((b, i) => (
                   <div key={i} className="grid items-center gap-2 sm:grid-cols-[1fr_10rem_10rem_auto]">
                     <Input aria-label="Tatil adı" value={b.name} onChange={(e) => setBreak(i, { name: e.target.value })} />
-                    <Input aria-label="Başlangıç" type="date" value={b.start} onChange={(e) => setBreak(i, { start: e.target.value })} />
-                    <Input aria-label="Bitiş" type="date" value={b.end} onChange={(e) => setBreak(i, { end: e.target.value })} />
+                    <DateInput aria-label="Başlangıç" value={b.start} onChange={(e) => setBreak(i, { start: e.target.value })} />
+                    <DateInput aria-label="Bitiş" value={b.end} onChange={(e) => setBreak(i, { end: e.target.value })} />
                     <IconButton
                       label="Ara tatili kaldır"
                       tone="delete"

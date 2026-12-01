@@ -1,3 +1,4 @@
+import { DateInput } from '../components/pickers.tsx';
 import { SettingsLink } from '../components/SettingsLink.tsx';
 import { classLabel } from '../lib/classLabel.ts';
 import { errorText } from '@okulpano/shared';
@@ -897,8 +898,7 @@ function CellMenu({
       {rangeOpen && (
         <label className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-slate-600">
           Bitiş
-          <Input
-            type="date"
+          <DateInput
             value={until}
             min={picked.day.date}
             onChange={(e) => e.target.value && setUntil(e.target.value)}
@@ -1000,10 +1000,10 @@ function FillDialog({
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Başlangıç">
-          {(id) => <Input id={id} type="date" value={from} max={today} onChange={(e) => setFrom(e.target.value)} />}
+          {(id) => <DateInput id={id} value={from} max={today} onChange={(e) => setFrom(e.target.value)} />}
         </Field>
         <Field label="Bitiş" help="Bugünden sonrası işaretlenmez">
-          {(id) => <Input id={id} type="date" value={until} min={from} max={today} onChange={(e) => setUntil(e.target.value)} />}
+          {(id) => <DateInput id={id} value={until} min={from} max={today} onChange={(e) => setUntil(e.target.value)} />}
         </Field>
         <Field label="Öğrenciler" className="sm:col-span-2">
           {(id) => (

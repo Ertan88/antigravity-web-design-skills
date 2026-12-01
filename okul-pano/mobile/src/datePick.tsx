@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Sheet } from './sheet.tsx';
 import { centeredText, Text } from './text.tsx';
 import { colors } from './theme.ts';
-import { Button, Icon } from './ui.tsx';
+import { Button, Icon, styles } from './ui.tsx';
 
 const WEEK = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
 const monthFmt = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' });
@@ -20,6 +20,8 @@ export function DatePickSheet({
   title,
   value,
   min,
+  max,
+  hint,
   onPick,
   onClose,
 }: {
@@ -27,6 +29,9 @@ export function DatePickSheet({
   title: string;
   value: Date | null;
   min?: Date;
+  /** Bu günden sonrası seçilemez (ör. geriye dönük gözlemde bugün) */
+  max?: Date;
+  hint?: string;
   onPick: (day: Date) => void;
   onClose: () => void;
 }) {
@@ -40,6 +45,14 @@ export function DatePickSheet({
   const cells: (Date | null)[] = [...Array<null>(lead).fill(null), ...Array.from({ length: daysIn }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1))];
   while (cells.length % 7) cells.push(null);
   const floor = min ? startOfDay(min) : null;
+  const ceil = max ? startOfDay(max) : null;
+  useEffect(() => {
+    if (open) {
+      const base = value ?? today;
+      setMonth(new Date(base.getFullYear(), base.getMonth(), 1));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
@@ -65,7 +78,7 @@ export function DatePickSheet({
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {cells.map((d, i) => {
             if (!d) return <View key={`e${i}`} style={{ width: `${100 / 7}%`, height: 44 }} />;
-            const disabled = floor ? d < floor : false;
+            const disabled = (floor ? d < floor : false) || (ceil ? d > ceil : false);
             const selected = value ? sameDay(d, value) : false;
             const isToday = sameDay(d, today);
             return (
@@ -93,6 +106,7 @@ export function DatePickSheet({
             );
           })}
         </View>
+        {hint ? <Text style={{ fontSize: 12, color: colors.faint }}>{hint}</Text> : null}
         <Button variant="secondary" onPress={onClose}>
           Vazgeç
         </Button>
@@ -100,3 +114,49 @@ export function DatePickSheet({
     </Sheet>
   );
 }
+
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateOf = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+const longFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'short' });
+
+/** Tarih kutusu (ISO "2026-10-29"): yazı kutusu gibi görünür, dokununca takvim açılır */
+export function DateField({ label, value, onChange, min, max, clearable, placeholder = 'Seçin' }: { label: string; value: string | null; onChange: (v: string | null) => void; min?: string; max?: string; clearable?: boolean; placeholder?: string }) {
+  const [open, setOpen] = useState(false);
+  const valid = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${valid ? longFmt.format(dateOf(valid)) : 'seçilmedi'}`}
+        onPress={() => setOpen(true)}
+        style={[styles.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+      >
+        <Text style={{ fontSize: 16, fontWeight: '700', color: valid ? colors.ink : colors.subtle }} numberOfLines={1}>
+          {valid ? longFmt.format(dateOf(valid)) : placeholder}
+        </Text>
+        {clearable && valid ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${label} temizle`} hitSlop={10} onPress={() => onChange(null)}>
+            <Icon name="close" size={18} color={colors.faint} />
+          </Pressable>
+        ) : (
+          <Icon name="calendar-outline" size={18} color={colors.faint} />
+        )}
+      </Pressable>
+      <DatePickSheet
+        open={open}
+        title={label}
+        value={valid ? dateOf(valid) : null}
+        min={min ? dateOf(min) : undefined}
+        max={max ? dateOf(max) : undefined}
+        onClose={() => setOpen(false)}
+        onPick={(d) => {
+          onChange(isoOf(d));
+          setOpen(false);
+        }}
+      />
+    </View>
+  );
+}
+
+export { isoOf as isoOfDate, dateOf as dateOfIso };

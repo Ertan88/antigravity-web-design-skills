@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/pickers.tsx';
 import { confirm } from '../../components/confirm.tsx';
 import { SettingsLink } from '../../components/SettingsLink.tsx';
 import { academicYearOf, isLessonFree, semesterBreak, SUMMER_BREAK, type AcademicCalendarData } from '@okulpano/shared';
@@ -241,7 +242,7 @@ export function HolidaysCard() {
                   add.mutate({ date: newDate, name: newName.trim() }, { onSuccess: () => (setNewDate(''), setNewName('')) });
                 }}
               >
-                <Input type="date" className="w-44" aria-label="Tatil tarihi" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <DateInput className="w-44" aria-label="Tatil tarihi" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
                 <Input className="min-w-48 flex-1" aria-label="Tatil adı" placeholder="ör. Ara tatil, İdari izin, Okul gezisi" value={newName} onChange={(e) => setNewName(e.target.value)} />
                 <Button type="submit" variant="secondary" icon={<Plus className="size-4" />} disabled={!newDate || newName.trim().length < 2}>
                   Tatil ekle

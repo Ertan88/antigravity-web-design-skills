@@ -178,6 +178,9 @@ kalır; burada tekrarlanmaz.
   platform listeleri, sunucunun döndürdüğü `schoolName`) tür de yazılır: `schoolFullName(ad, schoolType)` ya da dar yerde
   `shortSchoolName`. Yalnızca `name` alanı tek başına gösterilmez.
   ("Atatürk MTAL").
+- **Tarih ve saat seçimi ortak bileşenle yapılır**; yazı kutusuna tarih yazdırılmaz, tarayıcının kendi kutusu kullanılmaz.
+  Tarih: takvim (web `DateInput`, telefon `DateField` / `DatePickSheet`). Saat: kadran (web `TimeInput`, telefon
+  `TimeField`; önce saat, sonra dakika, üstte okulun ders başı saatleri). Web'de saat klavyeyle de yazılabilir.
 
 ### 3.4 Türkçe
 - Bütün metinler TDK yazımına uyar; devrik cümle kurulmaz (`CLAUDE.md` 4a). Tarihler "23 Kasım", saatler "13:55"

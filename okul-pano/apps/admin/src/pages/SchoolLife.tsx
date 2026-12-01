@@ -1,3 +1,4 @@
+import { DateInput } from '../components/pickers.tsx';
 import { achievementDesign, achievementSchema, bookSchema, schoolEventSchema } from '@okulpano/shared';
 import { CalendarDays, Library, Trophy } from '../components/icons.tsx';
 import { CrudPage } from '../components/CrudPage.tsx';
@@ -275,7 +276,7 @@ export function Events() {
           </Field>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Tarih" error={errors.date}>
-              {(id) => <Input id={id} type="date" value={v.date} onChange={(e) => set('date', e.target.value)} invalid={Boolean(errors.date)} />}
+              {(id) => <DateInput id={id} value={v.date} onChange={(e) => set('date', e.target.value)} invalid={Boolean(errors.date)} />}
             </Field>
             <Field label="Saat">{(id) => <Input id={id} value={v.time} maxLength={20} onChange={(e) => set('time', e.target.value)} placeholder="14:00" />}</Field>
             <Field label="Yer">{(id) => <Input id={id} value={v.place} maxLength={60} onChange={(e) => set('place', e.target.value)} placeholder="Kütüphane" />}</Field>
