@@ -1,3 +1,4 @@
+import { boardCondition } from '../src/lib/boards.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { offlineCode, signQr } from '../src/lib/boards.ts';
 import { client, createTestApp, expectStatus, login, multipartBody, SUPER, type TestCtx } from './helpers.ts';
@@ -161,6 +162,24 @@ describe('akıllı tahta', () => {
     expect((await board('POST', '/api/board/extend', AFTER)).statusCode).toBe(400);
     expect((await board('GET', '/api/board/plan', AFTER)).json().afterHours).toMatchObject({ minutes: 30, shutdown: true });
     expectStatus(await board('POST', '/api/board/lock', AFTER), 204);
+  });
+
+  it('tahta durumu: kapalı tahta ders dışında sorun değil; kilit ekranı ve kilitlenmeme sorun, idareye bildirilir', async () => {
+    const now = new Date('2026-12-02T10:15:00+03:00');
+    const fresh = { at: now.toISOString() };
+    expect(boardCondition({ online: false, health: null, unlockedUntil: null, examActive: false }, now, false)).toBe('off');
+    expect(boardCondition({ online: false, health: null, unlockedUntil: null, examActive: false }, now, true)).toBe('offline');
+    expect(boardCondition({ online: true, health: { ...fresh, uiAlive: false }, unlockedUntil: null, examActive: false }, now, true)).toBe('ui');
+    expect(boardCondition({ online: true, health: { ...fresh, uiAlive: true, locked: false }, unlockedUntil: new Date(now.getTime() - 5 * 60_000), examActive: false }, now, true)).toBe('unlocked');
+    expect(boardCondition({ online: true, health: { ...fresh, uiAlive: true, locked: false }, unlockedUntil: new Date(now.getTime() + 60_000), examActive: false }, now, true)).toBe('ok');
+    // Tahta "kilit ekranı çalışmıyor" bildirince idareye bir kez bildirim
+    const post = () => t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: false } } });
+    expectStatus(await post(), 204);
+    expectStatus(await post(), 204);
+    const inbox = (await owner.get(path('inbox'))).json();
+    const list = Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? []);
+    expect(list.filter((n: { kind: string }) => n.kind === 'board-problem')).toHaveLength(1);
+    expectStatus(await t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: true } } }), 204);
   });
 
   it('sınav sayacı: dersin öğretmeni başlatır; başkası bitiremez; planda görünür, süre ayarlanır, biter', async () => {

@@ -4,11 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { sharedRoomLabels } from '@okulpano/shared/schoolName';
+import { useSchoolInfo } from '../../src/data.ts';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { FilePanel } from '../../src/boardFiles.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
-import { ExamPanel, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
+import { ExamPanel, isTrouble, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles } from '../../src/theme.ts';
@@ -27,9 +29,12 @@ type Tone = { bg: string; fg: string; dot: string; label: string };
 function toneOf(b: BoardRow): Tone {
   if (b.removeRequested) return { bg: tiles.peach.bg, fg: tiles.peach.fg, dot: '#ea580c', label: 'Kaldırılıyor' };
   if (b.needsSetup) return { bg: tiles.peach.bg, fg: tiles.peach.fg, dot: '#ea580c', label: 'Kurulum bekliyor' };
+  if (b.condition === 'ui') return { bg: colors.dangerSoft, fg: colors.danger, dot: '#dc2626', label: 'Kilit ekranı çalışmıyor' };
+  if (b.condition === 'unlocked') return { bg: colors.dangerSoft, fg: colors.danger, dot: '#dc2626', label: 'Kilitlenmedi' };
   if (b.exam) return { bg: tiles.sun.bg, fg: tiles.sun.fg, dot: '#ca8a04', label: `Sınav · ${hhmm(b.exam.until)}` };
   if (b.unlocked) return { bg: tiles.mint.bg, fg: tiles.mint.fg, dot: '#16a34a', label: `Açık · ${hhmm(b.unlocked.until)}` };
-  if (!b.online) return { bg: tiles.peach.bg, fg: tiles.peach.fg, dot: '#ea580c', label: 'Çevrimdışı' };
+  if (b.condition === 'offline') return { bg: tiles.peach.bg, fg: tiles.peach.fg, dot: '#ea580c', label: 'Bağlantı yok · ders saatinde' };
+  if (!b.online) return { bg: tiles.paper.chip, fg: colors.faint, dot: '#cbd5e1', label: 'Kapalı' };
   return { bg: tiles.paper.chip, fg: colors.muted, dot: '#94a3b8', label: 'Kilitli' };
 }
 
@@ -71,13 +76,16 @@ function TahtaListesi() {
   const all = q.data ?? [];
   const floors = useMemo(() => [...new Set(all.map((b) => b.floor).filter((f): f is string => Boolean(f)))].sort((a, b) => a.localeCompare(b, 'tr')), [all]);
   const hasWorkshop = all.some((b) => b.kind === 'workshop');
+  const info = useSchoolInfo();
+  const room = sharedRoomLabels(info.data?.name ?? '', info.data?.settings?.schoolType);
   // Süzgeç: kat adı ya da WORKSHOP (atölye ve laboratuvarlar)
   const rows = all.filter((b) => (floor === WORKSHOP ? b.kind === 'workshop' : !floor || b.floor === floor));
   const count = {
-    locked: rows.filter((b) => !b.exam && !b.unlocked).length,
+    locked: rows.filter((b) => b.online && !b.exam && !b.unlocked).length,
+    off: rows.filter((b) => b.condition === 'off').length,
     open: rows.filter((b) => !b.exam && b.unlocked).length,
     exam: rows.filter((b) => b.exam).length,
-    trouble: rows.filter((b) => !b.online || b.needsSetup || b.removeRequested).length,
+    trouble: rows.filter(isTrouble).length,
   };
   const refresh = () => qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
 
@@ -97,7 +105,7 @@ function TahtaListesi() {
   };
 
   const lockAll = async () => {
-    const where = floor === WORKSHOP ? 'Atölye ve laboratuvarlardaki' : floor ? `${floor}'taki` : 'Okuldaki';
+    const where = floor === WORKSHOP ? room.inMany : floor ? `${floor}'taki` : 'Okuldaki';
     if (!(await confirm({ title: `${where} bütün tahtalar kilitlensin mi?`, message: `${rows.length} tahta hemen kilitlenir; açık derslerde öğretmen yeniden okutarak açar.`, tone: 'danger', hold: true, holdLabel: 'Kilitlemek için basılı tutun' }))) return;
     try {
       await api(`${base}/lock-all`, { method: 'POST', body: floor === WORKSHOP ? { kind: 'workshop' } : { floor } });
@@ -145,7 +153,8 @@ function TahtaListesi() {
             <Cell n={count.locked} label="kilitli" bg={tiles.paper.chip} fg={tiles.paper.fg} />
             <Cell n={count.open} label="açık" bg={tiles.mint.bg} fg={tiles.mint.fg} />
             {count.exam > 0 && <Cell n={count.exam} label="sınavda" bg={tiles.sun.bg} fg={tiles.sun.fg} />}
-            <Cell n={count.trouble} label="sorunlu" bg={tiles.peach.bg} fg={tiles.peach.fg} />
+            {count.off > 0 && <Cell n={count.off} label="kapalı" bg={tiles.paper.chip} fg={colors.faint} />}
+            <Cell n={count.trouble} label="sorunlu" bg={count.trouble ? colors.dangerSoft : tiles.peach.bg} fg={count.trouble ? colors.danger : tiles.peach.fg} />
           </Card>
           {(floors.length > 0 || hasWorkshop) && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
@@ -153,7 +162,7 @@ function TahtaListesi() {
               {floors.map((f) => (
                 <Chip key={f} label={f} selected={floor === f} onPress={() => setFloor(f)} />
               ))}
-              {hasWorkshop && <Chip label="Atölyeler" selected={floor === WORKSHOP} onPress={() => setFloor(WORKSHOP)} />}
+              {hasWorkshop && <Chip label={room.short} selected={floor === WORKSHOP} onPress={() => setFloor(WORKSHOP)} />}
             </ScrollView>
           )}
           {error && (

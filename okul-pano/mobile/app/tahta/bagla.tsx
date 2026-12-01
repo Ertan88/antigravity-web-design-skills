@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { sharedRoomLabels } from '@okulpano/shared/schoolName';
+import { useSchoolInfo } from '../../src/data.ts';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useBoards } from '../../src/boards.tsx';
@@ -89,6 +91,9 @@ export default function TahtaBagla() {
   const boards = useBoards();
   const board = id ? boards.data?.find((b) => b.id === id) : undefined;
   const roomOnly = oda === '1';
+  const info = useSchoolInfo();
+  // Okul türüne göre: mesleki okulda "Atölye / laboratuvar", diğerlerinde "Laboratuvar / ortak derslik"
+  const room = sharedRoomLabels(info.data?.name ?? '', info.data?.settings?.schoolType);
 
   const [kind, setKind] = useState<'class' | 'workshop'>('class');
   const [classId, setClassId] = useState<string | null>(null);
@@ -146,7 +151,7 @@ export default function TahtaBagla() {
     }
   };
 
-  const title = kod ? 'Tahtayı okula bağla' : roomOnly ? 'Atölye ayarı' : 'Tahtayı düzenle';
+  const title = kod ? 'Tahtayı okula bağla' : roomOnly ? `${room.one} ayarı` : 'Tahtayı düzenle';
   if (opts.isLoading || (id && boards.isLoading)) return <Screen back title={title}>{<Loading />}</Screen>;
   if (!kod && id && !board) return <Screen back title={title}>{<ErrorNote error={new Error('Tahta bulunamadı.')} />}</Screen>;
 
@@ -160,7 +165,7 @@ export default function TahtaBagla() {
             onChange={(v) => setKind(v)}
             options={[
               { value: 'class', label: 'Sınıf' },
-              { value: 'workshop', label: 'Atölye / laboratuvar' },
+              { value: 'workshop', label: room.one },
             ]}
           />
         </Section>
@@ -186,10 +191,10 @@ export default function TahtaBagla() {
       )}
       {kind === 'workshop' && (
         <>
-          <Section title="Kullanan sınıflar">
+          <Section title={room.usedBy}>
             <ClassPicker classes={classes} selected={roomClasses} onToggle={(c) => setRoomClasses(toggle(roomClasses, c))} />
           </Section>
-          <Section title={`Atölye dersleri${roomClasses.length ? ` · ${classes.filter((c) => roomClasses.includes(c.id)).map((c) => classLabel(c.name)).join(', ')}` : ''}`}>
+          <Section title={`${room.lessons}${roomClasses.length ? ` · ${classes.filter((c) => roomClasses.includes(c.id)).map((c) => classLabel(c.name)).join(', ')}` : ''}`}>
             {offered.length ? (
               <>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -203,7 +208,7 @@ export default function TahtaBagla() {
               </>
             ) : (
               <T size={12.5} color={colors.muted}>
-                Önce atölyeyi kullanan sınıfları seçin; o sınıfların dersleri burada listelenir.
+                Önce kullanan sınıfları seçin; o sınıfların dersleri burada listelenir.
               </T>
             )}
           </Section>
@@ -219,7 +224,7 @@ export default function TahtaBagla() {
               setNamed(true);
             }}
             maxLength={60}
-            placeholder={kind === 'workshop' ? 'ör. Elektrik Atölyesi' : 'ör. 10-A tahtası'}
+            placeholder={kind === 'workshop' ? room.example : 'ör. 10-A tahtası'}
           />
         </Section>
       )}

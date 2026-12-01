@@ -235,6 +235,7 @@ def lock_view(plan, now_utc, offset_min):
     # Atölye ve laboratuvarda nöbetçi yerine günün dersleri (tasarım A)
     if board.get("kind") == "workshop" and not board.get("needsSetup"):
         view["today"] = workshop_today(plan, sec)
+        view["todayTitle"] = board.get("roomTitle") or "BUGÜN BU ATÖLYEDE"
     # Atölye ve laboratuvarda nöbetçi gösterilmez
     duty = [] if board.get("kind") == "workshop" else (plan.get("duty") or [])
     anns = [a for a in (plan.get("announcements") or []) if a.get("title")]

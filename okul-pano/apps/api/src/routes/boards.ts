@@ -1,13 +1,14 @@
-import { BOARD_EMERGENCY_MIN, branchIsVocational, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_EMERGENCY_MIN, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardEnrollKeys, boardEvents, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
-import { accessFor, activeExam, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
+import { announcements, boardEnrollKeys, boardEvents, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
+import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
+import { tell } from '../lib/push.ts';
 
 /*
  * Akıllı tahta kilidi (docs/tahta-kilidi.md):
@@ -133,7 +134,7 @@ export async function boardRoutes(app: FastifyInstance) {
       date: day.date,
       // Okul adı panodaki gibi: ad ve türü ayrı satırda; logo panoya yüklenen logo
       school: { ...splitSchoolName(school.name, school.settings?.schoolType), logoUrl: school.logoUrl ?? null, primary: school.settings?.primaryColor ?? null },
-      board: { id: board.id, name: board.name, className: board.classGroupId ? label(names.get(board.classGroupId)) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all', kind: board.kind, needsSetup: board.needsSetup },
+      board: { roomTitle: sharedRoomLabels(school.name, school.settings?.schoolType).here, id: board.id, name: board.name, className: board.classGroupId ? label(names.get(board.classGroupId)) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all', kind: board.kind, needsSetup: board.needsSetup },
       remove: Boolean(board.removeRequestedAt),
       periods: day.periods,
       lessons: [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean), ...(l.className ? { className: label(l.className) } : {}) })),
@@ -181,11 +182,24 @@ export async function boardRoutes(app: FastifyInstance) {
 
   /** Tahtanın durumu: sürüm, sağlık, internetsiz açılışlar ve kurcalama */
   app.post('/api/board/status', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const { board } = await resolveBoard(req);
+    const { board, school } = await resolveBoard(req);
     const body = parse(statusSchema, req.body);
+    const now = nowFor(req);
+    const prev = (board.health ?? {}) as Record<string, unknown>;
+    // Kilit durumu ve kilit ekranı sağlığı: sunucu beklenenle karşılaştırır (liste ve idare bildirimi)
+    const health: Record<string, unknown> = body.health ? { ...body.health, os: body.os ?? null, locked: body.locked ?? null, at: now.toISOString() } : { ...prev };
+    const cond = boardCondition({ online: true, health, unlockedUntil: board.unlockedUntil, examActive: Boolean(activeExam(board, now)) }, now, false);
+    const problem = cond === 'ui' || cond === 'unlocked' ? cond : null;
+    // Aynı sorun düzelmeden ikinci kez bildirilmez
+    if (problem && prev.alerted !== problem) {
+      const admins = await db.select({ userId: memberships.userId }).from(memberships).where(and(eq(memberships.schoolId, board.schoolId), inArray(memberships.role, ['owner', 'admin'])));
+      const text = problem === 'ui' ? 'kilit ekranı çalışmıyor (kapatılmış ya da donmuş olabilir)' : 'süresi bittiği hâlde kilitlenmedi';
+      await tell(app.deps, school.id, admins.map((a) => a.userId), { kind: 'board-problem', title: `${board.name}: sorun`, body: `${board.name} ${text}.`, to: '/akilli-tahtalar', url: '/tahta', key: `board-problem:${board.id}:${problem}:${now.toISOString().slice(0, 13)}` });
+    }
+    health.alerted = problem;
     await db
       .update(boards)
-      .set({ agentVersion: body.version ?? board.agentVersion, health: body.health ? { ...body.health, os: body.os ?? null } : board.health, lastSeenAt: new Date(), lastIp: req.ip ?? null })
+      .set({ agentVersion: body.version ?? board.agentVersion, health, lastSeenAt: new Date(), lastIp: req.ip ?? null })
       .where(eq(boards.id, board.id));
     for (const e of body.events ?? []) {
       const at = new Date(e.at);
@@ -303,7 +317,9 @@ export async function boardRoutes(app: FastifyInstance) {
 
   async function toPublic(rows: Board[], req: FastifyRequest) {
     const names = await classNames(db, rows.map((r) => r.classGroupId).filter((x): x is string => Boolean(x)));
-    const now = new Date();
+    const now = nowFor(req);
+    // Ders saatleri okulun genel ziliyle (kapalı tahta ders dışında sorun sayılmaz)
+    const hours = rows.length ? inSchoolHours(await boardDay(db, req.ctx.school as typeof schools.$inferSelect, { ...rows[0]!, classGroupId: null, floor: null, kind: 'class' }, now)) : false;
     const showWho = isAdmin(req) || req.ctx.permissions.includes('screens.manage');
     const openerIds = [...new Set(rows.map((r) => r.unlockedBy).filter((x): x is string => Boolean(x)))];
     const openers = new Map<string, string>();
@@ -326,6 +342,7 @@ export async function boardRoutes(app: FastifyInstance) {
       removeRequested: Boolean(b.removeRequestedAt),
       paired: Boolean(b.tokenHash),
       online: boardHub.isOnline(b.id),
+      condition: boardCondition({ online: boardHub.isOnline(b.id), health: (b.health ?? null) as Record<string, unknown> | null, unlockedUntil: b.unlockedUntil, examActive: Boolean(activeExam(b, now)) }, now, hours),
       lastSeenAt: b.lastSeenAt,
       agentVersion: b.agentVersion,
       health: showWho ? (b.health ?? null) : null,

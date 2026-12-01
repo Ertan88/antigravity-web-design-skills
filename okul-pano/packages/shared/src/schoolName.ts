@@ -154,3 +154,34 @@ export function shortTitle(title: string): string {
     .replace(/müdür\s+yardımcısı/giu, 'Md. Yrd.')
     .replace(/müdür\s+yardımcıları/giu, 'Md. Yrd.');
 }
+
+const ROOM_VOCATIONAL = ['Mesleki ve Teknik Anadolu Lisesi', 'Çok Programlı Anadolu Lisesi', 'Mesleki Eğitim Merkezi', 'Özel Eğitim Meslek Okulu', 'Olgunlaşma Enstitüsü'];
+const ROOM_EARLY = ['Anaokulu', 'İlkokulu', 'Özel Eğitim Anaokulu'];
+
+/**
+ * Akıllı tahtada sınıfa bağlı olmayan derslik türünün adı okul türüne göre: mesleki okulda "Atölye / laboratuvar",
+ * anaokulu ve ilkokulda "Ortak derslik", diğerlerinde "Laboratuvar / ortak derslik" (bilişim, müzik, kütüphane…).
+ * `many`: liste başlığı ve süzgeç, `here`: tahtanın kilit ekranındaki "Bugün bu …" başlığı.
+ */
+export interface SharedRoomLabels {
+  one: string;
+  many: string;
+  short: string;
+  here: string;
+  /** Cümle içinde: "Bu {noun}i kullanan sınıflar" yerine hazır ifadeler */
+  usedBy: string;
+  lessons: string;
+  /** Ad kutusundaki örnek */
+  example: string;
+  /** "… bütün tahtalar kilitlensin mi?" (ek uyumu hazır) */
+  inMany: string;
+}
+
+export function sharedRoomLabels(schoolName: string, schoolType?: string | null): SharedRoomLabels {
+  const type = splitSchoolName(schoolName, schoolType).type ?? '';
+  if (ROOM_VOCATIONAL.includes(type))
+    return { one: 'Atölye / laboratuvar', many: 'Atölyeler ve laboratuvarlar', short: 'Atölyeler', here: 'BUGÜN BU ATÖLYEDE', usedBy: 'Atölyeyi kullanan sınıflar', lessons: 'Atölyede yapılan dersler', example: 'ör. Elektrik Atölyesi', inMany: 'Atölye ve laboratuvarlardaki' };
+  if (ROOM_EARLY.includes(type))
+    return { one: 'Ortak derslik', many: 'Ortak derslikler', short: 'Ortak derslikler', here: 'BUGÜN BU DERSLİKTE', usedBy: 'Dersliği kullanan sınıflar', lessons: 'Derslikte yapılan dersler', example: 'ör. Kütüphane', inMany: 'Ortak dersliklerdeki' };
+  return { one: 'Laboratuvar / ortak derslik', many: 'Laboratuvarlar ve ortak derslikler', short: 'Ortak derslikler', here: 'BUGÜN BU DERSLİKTE', usedBy: 'Dersliği kullanan sınıflar', lessons: 'Derslikte yapılan dersler', example: 'ör. Fen Laboratuvarı', inMany: 'Laboratuvar ve ortak dersliklerdeki' };
+}

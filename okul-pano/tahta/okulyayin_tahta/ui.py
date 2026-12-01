@@ -508,9 +508,9 @@ class LockWindow(Gtk.Window):
             ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
             ah = max(200 * s, h - 60 * s - ay)
             glass(cr, ax, ay, aw, ah, 28 * s)
-            text(cr, "BUGÜN BU ATÖLYEDE", ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
+            text(cr, v.get("todayTitle") or "BUGÜN BU ATÖLYEDE", ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
             if not rows:
-                text(cr, "Bugün bu atölyede ders yok", ax + 40 * s, ay + 76 * s, 26 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
+                text(cr, "Bugün ders yok", ax + 40 * s, ay + 76 * s, 26 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
             # Sığmayan geçmiş satırlar düşer; sürüyor ya da sıradaki ders hep görünür
             fit = max(1, int((ah - 90 * s) // (52 * s)))
             start = 0

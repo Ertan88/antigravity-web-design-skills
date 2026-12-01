@@ -433,7 +433,8 @@ class Agent:
         except OSError:
             pass
         h["clockOffsetSec"] = round(self.offset, 1)
-        h["uiAlive"] = time.time() - self.last_ui < 30
+        # Kısa yeniden başlatmalar (kilit ekranı 10-20 sn içinde kendiliğinden açılır) sorun sayılmaz
+        h["uiAlive"] = time.time() - self.last_ui < 90
         if self.update_state:
             h["update"] = self.update_state
         return h
@@ -502,9 +503,15 @@ class Agent:
                 self.events = events + self.events
 
     def status_loop(self):
+        """Dakikada bir ve kilit durumu ya da kilit ekranının sağlığı değişince hemen: sunucu "kilitlenmedi" ve
+        "kilit ekranı çalışmıyor" sorunlarını buna göre görür ve idareye bildirir"""
+        last, last_key = 0.0, None
         while not self.stop:
-            self.post_status()
-            time.sleep(300)
+            key = (self.is_open(), time.time() - self.last_ui < 90)
+            if key != last_key or time.time() - last >= 60:
+                self.post_status()
+                last, last_key = time.time(), key
+            time.sleep(5)
 
     def check_update(self, force=False):
         plan = self.plan or {}

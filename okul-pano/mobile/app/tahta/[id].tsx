@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { sharedRoomLabels } from '@okulpano/shared/schoolName';
+import { useSchoolInfo } from '../../src/data.ts';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
@@ -64,6 +66,8 @@ export default function TahtaKontrol() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const b = q.data?.find((x) => x.id === id);
+  const info = useSchoolInfo();
+  const room = sharedRoomLabels(info.data?.name ?? '', info.data?.settings?.schoolType);
   useEffect(() => {
     if (b?.unlocked) rememberBoard({ id: b.id, name: b.name });
   }, [b]);
@@ -92,7 +96,7 @@ export default function TahtaKontrol() {
   const examLeft = b.exam ? Math.max(0, Math.floor((Date.parse(b.exam.until) - now) / 1000)) : 0;
   const d = new Date(now);
   const nowMin = d.getHours() * 60 + d.getMinutes();
-  const sub = [b.kind === 'workshop' ? 'Atölye / laboratuvar' : b.className ? classLabel(b.className) : null, b.floor].filter(Boolean).join(' · ');
+  const sub = [b.kind === 'workshop' ? room.one : b.className ? classLabel(b.className) : null, b.floor].filter(Boolean).join(' · ');
 
   return (
     <Screen back title={b.name} subtitle={sub || undefined} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
@@ -121,7 +125,7 @@ export default function TahtaKontrol() {
           caption="dk sonra kilitlenir"
         />
       ) : (
-        <BigCard tone="paper" kicker={b.online ? 'TAHTA KİLİTLİ' : 'TAHTA KİLİTLİ · ÇEVRİMDIŞI'} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
+        <BigCard tone="paper" kicker={b.condition === 'ui' ? 'KİLİT EKRANI ÇALIŞMIYOR' : b.condition === 'offline' ? 'BAĞLANTI YOK · DERS SAATİNDE' : b.online ? 'TAHTA KİLİTLİ' : 'TAHTA KAPALI'} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
       )}
 
       {result && !result.ok && (

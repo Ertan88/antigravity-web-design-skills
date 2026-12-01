@@ -288,3 +288,36 @@ export async function classNames(db: DB, ids: string[]) {
   const rows = await db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(inArray(classGroups.id, ids));
   return new Map(rows.map((r) => [r.id, r.name]));
 }
+
+/** Tahtanın gerçek durumu (liste ve Merkez kartı): kapalı tahta sorun sayılmaz */
+export type BoardCondition = 'ok' | 'off' | 'offline' | 'ui' | 'unlocked';
+
+/** Tahtanın son bildirimi bu kadar eskiyse kilit bilgisine güvenilmez */
+const HEALTH_FRESH_MS = 3 * 60_000;
+/** Süresi bitmiş tahtanın kilitlenmesi için tanınan pay */
+const LOCK_GRACE_MS = 2 * 60_000;
+
+/**
+ * - off: bağlantı yok, ders saatleri dışında (gece, hafta sonu): normal
+ * - offline: ders saatinde bağlantı yok (elektrik ya da internet kesik; tahta kendi saatiyle kilitlenir)
+ * - ui: bağlı ama kilit ekranı programı yanıt vermiyor
+ * - unlocked: süresi bittiği hâlde tahta "açığım" diyor
+ */
+export function boardCondition(b: { online: boolean; health: Record<string, unknown> | null; unlockedUntil: Date | null; examActive: boolean }, now: Date, inSchoolHours: boolean): BoardCondition {
+  if (!b.online) return inSchoolHours ? 'offline' : 'off';
+  const h = b.health ?? {};
+  const at = typeof h.at === 'string' ? Date.parse(h.at) : NaN;
+  const fresh = Number.isFinite(at) && now.getTime() - at < HEALTH_FRESH_MS;
+  if (!fresh) return 'ok';
+  if (h.uiAlive === false) return 'ui';
+  const shouldLock = !b.examActive && (!b.unlockedUntil || now.getTime() - b.unlockedUntil.getTime() > LOCK_GRACE_MS);
+  if (h.locked === false && shouldLock) return 'unlocked';
+  return 'ok';
+}
+
+/** Ders saatleri: ilk dersten 15 dakika önce ile son ders bitişi arası (okulun genel zili) */
+export function inSchoolHours(day: Pick<BoardDay, 'periods' | 'secondsOfDay'>): boolean {
+  if (!day.periods.length) return false;
+  const sorted = [...day.periods].sort((a, b) => a.start.localeCompare(b.start));
+  return day.secondsOfDay >= toSec(sorted[0]!.start) - 15 * 60 && day.secondsOfDay < toSec(sorted[sorted.length - 1]!.end);
+}

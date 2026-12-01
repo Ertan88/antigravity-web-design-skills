@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMesem, shortSchoolName, splitSchoolName } from './schoolName.ts';
+import { isMesem, sharedRoomLabels, shortSchoolName, splitSchoolName } from './schoolName.ts';
 
 describe('splitSchoolName', () => {
   it('bilinen okul türünü ayırır (büyük harf ve Türkçe karakterlerle)', () => {
@@ -46,5 +46,13 @@ describe('isMesem', () => {
     expect(isMesem('Örnek MESEM')).toBe(true);
     expect(isMesem('Örnek', 'Mesleki ve Teknik Anadolu Lisesi')).toBe(false);
     expect(isMesem('Örnek MTAL')).toBe(false);
+  });
+});
+
+describe('ortak derslik adı', () => {
+  it('okul türüne göre', () => {
+    expect(sharedRoomLabels('Atatürk MTAL').one).toBe('Atölye / laboratuvar');
+    expect(sharedRoomLabels('Cumhuriyet', 'İlkokulu').one).toBe('Ortak derslik');
+    expect(sharedRoomLabels('Fatih', 'Anadolu Lisesi').one).toBe('Laboratuvar / ortak derslik');
   });
 });
