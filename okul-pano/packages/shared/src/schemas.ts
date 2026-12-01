@@ -175,6 +175,8 @@ export const schoolSettingsSchema = z.object({
   boardAutoShutdown: z.boolean().default(true),
   /** Akıllı tahta: ses üst sınırı (yüzde); 100 sınır yok. Tahtaya özel sınır tahtanın ayarında */
   boardVolumeMax: z.number().int().min(10).max(100).default(100),
+  /** Akıllı tahta: USB bellek. locked: kilitliyken engellenir; always: her zaman (yalnızca idare açınca kullanılır); off */
+  boardUsb: z.enum(['locked', 'always', 'off']).default('locked'),
   /** Akıllı tahta: bina dışındaki nöbet yerleri (tahta katı listesinde çıkmaz) */
   boardOutdoorAreas: z.array(z.string().trim().max(60)).max(100).default([]),
   /** İkili öğretim: sabahçı ve öğlenci sınıfların zilleri ayrı */

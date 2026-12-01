@@ -97,6 +97,22 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - **Kurcalama bildirimi:** art arda yanlış kod, kaldırma koduyla silme ve kilit ekranının kapatılması idareye bildirilir
   (tahta başına saatte bir). Kilit ekranı çalışmıyor ve kilitlenmedi durumları da bildirilir.
 
+## 6c. Yansıtma, kumanda, USB, sesli duyuru, hava uyarısı
+
+- **Ekranı yansıtma** (telefon › tahta › "Ekranı yansıt", yalnızca Android): telefon ekranı saniyede birkaç kare JPEG
+  olarak sunucuya gönderilir, tahta bekleyerek (long-poll) çeker. Kareler yalnızca bellekte tutulur, kaydedilmez.
+  Tahta açıkken ve açmaya yetkisi olan kişi başlatır; tahta kilitlenince, telefon durunca, 20 saniye kare gelmezse
+  ya da 1 saat dolunca biter. Tahtada sağ üstte "Durdur" düğmesi vardır. Ses aktarılmaz.
+- **Kumanda** (telefon › tahta › "Kumanda"): sunum düğmeleri (önceki, sonraki, karart, tam ekran), dokunmatik alan
+  (fare), kaydırma ve klavye. Tahtada `xdotool` ile uygulanır; yalnızca tahta açıkken çalışır. Wayland oturumunda çalışmaz.
+- **USB bellek** (Ayarlar): "Kilitliyken kapalı" (varsayılan), "Her zaman açık", "Her zaman kapalı". Yalnızca depolama
+  sürücüleri (usb-storage, uas) kapatılır; fare, klavye ve dokunmatik etkilenmez.
+- **Sesli duyuru:** idare duyuruyu yazılı gönderirken "Sesli de okunsun" seçebilir (tahtada espeak-ng ile Türkçe
+  okunur) ya da telefondan en çok 30 saniyelik ses kaydı gönderir (sunucuda 10 dakika tutulur, sonra silinir).
+  Her duyuru tahtada bir kez çalınır.
+- **Hava uyarısı:** panodaki hava uyarısı ayarı açıksa ve okulun konumu girilmişse kilit ekranının üstünde turuncu
+  bantta gösterilir.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak
@@ -109,5 +125,5 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 1. Çekirdek: kilit, okutma, internetsiz kod, kural, nöbetçi ekranı, panel, güncelleme.
 2. Okul entegrasyonu: duyuru (kilit ekranı, ders üstünde bant, tam ekran anons), dosya gönderme, acil durum, sınav
    modu, ses üst sınırı, kurcalama bildirimi, kat planı, kullanım raporu.
-3. Ek: telefon ekranını yansıtma, telefonu kumanda yapma, zamanlı aç / kapat, sağlık durumu, teneffüste USB'yi
-   kapatma, sesli anons, afet ve hava uyarısı.
+3. Ek: telefon ekranını yansıtma, telefonu kumanda yapma, sağlık durumu, USB'yi kapatma, sesli duyuru, hava
+   uyarısı (yapıldı). Zamanlı aç / kapat sonraya kaldı.

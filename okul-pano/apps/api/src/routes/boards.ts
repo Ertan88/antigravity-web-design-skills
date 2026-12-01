@@ -9,7 +9,9 @@ import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 import { tell } from '../lib/push.ts';
+import { getWeather } from '../lib/weather.ts';
 import { boardUsageReport, recordBoardOpen } from '../lib/boardUsage.ts';
+import { pushFrame, startMirror, stopBoardMirror, stopMirrorByKey, waitFrame } from '../lib/boardMirror.ts';
 import { exportFileName, newWorkbook, sendXlsx, styleHeader, toBuffer } from '../lib/excel.ts';
 
 /*
@@ -66,6 +68,10 @@ async function lockAnnouncements(db: FastifyInstance['deps']['db'], schoolId: st
 
 export async function boardRoutes(app: FastifyInstance) {
   const { db, env } = app.deps;
+  /** Sesli anons kayıtları (bellekte, 10 dk) */
+  const voiceClips = new Map<string, { data: Buffer; ext: string; boards: Set<string>; expires: number }>();
+  // Yansıtma kareleri (JPEG) ham gövdeyle gelir
+  app.addContentTypeParser('image/jpeg', { parseAs: 'buffer', bodyLimit: 1_500_000 }, (_req, body, done) => done(null, body));
 
   const secretOf = (b: Board) => (b.secret ? decryptSecret(b.secret, env.JWT_SECRET) : null);
   /** Şimdiki zaman; yalnızca testlerde "x-test-now" başlığıyla sabitlenir */
@@ -151,6 +157,13 @@ export async function boardRoutes(app: FastifyInstance) {
       // Dersler bittikten sonra: açılan tahta bu kadar dakika sonra kilitlenir; kullanılmayan tahta kendini kapatır
       // Ses üst sınırı (yüzde): tahtaya özel ya da okulun; 100 sınır yok
       volumeMax: board.volumeMax ?? school.settings?.boardVolumeMax ?? 100,
+      // USB bellek: kilitliyken engel (varsayılan), her zaman engel (idare açınca serbest) ya da engel yok
+      usb: school.settings?.boardUsb ?? 'locked',
+      // Hava uyarıları (panodaki gibi; okul kayan yazıda kapattıysa yok): kilit ekranının üstünde bant
+      weatherAlerts:
+        school.settings?.tickerWeatherAlerts !== false && school.latitude != null && school.longitude != null
+          ? ((await getWeather(school.latitude, school.longitude, school.timezone, school.city).catch(() => null))?.alerts ?? []).filter((a) => a.day === 'today' || a.day === 'tomorrow').map((a) => a.text)
+          : [],
       afterHours: { minutes: school.settings?.boardAfterHoursMin ?? 30, shutdown: school.settings?.boardAutoShutdown ?? true },
       update: { channel: board.channel, manifestUrl: `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${board.channel === 'beta' ? '-beta' : ''}/tahta.json` },
     };
@@ -240,7 +253,40 @@ export async function boardRoutes(app: FastifyInstance) {
   app.post('/api/board/lock', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { board } = await resolveBoard(req);
     await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, board.id));
+    stopBoardMirror(board.id);
     await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: 'lock', note: 'tahtadan' });
+    return reply.status(204).send();
+  });
+
+  /* ---------- Ekran yansıtma (telefon → sunucu → tahta) ---------- */
+
+  /** Telefondan kare (oturum anahtarıyla; giriş gerekmez, anahtar 1 saatlik ve tek tahtalık) */
+  app.post('/api/mirror/frame', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const key = String(req.headers['x-mirror-key'] ?? '');
+    const body = req.body as Buffer | undefined;
+    if (!key || !Buffer.isBuffer(body) || !body.length) return reply.status(400).send();
+    return reply.status(pushFrame(key, body) ? 204 : 410).send();
+  });
+  /** Telefon durdurdu */
+  app.delete('/api/mirror/frame', async (req, reply) => {
+    const boardId = stopMirrorByKey(String(req.headers['x-mirror-key'] ?? ''));
+    if (boardId) boardHub.send(boardId, { type: 'mirror', on: false });
+    return reply.status(204).send();
+  });
+  /** Tahta yeni kareyi bekler (en çok 15 sn) */
+  app.get('/api/board/mirror', async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const after = Number((req.query as { after?: string }).after ?? 0) || 0;
+    const r = await waitFrame(board.id, after, 15_000);
+    reply.header('Cache-Control', 'no-store');
+    if (r === 'ended') return reply.status(410).send();
+    if (r === 'none') return reply.status(204).send();
+    return reply.header('Content-Type', 'image/jpeg').header('X-Seq', String(r.seq)).send(r.frame);
+  });
+  /** Tahtadaki "Durdur" ya da tahta kilitlendi */
+  app.post('/api/board/mirror/stop', async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    stopBoardMirror(board.id);
     return reply.status(204).send();
   });
 
@@ -549,7 +595,7 @@ export async function boardRoutes(app: FastifyInstance) {
     const lessonEnd = periodNow(day)?.end ?? null;
     await db.update(boards).set({ unlockedUntil: until, unlockedBy: req.ctx.userId, lessonEnd }).where(eq(boards.id, b.id));
     await recordBoardOpen(db, b, (req.ctx.school as typeof schools.$inferSelect).timezone, now).catch(() => undefined);
-    boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: null, lessonEnd });
+    boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: null, lessonEnd, admin: access.as === 'admin' });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'unlock', via: access.as, note: how === 'remote' ? 'uzaktan' : null });
     await purge();
     // Tahta çevrimdışıysa: internetsiz kod (yetki az önce denetlendi)
@@ -603,6 +649,7 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!(await canLock(req, b))) throw forbidden('Bu tahtayı kilitleme yetkiniz yok.');
     await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, b.id));
     boardHub.send(b.id, { type: 'lock', reason: 'manual' });
+    stopBoardMirror(b.id);
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock' });
     return { ok: true, delivered: boardHub.isOnline(b.id) };
   });
@@ -666,6 +713,7 @@ export async function boardRoutes(app: FastifyInstance) {
     for (const b of target) {
       await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, b.id));
       boardHub.send(b.id, { type: 'lock', reason: 'manual' });
+    stopBoardMirror(b.id);
       await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock', note: 'toplu' });
     }
     return { ok: true, count: target.length };
@@ -687,6 +735,42 @@ export async function boardRoutes(app: FastifyInstance) {
     boardHub.send(b.id, { type: 'unlock', until: next.toISOString(), by: null, lessonEnd: b.lessonEnd });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'extend' });
     return { ok: true, until: next.toISOString() };
+  });
+
+  /** Ekranı tahtaya yansıt: tahta açık olmalı; açan öğretmen, dersin öğretmeni, nöbetçi ya da idare */
+  app.post(`${base}/:id/mirror`, member, async (req) => {
+    const b = await loadBoard(req);
+    const now = nowFor(req);
+    if (!b.unlockedUntil || b.unlockedUntil <= now) throw badRequest('Tahta açık değil. Önce karekodu okutup tahtayı açın.');
+    if (!(await canStartExam(req, b))) throw forbidden('Bu tahtaya yansıtma yetkiniz yok.');
+    const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
+    const key = startMirror(b.id, me?.fullName ?? 'Öğretmen');
+    boardHub.send(b.id, { type: 'mirror', on: true, by: me?.fullName ?? null });
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'mirror' });
+    return { key, path: '/api/mirror/frame', online: boardHub.isOnline(b.id) };
+  });
+  /** Telefon kumandası: sunum tuşları, fare ve klavye; tahta açıkken, yansıtmayla aynı yetki */
+  const remoteSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('key'), key: z.enum(['next', 'prev', 'black', 'fullscreen', 'escape', 'enter', 'backspace']) }),
+    z.object({ kind: z.literal('move'), dx: z.number().int().min(-400).max(400), dy: z.number().int().min(-400).max(400) }),
+    z.object({ kind: z.literal('click'), button: z.enum(['left', 'right']) }),
+    z.object({ kind: z.literal('scroll'), dy: z.number().int().min(-10).max(10) }),
+    z.object({ kind: z.literal('text'), text: z.string().min(1).max(500) }),
+  ]);
+  app.post(`${base}/:id/remote`, { ...member, config: { rateLimit: { max: 1200, timeWindow: '1 minute' } } }, async (req) => {
+    const b = await loadBoard(req);
+    const cmd = parse(remoteSchema, req.body);
+    if (!b.unlockedUntil || b.unlockedUntil <= nowFor(req)) throw badRequest('Tahta açık değil.');
+    if (!(await canStartExam(req, b))) throw forbidden('Bu tahtayı kumandayla yönetme yetkiniz yok.');
+    boardHub.send(b.id, { type: 'remote', cmd });
+    return { ok: true, online: boardHub.isOnline(b.id) };
+  });
+
+  app.delete(`${base}/:id/mirror`, member, async (req) => {
+    const b = await loadBoard(req);
+    stopBoardMirror(b.id);
+    boardHub.send(b.id, { type: 'mirror', on: false });
+    return { ok: true };
   });
 
   /* ---------- Sınav sayacı ---------- */
@@ -858,6 +942,8 @@ export async function boardRoutes(app: FastifyInstance) {
         full: z.boolean().default(false),
         floor: z.string().trim().max(40).nullable().optional(),
         boardIds: z.array(z.uuid()).max(500).optional(),
+        /** Tahta metni sesli okur (Türkçe sentetik ses) */
+        speak: z.boolean().default(false),
       }),
       req.body,
     );
@@ -870,9 +956,46 @@ export async function boardRoutes(app: FastifyInstance) {
     const target = rows.filter((b) => !body.floor || b.floor === body.floor);
     const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
     const seconds = body.full ? 60 : 20;
-    for (const b of target) boardHub.send(b.id, { type: 'notice', text: body.text, full: body.full, seconds, by: me?.fullName ?? null });
+    for (const b of target) boardHub.send(b.id, { type: 'notice', text: body.text, full: body.full, seconds, by: me?.fullName ?? null, speak: body.speak });
     await audit(req, 'publish', 'Tahtalara anons', req.ctx.schoolId, body.text.slice(0, 60));
     return { ok: true, count: target.length, online: target.filter((b) => boardHub.isOnline(b.id)).length };
+  });
+
+  /** Sesli anons: idare kaydeder (en çok 3 MB, ~1 dk); tahtalar bir kez çalar. Kayıt 10 dakika bellekte kalır. */
+  app.post(`${base}/voice`, { ...member, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    if (!isAdmin(req) && !req.ctx.permissions.includes('announcements.manage')) throw forbidden('Sesli anonsu idare ve duyuru yetkisi olanlar gönderir.');
+    const { floor } = req.query as { floor?: string };
+    let file;
+    try {
+      file = await req.file({ limits: { fileSize: 3 * 1024 * 1024, files: 1 } });
+    } catch {
+      throw badRequest('Ses kaydı okunamadı.');
+    }
+    if (!file) throw badRequest('Ses kaydı bulunamadı.');
+    const ext = (file.filename.split('.').pop() ?? '').toLowerCase();
+    if (!['m4a', 'mp4', 'aac', 'mp3', 'ogg', 'webm', 'wav', '3gp'].includes(ext)) throw badRequest('Bu ses biçimi gönderilemez.');
+    let data: Buffer;
+    try {
+      data = await file.toBuffer();
+    } catch {
+      throw badRequest('Ses kaydı en çok 3 MB olabilir.');
+    }
+    const rows = await db.select({ id: boards.id, floor: boards.floor }).from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
+    const target = rows.filter((b) => !floor || b.floor === floor);
+    const id = randomBytes(12).toString('base64url');
+    voiceClips.set(id, { data, ext, boards: new Set(target.map((b) => b.id)), expires: Date.now() + 10 * 60_000 });
+    for (const [k, v] of voiceClips) if (v.expires < Date.now()) voiceClips.delete(k);
+    const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
+    for (const b of target) boardHub.send(b.id, { type: 'notice', text: 'Sesli anons', full: false, seconds: 40, by: me?.fullName ?? null, voice: `${id}.${ext}` });
+    await audit(req, 'publish', 'Tahtalara sesli anons', req.ctx.schoolId, floor ?? 'bütün okul');
+    return { ok: true, count: target.length, online: target.filter((b) => boardHub.isOnline(b.id)).length };
+  });
+  app.get('/api/board/voice/:file', async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const id = String((req.params as { file: string }).file).split('.')[0]!;
+    const clip = voiceClips.get(id);
+    if (!clip || clip.expires < Date.now() || !clip.boards.has(board.id)) throw notFound();
+    return reply.header('Content-Type', 'application/octet-stream').header('Cache-Control', 'no-store').send(clip.data);
   });
 
   /** Kayıtlar: idare (30 gün) */

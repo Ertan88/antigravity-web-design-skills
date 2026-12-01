@@ -8,6 +8,7 @@ Gizli bilgiler (tahta anahtarı, karekod sırrı) yalnızca bu hizmettedir (/var
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import socketserver
@@ -91,6 +92,10 @@ class Agent:
         self.locked_since = time.time()  # kapanma: dersler bittikten sonra en az 5 dk kilitli kalmalı
         self.shutdown_at = None  # kapanmaya geri sayım (kilit ekranında yazar)
         self.powering_off = False
+        self.unlock_admin = False  # son açan idare mi (USB "her zaman engelle"de idare açınca serbest)
+        self.usb_blocked = None  # USB bellek şu an engelli mi (değişince uygulanır)
+        self.mirror = None  # telefondan yansıtma: {"by", "seq"} (kare RUN_DIR/mirror.jpg)
+        self.remote = []  # telefon kumandası komutları (kilit ekranı programı sırayla uygular)
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
         self.pairing = None
@@ -401,6 +406,7 @@ class Agent:
             with self.lock:
                 self.unlocked_until = iso_to_unix(data["until"])
                 self.lesson_end = data.get("lessonEnd")
+                self.unlock_admin = bool(data.get("admin"))
             log("açıldı:", data.get("until"))
         elif event == "lock":
             with self.lock:
@@ -409,8 +415,19 @@ class Agent:
                 self.forget_key("panelden yenilendi")
             log("kilitlendi")
         elif event == "notice":
+            voice = None
+            if data.get("voice"):
+                voice = self.fetch_voice(str(data["voice"]))
             with self.lock:
-                self.notice = {"text": str(data.get("text", ""))[:140], "full": bool(data.get("full")), "by": data.get("by"), "until": self.now() + min(120, int(data.get("seconds") or 20))}
+                self.notice = {
+                    "id": "{:.3f}".format(time.time()),
+                    "text": str(data.get("text", ""))[:140],
+                    "full": bool(data.get("full")),
+                    "by": data.get("by"),
+                    "until": self.now() + min(120, int(data.get("seconds") or 20)),
+                    "speak": bool(data.get("speak")),
+                    "voice": voice,
+                }
             log("anons:", "tam ekran" if self.notice["full"] else "bant")
         elif event == "remove":
             threading.Thread(target=self.uninstall, args=("panelden",), daemon=True).start()
@@ -420,6 +437,21 @@ class Agent:
             self.set_exam((data or {}).get("exam"))
         elif event == "plan":
             self.fetch_plan()
+        elif event == "mirror":
+            if (data or {}).get("on"):
+                with self.lock:
+                    start = self.mirror is None
+                    self.mirror = {"by": (data or {}).get("by"), "seq": 0}
+                if start:
+                    threading.Thread(target=self.mirror_loop, daemon=True).start()
+            else:
+                with self.lock:
+                    self.mirror = None
+        elif event == "remote":
+            cmd = (data or {}).get("cmd")
+            if cmd and self.is_open():
+                with self.lock:
+                    self.remote = (self.remote + [cmd])[-50:]
         elif event == "update":
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
 
@@ -586,6 +618,99 @@ class Agent:
         self.tries = []
         return {"ok": True}
 
+    def fetch_voice(self, name):
+        """Sesli anons kaydını indirir (kilit ekranı programı çalar)"""
+        safe = re.sub(r"[^A-Za-z0-9_.-]", "", name)[:80]
+        if not safe:
+            return None
+        folder = os.path.join(RUN_DIR, "ses")
+        try:
+            os.makedirs(folder, exist_ok=True)
+            os.chmod(folder, 0o755)
+            path = os.path.join(folder, safe)
+            req = urllib.request.Request(self.server + "/api/board/voice/" + safe, headers={"Authorization": "Bearer " + self.state["token"], "User-Agent": "okulyayin-tahta/" + VERSION})
+            with urllib.request.urlopen(req, timeout=20) as r, open(path, "wb") as out:
+                shutil.copyfileobj(r, out)
+            os.chmod(path, 0o644)
+            return path
+        except Exception as e:
+            log("sesli anons alınamadı:", e)
+            return None
+
+    # ---------- USB bellek ----------
+
+    def usb_loop(self):
+        """USB bellek (yalnızca depolama sürücüsü; dokunmatik, klavye, fare etkilenmez): okulun seçimine göre kilitliyken
+        ya da her zaman engellenir. Durum değişince uygulanır."""
+        while not self.stop:
+            mode = (self.plan or {}).get("usb") or "locked"
+            open_ = self.is_open()
+            block = mode == "always" and not (open_ and self.unlock_admin) or mode == "locked" and not open_
+            if block != self.usb_blocked:
+                try:
+                    usb_storage(block)
+                    self.usb_blocked = block
+                    log("USB bellek", "engellendi" if block else "serbest")
+                except Exception as e:
+                    log("USB bellek ayarlanamadı:", e)
+            time.sleep(5)
+
+    # ---------- Ekran yansıtma ----------
+
+    def mirror_loop(self):
+        """Yansıtma sürerken sunucudan yeni kareyi bekler, RUN_DIR/mirror.jpg'ye yazar (kilit ekranı programı gösterir).
+        Tahta kilitlenince ya da sunucu bitirince durur."""
+        path = os.path.join(RUN_DIR, "mirror.jpg")
+        while not self.stop:
+            with self.lock:
+                m = self.mirror
+            if m is None:
+                break
+            if not self.is_open():
+                self.mirror_stop()
+                break
+            try:
+                req = urllib.request.Request(
+                    "{}/api/board/mirror?after={}".format(self.server, m["seq"]),
+                    headers={"Authorization": "Bearer " + self.state["token"], "User-Agent": "okulyayin-tahta/" + VERSION},
+                )
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    if r.status == 204:
+                        continue
+                    data = r.read()
+                    seq = int(r.headers.get("X-Seq") or 0)
+                with open(path + ".part", "wb") as f:
+                    f.write(data)
+                os.chmod(path + ".part", 0o644)
+                os.replace(path + ".part", path)
+                with self.lock:
+                    if self.mirror is not None:
+                        self.mirror["seq"] = seq
+            except urllib.error.HTTPError as e:
+                if e.code == 410:
+                    with self.lock:
+                        self.mirror = None
+                    break
+                time.sleep(2)
+            except Exception:
+                time.sleep(2)
+
+    def mirror_stop(self):
+        with self.lock:
+            was = self.mirror is not None
+            self.mirror = None
+        if was:
+            try:
+                self.request("POST", "/api/board/mirror/stop", {})
+            except Exception:
+                pass
+        return {"ok": True}
+
+    def remote_pop(self):
+        with self.lock:
+            out, self.remote = self.remote, []
+        return {"cmds": out if self.is_open() else []}
+
     # ---------- Tahtadan kilitle ve uzat ----------
 
     def lock_now(self):
@@ -594,6 +719,8 @@ class Agent:
             was_open = self.unlocked_until is not None
             self.unlocked_until = None
             self.lesson_end = None
+        if self.mirror is not None:
+            threading.Thread(target=self.mirror_stop, daemon=True).start()
         if was_open:
             log("tahtadan kilitlendi")
 
@@ -678,7 +805,7 @@ class Agent:
                 return {"mode": "emergency", "online": self.online, "emergency": em, "version": VERSION}
             notice = None
             if self.notice and now < self.notice["until"]:
-                notice = {"text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now)}
+                notice = {"id": self.notice.get("id"), "text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now), "speak": self.notice.get("speak"), "voice": self.notice.get("voice")}
             if planner.exam_active(self.exam, now):
                 return {"mode": "exam", "online": self.online, "exam": planner.exam_view(self.exam, plan, now, offset_min), "notice": notice, "version": VERSION}
             open_ = planner.is_unlocked(self.unlocked_until, now)
@@ -698,8 +825,39 @@ class Agent:
                 "files": self.file_rows() if open_ else [],
                 "waiting": len(self.inbox) + len(self.pending),
                 "volumeMax": int(plan.get("volumeMax") or 100),
+                "weather": [str(x)[:120] for x in (plan.get("weatherAlerts") or [])][:4],
+                "mirror": {"by": self.mirror.get("by"), "seq": self.mirror.get("seq", 0), "path": os.path.join(RUN_DIR, "mirror.jpg")} if open_ and self.mirror else None,
                 "version": VERSION,
             }
+
+
+USB_CONF = "/etc/modprobe.d/okulyayin-usb.conf"
+
+
+def usb_storage(block):
+    """USB depolama sürücülerini (usb-storage, uas) kapatır ya da açar. Takılı bellek varsa bağı koparılır."""
+    if os.environ.get("OYT_NO_USB"):
+        return
+    if block:
+        with open(USB_CONF, "w") as f:
+            f.write("# Okul Yayın tahta kilidi: USB bellek engelli (tahta açılınca kalkar)\ninstall usb-storage /bin/false\ninstall uas /bin/false\n")
+        for drv in ("uas", "usb-storage"):
+            base = "/sys/bus/usb/drivers/" + drv
+            try:
+                for name in os.listdir(base):
+                    if re.match(r"^\d+-[\d.]+:\d+\.\d+$", name):
+                        with open(os.path.join(base, "unbind"), "w") as f:
+                            f.write(name)
+            except OSError:
+                pass
+        subprocess.run(["modprobe", "-r", "uas", "usb_storage"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        try:
+            os.unlink(USB_CONF)
+        except OSError:
+            pass
+        subprocess.run(["modprobe", "usb_storage"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["modprobe", "uas"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 class Handler(socketserver.StreamRequestHandler):
@@ -719,6 +877,10 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.try_code(str(msg.get("code", ""))[:12])
             elif op == "lock-now":
                 out = agent.lock_now()
+            elif op == "mirror-stop":
+                out = agent.mirror_stop()
+            elif op == "remote":
+                out = agent.remote_pop()
             elif op == "extend":
                 out = agent.extend_now()
             else:
@@ -746,7 +908,7 @@ def main():
     srv.agent = agent
     # Kilit ekranı oturum kullanıcısıyla çalışır: sokete herkes bağlanabilir, gizli bilgi verilmez
     os.chmod(SOCKET_PATH, 0o666)
-    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop):
+    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop):
         threading.Thread(target=target, daemon=True).start()
     updater.mark_healthy(STATE_DIR)
     log("başladı, sürüm", VERSION, "sunucu", agent.server)

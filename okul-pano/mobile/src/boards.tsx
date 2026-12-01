@@ -1,8 +1,9 @@
 import { errorText } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import { api } from './api.ts';
+import { Platform, Pressable, View } from 'react-native';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioRecorder } from 'expo-audio';
+import { api, uploadFile } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
 import { FilePanel } from './boardFiles.tsx';
 import { BoardHero } from './boardHero.tsx';
@@ -11,7 +12,7 @@ import { rememberBoard } from './lastBoard.ts';
 import { storage } from './storage.ts';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
-import { Button, Card, Chip, Field, Loading, T } from './ui.tsx';
+import { Button, Card, Chip, Field, Icon, Loading, T, ToggleRow } from './ui.tsx';
 
 /*
  * Akıllı tahta (mobil): tahta listesi, açma sonucu ve açık tahtanın denetimleri (docs/tahta-kilidi.md).
@@ -346,11 +347,105 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
 }
 
 /** İdareden tahtalara anons: bütün okul ya da bir kat; tam ekran yalnızca idare */
+/** Sesli anons kaydı: basılı tut, konuş (en çok 30 sn); dinle ve gönder */
+function VoiceRecorder({ floor, onSent }: { floor: string | null; onSent: (msg: string) => void }) {
+  const { school } = useAuth();
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const [uri, setUri] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [started, setStarted] = useState(0);
+  const [now, setNow] = useState(0);
+  const player = useAudioPlayer(uri ? { uri } : null);
+  useEffect(() => {
+    if (!recording) return;
+    const t = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() - started > 30_000) void stop();
+    }, 200);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording, started]);
+  const start = async () => {
+    setError(null);
+    const perm = await requestRecordingPermissionsAsync();
+    if (!perm.granted) return setError('Mikrofon izni verilmedi.');
+    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+    await recorder.prepareToRecordAsync();
+    recorder.record();
+    setUri(null);
+    setStarted(Date.now());
+    setNow(Date.now());
+    setRecording(true);
+  };
+  const stop = async () => {
+    if (!recording) return;
+    setRecording(false);
+    await recorder.stop();
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+    setUri(recorder.uri);
+  };
+  const send = async () => {
+    if (!uri || !school) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const ext = (uri.split('?')[0]!.split('.').pop() || 'm4a').toLowerCase();
+      const name = `anons.${['m4a', 'mp4', 'aac', 'webm', 'ogg', '3gp', 'wav'].includes(ext) ? ext : 'm4a'}`;
+      let file: File | undefined;
+      if (Platform.OS === 'web') file = new File([await (await fetch(uri)).blob()], name);
+      const r = await uploadFile<{ count: number; online: number }>(`/api/schools/${school.id}/boards/voice${floor ? `?floor=${encodeURIComponent(floor)}` : ''}`, { uri, name, mimeType: 'audio/mp4', file });
+      onSent(r.count ? `${r.online} tahtada çaldı${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.` : 'Gönderilecek tahta yok.');
+      setUri(null);
+    } catch (e) {
+      setError(errorText(e, 'Gönderilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const secs = recording ? Math.min(30, Math.floor((now - started) / 1000)) : 0;
+  return (
+    <View style={{ gap: 10, alignItems: 'center' }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Basılı tutun ve konuşun"
+        onPressIn={() => void start()}
+        onPressOut={() => void stop()}
+        style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.5 : 1, transform: [{ scale: recording ? 1.08 : 1 }] }}
+      >
+        <Icon name="mic-outline" size={36} color="#fff" />
+      </Pressable>
+      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>{recording ? `Kaydediliyor · ${secs} sn` : uri ? 'Kayıt hazır' : 'Basılı tutun, konuşun'}</Text>
+      <T size={12} color={colors.faint}>
+        En çok 30 saniye. Tahtalarda bir kez çalar.
+      </T>
+      {error && (
+        <T size={13} color={colors.danger}>
+          {error}
+        </T>
+      )}
+      {uri && !recording && (
+        <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
+          <Button variant="secondary" icon="play-circle-outline" onPress={() => { player.seekTo(0); player.play(); }} style={{ flex: 1 }}>
+            Dinle
+          </Button>
+          <Button icon="megaphone-outline" loading={busy} disabled={busy} onPress={() => void send()} style={{ flex: 1 }}>
+            Gönder
+          </Button>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admin: boolean; onClose: () => void }) {
   const path = useSchoolPath('boards/notice');
+  const [mode, setMode] = useState<'text' | 'voice'>('text');
   const [text, setText] = useState('');
   const [floor, setFloor] = useState<string | null>(null);
   const [full, setFull] = useState(false);
+  const [speak, setSpeak] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
@@ -358,7 +453,7 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor } });
+      const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor, speak } });
       setSent(r.count ? `${r.online} tahtada göründü${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.` : 'Gönderilecek tahta yok.');
       setText('');
     } catch (e) {
@@ -372,10 +467,15 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
       <View style={{ gap: 2 }}>
         <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Tahtalara anons</Text>
         <T size={12.5} color={colors.muted}>
-          {full ? 'Tam ekran: tahtayı 60 saniye kaplar.' : 'Üstte bant: dersi bölmez, 20 saniye sonra kalkar.'}
+          {mode === 'voice' ? 'Sesli: kaydınız tahtalarda bir kez çalar.' : full ? 'Tam ekran: tahtayı 60 saniye kaplar.' : 'Üstte bant: dersi bölmez, 20 saniye sonra kalkar.'}
         </T>
       </View>
-      <Field label="Anons" value={text} onChangeText={setText} maxLength={140} multiline placeholder="ör. 6. ders 10 dakika erken bitecek." />
+      {admin && (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Chip label="Yazılı" selected={mode === 'text'} onPress={() => setMode('text')} />
+          <Chip label="Sesli" icon="mic-outline" selected={mode === 'voice'} onPress={() => setMode('voice')} />
+        </View>
+      )}
       {floors.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip label="Bütün okul" selected={!floor} onPress={() => setFloor(null)} />
@@ -384,11 +484,22 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
           ))}
         </View>
       )}
-      {admin && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip label="Üstte bant" selected={!full} onPress={() => setFull(false)} />
-          <Chip label="Tam ekran" selected={full} onPress={() => setFull(true)} />
-        </View>
+      {mode === 'voice' ? (
+        <VoiceRecorder floor={floor} onSent={setSent} />
+      ) : (
+        <>
+          <Field label="Anons" value={text} onChangeText={setText} maxLength={140} multiline placeholder="ör. 6. ders 10 dakika erken bitecek." />
+          {admin && (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Chip label="Üstte bant" selected={!full} onPress={() => setFull(false)} />
+              <Chip label="Tam ekran" selected={full} onPress={() => setFull(true)} />
+            </View>
+          )}
+          <ToggleRow label="Sesli de okunsun" description="Tahta metni Türkçe sentetik sesle okur." value={speak} onChange={setSpeak} />
+          <Button icon="megaphone-outline" loading={busy} disabled={!text.trim() || busy} onPress={() => void send()}>
+            Gönder
+          </Button>
+        </>
       )}
       {error && (
         <T size={13} color={colors.danger}>
@@ -400,9 +511,6 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
           {sent}
         </T>
       )}
-      <Button icon="megaphone-outline" loading={busy} disabled={!text.trim() || busy} onPress={() => void send()}>
-        Gönder
-      </Button>
       <Button variant="secondary" onPress={onClose}>
         Kapat
       </Button>

@@ -62,6 +62,65 @@ export function VolumeCard() {
   );
 }
 
+/* ---------------- USB bellek ---------------- */
+
+const USB_OPTIONS: { value: SchoolSettings['boardUsb']; title: string; text: string }[] = [
+  { value: 'locked', title: 'Kilitliyken engelle', text: 'Tahta açılınca öğretmen belleği kullanır.' },
+  { value: 'always', title: 'Her zaman engelle', text: 'Yalnızca idare açtığında bellek kullanılır.' },
+  { value: 'off', title: 'Engelleme', text: 'Bellek her zaman kullanılır.' },
+];
+
+export function UsbCard() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const value = school.data?.settings.boardUsb ?? 'locked';
+  const choose = async (v: SchoolSettings['boardUsb']) => {
+    if (v === value || busy) return;
+    setBusy(true);
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings: { boardUsb: v } } });
+      qc.setQueryData([schoolId, 'school'], data);
+      toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">USB bellek</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Yalnızca bellek engellenir; dokunmatik ekran, klavye ve fare etkilenmez.</p>
+      <div className="mt-3 space-y-2" role="radiogroup" aria-label="USB bellek">
+        {USB_OPTIONS.map((o) => {
+          const on = value === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={busy || !school.data}
+              onClick={() => void choose(o.value)}
+              className={clsx('flex w-full gap-3 rounded-xl border p-3 text-left transition-colors', on ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400')}
+            >
+              <span className={clsx('mt-0.5 size-4 shrink-0 rounded-full', on ? 'border-[5px] border-brand-600' : 'border-2 border-slate-400')} />
+              <span>
+                <span className="block text-sm font-bold">{o.title}</span>
+                <span className="block text-xs text-slate-500">{o.text}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 /* ---------------- Kullanım raporu ---------------- */
 
 interface Report {

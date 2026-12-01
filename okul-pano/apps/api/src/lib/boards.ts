@@ -19,17 +19,28 @@ type School = typeof schools.$inferSelect;
 /* ---------- Canlı bağlantı (tahta başına SSE) ---------- */
 
 export type BoardMessage =
-  | { type: 'unlock'; until: string; by: string | null; lessonEnd: string | null }
+  | { type: 'unlock'; until: string; by: string | null; lessonEnd: string | null; admin?: boolean }
   | { type: 'lock'; reason: 'manual' | 'auto' | 'key' }
   | { type: 'plan' }
   | { type: 'update' }
   | { type: 'exam'; exam: PublicExam | null }
   /** İdareden anons: üstte bant (20 sn) ya da tam ekran (60 sn) */
-  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null }
+  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null; speak?: boolean; voice?: string }
   /** Tahtaya dosya gönderildi: tahta bekleyen dosyaları indirir */
   | { type: 'file' }
   /** Programı tahtadan kaldır */
-  | { type: 'remove' };
+  | { type: 'remove' }
+  /** Telefondan ekran yansıtma başladı / bitti: tahta kareleri /api/board/mirror ile çeker */
+  | { type: 'mirror'; on: boolean; by?: string | null }
+  /** Telefon kumandası: sunum tuşları, fare ve klavye */
+  | { type: 'remote'; cmd: RemoteCommand };
+
+export type RemoteCommand =
+  | { kind: 'key'; key: 'next' | 'prev' | 'black' | 'fullscreen' | 'escape' | 'enter' | 'backspace' }
+  | { kind: 'move'; dx: number; dy: number }
+  | { kind: 'click'; button: 'left' | 'right' }
+  | { kind: 'scroll'; dy: number }
+  | { kind: 'text'; text: string };
 
 /* ---------- Dosya gönderme ---------- */
 
