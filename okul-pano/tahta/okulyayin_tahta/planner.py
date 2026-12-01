@@ -110,6 +110,8 @@ def lock_view(plan, now_utc, offset_min):
     view = {
         "school": school.get("name") or "",
         "schoolType": school.get("type") or "",
+        "primary": school.get("primary") or "",
+        "seconds": "{:02d}".format(int(now_utc + offset_min * 60) % 60),
         "place": " · ".join(x for x in [room, board.get("floor")] if x),
         "clock": fmt_clock(sec),
         "phase": st["kind"],
@@ -141,7 +143,7 @@ def lock_view(plan, now_utc, offset_min):
         view["ring_label"] = "DERS"
         view["ring"] = (fmt_mmss(st["remaining"]), 1.0 - st["remaining"] / st["total"])
         view["headline"] = "{}. ders · {}–{}".format(p["no"], p["start"], p["end"])
-        view["subline"] = (info or {}).get("subject") or "Öğretmen karekodu okutarak açar"
+        view["subline"] = " · ".join(x for x in [(info or {}).get("subject"), ", ".join((info or {}).get("teachers") or [])] if x) or "Öğretmen karekodu okutarak açar"
     elif st["kind"] == "after":
         view["headline"] = "Dersler bitti"
         view["subline"] = "Tahta yarına kadar kilitli"
@@ -175,6 +177,9 @@ def exam_view(exam, plan, now_utc, offset_min):
     expired = left <= 0
     return {
         "school": ((plan or {}).get("school") or {}).get("name") or "",
+        "schoolType": ((plan or {}).get("school") or {}).get("type") or "",
+        "primary": ((plan or {}).get("school") or {}).get("primary") or "",
+        "seconds": "{:02d}".format(int(now_utc + offset_min * 60) % 60),
         "clock": fmt_clock(sec),
         "title": exam.get("title") or "Sınav",
         "place": " · ".join(x for x in [board.get("className") or board.get("name"), board.get("floor")] if x),

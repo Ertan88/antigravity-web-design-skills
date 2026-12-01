@@ -67,12 +67,16 @@ class Client:
         return None
 
 
-def text(cr, s, x, y, size, color=INK, weight=Pango.Weight.BOLD, alpha=1.0, align="left", max_w=None, lines=None):
+def text(cr, s, x, y, size, color=INK, weight=Pango.Weight.BOLD, alpha=1.0, align="left", max_w=None, lines=None, spacing=0):
     layout = PangoCairo.create_layout(cr)
     desc = Pango.FontDescription.from_string("{} {}".format(FONT, max(1, int(size))))
     desc.set_weight(weight)
     layout.set_font_description(desc)
     layout.set_text(s, -1)
+    if spacing:
+        attrs = Pango.AttrList()
+        attrs.insert(Pango.attr_letter_spacing_new(int(spacing * Pango.SCALE)))
+        layout.set_attributes(attrs)
     if max_w:
         layout.set_width(int(max_w * Pango.SCALE))
         layout.set_ellipsize(Pango.EllipsizeMode.END)
@@ -120,40 +124,120 @@ def glass(cr, x, y, w, h, r):
 _logo_cache = {}
 
 
+def hex_rgb(h, default=(0.12, 0.55, 0.68)):
+    try:
+        h = h.lstrip("#")
+        return tuple(int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
+    except (ValueError, AttributeError, IndexError):
+        return default
+
+
+def draw_school_icon(cr, cx, cy, size, color):
+    """Logo yoksa okul simgesi (panodaki gibi): çatı, bina, kapı"""
+    cr.save()
+    cr.set_source_rgba(color[0], color[1], color[2], 1)
+    cr.set_line_width(size * 0.07)
+    cr.set_line_join(1)
+    u = size / 2
+    cr.move_to(cx - u * 0.9, cy - u * 0.25)
+    cr.line_to(cx, cy - u * 0.85)
+    cr.line_to(cx + u * 0.9, cy - u * 0.25)
+    cr.stroke()
+    cr.rectangle(cx - u * 0.7, cy - u * 0.25, u * 1.4, u * 1.05)
+    cr.stroke()
+    cr.rectangle(cx - u * 0.18, cy + u * 0.35, u * 0.36, u * 0.45)
+    cr.fill()
+    cr.restore()
+
+
 def draw_header(cr, w, s, pad, v, logo):
-    """Üst satır: okulun logosu (yoksa okul simgesi), ad panodaki gibi; türü ve derslik ikinci satırda, sağda saat"""
-    size = 72 * s
+    """Üst satır panodaki gibi: logo kutusu (96 px, köşeleri 22 px, okul renginde), büyük harfle okul adı ve türü.
+    Sağda saniyeli saat, altında derslik."""
+    primary = hex_rgb(v.get("primary") or "#1f8bad")
+    box = 96 * s
+    bx, by = pad, pad - 8 * s
+    rrect(cr, bx, by, box, box, 22 * s)
+    cr.set_source_rgba(primary[0], primary[1], primary[2], 0.24)
+    cr.fill_preserve()
+    cr.set_source_rgba(primary[0], primary[1], primary[2], 0.35)
+    cr.set_line_width(1.5)
+    cr.stroke()
+    inner = 84 * s
     pix = None
     if logo:
         try:
             mtime = os.path.getmtime(logo)
-            key = (logo, mtime, int(size))
+            key = (logo, mtime, int(inner))
             pix = _logo_cache.get(key)
             if pix is None:
                 _logo_cache.clear()
-                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo, int(size), int(size), True)
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo, int(inner), int(inner), True)
                 _logo_cache[key] = pix
         except Exception:
             pix = None
-    cx, cy = pad + size / 2, pad + size / 2
-    cr.new_path()
-    cr.arc(cx, cy, size / 2, 0, 2 * math.pi)
-    cr.set_source_rgb(1, 1, 1)
-    cr.fill()
     if pix is not None:
-        cr.save()
-        cr.arc(cx, cy, size / 2 - 3 * s, 0, 2 * math.pi)
-        cr.clip()
-        Gdk.cairo_set_source_pixbuf(cr, pix, cx - pix.get_width() / 2, cy - pix.get_height() / 2)
+        Gdk.cairo_set_source_pixbuf(cr, pix, bx + (box - pix.get_width()) / 2, by + (box - pix.get_height()) / 2)
         cr.paint()
-        cr.restore()
     else:
-        text(cr, "OY", cx, cy - 18 * s, 24 * s, color=TEAL, align="center")
-    tx = pad + size + 22 * s
-    text(cr, v.get("school", ""), tx, pad - 4 * s, 34 * s, max_w=1150 * s)
-    second = " · ".join(x for x in [v.get("schoolType"), v.get("place")] if x)
-    text(cr, second, tx, pad + 44 * s, 22 * s, alpha=0.7, weight=Pango.Weight.NORMAL, max_w=1150 * s)
-    text(cr, v.get("clock", ""), w - pad, pad - 12 * s, 96 * s, align="right")
+        draw_school_icon(cr, bx + box / 2, by + box / 2, 50 * s, (0.85, 0.9, 1.0))
+    tx = bx + box + 20 * s
+    tw = w - tx - 560 * s
+    text(cr, tr_upper(v.get("school", "")), tx, by - 2 * s, 43 * s, weight=Pango.Weight.HEAVY, max_w=tw, spacing=-0.6 * s)
+    if v.get("schoolType"):
+        mix = tuple(0.62 * 1 + 0.38 * c for c in primary)
+        text(cr, tr_upper(v["schoolType"]), tx, by + 60 * s, 19.5 * s, color=mix, weight=Pango.Weight.SEMIBOLD, max_w=tw, spacing=1.2 * s)
+    # Saat: saat ve dakika büyük, saniye küçük
+    clock = v.get("clock", "")
+    sec = v.get("seconds", "")
+    sw, _ = text(cr, sec, -10000, -10000, 40 * s, alpha=0.6) if sec else (0, 0)
+    text(cr, clock, w - pad - (sw + 6 * s if sec else 0), pad - 22 * s, 82 * s, align="right")
+    if sec:
+        text(cr, sec, w - pad, pad + 34 * s, 40 * s, alpha=0.6, align="right")
+    if v.get("place"):
+        text(cr, v["place"], w - pad, pad + 92 * s, 20 * s, alpha=0.65, weight=Pango.Weight.NORMAL, align="right", max_w=520 * s)
+
+
+def draw_brand(cr, cx, y, s):
+    """okulyayın logosu ve yazısı (uygulamadaki renklerle)"""
+    m = 40 * s
+    k = m / 64.0
+    wd, _ = text(cr, "okul", -10000, -10000, 24 * s, weight=Pango.Weight.HEAVY)
+    wy, _ = text(cr, "yayın", -10000, -10000, 24 * s, weight=Pango.Weight.HEAVY)
+    total = m + 12 * s + wd + wy
+    x = cx - total / 2
+    cr.save()
+    cr.translate(x, y)
+    cr.scale(k, k)
+    rrect(cr, 0, 0, 64, 64, 15)
+    cr.set_source_rgb(0.055, 0.369, 0.4)
+    cr.fill()
+    cr.set_source_rgb(1, 1, 1)
+    cr.set_line_width(3.5)
+    rrect(cr, 9, 16, 46, 30, 7)
+    cr.stroke()
+    rrect(cr, 15, 22, 7, 18, 2)
+    cr.fill()
+    rrect(cr, 25, 22, 24, 18, 2.5)
+    cr.fill()
+    cr.set_source_rgb(0.055, 0.369, 0.4)
+    cr.move_to(34, 26.5)
+    cr.line_to(41.5, 31)
+    cr.line_to(34, 35.5)
+    cr.close_path()
+    cr.fill()
+    cr.arc(52, 15, 5.5, 0, 2 * math.pi)
+    cr.set_source_rgb(0.96, 0.72, 0.24)
+    cr.fill_preserve()
+    cr.set_source_rgb(0.055, 0.369, 0.4)
+    cr.set_line_width(3)
+    cr.stroke()
+    cr.set_source_rgb(1, 1, 1)
+    rrect(cr, 25, 50, 14, 3.5, 1.75)
+    cr.fill()
+    cr.restore()
+    tx = x + m + 12 * s
+    text(cr, "okul", tx, y + 2 * s, 24 * s, weight=Pango.Weight.HEAVY)
+    text(cr, "yayın", tx + wd, y + 2 * s, 24 * s, weight=Pango.Weight.HEAVY, color=(0.96, 0.72, 0.24))
 
 
 class LockWindow(Gtk.Window):
@@ -334,7 +418,7 @@ class LockWindow(Gtk.Window):
         text(cr, "TAHTA KİLİTLİ", lx + 26 * s, top + 50 * s, 24 * s, color=RED)
         col_w = w - pad - 520 * s - 60 * s - lx
         text(cr, v.get("headline", ""), lx, top + 124 * s, 42 * s, max_w=col_w)
-        text(cr, v.get("subline", ""), lx, top + 190 * s, 32 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w)
+        text(cr, v.get("subline", ""), lx, top + 190 * s, 30 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w, lines=2)
         # Duyuru varsa geniş duyuru alanı (tasarım B; nöbetçi üst satırda), yoksa nöbetçi kartı
         anns = v.get("announcements") or []
         duty = v.get("duty")
@@ -369,9 +453,11 @@ class LockWindow(Gtk.Window):
         cr.fill()
         if st.get("qr"):
             draw_qr(cr, st["qr"], qx, qy, qsize)
-        text(cr, "Okul Yayın ile okutun", cxk + cw / 2, qy + qsize + 36 * s, 26 * s, align="center", max_w=cw - 40 * s)
-        left = float(st.get("qrLeft") or 0)
-        bx, by, bw = cxk + 50 * s, qy + qsize + 82 * s, cw - 100 * s
+        draw_brand(cr, cxk + cw / 2, qy + qsize + 34 * s, s)
+        # Karekodun yenilenmesine kalan süre: saniyede bir değil, akıcı azalır
+        left = max(0.0, self.app.qr_deadline - time.monotonic()) if self.app.qr_deadline else float(st.get("qrLeft") or 0)
+        bx, by, bw = cxk + 50 * s, qy + qsize + 96 * s, cw - 100 * s
+        self.bar_rect = (int(bx - 2), int(by - 2), int(bw + 4), int(8 * s + 4))
         rrect(cr, bx, by, bw, 8 * s, 4 * s)
         cr.set_source_rgba(1, 1, 1, 0.15)
         cr.fill()
@@ -383,7 +469,7 @@ class LockWindow(Gtk.Window):
         rrect(cr, kx, ky, kw, kh, 36 * s)
         cr.set_source_rgba(1, 1, 1, 0.12)
         cr.fill()
-        text(cr, "İnternet yoksa: kod gir", kx + kw / 2, ky + 22 * s, 20 * s, align="center", max_w=kw - 20 * s)
+        text(cr, "İnternet yoksa: Kod ile giriniz", kx + kw / 2, ky + 24 * s, 16 * s, align="center", max_w=kw - 20 * s)
         self.hits.append(((kx, ky, kw, kh), ("keypad", None)))
         if not st.get("online"):
             text(cr, "● Çevrimdışı · kodla açılabilir", pad, top + 540 * s, 24 * s, color=GOLD)
@@ -405,7 +491,8 @@ class LockWindow(Gtk.Window):
         cr.set_source_rgba(1, 1, 1, 0.15)
         cr.set_line_width(2)
         cr.stroke()
-        text(cr, "Uygulamadaki 6 haneli kod", px + pw / 2, py + 36 * s, 32 * s, align="center")
+        text(cr, "Telefondaki 6 haneli kod", px + pw / 2, py + 22 * s, 30 * s, align="center")
+        text(cr, "Karekodu okutunca tahta internete bağlı değilse telefonda kod çıkar.", px + pw / 2, py + 66 * s, 17 * s, alpha=0.7, weight=Pango.Weight.NORMAL, align="center", max_w=pw - 40 * s)
         code = self.app.keypad
         for i in range(6):
             bx = px + 50 * s + i * 88 * s
@@ -684,6 +771,9 @@ class App:
         self.notice = None
         self.toast = None
         self.files = []
+        self.qr_deadline = 0.0
+        self.qr_text = None
+        GLib.timeout_add(50, self.smooth)
         self.grabbed = False
         clean_incoming()
         GLib.timeout_add_seconds(3600, lambda: (clean_incoming(), True)[1])
@@ -721,6 +811,10 @@ class App:
         # Hizmete ulaşılamıyorsa güvenli taraf: kilitli kal
         self.state = st if st else {"mode": "locked", "view": None, "online": False}
         locked = self.state.get("mode") != "unlocked"
+        # Karekod değişince yenilenme sonu yeniden kurulur (saniyelik değerden akıcı çubuk)
+        if self.state.get("qr") != self.qr_text or abs((self.qr_deadline - time.monotonic()) - float(self.state.get("qrLeft") or 0)) > 1.5:
+            self.qr_text = self.state.get("qr")
+            self.qr_deadline = time.monotonic() + float(self.state.get("qrLeft") or 0)
         for w in self.windows:
             if locked and not w.get_visible():
                 w.show_all()
@@ -790,6 +884,14 @@ class App:
             self.notice.area.queue_draw()
         if self.toast is not None:
             self.toast.area.queue_draw()
+
+    def smooth(self):
+        """Yalnızca karekod çubuğunun bölgesi yeniden çizilir (tam ekranı yormaz)"""
+        for w in self.windows:
+            r = getattr(w, "bar_rect", None)
+            if r and w.get_visible() and w.primary:
+                w.area.queue_draw_area(*r)
+        return True
 
     def file_action(self, f, kind):
         """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""

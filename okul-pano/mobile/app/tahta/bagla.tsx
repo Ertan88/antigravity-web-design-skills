@@ -17,9 +17,9 @@ import { Button, Card, Chip, ErrorNote, Field, Label, Loading, Screen, Segmented
  */
 
 interface Options {
-  floors: string[];
   classes: { id: string; name: string }[];
   subjects: string[];
+  classSubjects: Record<string, string[]>;
   canManage: boolean;
   canEditRoom: boolean;
 }
@@ -38,7 +38,6 @@ export default function TahtaBagla() {
   const [classId, setClassId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [named, setNamed] = useState(false);
-  const [floor, setFloor] = useState<string | null>(null);
   const [roomClasses, setRoomClasses] = useState<string[]>([]);
   const [roomSubjects, setRoomSubjects] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -51,7 +50,6 @@ export default function TahtaBagla() {
     setClassId(board.classGroupId);
     setName(board.needsSetup ? '' : board.name);
     setNamed(!board.needsSetup);
-    setFloor(board.floor);
     setRoomClasses(board.roomClassIds);
     setRoomSubjects(board.roomSubjects);
     setLoaded(true);
@@ -64,6 +62,8 @@ export default function TahtaBagla() {
     if (kind === 'class' && className && !named) setName(`${className} tahtası`);
   }, [kind, className, named]);
 
+  // Atölye dersleri: yalnızca seçilen sınıfların dersleri (sınıf seçilmeden ders listesi açılmaz)
+  const offered = useMemo(() => [...new Set(roomClasses.flatMap((c) => opts.data?.classSubjects?.[c] ?? []))].sort((a, b) => a.localeCompare(b, 'tr')), [roomClasses, opts.data]);
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const ready = roomOnly ? true : name.trim() && (kind === 'workshop' || classId);
 
@@ -74,7 +74,8 @@ export default function TahtaBagla() {
       if (roomOnly && id) {
         await api(`${base}/${id}/room`, { method: 'PUT', body: { roomClassIds: roomClasses, roomSubjects } });
       } else {
-        const body = { name: name.trim(), kind, classGroupId: kind === 'class' ? classId : null, floor, roomClassIds: roomClasses, roomSubjects };
+        // Kat telefonda sorulmaz (panelden seçilir); düzenlemede olduğu gibi kalır
+        const body = { name: name.trim(), kind, classGroupId: kind === 'class' ? classId : null, roomClassIds: roomClasses, roomSubjects: roomSubjects.filter((x) => offered.includes(x)) };
         if (kod) await api(`${base}/pair`, { method: 'POST', body: { ...body, code: kod } });
         else if (id) await api(`${base}/${id}`, { method: 'PUT', body });
       }
@@ -127,30 +128,26 @@ export default function TahtaBagla() {
               ))}
             </View>
             <Label>Atölyede yapılan dersler</Label>
-            <T size={12.5} color={colors.muted}>
-              O saatte bu sınıflardan birinin bu derslerden biri varsa tahtada dersi ve öğretmeni yazar. Seçilmezse sınıfların bütün dersleri sayılır.
-            </T>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {(opts.data?.subjects ?? []).map((s) => (
-                <Chip key={s} label={s} selected={roomSubjects.includes(s)} onPress={() => setRoomSubjects(toggle(roomSubjects, s))} />
-              ))}
-            </View>
+            {offered.length ? (
+              <>
+                <T size={12.5} color={colors.muted}>
+                  Seçilen sınıfların dersleri. O saatte bu derslerden biri varsa tahtada dersi ve öğretmeni yazar.
+                </T>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {offered.map((x) => (
+                    <Chip key={x} label={x} selected={roomSubjects.includes(x)} onPress={() => setRoomSubjects(toggle(roomSubjects, x))} />
+                  ))}
+                </View>
+              </>
+            ) : (
+              <T size={12.5} color={colors.muted}>
+                Önce atölyeyi kullanan sınıfları seçin; o sınıfların dersleri burada listelenir.
+              </T>
+            )}
           </>
         )}
         {!roomOnly && (
           <>
-            <Label>Kat (nöbet yerlerinden)</Label>
-            {(opts.data?.floors ?? []).length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {(opts.data?.floors ?? []).map((f) => (
-                  <Chip key={f} label={f} selected={floor === f} onPress={() => setFloor(floor === f ? null : f)} />
-                ))}
-              </View>
-            ) : (
-              <T size={12.5} color={colors.muted}>
-                Nöbet çizelgesinde nöbet yeri yok; kat sonra seçilebilir.
-              </T>
-            )}
             <Field
               label="Tahtanın adı"
               value={name}

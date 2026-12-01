@@ -128,7 +128,7 @@ export async function boardRoutes(app: FastifyInstance) {
       utcOffsetMin: Math.round((day.secondsOfDay - ((now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) % 86400) + 86400 * 1.5) % 86400 / 60 - 720),
       date: day.date,
       // Okul adı panodaki gibi: ad ve türü ayrı satırda; logo panoya yüklenen logo
-      school: { ...splitSchoolName(school.name, school.settings?.schoolType), logoUrl: school.logoUrl ?? null },
+      school: { ...splitSchoolName(school.name, school.settings?.schoolType), logoUrl: school.logoUrl ?? null, primary: school.settings?.primaryColor ?? null },
       board: { id: board.id, name: board.name, className: board.classGroupId ? (names.get(board.classGroupId) ?? null) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all', kind: board.kind, needsSetup: board.needsSetup },
       remove: Boolean(board.removeRequestedAt),
       periods: day.periods,
@@ -337,13 +337,21 @@ export async function boardRoutes(app: FastifyInstance) {
     const outdoor = new Set((school.settings?.boardOutdoorAreas ?? []).map((a) => normalizeName(a)));
     const areas = [...new Set(areaRows.map((r) => r.area.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
     const classes = await db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, school.id));
-    const subjectRows = await db.selectDistinct({ subject: timetableEntries.subject }).from(timetableEntries).where(eq(timetableEntries.schoolId, school.id));
+    const subjectRows = await db.selectDistinct({ subject: timetableEntries.subject, classGroupId: timetableEntries.classGroupId }).from(timetableEntries).where(eq(timetableEntries.schoolId, school.id));
+    // Atölye formunda yalnızca seçilen sınıfların dersleri gösterilir
+    const classSubjects: Record<string, string[]> = {};
+    for (const r of subjectRows) {
+      const list = (classSubjects[r.classGroupId] ??= []);
+      if (r.subject.trim() && !list.includes(r.subject.trim())) list.push(r.subject.trim());
+    }
+    for (const k of Object.keys(classSubjects)) classSubjects[k]!.sort((a, b) => a.localeCompare(b, 'tr'));
     return {
       areas,
       floors: areas.filter((a) => !outdoor.has(normalizeName(a))),
       outdoorAreas: school.settings?.boardOutdoorAreas ?? [],
       classes: classes.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true })),
       subjects: [...new Set(subjectRows.map((r) => r.subject.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')),
+      classSubjects,
       canManage: isAdmin(req) || req.ctx.permissions.includes('screens.manage'),
       canEditRoom: isAdmin(req) || req.ctx.permissions.includes('screens.manage') || (await isVocationalTeacher(req)),
     };
