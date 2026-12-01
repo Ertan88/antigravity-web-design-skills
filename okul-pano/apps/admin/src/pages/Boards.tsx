@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { Copy, KeyRound, Lock, LockOpen, Plus, Presentation, RefreshCw } from '../components/icons.tsx';
+import { Copy, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Alert, Badge, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Toggle } from '../components/ui.tsx';
+import { Alert, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useList, useSchool, useSchoolPath, type ClassGroup, type School } from '../lib/data.ts';
@@ -88,7 +88,7 @@ function status(b: Board): { label: string; cls: string } {
   if (!b.paired) return { label: 'Eşleşme bekliyor', cls: 'bg-slate-100 text-slate-600' };
   if (b.exam) return { label: `Sınav · ${hhmm(b.exam.until)}'e kadar`, cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
   if (b.unlocked) return { label: `Açık · ${hhmm(b.unlocked.until)}'e kadar`, cls: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' };
-  if (!b.online) return { label: 'Çevrimdışı', cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
+  if (!b.online) return { label: 'Çevrimdışı', cls: 'bg-orange-50 text-orange-900 ring-1 ring-orange-200' };
   return { label: 'Kilitli', cls: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:ring-white/10' };
 }
 
@@ -351,6 +351,150 @@ function RulesCard() {
   );
 }
 
+/** Süzgeç ve gruplar: kat adı ya da atölye ve laboratuvarlar */
+const WORKSHOP = '__atolye__';
+const FILE_MAX_MB = 50;
+
+/** Tahtaların üstünde anons: üstte bant ya da tam ekran; bütün okula ya da bir kata */
+function NoticeModal({ open, onClose, floors }: { open: boolean; onClose: () => void; floors: string[] }) {
+  const path = useSchoolPath('boards/notice');
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [floor, setFloor] = useState('');
+  const [full, setFull] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor: floor || null } });
+      if (!r.count) toast.error('Gönderilecek tahta yok.');
+      else toast.success(`${r.online} tahtada göründü${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.`);
+      setText('');
+      onClose();
+    } catch (e) {
+      toast.error(errorText(e, 'Gönderilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Tahtalara anons"
+      description={full ? 'Tam ekran: tahtayı 60 saniye kaplar.' : 'Üstte bant: dersi bölmez, 20 saniye sonra kalkar.'}
+      footer={
+        <>
+          <div className="flex-1" />
+          <Button variant="secondary" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <Button icon={<Megaphone className="size-4" />} loading={busy} disabled={!text.trim()} onClick={() => void send()}>
+            Gönder
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Anons">{(id) => <Textarea id={id} value={text} maxLength={140} onChange={(e) => setText(e.target.value)} placeholder="ör. 6. ders 10 dakika erken bitecek." />}</Field>
+        {floors.length > 0 && <Segmented value={floor} onChange={setFloor} options={[{ value: '', label: 'Bütün okul' }, ...floors.map((f) => ({ value: f, label: f }))]} />}
+        <div>
+          <Segmented value={full ? 'full' : 'band'} onChange={(v) => setFull(v === 'full')} options={[{ value: 'band', label: 'Üstte bant' }, { value: 'full', label: 'Tam ekran' }]} />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Birden çok tahtaya dosya: bütün okula ya da bir kata; kapalı tahtalar açılınca alır */
+function FileModal({ open, onClose, floors }: { open: boolean; onClose: () => void; floors: string[] }) {
+  const path = useSchoolPath('boards/files');
+  const toast = useToast();
+  const [files, setFiles] = useState<File[]>([]);
+  const [floor, setFloor] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [percent, setPercent] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const close = () => {
+    setFiles([]);
+    setError(null);
+    onClose();
+  };
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    let sent = 0;
+    let count = 0;
+    for (const f of files) {
+      const form = new FormData();
+      form.append('file', f);
+      try {
+        const r = await api<{ count: number }>(`${path}${floor ? `?floor=${encodeURIComponent(floor)}` : ''}`, { method: 'POST', form, onProgress: (p) => setPercent(p.phase === 'upload' ? p.percent : 100) });
+        sent++;
+        count = r.count;
+      } catch (e) {
+        setError(`${f.name}: ${errorText(e, 'Gönderilemedi')}`);
+        break;
+      }
+    }
+    setBusy(false);
+    setPercent(null);
+    if (sent) toast.success(`${sent} dosya ${count} tahtaya gönderildi. Kapalı tahtalar açılınca alır.`);
+    if (sent === files.length) close();
+    else setFiles(files.slice(sent));
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title="Dosya gönder"
+      description={`PDF, sunu, resim, belge, ses ya da video; en çok ${FILE_MAX_MB} MB. Tahtada sağ altta görünür.`}
+      footer={
+        <>
+          <div className="flex-1" />
+          <Button variant="secondary" onClick={close}>
+            Vazgeç
+          </Button>
+          <Button icon={<Paperclip className="size-4" />} loading={busy} disabled={!files.length} onClick={() => void send()}>
+            {percent !== null ? `%${percent}` : 'Gönder'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Dosyalar">
+          {(id) => (
+            <Input
+              id={id}
+              type="file"
+              multiple
+              onChange={(e) => {
+                const list = [...(e.target.files ?? [])];
+                const big = list.filter((f) => f.size > FILE_MAX_MB * 1e6);
+                setError(big.length ? `${big.map((f) => f.name).join(', ')}: en çok ${FILE_MAX_MB} MB` : null);
+                setFiles(list.filter((f) => f.size <= FILE_MAX_MB * 1e6));
+              }}
+            />
+          )}
+        </Field>
+        {floors.length > 0 && <Segmented value={floor} onChange={setFloor} options={[{ value: '', label: 'Bütün okul' }, ...floors.map((f) => ({ value: f, label: f }))]} />}
+        {error && <Alert tone="red">{error}</Alert>}
+      </div>
+    </Modal>
+  );
+}
+
+function Stat({ n, label, cls }: { n: number; label: string; cls: string }) {
+  return (
+    <div className={clsx('rounded-2xl px-4 py-3', cls)}>
+      <div className="text-2xl font-extrabold tabular-nums">{n}</div>
+      <div className="text-xs font-bold">{label}</div>
+    </div>
+  );
+}
+
+type Tab = 'boards' | 'events' | 'settings';
+
 export function BoardsPage() {
   const { school, schoolId } = useAuth();
   const path = useSchoolPath('boards');
@@ -371,10 +515,51 @@ export function BoardsPage() {
 
   const all = useMemo(() => boards.data ?? [], [boards.data]);
   const floors = useMemo(() => [...new Set(all.map((b) => b.floor).filter((f): f is string => Boolean(f)))].sort((a, b) => a.localeCompare(b, 'tr')), [all]);
-  const rows = all.filter((b) => !floor || b.floor === floor);
+  const hasWorkshop = all.some((b) => b.kind === 'workshop');
   const nameOf = new Map(all.map((b) => [b.id, b.name]));
   const refresh = () => qc.invalidateQueries({ queryKey: [schoolId, 'boards'] });
-  const counts = { locked: all.filter((b) => b.paired && !b.unlocked && b.online).length, open: all.filter((b) => b.unlocked).length, offline: all.filter((b) => b.paired && !b.online).length };
+  const counts = {
+    locked: all.filter((b) => b.paired && !b.exam && !b.unlocked).length,
+    open: all.filter((b) => !b.exam && b.unlocked).length,
+    exam: all.filter((b) => b.exam).length,
+    trouble: all.filter((b) => !b.online || b.needsSetup || b.removeRequested).length,
+  };
+  // Kat kat gruplar: sınıf tahtaları katına göre, atölye ve laboratuvarlar ayrı grupta
+  const groups = useMemo(() => {
+    const g: { key: string; title: string; rows: Board[] }[] = [];
+    for (const f of floors) g.push({ key: f, title: f, rows: all.filter((b) => b.kind === 'class' && b.floor === f) });
+    const noFloor = all.filter((b) => b.kind === 'class' && !b.floor);
+    if (noFloor.length) g.push({ key: '', title: floors.length ? 'Katı seçilmemiş' : 'Sınıflar', rows: noFloor });
+    const ws = all.filter((b) => b.kind === 'workshop');
+    if (ws.length) g.push({ key: WORKSHOP, title: 'Atölyeler ve laboratuvarlar', rows: ws });
+    return g.filter((x) => x.rows.length);
+  }, [all, floors]);
+  const shown = groups.filter((x) => !floor || x.key === floor);
+  const [tab, setTab] = useState<Tab>('boards');
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  const [fileOpen, setFileOpen] = useState(false);
+  const openEdit = (b: Board) => {
+    setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel });
+    setError(null);
+    setEditing(b);
+  };
+  const startAdd = () => {
+    setForm(empty);
+    setError(null);
+    setAdding(true);
+  };
+  const lockAll = async () => {
+    const target = floor === WORKSHOP ? 'Atölye ve laboratuvarlardaki' : floor ? `${floor}'taki` : 'Okuldaki';
+    const n = floor ? (groups.find((x) => x.key === floor)?.rows.length ?? 0) : all.length;
+    if (!(await confirm({ title: `${target} bütün tahtalar kilitlensin mi?`, message: `${n} tahta hemen kilitlenir; açık derslerde öğretmen karekodu yeniden okutarak açar.`, tone: 'danger', confirmLabel: 'Kilitle', icon: Lock, hold: true, holdLabel: 'Kilitlemek için basılı tutun' }))) return;
+    try {
+      const r = await api<{ count: number }>(`${path}/lock-all`, { method: 'POST', body: floor === WORKSHOP ? { kind: 'workshop' } : { floor: floor || null } });
+      toast.success(`${r.count} tahta kilitlendi`);
+      await refresh();
+    } catch (e) {
+      toast.error(errorText(e, 'Kilitlenemedi'));
+    }
+  };
 
   const payload = () => ({ name: form.name.trim(), kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel });
 
@@ -459,88 +644,138 @@ export function BoardsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Akıllı tahtalar"
-        description="Pardus ETAP tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmenler, katın nöbetçisi ve idare telefonla karekodu okutarak açar."
-        actions={
-          <Button
-            icon={<Plus className="size-4" />}
-            onClick={() => {
-              setForm(empty);
-              setError(null);
-              setAdding(true);
-            }}
-          >
-            Tahta ekle
-          </Button>
-        }
-      />
+      <PageHeader title="Akıllı tahtalar" description="Tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmen, katın nöbetçisi ve idare telefonla karekodu okutarak açar." />
 
-      {boards.isLoading ? (
-        <Spinner />
-      ) : !all.length ? (
-        <Card className="p-8">
-          <EmptyState icon={<Presentation className="size-6" />} title="Henüz tahta yok" description="Tahtaya programı kurun; açılışta çıkan 6 haneli kodu Tahta ekle ile girin." />
-        </Card>
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <Card className="p-5">
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <Badge tone="slate">{counts.locked} kilitli</Badge>
-              {counts.open > 0 && <Badge tone="green">{counts.open} açık</Badge>}
-              {counts.offline > 0 && <Badge tone="amber">{counts.offline} çevrimdışı</Badge>}
-              <div className="flex-1" />
-              {floors.length > 0 && (
-                <Segmented value={floor} onChange={setFloor} options={[{ value: '', label: 'Bütün okul' }, ...floors.map((f) => ({ value: f, label: f }))]} />
+      {isAdmin && (
+        <div className="mb-5 inline-flex flex-wrap gap-1 rounded-full bg-slate-200/70 p-1" role="tablist" aria-label="Bölüm">
+          {(
+            [
+              ['boards', 'Tahtalar'],
+              ['events', 'Kayıtlar'],
+              ['settings', 'Ayarlar'],
+            ] as const
+          ).map(([v, l]) => (
+            <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={clsx('rounded-full px-4 py-1.5 text-sm font-bold transition', tab === v ? 'bg-surface text-ink shadow-sm' : 'text-slate-600 hover:text-ink')}>
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'boards' && (
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+          <div className="min-w-0 space-y-5">
+            {boards.isLoading ? (
+              <Spinner />
+            ) : !all.length ? (
+              <Card className="p-8">
+                <EmptyState icon={<Presentation className="size-6" />} title="Henüz tahta yok" description="Tahtaya programı kurun; kilit ekranındaki karekodu telefonla okutun ya da Tahta ekle ile kodu girin." />
+              </Card>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Stat n={counts.locked} label="kilitli" cls="bg-slate-100 text-slate-800" />
+                  <Stat n={counts.open} label="açık" cls="bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200" />
+                  <Stat n={counts.exam} label="sınavda" cls="bg-amber-50 text-amber-900 ring-1 ring-amber-200" />
+                  <Stat n={counts.trouble} label="sorunlu" cls="bg-orange-50 text-orange-900 ring-1 ring-orange-200" />
+                </div>
+                {groups.filter((g) => g.key).length > 1 && (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={chip(!floor)} onClick={() => setFloor('')}>
+                      Bütün okul
+                    </button>
+                    {groups
+                      .filter((g) => g.key)
+                      .map((g) => (
+                      <button key={g.key} type="button" className={chip(floor === g.key)} onClick={() => setFloor(g.key)}>
+                        {g.key === WORKSHOP ? 'Atölyeler' : g.title}
+                      </button>
+                      ))}
+                  </div>
+                )}
+                {shown.map((g) => (
+                  <Card key={g.key || 'none'} className="p-5">
+                    <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">
+                      {g.title.toLocaleUpperCase('tr-TR')} · {g.rows.length} TAHTA
+                    </h2>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                      {g.rows.map((b) => {
+                        const st = status(b);
+                        return (
+                          <button key={b.id} type="button" onClick={() => openEdit(b)} className={clsx('rounded-2xl p-4 text-left transition hover:brightness-95', st.cls)}>
+                            <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
+                            <div className="mt-0.5 text-xs font-bold">{st.label}</div>
+                            <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null, b.agentVersion ? `sürüm ${b.agentVersion}` : null].filter(Boolean).join(' · ')}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Card>
+                ))}
+              </>
+            )}
+          </div>
+
+          <Card className="h-fit p-4 lg:sticky lg:top-4">
+            <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">HIZLI İŞLEMLER</h2>
+            <div className="grid gap-2">
+              {isAdmin && all.length > 0 && (
+                <>
+                  <Button variant="secondary" className="justify-start" icon={<Megaphone className="size-4" />} onClick={() => setNoticeOpen(true)}>
+                    Anons
+                  </Button>
+                  <Button variant="secondary" className="justify-start" icon={<Paperclip className="size-4" />} onClick={() => setFileOpen(true)}>
+                    Dosya gönder
+                  </Button>
+                </>
               )}
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {rows.map((b) => {
-                const s = status(b);
-                return (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel });
-                      setError(null);
-                      setEditing(b);
-                    }}
-                    className={clsx('rounded-2xl p-4 text-left transition hover:brightness-95', s.cls)}
-                  >
-                    <div className="truncate text-base font-extrabold">{b.className ?? b.name}</div>
-                    <div className="mt-0.5 text-xs font-bold">{s.label}</div>
-                    <div className="mt-1 truncate text-[11px] opacity-70">{[b.floor, b.breakExempt ? 'teneffüste açık' : null, b.agentVersion ? `sürüm ${b.agentVersion}` : null].filter(Boolean).join(' · ')}</div>
-                  </button>
-                );
-              })}
+              {all.length > 0 && (
+                <Button variant="delete" className="justify-start" icon={<Lock className="size-4" />} onClick={() => void lockAll()}>
+                  {floor ? 'Bunları kilitle' : 'Hepsini kilitle'}
+                </Button>
+              )}
+              {isAdmin && all.length > 0 && (
+                <Button variant="secondary" className="justify-start" icon={<RefreshCw className="size-4" />} onClick={() => void update(null)}>
+                  Hepsini güncelle
+                </Button>
+              )}
+              <Button className="justify-start" icon={<Plus className="size-4" />} onClick={startAdd}>
+                Tahta ekle
+              </Button>
             </div>
           </Card>
+        </div>
+      )}
 
+      {tab === 'events' && isAdmin && (
+        <Card className="p-5">
+          <h2 className="text-base font-bold">Son kayıtlar</h2>
+          <p className="mt-0.5 text-xs text-slate-500">Tahtayı kim, ne zaman açtı ya da kilitledi. Yalnızca idare görür; 30 gün sonra silinir.</p>
+          <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-white/10">
+            {(events.data ?? []).slice(0, 200).map((e) => (
+              <li key={e.id} className="flex gap-3 py-2">
+                <span className="w-28 shrink-0 text-xs text-slate-500">{formatDateTime(e.at)}</span>
+                <span className="min-w-0 flex-1">
+                  <b>{nameOf.get(e.boardId) ?? 'Tahta'}</b> · {ACTION[e.action] ?? e.action}
+                  {e.userName ? ` · ${e.userName}` : ''}
+                  {e.via ? ` (${VIA[e.via] ?? e.via})` : ''}
+                  {e.note ? <span className="text-slate-500"> · {e.note}</span> : null}
+                </span>
+              </li>
+            ))}
+            {!events.data?.length && <li className="py-2 text-slate-500">Henüz kayıt yok.</li>}
+          </ul>
+        </Card>
+      )}
+
+      {tab === 'settings' && isAdmin && (
+        <div className="grid gap-5 lg:grid-cols-2">
           <div className="space-y-5">
-            {isAdmin && <RulesCard />}
-            {isAdmin && <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />}
-            {isAdmin && <EnrollCard />}
-            {isAdmin && (
-              <Card className="p-5">
-                <h2 className="text-base font-bold">Son kayıtlar</h2>
-                <p className="mt-0.5 text-xs text-slate-500">Tahtayı kim, ne zaman açtı ya da kilitledi. Yalnızca idare görür; 30 gün sonra silinir.</p>
-                <ul className="mt-3 max-h-96 divide-y divide-slate-100 overflow-auto text-sm dark:divide-white/10">
-                  {(events.data ?? []).slice(0, 60).map((e) => (
-                    <li key={e.id} className="flex gap-3 py-2">
-                      <span className="w-24 shrink-0 text-xs text-slate-500">{formatDateTime(e.at)}</span>
-                      <span className="min-w-0 flex-1">
-                        <b>{nameOf.get(e.boardId) ?? 'Tahta'}</b> · {ACTION[e.action] ?? e.action}
-                        {e.userName ? ` · ${e.userName}` : ''}
-                        {e.via ? ` (${VIA[e.via] ?? e.via})` : ''}
-                        {e.note ? <span className="text-slate-500"> · {e.note}</span> : null}
-                      </span>
-                    </li>
-                  ))}
-                  {!events.data?.length && <li className="py-2 text-slate-500">Henüz kayıt yok.</li>}
-                </ul>
-              </Card>
-            )}
+            <RulesCard />
+            <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />
+          </div>
+          <div className="space-y-5">
+            <EnrollCard />
             <Card className="p-5">
               <h2 className="text-base font-bold">Tahtaya kurulum</h2>
               <p className="mt-0.5 text-xs text-slate-500">Paketi USB bellekle (çift dokunup Kur) ya da uçbirimde şu satırla kurun. Kilit ekranı hemen açılır; ekrandaki karekodu telefonda ortadaki Okut düğmesiyle okutup sınıfı ve katı seçin. Sonra BIOS ve açılış menüsü şifresi ile tahtanın kaynak kilidini kurun.</p>
@@ -548,17 +783,14 @@ export function BoardsPage() {
                 <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-[11px] break-all dark:bg-white/5">{INSTALL}</code>
                 <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Kurulum komutunu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL).then(() => toast.success('Kopyalandı'))} />
               </div>
-              <div className="mt-4 border-t border-slate-100 pt-4 dark:border-white/10">
-                <h3 className="text-sm font-bold">Güncelleme</h3>
-                <p className="mt-0.5 text-xs text-slate-500">Tahtalar yeni sürümü kendileri alır: ders dışında, kilitliyken ya da 5 dakikadan uzun teneffüste. Kapalı tahta açılınca alır.</p>
-                <Button variant="secondary" size="sm" className="mt-2" icon={<RefreshCw className="size-4" />} onClick={() => void update(null)}>
-                  Bütün tahtaları şimdi güncelle
-                </Button>
-              </div>
+              <p className="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-white/10">Tahtalar yeni sürümü kendileri alır: ders dışında, kilitliyken ya da 5 dakikadan uzun teneffüste. Kapalı tahta açılınca alır.</p>
             </Card>
           </div>
         </div>
       )}
+
+      <NoticeModal open={noticeOpen} onClose={() => setNoticeOpen(false)} floors={floors} />
+      <FileModal open={fileOpen} onClose={() => setFileOpen(false)} floors={floors} />
 
       <Modal
         open={adding || Boolean(editing)}

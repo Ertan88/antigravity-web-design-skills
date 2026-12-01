@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Pressable } from 'react-native';
 import { membershipLabel, useAuth } from './auth.tsx';
 import { useControlCenter, useDutyDay, useMeToday, useSchoolQuery, type ControlCenter, type DutyDay } from './data.ts';
+import { BoardSummaryCard } from './boardCard.tsx';
 import { BellStrip, StatusCards, type StatusCard } from './dayFlow.tsx';
 import { clock } from './day.ts';
 import { QuickAdd } from './quick.tsx';
@@ -70,6 +71,7 @@ export function ManagerHome() {
           {me.data && <AssignmentNotice data={me.data} />}
           {me.data && <BellStrip data={me.data} />}
           <StatusCards cards={statusCards(c, cover.data, duty.data, can('duties.manage'), openLessons)} />
+          <BoardSummaryCard />
           {attention.length > 0 && (
             <>
               <SectionTitle>İlgilenmeniz gerekenler</SectionTitle>

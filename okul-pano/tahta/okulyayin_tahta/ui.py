@@ -31,6 +31,7 @@ INK = (1, 1, 1)
 GOLD = (0.96, 0.72, 0.24)
 GREEN = (0.37, 0.83, 0.60)
 ORANGE = (0.98, 0.55, 0.22)
+OPENING_SEC = 2.2
 RED = (0.96, 0.33, 0.33)
 TEAL = (0.055, 0.37, 0.40)
 
@@ -150,28 +151,24 @@ def draw_school_icon(cr, cx, cy, size, color):
     cr.restore()
 
 
-def draw_header(cr, w, s, pad, v, logo):
-    """Üst satır panodaki gibi: logo kutusu (96 px, köşeleri 22 px, okul renginde), büyük harfle okul adı ve türü.
-    Sağda saniyeli saat, altında derslik."""
-    primary = hex_rgb(v.get("primary") or "#1f8bad")
-    box = 96 * s
-    bx, by = pad, pad - 8 * s
-    rrect(cr, bx, by, box, box, 22 * s)
+def draw_logo_badge(cr, bx, by, box, s, primary, logo):
+    """Panodaki logo kutusu: okul renginde zemin ve çerçeve, içinde logo (yoksa okul simgesi)"""
+    rrect(cr, bx, by, box, box, box * 0.23)
     cr.set_source_rgba(primary[0], primary[1], primary[2], 0.24)
     cr.fill_preserve()
     cr.set_source_rgba(primary[0], primary[1], primary[2], 0.35)
     cr.set_line_width(1.5)
     cr.stroke()
-    inner = 84 * s
+    inner = box * 0.875
     pix = None
     if logo:
         try:
-            mtime = os.path.getmtime(logo)
-            key = (logo, mtime, int(inner))
+            key = (logo, os.path.getmtime(logo), int(inner))
             pix = _logo_cache.get(key)
             if pix is None:
-                _logo_cache.clear()
                 pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo, int(inner), int(inner), True)
+                if len(_logo_cache) > 6:
+                    _logo_cache.clear()
                 _logo_cache[key] = pix
         except Exception:
             pix = None
@@ -179,7 +176,48 @@ def draw_header(cr, w, s, pad, v, logo):
         Gdk.cairo_set_source_pixbuf(cr, pix, bx + (box - pix.get_width()) / 2, by + (box - pix.get_height()) / 2)
         cr.paint()
     else:
-        draw_school_icon(cr, bx + box / 2, by + box / 2, 50 * s, (0.85, 0.9, 1.0))
+        draw_school_icon(cr, bx + box / 2, by + box / 2, box * 0.52, (0.85, 0.9, 1.0))
+
+
+def draw_opening(cr, w, h, s, v, logo, progress):
+    """Tahta açılırken (2 sn): okul logosu ve adı, "ETKİLEŞİMLİ TAHTA AÇILIYOR", dolan çubuk; sonra kaybolur"""
+    g = cairo_radial(cr, w, h)
+    cr.set_source(g)
+    cr.paint()
+    primary = hex_rgb(v.get("primary") or "#1f8bad")
+    box = 150 * s
+    draw_logo_badge(cr, (w - box) / 2, h * 0.24, box, s, primary, logo)
+    text(cr, tr_upper(v.get("school", "")), w / 2, h * 0.24 + box + 30 * s, 40 * s, weight=Pango.Weight.HEAVY, align="center", max_w=w - 200 * s)
+    if v.get("schoolType"):
+        mix = tuple(0.62 + 0.38 * c for c in primary)
+        text(cr, tr_upper(v["schoolType"]), w / 2, h * 0.24 + box + 92 * s, 19 * s, color=mix, weight=Pango.Weight.SEMIBOLD, align="center", spacing=1.2 * s)
+    text(cr, "ETKİLEŞİMLİ TAHTA AÇILIYOR", w / 2, h * 0.66, 30 * s, align="center", spacing=4 * s)
+    bw = 520 * s
+    bx, by = (w - bw) / 2, h * 0.66 + 70 * s
+    rrect(cr, bx, by, bw, 10 * s, 5 * s)
+    cr.set_source_rgba(1, 1, 1, 0.16)
+    cr.fill()
+    rrect(cr, bx, by, max(10 * s, bw * min(1.0, progress)), 10 * s, 5 * s)
+    cr.set_source_rgb(*GREEN)
+    cr.fill()
+
+
+def cairo_radial(cr, w, h):
+    import cairo
+
+    g = cairo.RadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, max(w, h) * 0.7)
+    g.add_color_stop_rgb(0, 0.07, 0.25, 0.29)
+    g.add_color_stop_rgb(1, 0.02, 0.05, 0.08)
+    return g
+
+
+def draw_header(cr, w, s, pad, v, logo):
+    """Üst satır panodaki gibi: logo kutusu (96 px, köşeleri 22 px, okul renginde), büyük harfle okul adı ve türü.
+    Sağda saniyeli saat, altında derslik."""
+    primary = hex_rgb(v.get("primary") or "#1f8bad")
+    box = 96 * s
+    bx, by = pad, pad - 8 * s
+    draw_logo_badge(cr, bx, by, box, s, primary, logo)
     tx = bx + box + 20 * s
     tw = w - tx - 560 * s
     text(cr, tr_upper(v.get("school", "")), tx, by - 2 * s, 43 * s, weight=Pango.Weight.HEAVY, max_w=tw, spacing=-0.6 * s)
@@ -275,6 +313,10 @@ class LockWindow(Gtk.Window):
         cr.set_source(g)
         cr.paint()
         mode = st.get("mode")
+        if self.app.opening_until and self.primary:
+            p = 1.0 - max(0.0, self.app.opening_until - time.monotonic()) / OPENING_SEC
+            draw_opening(cr, w, h, s, self.app.opening_view or {}, self.app.opening_logo, p)
+            return
         if mode == "emergency":
             self.draw_emergency(cr, w, h, s, st.get("emergency") or {})
             return
@@ -475,15 +517,16 @@ class LockWindow(Gtk.Window):
         rrect(cr, bx, by, max(8 * s, bw * min(1.0, left / 30.0)), 8 * s, 4 * s)
         cr.set_source_rgb(*GREEN)
         cr.fill()
-        kx, kw, kh = cxk + 50 * s, cw - 100 * s, 72 * s
-        ky = cyk + ch - kh - 32 * s
-        rrect(cr, kx, ky, kw, kh, 36 * s)
-        cr.set_source_rgba(1, 1, 1, 0.12)
-        cr.fill()
-        text(cr, "İnternet yoksa: kod ile giriniz", kx + kw / 2, ky + 24 * s, 16 * s, align="center", max_w=kw - 20 * s)
-        self.hits.append(((kx, ky, kw, kh), ("keypad", None)))
+        # Kod ile giriş yalnızca tahtanın interneti yokken (internet varken karekod yeter; öğrenci tuşlarla oynayamaz)
         if not st.get("online"):
-            text(cr, "● Çevrimdışı · kodla açılabilir", cxk + cw / 2, cyk - 34 * s, 20 * s, color=GOLD, align="center")
+            kx, kw, kh = cxk + 50 * s, cw - 100 * s, 72 * s
+            ky = cyk + ch - kh - 32 * s
+            text(cr, "İnternet bağlantısı yok. Karekodu okutun, telefonda çıkan kodu girin.", cxk + cw / 2, ky - 78 * s, 16 * s, color=GOLD, align="center", max_w=cw - 50 * s, lines=3)
+            rrect(cr, kx, ky, kw, kh, 36 * s)
+            cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.22)
+            cr.fill()
+            text(cr, "Kod ile giriniz", kx + kw / 2, ky + 22 * s, 20 * s, color=GOLD, align="center", max_w=kw - 20 * s)
+            self.hits.append(((kx, ky, kw, kh), ("keypad", None)))
         # Alttaki sabit açıklama yok: ekranın tamamı bilgiye ayrılır
 
     def draw_keypad(self, cr, w, h, s):
@@ -780,6 +823,12 @@ class App:
         self.files = []
         self.qr_deadline = 0.0
         self.qr_text = None
+        self.was_locked = True
+        self.last_view = None
+        self.last_logo = None
+        self.opening_until = 0.0
+        self.opening_view = None
+        self.opening_logo = None
         GLib.timeout_add(50, self.smooth)
         self.grabbed = False
         clean_incoming()
@@ -818,6 +867,20 @@ class App:
         # Hizmete ulaşılamıyorsa güvenli taraf: kilitli kal
         self.state = st if st else {"mode": "locked", "view": None, "online": False}
         locked = self.state.get("mode") != "unlocked"
+        if locked and self.state.get("mode") == "locked" and self.state.get("view"):
+            self.last_view = self.state["view"]
+            self.last_logo = self.state.get("logo")
+        # Kilitliyken açıldı: 2 sn "Etkileşimli tahta açılıyor" geçişi, sonra kilit ekranı kaybolur
+        if not locked and self.was_locked and self.last_view is not None:
+            self.opening_until = time.monotonic() + OPENING_SEC
+            self.opening_view = self.last_view
+            self.opening_logo = self.last_logo
+        self.was_locked = locked
+        if self.opening_until and time.monotonic() >= self.opening_until:
+            self.opening_until = 0.0
+        if self.opening_until:
+            # Geçiş sürerken pencereler açık ve dokunma kapalı kalır
+            locked = True
         # Karekod değişince yenilenme sonu yeniden kurulur (saniyelik değerden akıcı çubuk)
         if self.state.get("qr") != self.qr_text or abs((self.qr_deadline - time.monotonic()) - float(self.state.get("qrLeft") or 0)) > 1.5:
             self.qr_text = self.state.get("qr")
@@ -893,7 +956,15 @@ class App:
             self.toast.area.queue_draw()
 
     def smooth(self):
-        """Yalnızca karekod çubuğunun bölgesi yeniden çizilir (tam ekranı yormaz)"""
+        """Yalnızca karekod çubuğunun bölgesi yeniden çizilir (tam ekranı yormaz); açılış geçişinde tam ekran"""
+        if self.opening_until:
+            if time.monotonic() >= self.opening_until:
+                self.tick()
+            else:
+                for w in self.windows:
+                    if w.get_visible() and w.primary:
+                        w.area.queue_draw()
+                return True
         for w in self.windows:
             r = getattr(w, "bar_rect", None)
             if r and w.get_visible() and w.primary:

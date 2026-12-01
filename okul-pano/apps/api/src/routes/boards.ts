@@ -550,9 +550,9 @@ export async function boardRoutes(app: FastifyInstance) {
 
   /** Kattaki (ya da okuldaki) bütün tahtaları kilitle: idare ve bugünün nöbetçisi */
   app.post(`${base}/lock-all`, member, async (req) => {
-    const { floor } = parse(z.object({ floor: z.string().trim().max(40).nullable().optional() }), req.body ?? {});
+    const { floor, kind } = parse(z.object({ floor: z.string().trim().max(40).nullable().optional(), kind: z.enum(['class', 'workshop']).nullable().optional() }), req.body ?? {});
     const rows = await db.select().from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
-    const target = rows.filter((b) => !floor || b.floor === floor);
+    const target = rows.filter((b) => (!floor || b.floor === floor) && (!kind || b.kind === kind));
     if (!isAdmin(req)) {
       if (!target.length || !(await canLock(req, target[0]!))) throw forbidden('Tahtaları kilitleme yetkiniz yok.');
     }
