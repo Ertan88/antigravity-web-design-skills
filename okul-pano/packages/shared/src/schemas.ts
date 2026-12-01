@@ -181,6 +181,10 @@ export const schoolSettingsSchema = z.object({
   boardNoise: z.boolean().default(false),
   /** Gürültü uyarısının hassasiyeti: low az (yalnızca çok yüksek ses), mid orta, high çok */
   boardNoiseLevel: z.enum(['low', 'mid', 'high']).default('mid'),
+  /** Akıllı tahta: tahtayı önceki kişiden başka biri açınca tarayıcıdaki hesaplar kapatılır (gün sonunda da) */
+  boardCleanSessions: z.boolean().default(true),
+  /** Akıllı tahta: arıza bildirimini alan tahta sorumluları (kullanıcı kimlikleri); boşsa idare */
+  boardFaultContacts: z.array(z.uuid()).max(20).default([]),
   /** Akıllı tahta: bina dışındaki nöbet yerleri (tahta katı listesinde çıkmaz) */
   boardOutdoorAreas: z.array(z.string().trim().max(60)).max(100).default([]),
   /** İkili öğretim: sabahçı ve öğlenci sınıfların zilleri ayrı */

@@ -187,6 +187,9 @@ export default function TahtaKontrol() {
           {error}
         </T>
       )}
+      <Button variant="secondary" icon="tool" onPress={() => router.push(`/tahta/ariza?id=${b.id}`)}>
+        Arıza bildir
+      </Button>
       <BoardAdmin board={b} admin={admin} onRemoved={() => router.replace('/tahta')} />
     </Screen>
   );

@@ -1,5 +1,5 @@
-import { FloorPlan, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
-import { errorText, sharedRoomLabels, type SchoolSettings } from '@okulpano/shared';
+import { CleanSessionsCard, FaultContactsCard, FaultList, FloorPlan, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
+import { BOARD_FAULT_LABELS, errorText, sharedRoomLabels, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -33,6 +33,7 @@ interface Board {
   condition?: 'ok' | 'off' | 'offline' | 'ui' | 'unlocked';
   volumeMax?: number | null;
   noiseOff?: boolean;
+  openFaults?: BoardFaultKind[];
   planPos?: { row: 'top' | 'bottom'; order: number } | null;
   lastSeenAt: string | null;
   agentVersion: string | null;
@@ -590,11 +591,12 @@ function Stat({ n, label, cls }: { n: number; label: string; cls: string }) {
   );
 }
 
-type Tab = 'boards' | 'events' | 'report' | 'settings';
+type Tab = 'boards' | 'faults' | 'events' | 'report' | 'settings';
 
 export function BoardsPage() {
-  const { school, schoolId } = useAuth();
+  const { school, schoolId, me, can } = useAuth();
   const room = useRoomLabels();
+  const schoolInfo = useSchool();
   const path = useSchoolPath('boards');
   const qc = useQueryClient();
   const toast = useToast();
@@ -634,7 +636,10 @@ export function BoardsPage() {
     return g.filter((x) => x.rows.length);
   }, [all, floors, room.many]);
   const shown = groups.filter((x) => !floor || x.key === floor);
-  const [tab, setTab] = useState<Tab>('boards');
+  // Arızalar: idare, tahta yönetimi ve okulun seçtiği tahta sorumluları görür
+  const canFaults = isAdmin || can('screens.manage') || Boolean(me && schoolInfo.data?.settings.boardFaultContacts?.includes(me.user.id));
+  const openFaultCount = all.reduce((n, b) => n + (b.openFaults?.length ?? 0), 0);
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('sekme') === 'arizalar' ? 'faults' : 'boards'));
   const [view, setView] = useState<'boxes' | 'plan'>('boxes');
   const box = (b: Board) => {
     const st = status(b);
@@ -644,6 +649,11 @@ export function BoardsPage() {
         <div className="mt-0.5 text-xs font-bold">{st.label}</div>
         <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
         {updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>}
+        {Boolean(b.openFaults?.length) && (
+          <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-extrabold text-red-700">
+            <span className="truncate">Arıza: {b.openFaults!.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ')}</span>
+          </div>
+        )}
       </button>
     );
   };
@@ -759,22 +769,28 @@ export function BoardsPage() {
     <div>
       <PageHeader title="Akıllı tahtalar" description="Tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmen, katın nöbetçisi ve idare telefonla karekodu okutarak açar." />
 
-      {isAdmin && (
+      {(isAdmin || canFaults) && (
         <div className="mb-5 inline-flex flex-wrap gap-1 rounded-full bg-slate-200/70 p-1" role="tablist" aria-label="Bölüm">
           {(
             [
-              ['boards', 'Tahtalar'],
-              ['events', 'Kayıtlar'],
-              ['report', 'Rapor'],
-              ['settings', 'Ayarlar'],
+              ['boards', 'Tahtalar', true],
+              ['faults', 'Arızalar', canFaults],
+              ['events', 'Kayıtlar', isAdmin],
+              ['report', 'Rapor', isAdmin],
+              ['settings', 'Ayarlar', isAdmin],
             ] as const
-          ).map(([v, l]) => (
-            <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={clsx('rounded-full px-4 py-1.5 text-sm font-bold transition', tab === v ? 'bg-surface text-ink shadow-sm' : 'text-slate-600 hover:text-ink')}>
-              {l}
-            </button>
-          ))}
+          )
+            .filter(([, , show]) => show)
+            .map(([v, l]) => (
+              <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={clsx('inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold transition', tab === v ? 'bg-surface text-ink shadow-sm' : 'text-slate-600 hover:text-ink')}>
+                {l}
+                {v === 'faults' && openFaultCount > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold leading-5 text-white">{openFaultCount}</span>}
+              </button>
+            ))}
         </div>
       )}
+
+      {tab === 'faults' && canFaults && <FaultList onChanged={() => void refresh()} />}
 
       {tab === 'boards' && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
@@ -896,6 +912,8 @@ export function BoardsPage() {
             <VolumeCard />
             <NoiseCard />
             <UsbCard />
+            <CleanSessionsCard />
+            <FaultContactsCard />
             <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />
           </div>
           <div className="space-y-5">

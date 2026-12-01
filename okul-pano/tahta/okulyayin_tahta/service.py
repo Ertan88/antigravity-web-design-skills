@@ -42,6 +42,15 @@ def log(*a):
     print("[okulyayin-tahta]", *a, flush=True)
 
 
+def uptime_sec():
+    """Bilgisayar ne zamandır açık (hizmet ders ortasında yeniden başlarsa açık oturum silinmesin diye)"""
+    try:
+        with open("/proc/uptime", "r") as f:
+            return float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return 1e9
+
+
 def load_json(path, default):
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -92,6 +101,12 @@ class Agent:
         self.locked_since = time.time()  # kapanma: dersler bittikten sonra en az 5 dk kilitli kalmalı
         self.shutdown_at = None  # kapanmaya geri sayım (kilit ekranında yazar)
         self.powering_off = False
+        # Oturum temizliği: son açanın izi, o günden beri kullanıldı mı; kilit ekranı programı istek kimliğini görünce temizler
+        self.session = load_json(os.path.join(STATE_DIR, "session.json"), {})
+        self.clean_id = self.session.get("cleanId")
+        if self.session.get("dirty") and (self.plan or {}).get("cleanSessions", True) and uptime_sec() < 600:
+            # Yeniden açılışta: önceki günün (ya da kapanmadan önceki) oturumu temizlenir
+            self.request_clean("açılış", {"who": None, "dirty": False})
         self.unlock_admin = False  # son açan idare mi (USB "her zaman engelle"de idare açınca serbest)
         self.usb_blocked = None  # USB bellek şu an engelli mi (değişince uygulanır)
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
@@ -402,9 +417,13 @@ class Agent:
     def on_event(self, event, data):
         if event == "unlock":
             with self.lock:
+                was_open = planner.is_unlocked(self.unlocked_until, self.now())
                 self.unlocked_until = iso_to_unix(data["until"])
                 self.lesson_end = data.get("lessonEnd")
                 self.unlock_admin = bool(data.get("admin"))
+            # Yeni açılış (süre uzatma değil): açanın izi gelir; başka biri açtıysa önceki oturum temizlenir
+            if not was_open and "who" in data:
+                self.after_unlock(data.get("who"))
             log("açıldı:", data.get("until"))
         elif event == "lock":
             with self.lock:
@@ -568,6 +587,43 @@ class Agent:
         with self.lock:
             return planner.exam_active(self.exam, self.now())
 
+    # ---------- Oturum temizliği ----------
+
+    def request_clean(self, why, new_session):
+        """Kilit ekranı programı yeni istek kimliğini görünce tarayıcı hesaplarını temizler (bir kez)"""
+        with self.lock:
+            self.clean_id = "{:.3f}".format(time.time())
+            self.session = dict(new_session, cleanId=self.clean_id)
+            sess = dict(self.session)
+        try:
+            save_json(os.path.join(STATE_DIR, "session.json"), sess)
+        except OSError:
+            pass
+        log("oturum temizliği:", why)
+
+    def after_unlock(self, who):
+        enabled = (self.plan or {}).get("cleanSessions", True)
+        with self.lock:
+            sess, need = planner.session_after_unlock(self.session, who, enabled)
+        if need:
+            self.request_clean("başka biri açtı", sess)
+        else:
+            with self.lock:
+                self.session = dict(sess, cleanId=self.clean_id)
+                sess = dict(self.session)
+            try:
+                save_json(os.path.join(STATE_DIR, "session.json"), sess)
+            except OSError:
+                pass
+
+    def end_of_day_clean(self, now):
+        plan = self.plan or {}
+        kind = planner.bell_status(plan.get("periods"), planner.school_seconds(now, plan.get("utcOffsetMin", 180)))["kind"]
+        with self.lock:
+            sess, need = planner.session_end_of_day(self.session, plan.get("cleanSessions", True), kind, self.is_open())
+        if need:
+            self.request_clean("gün sonu", sess)
+
     def is_open(self):
         """Açık: açık kalma süresi sürüyor ve sınav sayacı yok (sınavda tahta dokunmaya kapalıdır)"""
         with self.lock:
@@ -598,6 +654,8 @@ class Agent:
             self.unlocked_until = until
             self.events.append({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "idare kodu" if kind == "admin" else "ders kodu"})
         self.tries = []
+        # İnternetsiz kodla açanın kim olduğu bilinmez: önceki oturum temizlenir
+        self.after_unlock(None)
         return {"ok": True}
 
     def fetch_voice(self, name):
@@ -687,6 +745,8 @@ class Agent:
         while not self.stop:
             time.sleep(10)
             now = self.now()
+            if self.plan:
+                self.end_of_day_clean(now)
             if self.is_open() or self.in_exam() or (self.plan or {}).get("emergency"):
                 self.locked_since = None
                 self.shutdown_at = None
@@ -750,6 +810,7 @@ class Agent:
                 "waiting": len(self.inbox) + len(self.pending),
                 "volumeMax": int(plan.get("volumeMax") or 100),
                 "weather": [str(x)[:120] for x in (plan.get("weatherAlerts") or [])][:4],
+                "clean": self.clean_id,
                 # Gürültü uyarısı: kilitliyken teneffüste, öğle arasında ve boş derste (hassasiyet ya da None)
                 "noise": planner.noise_watch(plan, now, offset_min) if not open_ and plan else None,
                 "version": VERSION,

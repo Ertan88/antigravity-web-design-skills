@@ -1,10 +1,10 @@
-import { errorText, type SchoolSettings } from '@okulpano/shared';
+import { BOARD_FAULT_LABELS, errorText, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
-import { FileSpreadsheet } from '../components/icons.tsx';
+import { FileSpreadsheet, Tool, X } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Button, Card, Segmented, Spinner, Toggle } from '../components/ui.tsx';
+import { Button, Card, EmptyState, IconButton, Segmented, Select, Spinner, Toggle } from '../components/ui.tsx';
 import { api, downloadFile } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useSchool, useSchoolPath, type School } from '../lib/data.ts';
@@ -109,6 +109,182 @@ export function NoiseCard() {
         </div>
       )}
       <p className="mt-3 text-xs text-slate-500">Ses kaydedilmez ve hiçbir yere gönderilmez; tahta yalnızca anlık ses düzeyini ölçer.</p>
+    </Card>
+  );
+}
+
+/* ---------------- Arıza bildirimi ---------------- */
+
+interface Fault {
+  id: string;
+  boardId: string;
+  boardName: string;
+  category: BoardFaultKind;
+  note: string | null;
+  reportedBy: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+}
+
+const when = (iso: string) => {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86400_000);
+  const time = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(d).replace(':', '.');
+  if (d.toDateString() === today.toDateString()) return `bugün ${time}`;
+  if (d.toDateString() === yesterday.toDateString()) return `dün ${time}`;
+  return new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long' }).format(d);
+};
+
+/** Arızalar sekmesi (tasarım A): açık arızalar üstte, son 90 günde giderilenler soluk */
+export function FaultList({ onChanged }: { onChanged: () => void }) {
+  const path = useSchoolPath('boards');
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const q = useQuery({ queryKey: [schoolId, 'boards', 'faults'], queryFn: () => api<Fault[]>(`${path}/faults`), refetchInterval: 60_000 });
+  const resolve = async (f: Fault) => {
+    setBusy(f.id);
+    try {
+      await api(`${path}/faults/${f.id}/resolve`, { method: 'POST', body: {} });
+      await qc.invalidateQueries({ queryKey: [schoolId, 'boards', 'faults'] });
+      onChanged();
+      toast.success(`${f.boardName}: giderildi olarak işaretlendi.`);
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(null);
+    }
+  };
+  if (q.isLoading) return <Spinner />;
+  const rows = [...(q.data ?? [])].sort((a, b) => Number(Boolean(a.resolvedAt)) - Number(Boolean(b.resolvedAt)));
+  if (!rows.length) {
+    return (
+      <Card className="p-8">
+        <EmptyState icon={<Tool className="size-6" />} title="Arıza yok" description="Öğretmenler tahtadaki arızayı telefondan, tahtanın sayfasındaki “Arıza bildir” ile bildirir." />
+      </Card>
+    );
+  }
+  return (
+    <Card className="divide-y divide-slate-100 px-4 py-1">
+      {rows.map((f) => (
+        <div key={f.id} className={clsx('flex items-center gap-3 py-3', f.resolvedAt && 'opacity-55')}>
+          <span className={clsx('flex size-10 shrink-0 items-center justify-center rounded-full', f.resolvedAt ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
+            <Tool className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-extrabold">
+              {f.boardName} · {BOARD_FAULT_LABELS[f.category] ?? f.category}
+            </div>
+            <div className="text-xs text-slate-500">
+              {f.resolvedAt
+                ? `Giderildi · ${when(f.resolvedAt)}${f.resolvedBy ? ` · ${f.resolvedBy}` : ''}`
+                : `${f.reportedBy ? `${f.reportedBy} bildirdi` : 'Bildirildi'} · ${when(f.createdAt)}${f.note ? ` · “${f.note}”` : ''}`}
+            </div>
+          </div>
+          {!f.resolvedAt && (
+            <Button variant="secondary" size="sm" loading={busy === f.id} disabled={Boolean(busy)} onClick={() => void resolve(f)}>
+              Giderildi
+            </Button>
+          )}
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+interface MemberRow {
+  userId: string;
+  fullName: string;
+  role: string;
+  permissions: string[];
+}
+
+/** Ayarlar: arıza bildirimini alan tahta sorumluları (seçilmezse idare) */
+export function FaultContactsCard() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const members = useQuery({ queryKey: [schoolId, 'members'], queryFn: () => api<MemberRow[]>(`${path}/members`) });
+  const ids = school.data?.settings.boardFaultContacts ?? [];
+  const nameOf = new Map((members.data ?? []).map((m) => [m.userId, m.fullName]));
+  const save = async (next: string[], undo?: string[]) => {
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings: { boardFaultContacts: next } satisfies Partial<SchoolSettings> } });
+      qc.setQueryData([schoolId, 'school'], data);
+      if (undo) toast.success('Kaldırıldı', { label: 'Geri al', onClick: () => void save(undo) });
+      else toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    }
+  };
+  // Yalnızca Akıllı Tahtalar sayfasını açabilenler (arızayı orada giderildi olarak işaretler)
+  const rest = (members.data ?? []).filter((m) => !ids.includes(m.userId) && (m.role === 'owner' || m.role === 'admin' || m.permissions?.includes('screens.manage'))).sort((a, b) => a.fullName.localeCompare(b.fullName, 'tr'));
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Arıza bildirimi</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Öğretmenin telefondan bildirdiği tahta arızaları tahta sorumlularına gider. Sorumlu seçilmezse müdür ve müdür yardımcılarına gider. Listede yalnızca “Ekranlar” yetkisi olanlar çıkar. Bilişim öğretmenini seçmek için önce Kişiler ve Yetkiler sayfasından bu yetkiyi verin.</p>
+      <div className="mt-3 space-y-2">
+        {ids.map((id) => (
+          <div key={id} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
+            <span className="min-w-0 flex-1 truncate text-sm font-bold">{nameOf.get(id) ?? '…'}</span>
+            <IconButton tone="delete" label="Sorumluluktan çıkar" onClick={() => void save(ids.filter((x) => x !== id), ids)}>
+              <X className="size-4" />
+            </IconButton>
+          </div>
+        ))}
+        {ids.length < 20 && (
+          <Select aria-label="Tahta sorumlusu ekle" value="" disabled={!school.data || !members.data} onChange={(e) => e.target.value && void save([...ids, e.target.value])}>
+            <option value="">{ids.length ? 'Başka sorumlu ekle' : 'Tahta sorumlusu seç'}</option>
+            {rest.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.fullName}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** Ayarlar: başka biri açınca tarayıcı hesaplarının kapatılması */
+export function CleanSessionsCard() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const on = school.data?.settings.boardCleanSessions ?? true;
+  const save = async (v: boolean) => {
+    setBusy(true);
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings: { boardCleanSessions: v } } });
+      qc.setQueryData([schoolId, 'school'], data);
+      toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Tarayıcı hesapları</h2>
+      <div className="mt-3">
+        <Toggle
+          checked={on}
+          disabled={busy || !school.data}
+          onChange={(v) => void save(v)}
+          label="Başka öğretmen açınca hesapları kapat"
+          description="Tahtayı önceki öğretmenden başka biri açınca ve gün sonunda tarayıcıdaki hesaplar (EBA, e-posta vb.), kayıtlı şifreler ve geçmiş silinir. Aynı öğretmen sonraki derste açarsa hiçbir şey silinmez. Yer imleri kalır."
+        />
+      </div>
     </Card>
   );
 }

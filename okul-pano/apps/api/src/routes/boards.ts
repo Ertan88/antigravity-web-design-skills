@@ -1,10 +1,10 @@
-import { BOARD_EMERGENCY_MIN, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_EMERGENCY_MIN, BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardEnrollKeys, boardEvents, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
+import { announcements, boardEnrollKeys, boardEvents, boardFaults, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
 import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
@@ -160,6 +160,8 @@ export async function boardRoutes(app: FastifyInstance) {
       usb: school.settings?.boardUsb ?? 'locked',
       // Gürültü uyarısı: okul açtıysa ve tahtada kapatılmadıysa; tahta kilitliyken teneffüs, öğle arası ve boş derste ölçer
       noise: { on: school.settings?.boardNoise === true && !board.noiseOff, level: school.settings?.boardNoiseLevel ?? 'mid' },
+      // Başka biri açınca (ve gün sonunda) tarayıcıdaki hesaplar kapatılır
+      cleanSessions: school.settings?.boardCleanSessions ?? true,
       // Hava uyarıları (panodaki gibi; okul kayan yazıda kapattıysa yok): kilit ekranının üstünde bant
       weatherAlerts:
         school.settings?.tickerWeatherAlerts !== false && school.latitude != null && school.longitude != null
@@ -340,7 +342,11 @@ export async function boardRoutes(app: FastifyInstance) {
     return b;
   }
 
-  const purge = () => db.delete(boardEvents).where(lt(boardEvents.createdAt, new Date(Date.now() - EVENT_KEEP_DAYS * 86400_000)));
+  const purge = async () => {
+    await db.delete(boardEvents).where(lt(boardEvents.createdAt, new Date(Date.now() - EVENT_KEEP_DAYS * 86400_000)));
+    // Giderilen arızalar bir yıl sonra silinir
+    await db.delete(boardFaults).where(lt(boardFaults.resolvedAt, new Date(Date.now() - 365 * 86400_000)));
+  };
 
   async function toPublic(rows: Board[], req: FastifyRequest) {
     const names = await classNames(db, rows.map((r) => r.classGroupId).filter((x): x is string => Boolean(x)));
@@ -386,7 +392,85 @@ export async function boardRoutes(app: FastifyInstance) {
 
   app.get(base, member, async (req) => {
     const rows = await db.select().from(boards).where(eq(boards.schoolId, req.ctx.schoolId)).orderBy(asc(boards.floor), asc(boards.name));
-    return toPublic(rows, req);
+    const list = await toPublic(rows, req);
+    // Açık arızalar tahtanın kartında görünür
+    const open = await db.select({ boardId: boardFaults.boardId, category: boardFaults.category }).from(boardFaults).where(and(eq(boardFaults.schoolId, req.ctx.schoolId), isNull(boardFaults.resolvedAt)));
+    return list.map((b) => ({ ...b, openFaults: [...new Set(open.filter((f) => f.boardId === b.id).map((f) => f.category))] }));
+  });
+
+  /* ---------- Arıza bildirimi ---------- */
+
+  /** Okulun seçtiği tahta sorumluları (hâlâ üyeyse) ve idare */
+  async function faultPeople(req: FastifyRequest) {
+    const rows = await db.select({ userId: memberships.userId, role: memberships.role }).from(memberships).where(eq(memberships.schoolId, req.ctx.schoolId));
+    const ids = new Set(rows.map((r) => r.userId));
+    const contacts = ((req.ctx.school as typeof schools.$inferSelect).settings?.boardFaultContacts ?? []).filter((id) => ids.has(id));
+    const admins = rows.filter((r) => r.role === 'owner' || r.role === 'admin').map((r) => r.userId);
+    return { contacts, admins };
+  }
+  async function canSeeFaults(req: FastifyRequest) {
+    if (isAdmin(req) || req.ctx.permissions.includes('screens.manage')) return true;
+    return (await faultPeople(req)).contacts.includes(req.ctx.userId);
+  }
+
+  /** Öğretmen telefondan arıza bildirir; aynı tahtada aynı türden açık arıza varsa yenisi açılmaz */
+  app.post(`${base}/:id/faults`, { ...member, config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (req) => {
+    const b = await loadBoard(req);
+    const body = parse(z.object({ category: z.enum(BOARD_FAULT_KINDS), note: z.string().trim().max(300).optional() }), req.body);
+    const [dup] = await db.select({ id: boardFaults.id }).from(boardFaults).where(and(eq(boardFaults.boardId, b.id), eq(boardFaults.category, body.category), isNull(boardFaults.resolvedAt)));
+    if (dup) return { ok: true, duplicate: true };
+    await db.insert(boardFaults).values({ schoolId: b.schoolId, boardId: b.id, category: body.category, note: body.note || null, reportedBy: req.ctx.userId });
+    const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
+    const people = await faultPeople(req);
+    const to = (people.contacts.length ? people.contacts : people.admins).filter((id) => id !== req.ctx.userId);
+    const label = BOARD_FAULT_LABELS[body.category];
+    await tell(app.deps, b.schoolId, to, {
+      kind: 'board-fault',
+      title: `${b.name}: ${label.toLocaleLowerCase('tr')}`,
+      body: `${me?.fullName ?? 'Bir öğretmen'} arıza bildirdi${body.note ? `: “${body.note}”` : '.'}`,
+      to: '/akilli-tahtalar?sekme=arizalar',
+      url: '/tahta',
+    });
+    return { ok: true, duplicate: false };
+  });
+
+  /** Arıza listesi: açıklar ve son 90 günde giderilenler (idare, tahta yönetimi ve tahta sorumluları) */
+  app.get(`${base}/faults`, member, async (req) => {
+    if (!(await canSeeFaults(req))) throw forbidden('Arızaları idare ve tahta sorumluları görür.');
+    const since = new Date(Date.now() - 90 * 86400_000);
+    const rows = await db
+      .select({ f: boardFaults, boardName: boards.name })
+      .from(boardFaults)
+      .innerJoin(boards, eq(boards.id, boardFaults.boardId))
+      .where(and(eq(boardFaults.schoolId, req.ctx.schoolId), gte(boardFaults.createdAt, since)))
+      .orderBy(desc(boardFaults.createdAt));
+    const userIds = [...new Set(rows.flatMap((r) => [r.f.reportedBy, r.f.resolvedBy]).filter((x): x is string => Boolean(x)))];
+    const names = new Map(userIds.length ? (await db.select({ id: users.id, fullName: users.fullName }).from(users).where(inArray(users.id, userIds))).map((u) => [u.id, u.fullName]) : []);
+    return rows.map(({ f, boardName }) => ({
+      id: f.id,
+      boardId: f.boardId,
+      boardName,
+      category: f.category,
+      note: f.note,
+      reportedBy: f.reportedBy ? (names.get(f.reportedBy) ?? null) : null,
+      createdAt: f.createdAt.toISOString(),
+      resolvedAt: f.resolvedAt?.toISOString() ?? null,
+      resolvedBy: f.resolvedBy ? (names.get(f.resolvedBy) ?? null) : null,
+    }));
+  });
+
+  app.post(`${base}/faults/:faultId/resolve`, member, async (req) => {
+    if (!(await canSeeFaults(req))) throw forbidden('Arızayı idare ve tahta sorumluları giderildi olarak işaretler.');
+    const { faultId } = req.params as { faultId: string };
+    if (!UUID_RE.test(faultId)) throw notFound();
+    const [f] = await db
+      .update(boardFaults)
+      .set({ resolvedAt: new Date(), resolvedBy: req.ctx.userId })
+      .where(and(eq(boardFaults.id, faultId), eq(boardFaults.schoolId, req.ctx.schoolId), isNull(boardFaults.resolvedAt)))
+      .returning({ id: boardFaults.id });
+    if (!f) throw notFound('Arıza bulunamadı ya da zaten giderildi.');
+    await purge();
+    return { ok: true };
   });
 
   /** Sınıf tahtası: sınıf; atölye: kullanan sınıflar ve dersler (sınıf alanı boş kalır) */
@@ -565,7 +649,7 @@ export async function boardRoutes(app: FastifyInstance) {
     const lessonEnd = periodNow(day)?.end ?? null;
     await db.update(boards).set({ unlockedUntil: until, unlockedBy: req.ctx.userId, lessonEnd }).where(eq(boards.id, b.id));
     await recordBoardOpen(db, b, (req.ctx.school as typeof schools.$inferSelect).timezone, now).catch(() => undefined);
-    boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: null, lessonEnd, admin: access.as === 'admin' });
+    boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: null, lessonEnd, admin: access.as === 'admin', who: sha256(`${b.id}:${req.ctx.userId}`).slice(0, 16) });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'unlock', via: access.as, note: how === 'remote' ? 'uzaktan' : null });
     await purge();
     // Tahta çevrimdışıysa: internetsiz kod (yetki az önce denetlendi)

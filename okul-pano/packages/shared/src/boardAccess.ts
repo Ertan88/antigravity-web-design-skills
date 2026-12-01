@@ -121,3 +121,15 @@ export function extendUntil(currentUntil: string, lessonEnd: string): string {
   const max = parseClock(lessonEnd) + BOARD_EXTEND_MAX_MIN * 60;
   return clock(Math.min(next, max));
 }
+
+/** Tahta arıza türleri (telefondan bildirim, panelde liste) */
+export const BOARD_FAULT_KINDS = ['pen', 'display', 'sound', 'power', 'network', 'other'] as const;
+export type BoardFaultKind = (typeof BOARD_FAULT_KINDS)[number];
+export const BOARD_FAULT_LABELS: Record<BoardFaultKind, string> = {
+  pen: 'Kalem / dokunmatik',
+  display: 'Görüntü yok',
+  sound: 'Ses yok',
+  power: 'Açılmıyor',
+  network: 'İnternet yok',
+  other: 'Diğer',
+};

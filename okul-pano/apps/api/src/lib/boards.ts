@@ -19,7 +19,8 @@ type School = typeof schools.$inferSelect;
 /* ---------- Canlı bağlantı (tahta başına SSE) ---------- */
 
 export type BoardMessage =
-  | { type: 'unlock'; until: string; by: string | null; lessonEnd: string | null; admin?: boolean }
+  /** who: açan kişinin tahtaya özel, kişi bilgisi içermeyen izi (başka biri açınca tahta tarayıcı hesaplarını kapatır) */
+  | { type: 'unlock'; until: string; by: string | null; lessonEnd: string | null; admin?: boolean; who?: string | null }
   | { type: 'lock'; reason: 'manual' | 'auto' | 'key' }
   | { type: 'plan' }
   | { type: 'update' }

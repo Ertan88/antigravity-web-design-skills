@@ -1249,6 +1249,26 @@ export const boardEvents = pgTable(
   (t) => [index('board_events_board_idx').on(t.boardId, t.createdAt)],
 );
 
+/** Tahta arıza bildirimleri: öğretmen telefondan bildirir, tahta sorumlusu ya da idare "Giderildi" der */
+export const boardFaults = pgTable(
+  'board_faults',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    /** pen kalem / dokunmatik | display görüntü | sound ses | power açılmıyor | network internet | other */
+    category: text('category').$type<'pen' | 'display' | 'sound' | 'power' | 'network' | 'other'>().notNull(),
+    note: text('note'),
+    reportedBy: uuid('reported_by').references(() => users.id, { onDelete: 'set null' }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('board_faults_school_idx').on(t.schoolId, t.createdAt)],
+);
+
 /** Kullanılmış karekod nonce'ları (aynı karekod ikinci kez kabul edilmez); süresi geçince silinir */
 export const boardNonces = pgTable('board_nonces', {
   nonce: text('nonce').primaryKey(),

@@ -364,5 +364,25 @@ def level_db(pcm):
     return 20 * math.log10(rms / 32768.0) if rms > 0 else -90.0
 
 
+# ---------- Oturum temizliği ----------
+
+
+def session_after_unlock(sess, who, enabled):
+    """Tahta açıldı: önceki kişiden başka biri (ya da kimliği bilinmeyen, ör. internetsiz kod) açtıysa temizlik
+    gerekir. Aynı öğretmen sonraki derste yeniden açarsa hiçbir şey silinmez. (yeni durum, temizlik gerekli mi)"""
+    sess = dict(sess or {})
+    need = bool(enabled and sess.get("dirty") and (not who or who != sess.get("who")))
+    sess.update({"who": who or None, "dirty": True})
+    return sess, need
+
+
+def session_end_of_day(sess, enabled, kind, is_open):
+    """Gün sonu (dersler bitti ya da ders yok) ve tahta kilitli: kullanıldıysa temizlenir"""
+    sess = dict(sess or {})
+    if enabled and sess.get("dirty") and not is_open and kind in ("after", "off"):
+        return {"who": None, "dirty": False}, True
+    return sess, False
+
+
 def now():
     return time.time()

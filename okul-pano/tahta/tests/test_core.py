@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from okulyayin_tahta import crypto, planner  # noqa: E402
+from okulyayin_tahta import crypto, planner, sessions  # noqa: E402
 
 PERIODS = [
     {"no": 1, "start": "08:30", "end": "09:10"},
@@ -189,3 +189,60 @@ class AfterHoursTest(unittest.TestCase):
         self.assertEqual(planner.shutdown_due(plan, at("10:31"), 180, at("10:00")), 0)
         self.assertEqual(planner.shutdown_due(plan, at("10:31"), 180, at("10:30")), 240)
         self.assertIsNone(planner.shutdown_due(dict(plan, afterHours={"minutes": 30, "shutdown": False}), at("11:00"), 180, at("10:00")))
+
+
+class SessionCleanTest(unittest.TestCase):
+    def test_same_teacher_keeps_session_other_cleans(self):
+        s, need = planner.session_after_unlock({}, "ayse", True)
+        self.assertFalse(need)  # ilk açılış: temizlenecek bir şey yok
+        s, need = planner.session_after_unlock(s, "ayse", True)
+        self.assertFalse(need)  # aynı öğretmen sonraki derste
+        s, need = planner.session_after_unlock(s, "cem", True)
+        self.assertTrue(need)  # başka öğretmen
+        s, need = planner.session_after_unlock(s, None, True)
+        self.assertTrue(need)  # internetsiz kod: kim olduğu bilinmez
+        self.assertFalse(planner.session_after_unlock({"who": "a", "dirty": True}, "b", False)[1])  # ayar kapalı
+
+    def test_end_of_day(self):
+        used = {"who": "ayse", "dirty": True}
+        self.assertTrue(planner.session_end_of_day(used, True, "after", False)[1])
+        self.assertFalse(planner.session_end_of_day(used, True, "break", False)[1])
+        self.assertFalse(planner.session_end_of_day(used, True, "after", True)[1])  # tahta açıkken silinmez
+        self.assertFalse(planner.session_end_of_day({"dirty": False}, True, "after", False)[1])
+        self.assertEqual(planner.session_end_of_day(used, True, "off", False)[0], {"who": None, "dirty": False})
+
+    def test_clean_removes_accounts_keeps_bookmarks(self):
+        import sqlite3
+        import tempfile
+
+        home = tempfile.mkdtemp()
+        ff = os.path.join(home, ".mozilla/firefox/abc.default-release")
+        os.makedirs(os.path.join(ff, "storage/default/https+++eba.gov.tr"))
+        for n in ("cookies.sqlite", "logins.json", "key4.db", "sessionstore.jsonlz4", "prefs.js"):
+            open(os.path.join(ff, n), "w").close()
+        con = sqlite3.connect(os.path.join(ff, "places.sqlite"))
+        con.executescript("CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url TEXT); CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY, place_id INTEGER);"
+                          "CREATE TABLE moz_inputhistory(place_id INTEGER); CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, fk INTEGER);"
+                          "INSERT INTO moz_places VALUES (1,'https://eba.gov.tr'),(2,'https://mail.example/inbox');"
+                          "INSERT INTO moz_historyvisits VALUES (1,1),(2,2); INSERT INTO moz_bookmarks VALUES (1,1);")
+        con.commit()
+        con.close()
+        ch = os.path.join(home, ".config/google-chrome/Default")
+        os.makedirs(os.path.join(ch, "Network"))
+        os.makedirs(os.path.join(ch, "Local Storage"))
+        for n in ("Network/Cookies", "Login Data", "History", "Bookmarks", "Preferences"):
+            open(os.path.join(ch, n), "w").close()
+        removed = sessions.clean(home)
+        self.assertTrue(removed)
+        for n in ("cookies.sqlite", "logins.json", "key4.db", "sessionstore.jsonlz4", "storage/default"):
+            self.assertFalse(os.path.exists(os.path.join(ff, n)), n)
+        self.assertTrue(os.path.exists(os.path.join(ff, "prefs.js")))
+        con = sqlite3.connect(os.path.join(ff, "places.sqlite"))
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM moz_historyvisits").fetchone()[0], 0)
+        self.assertEqual([r[0] for r in con.execute("SELECT url FROM moz_places")], ["https://eba.gov.tr"])  # yer imi kalır
+        con.close()
+        for n in ("Network/Cookies", "Login Data", "History", "Local Storage"):
+            self.assertFalse(os.path.exists(os.path.join(ch, n)), n)
+        for n in ("Bookmarks", "Preferences"):
+            self.assertTrue(os.path.exists(os.path.join(ch, n)), n)
+

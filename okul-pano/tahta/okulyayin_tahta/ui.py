@@ -26,7 +26,7 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
-from . import planner, qrcodegen  # noqa: E402
+from . import planner, qrcodegen, sessions  # noqa: E402
 
 SOCKET_PATH = os.environ.get("OYT_SOCKET", "/run/okulyayin-tahta/ui.sock")
 FONT = "Plus Jakarta Sans, Noto Sans, DejaVu Sans"
@@ -1293,6 +1293,7 @@ class App:
             self.ungrab()
             self.keypad = None
         self.noise_tick()
+        self.clean_tick()
         # Anonsun sesi (telefondan kayıt) bir kez çalar; kilitliyken de
         n = self.state.get("notice") or {}
         if n.get("id") and n.get("id") != getattr(self, "played_notice", None):
@@ -1354,6 +1355,36 @@ class App:
                 # Kendi uyarı sesini gürültü sanmasın
                 self.noise.mute_until = now + 3
                 play_beep()
+
+    CLEAN_DONE = os.path.join(os.path.expanduser("~"), ".cache", "okulyayin", "temizlik")
+
+    def clean_tick(self):
+        """Hizmet temizlik istediyse (başka biri açtı ya da gün sonu) tarayıcı hesapları bir kez temizlenir"""
+        cid = self.state.get("clean")
+        if not cid or cid == getattr(self, "clean_running", None):
+            return
+        try:
+            with open(self.CLEAN_DONE, "r") as f:
+                if f.read().strip() == cid:
+                    return
+        except OSError:
+            pass
+        self.clean_running = cid
+        threading.Thread(target=self.run_clean, args=(cid,), daemon=True).start()
+
+    def run_clean(self, cid):
+        try:
+            sessions.close_browsers()
+            removed = sessions.clean(os.path.expanduser("~"))
+            print("[okulyayin-tahta] tarayıcı oturumları temizlendi:", len(removed), flush=True)
+        except Exception as e:  # temizlik kilidi asla durdurmaz
+            print("[okulyayin-tahta] temizlik yapılamadı:", e, flush=True)
+        try:
+            os.makedirs(os.path.dirname(self.CLEAN_DONE), exist_ok=True)
+            with open(self.CLEAN_DONE, "w") as f:
+                f.write(cid)
+        except OSError:
+            pass
 
     def noise_anim(self):
         if self.noise_until > time.monotonic():

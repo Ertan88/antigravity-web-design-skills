@@ -97,7 +97,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - **Kurcalama bildirimi:** art arda yanlış kod, kaldırma koduyla silme ve kilit ekranının kapatılması idareye bildirilir
   (tahta başına saatte bir). Kilit ekranı çalışmıyor ve kilitlenmedi durumları da bildirilir.
 
-## 6c. USB, sesli duyuru, gürültü uyarısı, hava uyarısı
+## 6c. USB, sesli duyuru, gürültü uyarısı, arıza bildirimi, tarayıcı hesapları, hava uyarısı
 
 - **USB bellek** (Ayarlar): "Kilitliyken kapalı" (varsayılan), "Her zaman açık", "Her zaman kapalı". Yalnızca depolama
   sürücüleri (usb-storage, uas) kapatılır; fare, klavye ve dokunmatik etkilenmez.
@@ -108,6 +108,16 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   6 saniye görünür ve kısa bir uyarı sesi çalar; iki uyarı arasında en az 90 saniye geçer. Hassasiyet: az, orta, çok.
   Tahtanın ayarından tek tek kapatılabilir (atölye, kütüphane). Ses kaydedilmez, hiçbir yere gönderilmez; mikrofon
   yalnızca ölçüm gereken saatlerde açılır. Tahtada mikrofon yoksa çalışmaz. Ses üst sınırı uyarı sesine de uygulanır.
+- **Arıza bildirimi:** öğretmen telefonda tahtanın sayfasındaki "Arıza bildir" ile sorunu seçer (kalem / dokunmatik,
+  görüntü, ses, açılmıyor, internet, diğer) ve isterse açıklama yazar. Bildirim okulun seçtiği tahta sorumlularına
+  (Ayarlar; yalnızca "Ekranlar" yetkisi olanlar), seçilmediyse idareye gider. Aynı tahtada aynı türden açık arıza ikinci
+  kez açılmaz. Panelde "Arızalar" sekmesi (açık arıza sayısıyla) ve tahta kartında kırmızı etiket; "Giderildi" ile
+  kapanır. Giderilen arızalar bir yıl sonra silinir.
+- **Tarayıcı hesaplarının kapatılması** (Ayarlar, varsayılan açık): tahtayı önceki kişiden başka biri açınca (internetsiz
+  kodla açılınca da, çünkü kimin açtığı bilinmez), gün sonunda ve tahta yeni açıldığında tarayıcılar kapatılır;
+  çerezler, kayıtlı şifreler, oturumlar, site verileri ve geçmiş silinir. Aynı öğretmen sonraki derste yeniden açarsa
+  hiçbir şey silinmez. Yer imleri ve tarayıcı ayarları kalır. Sunucu tahtaya kişinin adını değil, tahtaya özel bir iz
+  gönderir. Firefox, Chromium, Chrome, Brave, Yandex, Opera ve Vivaldi desteklenir.
 - **Hava uyarısı:** panodaki hava uyarısı ayarı açıksa ve okulun konumu girilmişse kilit ekranının üstünde turuncu
   bantta gösterilir.
 
@@ -123,7 +133,8 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 1. Çekirdek: kilit, okutma, internetsiz kod, kural, nöbetçi ekranı, panel, güncelleme.
 2. Okul entegrasyonu: duyuru (kilit ekranı, ders üstünde bant, tam ekran anons), dosya gönderme, acil durum, sınav
    modu, ses üst sınırı, kurcalama bildirimi, kat planı, kullanım raporu.
-3. Ek: sağlık durumu, USB'yi kapatma, sesli duyuru (ses kaydı), gürültü uyarısı, hava uyarısı (yapıldı). Metni
+3. Ek: sağlık durumu, USB'yi kapatma, sesli duyuru (ses kaydı), gürültü uyarısı, arıza bildirimi, tarayıcı hesaplarının
+   kapatılması, hava uyarısı (yapıldı). Öğretmen araçları (sayaç, kronometre) dikkat dağıttığı için yapılmadı. Metni
    sentetik sesle okuma kaldırıldı. Telefon ekranını yansıtma ve telefonu
    kumanda yapma denendi, kaldırıldı. Sabah kendiliğinden açma yapılmayacak (okul kararı: tahtayı nöbetçi ya da
    öğretmen açar); ders bitince kendiliğinden kapanma vardır.

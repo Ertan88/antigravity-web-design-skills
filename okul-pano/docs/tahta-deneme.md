@@ -29,6 +29,19 @@ denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 - [ ] Ses üst sınırı: tahtada ses sınırın üstüne çıkarılınca birkaç saniye içinde sınıra iniyor.
 - [ ] Telefondan ses kaydıyla anons tahtada bir kez çalıyor (kilitliyken ve açıkken).
 
+## Arıza bildirimi
+
+- [ ] Öğretmen telefonda tahtanın sayfasından "Arıza bildir" ile bildiriyor; sorumluya bildirim geliyor.
+- [ ] Panelde "Arızalar" sekmesinde ve tahta kartında görünüyor; "Giderildi" ile kapanıyor.
+
+## Tarayıcı hesapları
+
+- [ ] Öğretmen A tahtayı açıp tarayıcıda EBA / e-posta hesabına giriyor; ders bitip tahta kilitleniyor.
+- [ ] Sonraki derste aynı öğretmen açınca hesabı açık duruyor.
+- [ ] Başka bir öğretmen açınca tarayıcı kapanıyor ve hesap çıkmış oluyor; yer imleri duruyor.
+- [ ] Tahtada hangi tarayıcının kullanıldığı not edilir (Firefox / Chromium / Chrome).
+- [ ] Ayar kapatılınca hiçbir şey silinmiyor.
+
 ## Gün akışı
 
 - [ ] Ders saatinde karekodla açma, teneffüste kendiliğinden kilitlenme, üstteki "+2 dk" ve "Şimdi kilitle".

@@ -212,6 +212,34 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardNoise: false, boardNoiseLevel: 'mid' } }), 200);
   });
 
+  it('arıza bildirimi: öğretmen bildirir, sorumluya gider; kartta görünür, giderilince kapanır', async () => {
+    const report = (who: string, body: object) => as(who, 'POST', path(`boards/${boardId}/faults`), LESSON, body);
+    expect((await report('Ayşe', { category: 'yok' })).statusCode).toBe(400);
+    // Sorumlu seçilmediyse idareye gider
+    expect((await report('Ayşe', { category: 'sound', note: 'Hoparlörden ses gelmiyor.' })).json()).toEqual({ ok: true, duplicate: false });
+    const inbox = (await owner.get(path('inbox'))).json();
+    const items = (Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? [])) as { title: string; body: string }[];
+    expect(items.some((n) => n.title.includes('ses yok') && n.body.includes('Hoparlörden ses gelmiyor.'))).toBe(true);
+    // Aynı türden açık arıza ikinci kez açılmaz
+    expect((await report('Burak', { category: 'sound' })).json().duplicate).toBe(true);
+    expect((await owner.get(path('boards'))).json()[0].openFaults).toEqual(['sound']);
+    // Öğretmen listeyi göremez; sorumlu seçilince görür ve giderildi der
+    expect((await as('Cem', 'GET', path('boards/faults'), LESSON)).statusCode).toBe(403);
+    const members = (await owner.get(path('members'))).json() as { email: string; userId: string }[];
+    const cem = members.find((m) => m.email === 'cem@tahta.test')!.userId;
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardFaultContacts: [cem] } }), 200);
+    const list = (await as('Cem', 'GET', path('boards/faults'), LESSON)).json();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ category: 'sound', reportedBy: 'Ayşe Yılmaz', resolvedAt: null });
+    expectStatus(await as('Cem', 'POST', path(`boards/faults/${list[0].id}/resolve`), LESSON), 200);
+    expect((await as('Cem', 'POST', path(`boards/faults/${list[0].id}/resolve`), LESSON)).statusCode).toBe(404);
+    expect((await owner.get(path('boards'))).json()[0].openFaults).toEqual([]);
+    expect((await owner.get(path('boards/faults'))).json()[0].resolvedBy).toBe('Cem Kaya');
+    // Oturum temizliği varsayılan açık; açan kişinin izi tahtaya gider
+    expect((await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().cleanSessions).toBe(true);
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardFaultContacts: [] } }), 200);
+  });
+
   it('sesli anons: idare kaydı gönderir, tahta indirir; öğretmen gönderemez', async () => {
     const m = multipartBody('file', 'anons.m4a', Buffer.from('ses-verisi'), 'audio/mp4');
     const sendAs = (token: string) => t.app.inject({ method: 'POST', url: path('boards/voice'), headers: { ...m.headers, authorization: `Bearer ${token}` }, payload: m.payload });

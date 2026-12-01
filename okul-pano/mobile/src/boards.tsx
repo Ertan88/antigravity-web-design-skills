@@ -48,6 +48,8 @@ export interface BoardRow {
   /** Bu kullanıcının açtığı ya da sınavını başlattığı tahta */
   mine: boolean;
   lessonEnd: string | null;
+  /** Açık arıza türleri (bildirilmiş, henüz giderilmemiş) */
+  openFaults?: string[];
 }
 
 export interface BoardExam {
