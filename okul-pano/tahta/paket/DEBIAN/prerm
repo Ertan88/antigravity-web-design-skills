@@ -1,8 +1,11 @@
 #!/bin/sh
 set -e
-# Kaldırılırken (güncellemede değil) hizmet durdurulur
-if [ "$1" = "remove" ] && [ -d /run/systemd/system ]; then
-  systemctl disable --now okulyayin-tahta.service || true
+# Kaldırılırken (güncellemede değil) hizmet durdurulur ve kilit ekranı kapanır
+if [ "$1" = "remove" ]; then
+  if [ -d /run/systemd/system ]; then
+    systemctl disable --now okulyayin-tahta.service || true
+  fi
+  pkill -f okulyayin-tahta-kilit 2>/dev/null || true
 fi
 pkill -f okulyayin_tahta.ui 2>/dev/null || true
 exit 0

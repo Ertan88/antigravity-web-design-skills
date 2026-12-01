@@ -105,9 +105,12 @@ def lock_view(plan, now_utc, offset_min):
     sec = school_seconds(now_utc, offset_min)
     st = bell_status(plan.get("periods"), sec)
     board = plan.get("board") or {}
+    school = plan.get("school") or {}
+    room = "{} dersliği".format(board["className"]) if board.get("kind") != "workshop" and board.get("className") else board.get("name")
     view = {
-        "school": (plan.get("school") or {}).get("name") or "",
-        "place": " · ".join(x for x in [board.get("className") and "{} dersliği".format(board["className"]) or board.get("name"), board.get("floor")] if x),
+        "school": school.get("name") or "",
+        "schoolType": school.get("type") or "",
+        "place": " · ".join(x for x in [room, board.get("floor")] if x),
         "clock": fmt_clock(sec),
         "phase": st["kind"],
         "ring": None,
@@ -119,6 +122,11 @@ def lock_view(plan, now_utc, offset_min):
         if board.get("openers", "all") == "all"
         else "Tahtayı dersin öğretmeni, nöbetçi öğretmen ya da idare açar. Teneffüste tahta kilitli kalır.",
     }
+    if board.get("needsSetup"):
+        # Kurulum anahtarıyla bağlandı: idare okutarak sınıfını ve katını seçer
+        view["headline"] = "Kurulum bekliyor"
+        view["subline"] = "İdare karekodu okutarak sınıfı ve katı seçer"
+        return view
     if st["kind"] in ("break", "lunch", "before"):
         nxt = st["next"]
         info = lesson_info(plan, nxt["no"])

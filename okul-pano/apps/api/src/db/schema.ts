@@ -877,6 +877,9 @@ export const announcements = pgTable(
     design: jsonb('design').$type<AnnouncementDesign>(),
     /** Yalnızca bu panolarda (boşsa bütün panolarda) */
     screenIds: jsonb('screen_ids').$type<string[]>(),
+    /** Nerede gösterilir: panolarda ve/veya akıllı tahtaların kilit ekranında */
+    showOnScreens: boolean('show_on_screens').notNull().default(true),
+    showOnBoards: boolean('show_on_boards').notNull().default(true),
     /** Yayın akışı: günler, saat aralığı, zilin durumu */
     schedule: jsonb('schedule').$type<{ days: number[]; from: string | null; to: string | null; phase: 'any' | 'break' | 'lesson' }>(),
     /** Onay akışı: onaylanmamış duyuru panoda görünmez */
@@ -1108,6 +1111,15 @@ export const boards = pgTable(
     floor: text('floor'),
     /** Teneffüste de açık kalabilir (ör. kütüphane) */
     breakExempt: boolean('break_exempt').notNull().default(false),
+    /** Sınıf tahtası ya da atölye / laboratuvar (gün içinde farklı sınıflar gelir) */
+    kind: text('kind').$type<'class' | 'workshop'>().notNull().default('class'),
+    /** Atölye: bu atölyeyi kullanan sınıflar ve atölyede yapılan dersler (o saatteki ders bunlardan bulunur) */
+    roomClassIds: jsonb('room_class_ids').$type<string[]>(),
+    roomSubjects: jsonb('room_subjects').$type<string[]>(),
+    /** Kurulum anahtarıyla kendiliğinden bağlandı; sınıfı ve katı henüz seçilmedi */
+    needsSetup: boolean('needs_setup').notNull().default(false),
+    /** Programın tahtadan kaldırılması istendi (tahta açılınca kaldırır) */
+    removeRequestedAt: timestamp('remove_requested_at', { withTimezone: true }),
     tokenHash: text('token_hash').unique(),
     /** Karekod imzası ve internetsiz kod anahtarı; şifreli (JWT_SECRET) */
     secret: text('secret'),
@@ -1128,6 +1140,22 @@ export const boards = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [index('boards_school_idx').on(t.schoolId)],
+);
+
+/** Okul kurulum anahtarı: tahtalar kurulurken kendiliğinden okula bağlanır (7 gün, iptal edilebilir) */
+export const boardEnrollKeys = pgTable(
+  'board_enroll_keys',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    keyHash: text('key_hash').notNull().unique(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    used: integer('used').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index('board_enroll_keys_school_idx').on(t.schoolId)],
 );
 
 /** Telefondan tahtaya gönderilen dosya: tahtalar indirene kadar, en çok 1 gün saklanır */

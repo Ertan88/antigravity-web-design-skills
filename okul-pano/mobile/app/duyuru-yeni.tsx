@@ -122,6 +122,9 @@ export default function DuyuruYeni() {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const [screenIds, setScreenIds] = useState<string[]>([]);
+  // Nerede gösterilsin: panolar ve/veya akıllı tahtaların kilit ekranı (en az biri)
+  const [onScreens, setOnScreens] = useState(true);
+  const [onBoards, setOnBoards] = useState(true);
   // Ne zamana kadar: varsayılan 1 hafta (web paneliyle aynı)
   const [until, setUntil] = useState<UntilChoice>(DEFAULT_UNTIL);
   const [endDate, setEndDate] = useState<Date | null>(() => presetEnd(7));
@@ -195,6 +198,8 @@ export default function DuyuruYeni() {
     setImageUrl(a.imageUrl);
     setYoutubeUrl(a.youtubeUrl ?? '');
     setScreenIds(a.screenIds ?? []);
+    setOnScreens(a.showOnScreens ?? true);
+    setOnBoards(a.showOnBoards ?? true);
     setDuration(a.durationSec ?? null);
     // Yayın planı web panelinde ayarlanmış olabilir: hepsi olduğu gibi yüklenir (günler, saatler, başlangıç, bitiş)
     const sch = a.schedule ?? EMPTY_SCHEDULE;
@@ -479,6 +484,8 @@ export default function DuyuruYeni() {
     const request = {
       ...payload,
       screenIds: screenIds.length ? screenIds : null,
+      showOnScreens: onScreens,
+      showOnBoards: onBoards,
       schedule,
       startsAt: startDate ? startDate.toISOString() : null,
       endsAt: endDate ? endDate.toISOString() : null,
@@ -644,7 +651,17 @@ export default function DuyuruYeni() {
       {step === 2 && (
         <>
           {/* Tasarım A: üç kısa soru hazır seçeneklerle; seyrek ayarlar "Gelişmiş zamanlama"da; altta tek cümle */}
-          <SectionTitle>Nerede</SectionTitle>
+          <SectionTitle>Nerede gösterilsin?</SectionTitle>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Chip label="Panolar" icon={onScreens ? 'checkmark' : undefined} selected={onScreens} onPress={() => (onBoards || !onScreens) && setOnScreens(!onScreens)} />
+            <Chip label="Akıllı tahtalar" icon={onBoards ? 'checkmark' : undefined} selected={onBoards} onPress={() => (onScreens || !onBoards) && setOnBoards(!onBoards)} />
+          </View>
+          {onBoards && (
+            <T size={12.5} color={colors.muted}>
+              Akıllı tahtaların kilit ekranında yalnızca başlık ve kısa metin görünür.
+            </T>
+          )}
+          {onScreens && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Chip label="Bütün panolar" selected={!screenIds.length} onPress={() => setScreenIds([])} />
             {(screens.data ?? []).map((s) => {
@@ -652,6 +669,7 @@ export default function DuyuruYeni() {
               return <Chip key={s.id} label={s.name} selected={on} onPress={() => setScreenIds(on ? screenIds.filter((x) => x !== s.id) : [...screenIds, s.id])} />;
             })}
           </View>
+          )}
 
           <SectionTitle>Ne zamana kadar</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

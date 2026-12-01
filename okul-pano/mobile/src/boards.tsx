@@ -27,6 +27,13 @@ export interface BoardRow {
   agentVersion: string | null;
   unlocked: { until: string; by: string | null } | null;
   exam: BoardExam | null;
+  kind: 'class' | 'workshop';
+  classGroupId: string | null;
+  roomClassIds: string[];
+  roomSubjects: string[];
+  needsSetup: boolean;
+  removeRequested: boolean;
+  paired: boolean;
 }
 
 export interface BoardExam {
@@ -37,6 +44,9 @@ export interface BoardExam {
   until: string;
   by: string | null;
 }
+
+/** Kurulum anahtarıyla bağlanmış tahta okutulunca: kurulum formu açılır (idare) */
+export type ScanResult = UnlockResult | { setup: true; boardId: string; board: string };
 
 export type UnlockResult =
   | { ok: true; boardId: string; board: string; as: 'lesson' | 'cover' | 'duty' | 'admin' | 'shared' | 'teacher'; until: string; lessonEnd: string | null; online: boolean; offlineCode: string | null }

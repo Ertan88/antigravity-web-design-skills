@@ -85,6 +85,8 @@ export interface Announcement {
   imageUrl: string | null;
   design: AnnouncementDesign | null;
   screenIds: string[] | null;
+  showOnScreens?: boolean;
+  showOnBoards?: boolean;
   schedule: { days: number[]; from: string | null; to: string | null; phase: 'any' | 'break' | 'lesson' } | null;
   youtubeUrl?: string | null;
   durationSec?: number | null;

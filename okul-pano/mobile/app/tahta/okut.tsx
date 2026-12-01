@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
-import { UnlockCard, type UnlockResult } from '../../src/boards.tsx';
+import { UnlockCard, type ScanResult, type UnlockResult } from '../../src/boards.tsx';
 import { codeFromQr } from '../../src/pair.tsx';
 import { colors } from '../../src/theme.ts';
 import { Button, Card, Empty, Loading, Screen, T } from '../../src/ui.tsx';
@@ -31,12 +31,21 @@ export default function TahtaOkut() {
       done.current = true;
       return router.replace(`/eslestir/${pano}`);
     }
+    // Tahtayı okula bağlama karekodu: idare sınıfı ve katı seçer
+    const bind = /\/tahta-bagla#([A-Z0-9]{6})/i.exec(text);
+    if (bind) {
+      if (!can('screens.manage')) return setError('Tahtayı okula idare bağlar.');
+      done.current = true;
+      return router.replace(`/tahta/bagla?kod=${bind[1]!.toUpperCase()}`);
+    }
     if (!text.includes('/tahta#')) return setError('Bu karekod bir Okul Yayın tahtasına ya da panosuna ait değil.');
     done.current = true;
     setBusy(true);
     setError(null);
     try {
-      setResult(await api<UnlockResult>(path, { method: 'POST', body: { text } }));
+      const r = await api<ScanResult>(path, { method: 'POST', body: { text } });
+      if ('setup' in r) return router.replace(`/tahta/bagla?id=${r.boardId}`);
+      setResult(r);
       await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
     } catch (e) {
       setError(errorText(e, 'Okunamadı'));

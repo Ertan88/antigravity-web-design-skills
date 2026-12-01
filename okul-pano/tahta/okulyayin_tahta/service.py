@@ -29,6 +29,9 @@ FILES_DIR = os.environ.get("OYT_FILES_DIR", "/var/lib/okulyayin-tahta-dosyalar")
 # Tahtada açılabilen türler (sunucudakiyle aynı); başka uzantılı dosya indirilmez
 FILE_EXTS = {"pdf", "png", "jpg", "jpeg", "gif", "webp", "ppt", "pptx", "pps", "ppsx", "odp", "doc", "docx", "odt", "xls", "xlsx", "ods", "txt", "mp4", "webm", "mov", "mp3", "m4a", "ogg", "wav"}
 DEFAULT_SERVER = "@@SERVER@@"
+# Okul kurulum anahtarı (okulyayin-tahta-baglan yazar); bağlanınca silinir
+ENROLL_PATH = os.environ.get("OYT_ENROLL", "/etc/okulyayin-tahta/enroll.key")
+LOGO_DIR = os.environ.get("OYT_LOGO_DIR", "/var/lib/okulyayin-tahta-logo")
 
 MAX_TRIES = 5
 TRY_LOCK_SEC = 300
@@ -189,8 +192,40 @@ class Agent:
 
     # ---------- Eşleştirme ----------
 
+    def try_enroll(self):
+        """Kurulum anahtarı varsa okula kendiliğinden bağlanır ("adı verilmedi"; idare okutarak sınıfını seçer)"""
+        try:
+            with open(ENROLL_PATH, "r", encoding="utf-8") as f:
+                key = f.read().strip()
+        except OSError:
+            return False
+        if not key:
+            return False
+        try:
+            _, r = self.request("POST", "/api/board/enroll", {"key": key, "hostname": platform.node()[:60]})
+        except urllib.error.HTTPError as e:
+            log("kurulum anahtarı kabul edilmedi:", e.code)
+            if e.code in (400, 401):
+                os.remove(ENROLL_PATH)
+            return False
+        except Exception as e:
+            log("kurulum anahtarı gönderilemedi:", e)
+            return False
+        with self.lock:
+            self.state = {"token": r["token"], "secret": r["secret"], "boardId": r["boardId"]}
+            save_json(self.state_path, self.state)
+            self.pairing = None
+        try:
+            os.remove(ENROLL_PATH)
+        except OSError:
+            pass
+        log("kurulum anahtarıyla bağlandı:", r["boardId"])
+        return True
+
     def pair_loop(self):
         while not self.stop and not self.state.get("token"):
+            if self.try_enroll():
+                return
             try:
                 if not self.pairing or time.time() > self.pairing["expires"] - 30:
                     _, p = self.request("POST", "/api/board/pairings", {})
@@ -231,7 +266,56 @@ class Agent:
             self.unlocked_until = iso_to_unix(lk["unlockedUntil"]) if lk else None
             self.lesson_end = lk.get("lessonEnd") if lk else None
         self.set_exam(plan.get("exam"))
+        threading.Thread(target=self.fetch_logo, args=((plan.get("school") or {}).get("logoUrl"),), daemon=True).start()
+        if plan.get("remove"):
+            threading.Thread(target=self.uninstall, args=("panelden",), daemon=True).start()
         return True
+
+    def fetch_logo(self, url):
+        """Okulun panoya yüklediği logo: kilit ekranının sol üstünde (yoksa okul simgesi)"""
+        path = os.path.join(LOGO_DIR, "logo")
+        mark = os.path.join(LOGO_DIR, "kaynak")
+        try:
+            os.makedirs(LOGO_DIR, exist_ok=True)
+            os.chmod(LOGO_DIR, 0o755)
+            if not url:
+                for p in (path, mark):
+                    if os.path.exists(p):
+                        os.remove(p)
+                return
+            full = url if url.startswith("http") else self.server + url
+            try:
+                with open(mark, encoding="utf-8") as f:
+                    if f.read() == full and os.path.exists(path):
+                        return
+            except OSError:
+                pass
+            req = urllib.request.Request(full, headers={"User-Agent": "okulyayin-tahta/" + VERSION})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = r.read(5 * 1024 * 1024)
+            with open(path + ".part", "wb") as out:
+                out.write(data)
+            os.chmod(path + ".part", 0o644)
+            os.replace(path + ".part", path)
+            with open(mark, "w", encoding="utf-8") as f:
+                f.write(full)
+        except Exception as e:
+            log("logo alınamadı:", e)
+
+    def uninstall(self, why):
+        """Programı tahtadan kaldırır: önce sunucuya bildirir (internet varsa), sonra paketi siler"""
+        if getattr(self, "removing", False):
+            return
+        self.removing = True
+        log("program kaldırılıyor:", why)
+        try:
+            self.request("POST", "/api/board/removed", {})
+        except Exception:
+            pass
+        cmd = ["apt-get", "purge", "-y", "okulyayin-tahta"]
+        if shutil.which("systemd-run"):
+            cmd = ["systemd-run", "--unit=okulyayin-tahta-kaldir", "--collect", "--quiet", "--setenv=DEBIAN_FRONTEND=noninteractive"] + cmd
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     def stream_loop(self):
         while not self.stop:
@@ -282,6 +366,8 @@ class Agent:
             with self.lock:
                 self.notice = {"text": str(data.get("text", ""))[:140], "full": bool(data.get("full")), "by": data.get("by"), "until": self.now() + min(120, int(data.get("seconds") or 20))}
             log("anons:", "tam ekran" if self.notice["full"] else "bant")
+        elif event == "remove":
+            threading.Thread(target=self.uninstall, args=("panelden",), daemon=True).start()
         elif event == "file":
             threading.Thread(target=self.fetch_files, daemon=True).start()
         elif event == "exam":
@@ -329,8 +415,10 @@ class Agent:
                     home = os.path.expanduser("~" + user)
                     env = ["DISPLAY=" + (p.get("Display") or ":0"), "XAUTHORITY=" + os.path.join(home, ".Xauthority")]
                     subprocess.Popen(["runuser", "-u", user, "--", "env"] + env + ["/usr/bin/okulyayin-tahta-kilit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-                    with self.lock:
-                        self.events.append({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "kilit ekranı kapatılmıştı, yeniden açıldı"})
+                    # İlk açılış (kurulumdan hemen sonra) kurcalama sayılmaz
+                    if self.last_ui > 0:
+                        with self.lock:
+                            self.events.append({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "kilit ekranı kapatılmıştı, yeniden açıldı"})
                     self.last_ui = time.time()
                     log("kilit ekranı yeniden açıldı:", user)
                     return
@@ -338,9 +426,10 @@ class Agent:
             log("kilit ekranı açılamadı:", e)
 
     def watch_loop(self):
-        time.sleep(60)
+        # Kurulumdan hemen sonra da kilit ekranı açılır (yeniden başlatma gerekmez)
+        time.sleep(8)
         while not self.stop:
-            if self.state.get("token") and not self.is_open():
+            if not self.is_open():
                 self.ensure_ui()
             time.sleep(10)
 
@@ -410,6 +499,11 @@ class Agent:
             return {"ok": False, "message": "Çok fazla yanlış kod. 5 dakika sonra tekrar deneyin."}
         secret = self.state.get("secret")
         kind = crypto.verify_offline(secret, code, now) if secret else None
+        if kind == "remove":
+            with self.lock:
+                self.events.append({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "kaldırma koduyla kaldırıldı"})
+            threading.Thread(target=self.uninstall, args=("kaldırma kodu",), daemon=True).start()
+            return {"ok": True, "message": "Program kaldırılıyor…"}
         until = planner.offline_unlock_until(kind, self.plan or {}, now, (self.plan or {}).get("utcOffsetMin", 180)) if kind else None
         if not until:
             self.tries.append(now)
@@ -429,7 +523,8 @@ class Agent:
         now = self.now()
         with self.lock:
             if not self.state.get("token"):
-                return {"mode": "pairing", "code": (self.pairing or {}).get("code"), "server": self.server, "version": VERSION}
+                code = (self.pairing or {}).get("code")
+                return {"mode": "pairing", "code": code, "pairQr": "{}/tahta-bagla#{}".format(self.server, code) if code else None, "server": self.server, "version": VERSION}
             plan = self.plan or {}
             if not self.qr or now > self.qr[1] - 8:
                 self.qr = crypto.qr_text(self.server, self.state["secret"], self.state["boardId"], now)
@@ -452,6 +547,7 @@ class Agent:
                 "qrLeft": max(0, int(self.qr[1] - now)),
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
                 "notice": notice,
+                "logo": os.path.join(LOGO_DIR, "logo") if os.path.exists(os.path.join(LOGO_DIR, "logo")) else None,
                 # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın)
                 "files": [{"id": f["id"], "name": f["name"], "path": f["path"], "by": f.get("by"), "size": f.get("size")} for f in self.inbox] if open_ else [],
                 "version": VERSION,

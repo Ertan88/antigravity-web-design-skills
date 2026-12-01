@@ -209,6 +209,8 @@ export async function buildDisplayState(db: DB, auth: DisplayAuth, now = new Dat
           eq(announcements.isActive, true),
           // Onay akışı: onay bekleyen ya da reddedilen duyuru panoya gitmez
           eq(announcements.approvalStatus, 'approved'),
+          // Yalnızca akıllı tahtalara gönderilen duyuru panoda çıkmaz
+          eq(announcements.showOnScreens, true),
           windowed(announcements.startsAt, announcements.endsAt),
         ),
       )

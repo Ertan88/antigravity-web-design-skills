@@ -20,7 +20,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
 from . import qrcodegen  # noqa: E402
 
@@ -117,9 +117,49 @@ def glass(cr, x, y, w, h, r):
     cr.stroke()
 
 
+_logo_cache = {}
+
+
+def draw_header(cr, w, s, pad, v, logo):
+    """Üst satır: okulun logosu (yoksa okul simgesi), ad panodaki gibi; türü ve derslik ikinci satırda, sağda saat"""
+    size = 72 * s
+    pix = None
+    if logo:
+        try:
+            mtime = os.path.getmtime(logo)
+            key = (logo, mtime, int(size))
+            pix = _logo_cache.get(key)
+            if pix is None:
+                _logo_cache.clear()
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(logo, int(size), int(size), True)
+                _logo_cache[key] = pix
+        except Exception:
+            pix = None
+    cx, cy = pad + size / 2, pad + size / 2
+    cr.new_path()
+    cr.arc(cx, cy, size / 2, 0, 2 * math.pi)
+    cr.set_source_rgb(1, 1, 1)
+    cr.fill()
+    if pix is not None:
+        cr.save()
+        cr.arc(cx, cy, size / 2 - 3 * s, 0, 2 * math.pi)
+        cr.clip()
+        Gdk.cairo_set_source_pixbuf(cr, pix, cx - pix.get_width() / 2, cy - pix.get_height() / 2)
+        cr.paint()
+        cr.restore()
+    else:
+        text(cr, "OY", cx, cy - 18 * s, 24 * s, color=TEAL, align="center")
+    tx = pad + size + 22 * s
+    text(cr, v.get("school", ""), tx, pad - 4 * s, 34 * s, max_w=1150 * s)
+    second = " · ".join(x for x in [v.get("schoolType"), v.get("place")] if x)
+    text(cr, second, tx, pad + 44 * s, 22 * s, alpha=0.7, weight=Pango.Weight.NORMAL, max_w=1150 * s)
+    text(cr, v.get("clock", ""), w - pad, pad - 12 * s, 96 * s, align="right")
+
+
 class LockWindow(Gtk.Window):
     def __init__(self, app, monitor, primary):
-        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        # Açılır pencere (pencere yöneticisinin dışında): görev çubuğu dahil her şeyin üstünde durur
+        super().__init__(type=Gtk.WindowType.POPUP)
         self.app = app
         self.primary = primary
         self.set_decorated(False)
@@ -197,17 +237,22 @@ class LockWindow(Gtk.Window):
             text(cr, em["message"], x, h - 82 * s, 32 * s, max_w=w - 2 * x)
 
     def draw_pairing(self, cr, w, h, s, st):
-        cx = w / 2
-        text(cr, "Okul Yayın · Akıllı Tahta", cx, h * 0.22, 40 * s, alpha=0.75, align="center")
-        code = st.get("code") or "······"
-        text(cr, "Panelde Akıllı tahtalar › Tahta ekle sayfasına bu kodu girin", cx, h * 0.32, 30 * s, align="center", weight=Pango.Weight.NORMAL)
-        bw, bh = 150 * s, 190 * s
-        x0 = cx - (len(code) * (bw + 22 * s) - 22 * s) / 2
-        for i, ch in enumerate(code):
-            glass(cr, x0 + i * (bw + 22 * s), h * 0.42, bw, bh, 22 * s)
-            text(cr, ch, x0 + i * (bw + 22 * s) + bw / 2, h * 0.42 + 30 * s, 110 * s, align="center")
-        msg = "Sunucuya bağlanılıyor…" if not st.get("code") else "Kod 15 dakika geçerlidir; süresi dolunca yenisi çıkar."
-        text(cr, msg, cx, h * 0.68, 26 * s, alpha=0.7, align="center", weight=Pango.Weight.NORMAL)
+        """Okula bağlama: büyük karekod (telefonla okutulur); telefon yoksa paneldeki kod küçük yazılır"""
+        qsize = 460 * s
+        qx, qy = 180 * s, (h - qsize) / 2 - 20 * s
+        rrect(cr, qx - 28 * s, qy - 28 * s, qsize + 56 * s, qsize + 56 * s, 32 * s)
+        cr.set_source_rgb(1, 1, 1)
+        cr.fill()
+        if st.get("pairQr"):
+            draw_qr(cr, st["pairQr"], qx, qy, qsize)
+        tx = qx + qsize + 120 * s
+        tw = w - tx - 120 * s
+        text(cr, "OKUL YAYIN · AKILLI TAHTA", tx, qy + 10 * s, 24 * s, alpha=0.7)
+        _, th = text(cr, "Tahtayı okula bağlamak için telefonla okutun", tx, qy + 60 * s, 52 * s, max_w=tw, lines=3)
+        text(cr, "Okul Yayın uygulamasında ortadaki karekod düğmesine dokunun. Sınıfı ve katı seçince tahta kilit ekranına geçer.", tx, qy + 90 * s + th, 26 * s, alpha=0.8, weight=Pango.Weight.NORMAL, max_w=tw, lines=3)
+        code = st.get("code")
+        msg = "Telefon yoksa panelde Akıllı tahtalar › Tahta ekle ile bu kodu girin: {}".format(code) if code else "Sunucuya bağlanılıyor…"
+        text(cr, msg, tx, qy + qsize - 20 * s, 22 * s, alpha=0.6, weight=Pango.Weight.NORMAL, max_w=tw, lines=2)
         text(cr, "sürüm {}".format(st.get("version", "")), w - 30 * s, h - 50 * s, 18 * s, alpha=0.4, align="right", weight=Pango.Weight.NORMAL)
 
     def draw_exam(self, cr, w, h, s, e):
@@ -215,14 +260,8 @@ class LockWindow(Gtk.Window):
         pad = 64 * s
         state = e.get("state")
         tone = RED if state == "expired" else ORANGE if state == "soon" else GOLD
-        # Üst: okul ve saat
-        rrect(cr, pad, pad, 64 * s, 64 * s, 16 * s)
-        cr.set_source_rgb(*TEAL)
-        cr.fill()
-        text(cr, "OY", pad + 32 * s, pad + 14 * s, 24 * s, align="center")
-        text(cr, tr_upper(e.get("school", "")), pad + 88 * s, pad + 2 * s, 34 * s, max_w=1100 * s)
-        text(cr, e.get("place", ""), pad + 88 * s, pad + 44 * s, 22 * s, alpha=0.6, weight=Pango.Weight.NORMAL)
-        text(cr, e.get("clock", ""), w - pad, pad - 12 * s, 96 * s, align="right")
+        # Üst: logo, okul ve saat
+        draw_header(cr, w, s, pad, e, (self.app.state or {}).get("logo"))
         # Halka
         rx, ry, rr = pad + 330 * s, 600 * s, 300 * s
         cr.new_path()
@@ -267,14 +306,8 @@ class LockWindow(Gtk.Window):
     def draw_locked(self, cr, w, h, s, st):
         v = st.get("view") or {}
         pad = 64 * s
-        # Üst: okul, derslik, saat
-        rrect(cr, pad, pad, 64 * s, 64 * s, 16 * s)
-        cr.set_source_rgb(*TEAL)
-        cr.fill()
-        text(cr, "OY", pad + 32 * s, pad + 14 * s, 24 * s, align="center")
-        text(cr, tr_upper(v.get("school", "")), pad + 88 * s, pad + 2 * s, 34 * s, max_w=1100 * s)
-        text(cr, v.get("place", ""), pad + 88 * s, pad + 44 * s, 22 * s, alpha=0.6, weight=Pango.Weight.NORMAL)
-        text(cr, v.get("clock", ""), w - pad, pad - 12 * s, 96 * s, align="right")
+        # Üst: logo, okul, derslik, saat
+        draw_header(cr, w, s, pad, v, st.get("logo"))
         # Sol: halka, durum, sıradaki ders
         top = 300 * s
         ring = v.get("ring")

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Okul kurulum anahtarıyla tahtayı okula bağlar (toplu kurulum):
+#   sudo okulyayin-tahta-baglan ABCD-EFGH-JKLM
+# Tahta "adı verilmedi" olarak bağlanır; idare kilit ekranındaki karekodu telefonla okutup sınıfını ve katını seçer.
+set -e
+if [ "$(id -u)" != "0" ]; then
+  echo "Yönetici olarak çalıştırın: sudo okulyayin-tahta-baglan ANAHTAR" >&2
+  exit 1
+fi
+KEY=$(printf '%s' "$1" | tr -cd 'A-Za-z0-9' | tr 'a-z' 'A-Z')
+if [ ${#KEY} -ne 12 ]; then
+  echo "Anahtar 12 harf ve rakamdan oluşmalı (ör. ABCD-EFGH-JKLM)." >&2
+  exit 1
+fi
+mkdir -p /etc/okulyayin-tahta
+umask 077
+printf '%s\n' "$KEY" > /etc/okulyayin-tahta/enroll.key
+systemctl restart okulyayin-tahta.service 2>/dev/null || true
+echo "Anahtar kaydedildi; tahta birkaç saniye içinde okula bağlanır."

@@ -32,7 +32,23 @@ interface Board {
   health: Record<string, unknown> | null;
   unlocked: { until: string; by: string | null } | null;
   exam: { title: string | null; until: string; by: string | null } | null;
+  kind: 'class' | 'workshop';
+  roomClassIds: string[];
+  roomSubjects: string[];
+  needsSetup: boolean;
+  removeRequested: boolean;
 }
+
+interface BoardOptions {
+  areas: string[];
+  floors: string[];
+  outdoorAreas: string[];
+  subjects: string[];
+}
+
+type FormValue = { name: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta' };
+
+const chip = (on: boolean) => clsx('inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors', on ? 'border-ink bg-ink text-surface' : 'border-slate-200 text-slate-600 hover:border-slate-400');
 
 interface BoardEvent {
   id: string;
@@ -44,6 +60,7 @@ interface BoardEvent {
   userName: string | null;
 }
 
+const INSTALL_KEY = (key: string) => `wget -O /tmp/okulyayin-tahta.deb https://github.com/Ertan88/antigravity-web-design-skills/releases/download/okul-pano-tahta/okulyayin-tahta.deb && sudo apt install -y /tmp/okulyayin-tahta.deb && sudo okulyayin-tahta-baglan ${key}`;
 const INSTALL = 'wget -O /tmp/okulyayin-tahta.deb https://github.com/Ertan88/antigravity-web-design-skills/releases/download/okul-pano-tahta/okulyayin-tahta.deb && sudo apt install -y /tmp/okulyayin-tahta.deb';
 
 const ACTION: Record<string, string> = {
@@ -56,6 +73,7 @@ const ACTION: Record<string, string> = {
   'exam-start': 'Sınav sayacını başlattı',
   'exam-stop': 'Sınavı bitirdi',
   file: 'Dosya gönderdi',
+  'remove-code': 'Kaldırma kodu aldı',
 };
 const VIA: Record<string, string> = { lesson: 'dersin öğretmeni', cover: 'görevlendirilen', duty: 'nöbetçi', admin: 'idare', shared: 'ortak derslik', teacher: 'öğretmen, karekodla' };
 
@@ -63,6 +81,8 @@ const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit'
 
 function status(b: Board): { label: string; cls: string } {
   // Panelin renk tokenları koyu temada kendiliğinden ters döner (index.css); ayrıca dark: rengi verilmez
+  if (b.removeRequested) return { label: 'Kaldırılmayı bekliyor', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200' };
+  if (b.needsSetup) return { label: 'Kurulum bekliyor', cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
   if (!b.paired) return { label: 'Eşleşme bekliyor', cls: 'bg-slate-100 text-slate-600' };
   if (b.exam) return { label: `Sınav · ${hhmm(b.exam.until)}'e kadar`, cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
   if (b.unlocked) return { label: `Açık · ${hhmm(b.unlocked.until)}'e kadar`, cls: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' };
@@ -70,23 +90,34 @@ function status(b: Board): { label: string; cls: string } {
   return { label: 'Kilitli', cls: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:ring-white/10' };
 }
 
-function BoardForm({
-  value,
-  onChange,
-  classes,
-}: {
-  value: { name: string; classGroupId: string; floor: string; breakExempt: boolean; channel: 'stable' | 'beta' };
-  onChange: (v: typeof value) => void;
-  classes: ClassGroup[];
-}) {
+function BoardForm({ value, onChange, classes, options }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined }) {
+  const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+  const floors = [...(options?.floors ?? []), ...(value.floor && !options?.floors.includes(value.floor) ? [value.floor] : [])];
   return (
     <div className="grid gap-4">
-      <Field label="Tahtanın adı">{(id) => <Input id={id} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} placeholder="ör. 9-A tahtası" maxLength={60} />}</Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Sınıf" help="Laboratuvar, atölye, kütüphane gibi ortak dersliklerde boş bırakın: ders saatinde öğretmenler açar.">
+      <div>
+        <div className="mb-1.5 text-sm font-semibold text-slate-700">Tahta nerede?</div>
+        <Segmented
+          value={value.kind}
+          onChange={(v) => onChange({ ...value, kind: v })}
+          options={[
+            { value: 'class', label: 'Sınıf' },
+            { value: 'workshop', label: 'Atölye / laboratuvar' },
+          ]}
+        />
+      </div>
+      {value.kind === 'class' ? (
+        <Field label="Sınıf">
           {(id) => (
-            <Select id={id} value={value.classGroupId} onChange={(e) => onChange({ ...value, classGroupId: e.target.value })}>
-              <option value="">Ortak derslik</option>
+            <Select
+              id={id}
+              value={value.classGroupId}
+              onChange={(e) => {
+                const c = classes.find((x) => x.id === e.target.value);
+                onChange({ ...value, classGroupId: e.target.value, name: !value.name || value.name.endsWith(' tahtası') ? (c ? `${c.name} tahtası` : value.name) : value.name });
+              }}
+            >
+              <option value="">Sınıf seçin</option>
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -95,13 +126,49 @@ function BoardForm({
             </Select>
           )}
         </Field>
-        <Field label="Kat" help="Nöbet yeriyle aynı yazın (ör. 1. Kat): o katın nöbetçisi açar ve kilitler.">
-          {(id) => <Input id={id} value={value.floor} onChange={(e) => onChange({ ...value, floor: e.target.value })} placeholder="1. Kat" maxLength={40} />}
+      ) : (
+        <>
+          <div>
+            <div className="mb-1.5 text-sm font-semibold text-slate-700">Bu atölyeyi kullanan sınıflar</div>
+            <div className="flex flex-wrap gap-1.5">
+              {classes.map((c) => (
+                <button key={c.id} type="button" className={chip(value.roomClassIds.includes(c.id))} onClick={() => onChange({ ...value, roomClassIds: toggle(value.roomClassIds, c.id) })}>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="mb-1.5 text-sm font-semibold text-slate-700">Atölyede yapılan dersler</div>
+            <p className="mb-1.5 text-xs text-slate-500">O saatte bu sınıflardan birinin bu derslerden biri varsa tahtada dersi ve öğretmeni yazar. Seçilmezse sınıfların bütün dersleri sayılır.</p>
+            <div className="flex max-h-48 flex-wrap gap-1.5 overflow-auto">
+              {(options?.subjects ?? []).map((x) => (
+                <button key={x} type="button" className={chip(value.roomSubjects.includes(x))} onClick={() => onChange({ ...value, roomSubjects: toggle(value.roomSubjects, x) })}>
+                  {x}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Tahtanın adı">{(id) => <Input id={id} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} placeholder={value.kind === 'workshop' ? 'ör. Elektrik Atölyesi' : 'ör. 9-A tahtası'} maxLength={60} />}</Field>
+        <Field label="Kat" help="Nöbet yerlerinden: o katın nöbetçisi açar ve kilitler.">
+          {(id) => (
+            <Select id={id} value={value.floor} onChange={(e) => onChange({ ...value, floor: e.target.value })}>
+              <option value="">Kat seçilmedi</option>
+              {floors.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
       </div>
       <Toggle checked={value.breakExempt} onChange={(v) => onChange({ ...value, breakExempt: v })} label="Teneffüste açık kalabilir" description="Ör. kütüphane: ders günü boyunca açık kalır; ders dışında yine kilitlenir." />
       <div>
-        <div className="mb-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">Güncelleme kanalı</div>
+        <div className="mb-1.5 text-sm font-semibold text-slate-700">Güncelleme kanalı</div>
         <Segmented
           value={value.channel}
           onChange={(v) => onChange({ ...value, channel: v })}
@@ -113,6 +180,92 @@ function BoardForm({
         <p className="mt-1.5 text-xs text-slate-500">Yeni sürüm önce deneme kanalındaki tahtalara gelir; sorun yoksa bütün tahtalara açılır.</p>
       </div>
     </div>
+  );
+}
+
+/** Bina dışındaki nöbet yerleri (tahta katı listesinde çıkmaz) */
+function OutdoorCard({ options, onSaved }: { options: BoardOptions | undefined; onSaved: () => void }) {
+  const path = useSchoolPath();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!options?.areas.length) return null;
+  const set = async (next: string[]) => {
+    setBusy(true);
+    try {
+      await api(path, { method: 'PATCH', body: { settings: { boardOutdoorAreas: next } } });
+      onSaved();
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const out = options.outdoorAreas;
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Bina dışındaki nöbet yerleri</h2>
+      <p className="mt-0.5 text-xs text-slate-500">İşaretlenenler tahtanın kat listesinde çıkmaz. Liste nöbet çizelgesindeki yerlerden gelir.</p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {options.areas.map((a) => (
+          <button key={a} type="button" disabled={busy} className={chip(out.includes(a))} onClick={() => void set(out.includes(a) ? out.filter((x) => x !== a) : [...out, a])}>
+            {a}
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/** Toplu kurulum: okul kurulum anahtarı (7 gün); tahta kurulurken kendiliğinden bağlanır */
+function EnrollCard() {
+  const path = useSchoolPath('boards/enroll-keys');
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const keys = useQuery({ queryKey: [schoolId, 'boards', 'enroll-keys'], queryFn: () => api<{ id: string; expiresAt: string; used: number }[]>(path) });
+  const [fresh, setFresh] = useState<string | null>(null);
+  const create = async () => {
+    try {
+      const r = await api<{ key: string }>(path, { method: 'POST', body: {} });
+      setFresh(r.key);
+      await qc.invalidateQueries({ queryKey: [schoolId, 'boards', 'enroll-keys'] });
+    } catch (e) {
+      toast.error(errorText(e, 'Olmadı'));
+    }
+  };
+  const revoke = async (id: string) => {
+    await api(`${path}/${id}`, { method: 'DELETE' });
+    await qc.invalidateQueries({ queryKey: [schoolId, 'boards', 'enroll-keys'] });
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Toplu kurulum</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Kurulum anahtarıyla kurulan tahta okula kendiliğinden bağlanır ve "Kurulum bekliyor" olarak görünür. Sonra tahtadaki karekodu telefonla okutup sınıfını ve katını seçersiniz. Anahtar 7 gün geçerlidir.</p>
+      {fresh && (
+        <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">
+          <div className="font-bold">Anahtar yalnızca şimdi görünür: {fresh}</div>
+          <div className="mt-2 flex items-start gap-2">
+            <code className="min-w-0 flex-1 rounded-lg bg-surface p-2 text-[11px] break-all text-ink">{INSTALL_KEY(fresh)}</code>
+            <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Komutu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL_KEY(fresh)).then(() => toast.success('Kopyalandı'))} />
+          </div>
+        </div>
+      )}
+      <ul className="mt-3 space-y-1.5 text-xs">
+        {(keys.data ?? []).map((k) => (
+          <li key={k.id} className="flex items-center gap-2">
+            <span className="flex-1 text-slate-600">
+              {formatDateTime(k.expiresAt)}'e kadar · {k.used} tahta bağlandı
+            </span>
+            <Button variant="delete" size="sm" onClick={() => void revoke(k.id)}>
+              İptal et
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <Button variant="secondary" size="sm" className="mt-3" icon={<KeyRound className="size-4" />} onClick={() => void create()}>
+        Kurulum anahtarı oluştur
+      </Button>
+    </Card>
   );
 }
 
@@ -186,8 +339,9 @@ export function BoardsPage() {
   const [floor, setFloor] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Board | null>(null);
-  const empty = { code: '', name: '', classGroupId: '', floor: '', breakExempt: false, channel: 'stable' as const };
-  const [form, setForm] = useState<{ code: string; name: string; classGroupId: string; floor: string; breakExempt: boolean; channel: 'stable' | 'beta' }>(empty);
+  const empty: FormValue & { code: string } = { code: '', name: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', breakExempt: false, channel: 'stable' };
+  const [form, setForm] = useState<FormValue & { code: string }>(empty);
+  const options = useQuery({ queryKey: [schoolId, 'boards', 'options'], queryFn: () => api<BoardOptions>(`${path}/options`) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -198,7 +352,7 @@ export function BoardsPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: [schoolId, 'boards'] });
   const counts = { locked: all.filter((b) => b.paired && !b.unlocked && b.online).length, open: all.filter((b) => b.unlocked).length, offline: all.filter((b) => b.paired && !b.online).length };
 
-  const payload = () => ({ name: form.name.trim(), classGroupId: form.classGroupId || null, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel });
+  const payload = () => ({ name: form.name.trim(), kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel });
 
   const save = async () => {
     setBusy(true);
@@ -225,6 +379,36 @@ export function BoardsPage() {
       else toast.success(op === 'unlock' ? 'Tahta açıldı' : op === 'lock' ? 'Tahta kilitlendi' : 'Anahtar yenilendi');
       await refresh();
       setEditing(null);
+    } catch (e) {
+      toast.error(errorText(e, 'Olmadı'));
+    }
+  };
+
+  const [removeCode, setRemoveCode] = useState<string | null>(null);
+  const uninstall = async (b: Board) => {
+    if (
+      !(await confirm({
+        title: `"${b.name}": program tahtadan kaldırılsın mı?`,
+        message: 'Kilit kalkar, tahta eski hâline döner ve listeden silinir. Tahta kapalıysa açılınca kaldırır.',
+        tone: 'danger',
+        hold: true,
+        holdLabel: 'Kaldırmak için basılı tutun',
+        typed: { value: b.name, label: 'Onaylamak için tahtanın adını yazın' },
+      }))
+    )
+      return;
+    try {
+      const r = await api<{ online: boolean }>(`${path}/${b.id}/remove`, { method: 'POST', body: {} });
+      toast.success(r.online ? 'Program kaldırılıyor' : 'Tahta açılınca program kaldırılacak');
+      await refresh();
+      setEditing(null);
+    } catch (e) {
+      toast.error(errorText(e, 'Olmadı'));
+    }
+  };
+  const getRemoveCode = async (b: Board) => {
+    try {
+      setRemoveCode((await api<{ code: string }>(`${path}/${b.id}/remove-code`, { method: 'POST', body: {} })).code);
     } catch (e) {
       toast.error(errorText(e, 'Olmadı'));
     }
@@ -294,7 +478,7 @@ export function BoardsPage() {
                     key={b.id}
                     type="button"
                     onClick={() => {
-                      setForm({ code: '', name: b.name, classGroupId: b.classGroupId ?? '', floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel });
+                      setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel });
                       setError(null);
                       setEditing(b);
                     }}
@@ -311,6 +495,8 @@ export function BoardsPage() {
 
           <div className="space-y-5">
             {isAdmin && <RulesCard />}
+            {isAdmin && <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />}
+            {isAdmin && <EnrollCard />}
             {isAdmin && (
               <Card className="p-5">
                 <h2 className="text-base font-bold">Son kayıtlar</h2>
@@ -333,7 +519,7 @@ export function BoardsPage() {
             )}
             <Card className="p-5">
               <h2 className="text-base font-bold">Tahtaya kurulum</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Tahtada yönetici hesabıyla uçbirimi açın ve şu satırı yazın. Sonra BIOS ve açılış menüsü şifresi ile tahtanın kaynak kilidini kurun.</p>
+              <p className="mt-0.5 text-xs text-slate-500">Paketi USB bellekle (çift dokunup Kur) ya da uçbirimde şu satırla kurun. Kilit ekranı hemen açılır; ekrandaki karekodu telefonda ortadaki Okut düğmesiyle okutup sınıfı ve katı seçin. Sonra BIOS ve açılış menüsü şifresi ile tahtanın kaynak kilidini kurun.</p>
               <div className="mt-3 flex items-start gap-2">
                 <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-[11px] break-all dark:bg-white/5">{INSTALL}</code>
                 <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Kurulum komutunu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL).then(() => toast.success('Kopyalandı'))} />
@@ -355,6 +541,7 @@ export function BoardsPage() {
         onClose={() => {
           setAdding(false);
           setEditing(null);
+          setRemoveCode(null);
         }}
         title={editing ? editing.name : 'Tahta ekle'}
         description={editing ? [status(editing).label, editing.lastSeenAt ? `son görülme ${timeAgo(editing.lastSeenAt)}` : null, (editing.health?.os as string | undefined) ?? null].filter(Boolean).join(' · ') : 'Tahtada çıkan 6 haneli eşleştirme kodunu girin.'}
@@ -383,7 +570,7 @@ export function BoardsPage() {
               {(id) => <Input id={id} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().slice(0, 6) })} placeholder="ör. 4J2SCM" className="font-mono tracking-[0.3em]" />}
             </Field>
           )}
-          <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} />
+          <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} options={options.data} />
           {editing && editing.paired && (
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-white/10">
               {editing.unlocked ? (
@@ -403,6 +590,21 @@ export function BoardsPage() {
               <Button variant="secondary" icon={<RefreshCw className="size-4" />} onClick={() => void update(editing)}>
                 Şimdi güncelle
               </Button>
+              {isAdmin && (
+                <>
+                  <Button variant="delete" onClick={() => void uninstall(editing)}>
+                    Programı tahtadan kaldır
+                  </Button>
+                  <Button variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => void getRemoveCode(editing)}>
+                    İnternet yoksa: kaldırma kodu
+                  </Button>
+                </>
+              )}
+              {removeCode && (
+                <p className="w-full rounded-xl bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200">
+                  <b className="mr-2 font-mono text-lg tracking-[0.3em]">{removeCode}</b>Tahtada "İnternet yoksa: kod gir"e dokunup yazın; program kendini kaldırır. Kod 30 saniye geçerlidir.
+                </p>
+              )}
             </div>
           )}
           {editing?.health && (

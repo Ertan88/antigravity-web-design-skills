@@ -21,6 +21,8 @@ export interface Announcement extends Base {
   design: AnnouncementDesign | null;
   /** Yalnızca bu panolarda (null: bütün panolar) */
   screenIds: string[] | null;
+  showOnScreens?: boolean;
+  showOnBoards?: boolean;
   schedule: AnnouncementSchedule | null;
   approvalStatus: 'approved' | 'pending' | 'rejected';
   reviewNote: string | null;

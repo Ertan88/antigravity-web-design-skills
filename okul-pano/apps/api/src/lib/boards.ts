@@ -27,7 +27,9 @@ export type BoardMessage =
   /** İdareden anons: üstte bant (20 sn) ya da tam ekran (60 sn) */
   | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null }
   /** Tahtaya dosya gönderildi: tahta bekleyen dosyaları indirir */
-  | { type: 'file' };
+  | { type: 'file' }
+  /** Programı tahtadan kaldır */
+  | { type: 'remove' };
 
 /* ---------- Dosya gönderme ---------- */
 
@@ -160,11 +162,14 @@ export async function useNonce(db: DB, nonce: string, exp: number): Promise<bool
   return rows.length > 0;
 }
 
-/** İnternetsiz kod: ders kodu ve idare kodu ayrı anahtardan (tahta teneffüste yalnızca idare kodunu kabul eder) */
-export const offlineKey = (secret: string, kind: 'lesson' | 'admin') =>
+/**
+ * İnternetsiz kod: ders kodu ve idare kodu ayrı anahtardan (tahta teneffüste yalnızca idare kodunu kabul eder).
+ * Kaldırma kodu: yalnızca idare görür; tahtaya yazılınca program kendini kaldırır.
+ */
+export const offlineKey = (secret: string, kind: 'lesson' | 'admin' | 'remove') =>
   base32Encode(createHmac('sha256', Buffer.from(secret, 'base64url')).update(`okulyayin-tahta:${kind}`).digest().subarray(0, 20));
 
-export const offlineCode = (secret: string, kind: 'lesson' | 'admin', now = Date.now()) => totpAt(offlineKey(secret, kind), currentStep(now));
+export const offlineCode = (secret: string, kind: 'lesson' | 'admin' | 'remove', now = Date.now()) => totpAt(offlineKey(secret, kind), currentStep(now));
 
 /* ---------- Günün planı ve kim açar ---------- */
 
@@ -189,11 +194,29 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
   const z = zonedParts(now, school.timezone);
   const date = z.isoDate;
   const ctx = await loadExamContext(db, school, date, date);
-  const cls = board.classGroupId ? ctx.classes.find((c) => c.id === board.classGroupId) : undefined;
-  const bell = classBell(dayBells(date, ctx.cal), board.classGroupId, cls?.shift ?? null);
+  const workshop = board.kind === 'workshop';
+  const roomClasses = workshop ? (board.roomClassIds ?? []) : [];
+  const zilClass = workshop ? (roomClasses[0] ?? null) : board.classGroupId;
+  const cls = zilClass ? ctx.classes.find((c) => c.id === zilClass) : undefined;
+  const bell = classBell(dayBells(date, ctx.cal), zilClass, cls?.shift ?? null);
   const periods = bell?.periods ?? [];
   const lessons = new Map<number, { teacherIds: string[]; subject: string }>();
-  if (board.classGroupId) {
+  if (workshop && roomClasses.length) {
+    // Atölye: o saatte atölyeyi kullanan sınıflardan birinin atölye dersi; iki sınıf birden eşleşirse belirsiz (yazılmaz)
+    const subjects = (board.roomSubjects ?? []).map((x) => normalizeName(x));
+    const names = new Map(ctx.classes.map((c) => [c.id, c.name]));
+    const byPeriod = new Map<number, Map<string, { teacherIds: string[]; subject: string }>>();
+    for (const l of ctx.lessons) {
+      if (l.weekday !== z.weekday || !roomClasses.includes(l.classGroupId)) continue;
+      if (subjects.length && !subjects.includes(normalizeName(l.subject))) continue;
+      const per = byPeriod.get(l.periodNo) ?? new Map();
+      const cur = per.get(l.classGroupId) ?? { teacherIds: [], subject: `${names.get(l.classGroupId) ?? ''} · ${l.subject}` };
+      if (l.teacherId && !cur.teacherIds.includes(l.teacherId)) cur.teacherIds.push(l.teacherId);
+      per.set(l.classGroupId, cur);
+      byPeriod.set(l.periodNo, per);
+    }
+    for (const [no, per] of byPeriod) if (per.size === 1) lessons.set(no, [...per.values()][0]!);
+  } else if (board.classGroupId) {
     for (const l of ctx.lessons) {
       if (l.classGroupId !== board.classGroupId || l.weekday !== z.weekday) continue;
       const cur = lessons.get(l.periodNo) ?? { teacherIds: [], subject: l.subject };
@@ -202,7 +225,7 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
     }
   }
   const covers = new Map<number, string[]>();
-  if (board.classGroupId) {
+  if (board.classGroupId && !workshop) {
     const rows = await db
       .select({ periodNo: lessonCovers.periodNo, teacherId: lessonCovers.teacherId })
       .from(lessonCovers)
@@ -241,7 +264,7 @@ export function accessFor(day: BoardDay, board: Board, actor: { admin: boolean; 
     secondsOfDay: day.secondsOfDay,
     periods: day.periods,
     lunchThresholdMin: day.lunchThresholdMin,
-    board: { shared: !board.classGroupId, breakExempt: board.breakExempt },
+    board: { shared: board.kind === 'workshop' || !board.classGroupId, breakExempt: board.breakExempt },
     actor,
     lessonTeacherIds: p ? (day.lessons.get(p.no)?.teacherIds ?? []) : [],
     coverTeacherIds: p ? (day.covers.get(p.no) ?? []) : [],

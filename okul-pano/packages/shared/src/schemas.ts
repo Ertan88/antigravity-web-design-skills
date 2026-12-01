@@ -169,6 +169,8 @@ export const schoolSettingsSchema = z.object({
   lunchThresholdMin: z.number().int().min(10).max(180).default(30),
   /** Akıllı tahta: ders saatinde kim açar. 'all': karekodu okutan her öğretmen; 'lesson': yalnızca dersin öğretmeni */
   boardOpeners: z.enum(['all', 'lesson']).default('all'),
+  /** Akıllı tahta: bina dışındaki nöbet yerleri (tahta katı listesinde çıkmaz) */
+  boardOutdoorAreas: z.array(z.string().trim().max(60)).max(100).default([]),
   /** İkili öğretim: sabahçı ve öğlenci sınıfların zilleri ayrı */
   dualShift: z.boolean().default(false),
   /** İşletmelerde mesleki eğitim modülü (meslek liseleri): işletmeler ve aylık devam çizelgesi */
@@ -411,6 +413,9 @@ export const announcementSchema = z
     design: announcementDesignSchema.nullable().optional(),
     /** Yalnızca bu panolarda; boş ya da yoksa bütün panolarda */
     screenIds: z.array(id).max(100).nullable().optional(),
+    /** Nerede gösterilsin: panolar ve/veya akıllı tahtalar (en az biri) */
+    showOnScreens: z.boolean().default(true),
+    showOnBoards: z.boolean().default(true),
     schedule: announcementScheduleSchema.nullable().optional(),
     imageUrl: optionalText(500),
     youtubeUrl: optionalText(300),
@@ -433,6 +438,9 @@ export const announcementSchema = z
     }
     if (v.kind === 'video' && !(v.youtubeUrl && parseYouTubeUrl(v.youtubeUrl))) {
       ctx.addIssue({ code: 'custom', path: ['youtubeUrl'], message: 'Geçerli bir YouTube bağlantısı girin' });
+    }
+    if (!v.showOnScreens && !v.showOnBoards) {
+      ctx.addIssue({ code: 'custom', path: ['showOnScreens'], message: 'Panolar ya da akıllı tahtalardan en az birini seçin' });
     }
     if (v.schedule?.from && v.schedule.to && v.schedule.to <= v.schedule.from) {
       ctx.addIssue({ code: 'custom', path: ['schedule'], message: 'Bitiş saati başlangıçtan sonra olmalı' });

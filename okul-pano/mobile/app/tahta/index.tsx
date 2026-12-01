@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { FilePanel } from '../../src/boardFiles.tsx';
+import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { ExamPanel, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
@@ -22,6 +23,8 @@ const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit'
 type Tone = { bg: string; fg: string; label: string };
 
 function toneOf(b: BoardRow): Tone {
+  if (b.removeRequested) return { bg: colors.dangerSoft, fg: colors.danger, label: 'Kaldırılıyor' };
+  if (b.needsSetup) return { bg: colors.warningSoft, fg: colors.warning, label: 'Kurulum bekliyor' };
   if (b.exam) return { bg: colors.warningSoft, fg: colors.warning, label: `Sınav · ${hhmm(b.exam.until)}` };
   if (b.unlocked) return { bg: colors.successSoft, fg: colors.success, label: `Açık · ${hhmm(b.unlocked.until)}` };
   if (!b.online) return { bg: colors.warningSoft, fg: colors.warning, label: 'Çevrimdışı' };
@@ -215,6 +218,14 @@ export default function Tahtalar() {
               <T size={12} color={colors.faint}>
                 Uzaktan açma yalnızca ders saatinde ve sınıfa girdiğinizde kullanılmalıdır; tahta dersin sonunda kendiliğinden kilitlenir.
               </T>
+              <BoardAdmin
+                board={open}
+                admin={admin}
+                onRemoved={() => {
+                  setOpen(null);
+                  void refresh();
+                }}
+              />
             </View>
           )}
         </Sheet>

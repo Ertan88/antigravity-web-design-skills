@@ -52,13 +52,13 @@ def offline_code(secret, kind, now=None):
 
 
 def verify_offline(secret, code, now=None):
-    """Kod hangi türün ("lesson" | "admin"), yoksa None. Bir önceki ve sonraki adım da kabul edilir."""
+    """Kod hangi türün ("lesson" | "admin" | "remove"), yoksa None. Bir önceki ve sonraki adım da kabul edilir."""
     now = time.time() if now is None else now
     code = "".join(ch for ch in str(code) if ch.isdigit())
     if len(code) != DIGITS:
         return None
     step = int(now // STEP)
-    for kind in ("admin", "lesson"):
+    for kind in ("remove", "admin", "lesson"):
         key = offline_key(secret, kind)
         for d in (-1, 0, 1):
             if hmac.compare_digest(totp_at(key, step + d), code):

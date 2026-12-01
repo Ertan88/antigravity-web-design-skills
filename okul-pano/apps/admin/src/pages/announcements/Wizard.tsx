@@ -21,6 +21,9 @@ export type AnnouncementForm = {
   kind: 'image' | 'video' | 'text' | 'design';
   design: AnnouncementDesign;
   screenIds: string[];
+  /** Nerede gösterilsin: panolar ve/veya akıllı tahtalar (en az biri) */
+  showOnScreens: boolean;
+  showOnBoards: boolean;
   schedule: AnnouncementSchedule;
   title: string;
   body: string;
@@ -36,6 +39,8 @@ export const emptyAnnouncementForm = (): AnnouncementForm => ({
   kind: 'image',
   design: emptyDesign(),
   screenIds: [],
+  showOnScreens: true,
+  showOnBoards: true,
   schedule: emptySchedule(),
   title: '',
   body: '',
@@ -63,6 +68,8 @@ export function toAnnouncementPayload(f: AnnouncementForm) {
     body: f.kind === 'design' ? designBody(f.design) : f.body || null,
     design: f.kind === 'design' ? f.design : null,
     screenIds: f.screenIds.length ? f.screenIds : null,
+    showOnScreens: f.showOnScreens,
+    showOnBoards: f.showOnBoards,
     schedule: f.schedule,
     imageUrl: f.kind === 'image' ? f.imageUrl : null,
     youtubeUrl: f.kind === 'video' ? f.youtubeUrl : null,
@@ -80,7 +87,7 @@ export const hasContent = (f: AnnouncementForm) =>
 export const KIND_LABEL: Record<AnnouncementForm['kind'], string> = { image: 'Görsel', video: 'YouTube', text: 'Metin', design: 'Hazır şablon' };
 export const STEPS = ['Tür', 'İçerik', 'Nerede ve ne zaman', 'Kontrol ve gönder'] as const;
 /** Doğrulama hatasının hangi adımda düzeltileceği */
-const STEP_KEYS: string[][] = [['kind'], ['title', 'body', 'imageUrl', 'youtubeUrl', 'design'], ['screenIds', 'schedule', 'startsAt', 'endsAt', 'durationSec'], ['isActive']];
+const STEP_KEYS: string[][] = [['kind'], ['title', 'body', 'imageUrl', 'youtubeUrl', 'design'], ['screenIds', 'showOnScreens', 'showOnBoards', 'schedule', 'startsAt', 'endsAt', 'durationSec'], ['isActive']];
 
 const KINDS: { value: AnnouncementForm['kind']; label: string; text: string; icon: typeof ImageIcon; tone: string }[] = [
   { value: 'image', label: 'Görsel', text: 'Fotoğraf ya da afiş', icon: ImageIcon, tone: 'bg-tile-sky text-tile-sky-ink' },
@@ -366,9 +373,22 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
   const s = v.schedule;
   return (
     <div className="space-y-5">
-      {(screens.data?.length ?? 0) > 0 && (
+      <div>
+        <div className="mb-2 text-sm font-extrabold text-ink">Nerede gösterilsin?</div>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={pill(v.showOnScreens)} onClick={() => (v.showOnBoards || !v.showOnScreens) && set('showOnScreens', !v.showOnScreens)}>
+            {v.showOnScreens && <Check className="size-3.5" />}Panolar
+          </button>
+          <button type="button" className={pill(v.showOnBoards)} onClick={() => (v.showOnScreens || !v.showOnBoards) && set('showOnBoards', !v.showOnBoards)}>
+            {v.showOnBoards && <Check className="size-3.5" />}Akıllı tahtalar
+          </button>
+        </div>
+        {v.showOnBoards && <p className="mt-1.5 text-xs text-slate-500">Akıllı tahtaların kilit ekranında yalnızca başlık ve kısa metin görünür.</p>}
+        {errors.showOnScreens && <p className="mt-1.5 text-xs text-rose-600">{errors.showOnScreens}</p>}
+      </div>
+      {v.showOnScreens && (screens.data?.length ?? 0) > 0 && (
         <div>
-          <div className="mb-2 text-sm font-extrabold text-ink">Nerede</div>
+          <div className="mb-2 text-sm font-extrabold text-ink">Hangi panolarda</div>
           <div className="flex flex-wrap gap-1.5">
             <button type="button" className={pill(!v.screenIds.length)} onClick={() => set('screenIds', [])}>
               {!v.screenIds.length && <Check className="size-3.5" />}Bütün panolar

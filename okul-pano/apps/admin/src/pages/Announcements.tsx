@@ -31,6 +31,8 @@ const toForm = (r: Announcement): Form => ({
   kind: r.kind,
   design: r.design ?? emptyDesign(),
   screenIds: r.screenIds ?? [],
+  showOnScreens: r.showOnScreens ?? true,
+  showOnBoards: r.showOnBoards ?? true,
   schedule: r.schedule ?? emptySchedule(),
   title: r.title,
   body: r.body ?? '',

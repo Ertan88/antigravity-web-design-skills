@@ -1,10 +1,10 @@
-import { BOARD_EMERGENCY_MIN, EMERGENCY_INFO, EXAM_KINDS, extendUntil, schoolFullName, zonedParts } from '@okulpano/shared';
+import { BOARD_EMERGENCY_MIN, branchIsVocational, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardEvents, boardFiles, boardFileTargets, boardPairings, boards, examSchedule, schools, users } from '../db/schema.ts';
+import { announcements, boardEnrollKeys, boardEvents, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
 import { accessFor, activeExam, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
@@ -22,7 +22,10 @@ const EVENT_KEEP_DAYS = 30;
 
 const boardSchema = z.object({
   name: z.string().trim().min(1, 'Tahtaya bir ad verin.').max(60),
+  kind: z.enum(['class', 'workshop']).optional(),
   classGroupId: z.uuid().nullable().optional(),
+  roomClassIds: z.array(z.uuid()).max(60).optional(),
+  roomSubjects: z.array(z.string().trim().min(1).max(80)).max(60).optional(),
   floor: z.string().trim().max(40).nullable().optional(),
   breakExempt: z.boolean().optional(),
   channel: z.enum(['stable', 'beta']).optional(),
@@ -42,16 +45,15 @@ const statusSchema = z.object({
 
 const boardInvalid = (message: string) => new HttpError(401, message, 'device_invalid');
 
-/** Kilit ekranında dönen duyurular: panodaki yayında ve onaylı, bütün panolara gönderilmiş duyurular (en çok 5) */
+/** Kilit ekranında dönen duyurular: yayında, onaylı ve "Akıllı tahtalar" seçilmiş duyurular (en çok 5) */
 async function lockAnnouncements(db: FastifyInstance['deps']['db'], schoolId: string, now: Date, weekday: number) {
   const rows = await db
-    .select({ title: announcements.title, body: announcements.body, screenIds: announcements.screenIds, schedule: announcements.schedule, startsAt: announcements.startsAt, endsAt: announcements.endsAt })
+    .select({ title: announcements.title, body: announcements.body, schedule: announcements.schedule, startsAt: announcements.startsAt, endsAt: announcements.endsAt })
     .from(announcements)
-    .where(and(eq(announcements.schoolId, schoolId), eq(announcements.isActive, true), eq(announcements.approvalStatus, 'approved')))
+    .where(and(eq(announcements.schoolId, schoolId), eq(announcements.isActive, true), eq(announcements.approvalStatus, 'approved'), eq(announcements.showOnBoards, true)))
     .orderBy(asc(announcements.sortOrder));
   return rows
     .filter((a) => (!a.startsAt || a.startsAt <= now) && (!a.endsAt || a.endsAt > now))
-    .filter((a) => !a.screenIds?.length)
     .filter((a) => !a.schedule?.days?.length || a.schedule.days.includes(weekday))
     .slice(0, 5)
     .map((a) => ({ title: a.title, body: a.body?.trim() ? a.body.trim().slice(0, 240) : null }));
@@ -125,8 +127,10 @@ export async function boardRoutes(app: FastifyInstance) {
       // Okulun saati ile UTC farkı (dakika): tahta saat dilimi kütüphanesine gerek duymadan okulun saatini bilir
       utcOffsetMin: Math.round((day.secondsOfDay - ((now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()) % 86400) + 86400 * 1.5) % 86400 / 60 - 720),
       date: day.date,
-      school: { name: schoolFullName(school.name, school.settings?.schoolType) },
-      board: { id: board.id, name: board.name, className: board.classGroupId ? (names.get(board.classGroupId) ?? null) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all' },
+      // Okul adı panodaki gibi: ad ve türü ayrı satırda; logo panoya yüklenen logo
+      school: { ...splitSchoolName(school.name, school.settings?.schoolType), logoUrl: school.logoUrl ?? null },
+      board: { id: board.id, name: board.name, className: board.classGroupId ? (names.get(board.classGroupId) ?? null) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all', kind: board.kind, needsSetup: board.needsSetup },
+      remove: Boolean(board.removeRequestedAt),
       periods: day.periods,
       lessons: [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean) })),
       duty: day.duty,
@@ -223,6 +227,31 @@ export async function boardRoutes(app: FastifyInstance) {
     return reply.status(204).send();
   });
 
+  /** Kurulum anahtarıyla kendiliğinden bağlanma: tahta okula "adı verilmedi" olarak eklenir */
+  app.post('/api/board/enroll', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const body = parse(z.object({ key: z.string().trim().toUpperCase().max(40), hostname: z.string().trim().max(60).optional() }), req.body);
+    const [k] = await db
+      .select()
+      .from(boardEnrollKeys)
+      .where(and(eq(boardEnrollKeys.keyHash, sha256(body.key.replace(/[^A-Z0-9]/g, ''))), isNull(boardEnrollKeys.revokedAt), gt(boardEnrollKeys.expiresAt, new Date())));
+    if (!k) throw boardInvalid('Kurulum anahtarı geçersiz, süresi dolmuş ya da iptal edilmiş.');
+    const token = randomToken(BOARD_TOKEN_PREFIX);
+    const boardSecret = randomBytes(32).toString('base64url');
+    const [board] = await db
+      .insert(boards)
+      .values({ schoolId: k.schoolId, name: `Adı verilmedi${body.hostname ? ` (${body.hostname})` : ''}`.slice(0, 60), needsSetup: true, kind: 'class', tokenHash: sha256(token), secret: encryptSecret(boardSecret, env.JWT_SECRET), lastSeenAt: new Date(), lastIp: req.ip ?? null })
+      .returning({ id: boards.id });
+    await db.update(boardEnrollKeys).set({ used: k.used + 1 }).where(eq(boardEnrollKeys.id, k.id));
+    return reply.status(201).send({ token, secret: boardSecret, boardId: board!.id });
+  });
+
+  /** Tahta programı kaldırmadan hemen önce bildirir: tahta listeden silinir */
+  app.post('/api/board/removed', async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    await db.delete(boards).where(eq(boards.id, board.id));
+    return reply.status(204).send();
+  });
+
   /* ================= Okul (kullanıcı) ================= */
 
   const base = '/api/schools/:schoolId/boards';
@@ -261,6 +290,11 @@ export async function boardRoutes(app: FastifyInstance) {
       floor: b.floor,
       breakExempt: b.breakExempt,
       channel: b.channel,
+      kind: b.kind,
+      roomClassIds: b.roomClassIds ?? [],
+      roomSubjects: b.roomSubjects ?? [],
+      needsSetup: b.needsSetup,
+      removeRequested: Boolean(b.removeRequestedAt),
       paired: Boolean(b.tokenHash),
       online: boardHub.isOnline(b.id),
       lastSeenAt: b.lastSeenAt,
@@ -276,6 +310,107 @@ export async function boardRoutes(app: FastifyInstance) {
     return toPublic(rows, req);
   });
 
+  /** Sınıf tahtası: sınıf; atölye: kullanan sınıflar ve dersler (sınıf alanı boş kalır) */
+  const placeOf = (body: z.infer<typeof boardSchema>) => {
+    const kind = body.kind ?? (body.classGroupId ? 'class' : 'workshop');
+    return kind === 'workshop'
+      ? { kind, classGroupId: null, roomClassIds: body.roomClassIds ?? [], roomSubjects: body.roomSubjects ?? [] }
+      : { kind, classGroupId: body.classGroupId ?? null, roomClassIds: null, roomSubjects: null };
+  };
+
+  /** Meslek alanı branşlı öğretmen (atölye tahtasının sınıflarını ve derslerini düzenler) */
+  async function isVocationalTeacher(req: FastifyRequest) {
+    const t = req.ctx.teacherId;
+    if (!t) return false;
+    const [row] = await db
+      .select({ name: teacherBranches.name, vocational: teacherBranches.vocational })
+      .from(teachers)
+      .innerJoin(teacherBranches, eq(teacherBranches.id, teachers.branchId))
+      .where(and(eq(teachers.id, t), eq(teachers.schoolId, req.ctx.schoolId)));
+    return Boolean(row && branchIsVocational(row));
+  }
+
+  /** Tahta formu için: kat listesi (nöbet yerleri, bina dışındakiler hariç), sınıflar, dersler */
+  app.get(`${base}/options`, member, async (req) => {
+    const school = req.ctx.school as typeof schools.$inferSelect;
+    const areaRows = await db.selectDistinct({ area: duties.area }).from(duties).where(eq(duties.schoolId, school.id));
+    const outdoor = new Set((school.settings?.boardOutdoorAreas ?? []).map((a) => normalizeName(a)));
+    const areas = [...new Set(areaRows.map((r) => r.area.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
+    const classes = await db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, school.id));
+    const subjectRows = await db.selectDistinct({ subject: timetableEntries.subject }).from(timetableEntries).where(eq(timetableEntries.schoolId, school.id));
+    return {
+      areas,
+      floors: areas.filter((a) => !outdoor.has(normalizeName(a))),
+      outdoorAreas: school.settings?.boardOutdoorAreas ?? [],
+      classes: classes.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true })),
+      subjects: [...new Set(subjectRows.map((r) => r.subject.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')),
+      canManage: isAdmin(req) || req.ctx.permissions.includes('screens.manage'),
+      canEditRoom: isAdmin(req) || req.ctx.permissions.includes('screens.manage') || (await isVocationalTeacher(req)),
+    };
+  });
+
+  /** Atölye tahtasının sınıfları ve dersleri: idare ve meslek öğretmenleri */
+  app.put(`${base}/:id/room`, member, async (req) => {
+    const b = await loadBoard(req);
+    if (!(isAdmin(req) || req.ctx.permissions.includes('screens.manage') || (await isVocationalTeacher(req)))) throw forbidden('Atölye ayarını idare ve meslek öğretmenleri değiştirir.');
+    if (b.kind !== 'workshop') throw badRequest('Bu bir sınıf tahtası; atölye ayarı yok.');
+    const body = parse(z.object({ roomClassIds: z.array(z.uuid()).max(60), roomSubjects: z.array(z.string().trim().min(1).max(80)).max(60) }), req.body);
+    const [updated] = await db.update(boards).set({ roomClassIds: body.roomClassIds, roomSubjects: body.roomSubjects }).where(eq(boards.id, b.id)).returning();
+    await audit(req, 'update', 'Akıllı tahta atölye ayarı', b.id, b.name);
+    boardHub.send(b.id, { type: 'plan' });
+    return (await toPublic([updated!], req))[0];
+  });
+
+  /* ---------- Kurulum anahtarı (toplu kurulum) ---------- */
+
+  const ENROLL_KEEP_DAYS = 7;
+  app.get(`${base}/enroll-keys`, manage, async (req) => {
+    return db
+      .select({ id: boardEnrollKeys.id, expiresAt: boardEnrollKeys.expiresAt, used: boardEnrollKeys.used, createdAt: boardEnrollKeys.createdAt })
+      .from(boardEnrollKeys)
+      .where(and(eq(boardEnrollKeys.schoolId, req.ctx.schoolId), isNull(boardEnrollKeys.revokedAt), gt(boardEnrollKeys.expiresAt, new Date())))
+      .orderBy(desc(boardEnrollKeys.createdAt));
+  });
+
+  /** Anahtar yalnızca bir kez gösterilir (sunucuda özeti tutulur) */
+  app.post(`${base}/enroll-keys`, manage, async (req, reply) => {
+    const raw = pairingCode() + pairingCode().slice(0, 6) + pairingCode().slice(0, 4);
+    const key = raw.slice(0, 12);
+    const expiresAt = new Date(Date.now() + ENROLL_KEEP_DAYS * 86400_000);
+    const [row] = await db.insert(boardEnrollKeys).values({ schoolId: req.ctx.schoolId, keyHash: sha256(key), createdBy: req.ctx.userId, expiresAt }).returning({ id: boardEnrollKeys.id });
+    await audit(req, 'create', 'Tahta kurulum anahtarı', row!.id, '');
+    return reply.status(201).send({ id: row!.id, key: `${key.slice(0, 4)}-${key.slice(4, 8)}-${key.slice(8, 12)}`, expiresAt });
+  });
+
+  app.delete(`${base}/enroll-keys/:keyId`, manage, async (req, reply) => {
+    const { keyId } = req.params as { keyId: string };
+    if (!UUID_RE.test(keyId)) throw notFound();
+    await db.update(boardEnrollKeys).set({ revokedAt: new Date() }).where(and(eq(boardEnrollKeys.id, keyId), eq(boardEnrollKeys.schoolId, req.ctx.schoolId)));
+    return reply.status(204).send();
+  });
+
+  /* ---------- Programı kaldırma ---------- */
+
+  /** Uzaktan kaldır: tahta açıksa hemen, kapalıysa açılınca kaldırır (idare) */
+  app.post(`${base}/:id/remove`, member, async (req) => {
+    if (!isAdmin(req)) throw forbidden('Programı tahtadan idare kaldırır.');
+    const b = await loadBoard(req);
+    await db.update(boards).set({ removeRequestedAt: new Date() }).where(eq(boards.id, b.id));
+    boardHub.send(b.id, { type: 'remove' });
+    await audit(req, 'delete', 'Akıllı tahta programı', b.id, b.name);
+    return { ok: true, online: boardHub.isOnline(b.id) };
+  });
+
+  /** Kaldırma kodu: internet yoksa tahtadaki "kod gir" alanına yazılır (idare; 30 sn) */
+  app.post(`${base}/:id/remove-code`, member, async (req) => {
+    if (!isAdmin(req)) throw forbidden('Kaldırma kodunu idare alır.');
+    const b = await loadBoard(req);
+    const secret = secretOf(b);
+    if (!secret) throw badRequest('Tahta eşleşmemiş.');
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'remove-code' });
+    return { code: offlineCode(secret, 'remove', nowFor(req).getTime()) };
+  });
+
   /** Tahtada görünen 6 haneli kodla eşleştirme */
   app.post(`${base}/pair`, manage, async (req, reply) => {
     const body = parse(boardSchema.extend({ code: z.string().trim().toUpperCase().length(6, 'Tahtadaki 6 haneli kodu girin.') }), req.body);
@@ -283,7 +418,7 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!pairing) throw badRequest('Kod bulunamadı ya da süresi doldu. Tahtadaki güncel kodu girin.');
     const [board] = await db
       .insert(boards)
-      .values({ schoolId: req.ctx.schoolId, name: body.name, classGroupId: body.classGroupId ?? null, floor: body.floor || null, breakExempt: body.breakExempt ?? false, channel: body.channel ?? 'stable' })
+      .values({ schoolId: req.ctx.schoolId, ...placeOf(body), name: body.name, floor: body.floor || null, breakExempt: body.breakExempt ?? false, channel: body.channel ?? 'stable' })
       .returning();
     await db.update(boardPairings).set({ boardId: board!.id }).where(eq(boardPairings.id, pairing.id));
     await audit(req, 'create', 'Akıllı tahta', board!.id, board!.name);
@@ -297,7 +432,8 @@ export async function boardRoutes(app: FastifyInstance) {
       .update(boards)
       .set({
         name: body.name,
-        ...(body.classGroupId !== undefined ? { classGroupId: body.classGroupId } : {}),
+        needsSetup: false,
+        ...(body.kind !== undefined || body.classGroupId !== undefined ? placeOf(body) : {}),
         ...(body.floor !== undefined ? { floor: body.floor || null } : {}),
         ...(body.breakExempt !== undefined ? { breakExempt: body.breakExempt } : {}),
         ...(body.channel !== undefined ? { channel: body.channel } : {}),
@@ -360,6 +496,11 @@ export async function boardRoutes(app: FastifyInstance) {
     const nowSec = Math.floor(nowFor(req).getTime() / 1000);
     if (qr.exp < nowSec || qr.exp > nowSec + QR_MAX_AGE_SEC) throw badRequest('Karekodun süresi doldu. Tahtadaki güncel karekodu okutun.');
     if (!(await useNonce(db, qr.nonce, qr.exp))) throw badRequest('Bu karekod zaten kullanıldı. Tahtadaki yeni karekodu okutun.');
+    // Kurulum anahtarıyla bağlanmış, adı verilmemiş tahta: idare okutunca kurulum formu açılır
+    if (b.needsSetup) {
+      if (isAdmin(req) || req.ctx.permissions.includes('screens.manage')) return reply.send({ setup: true, boardId: b.id, board: b.name });
+      return reply.send({ ok: false, boardId: b.id, board: b.name, phase: 'setup', reason: 'Bu tahta henüz kurulmadı; idare okutarak sınıfını ve katını seçer.', nextOpen: null, online: boardHub.isOnline(b.id) });
+    }
     // Kural gereği açılmadıysa da 200: sonuçta neden ve ne zaman açılabileceği yazar (ok: false)
     const r = await unlock(req, b, 'scan');
     return reply.send({ ...r, boardId: b.id });

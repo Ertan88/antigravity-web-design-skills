@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# Tamamen kaldırmada (purge) tahtanın anahtarı, gelen dosyalar ve logo da silinir
+if [ "$1" = "purge" ]; then
+  rm -rf /var/lib/okulyayin-tahta /var/lib/okulyayin-tahta-dosyalar /var/lib/okulyayin-tahta-logo /etc/okulyayin-tahta
+fi
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+fi
+exit 0

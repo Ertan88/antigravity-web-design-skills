@@ -8,22 +8,39 @@ Pardus ETAP 23 yüklü etkileşimli tahtalar (FATİH Faz-2) için. Mimari ve kur
 
 ## 1. Paketi kurun (her tahtada bir kez)
 
-Tahtada yönetici hesabıyla (ETAP'ta genellikle `etapadmin`) uçbirimi açın ve şu iki satırı yazın:
+Tahtada yönetici hesabıyla (ETAP'ta genellikle `etapadmin`) oturum açın. İki yoldan biri:
 
-```bash
-wget -O /tmp/okulyayin-tahta.deb https://github.com/Ertan88/antigravity-web-design-skills/releases/download/okul-pano-tahta/okulyayin-tahta.deb
-sudo apt install -y /tmp/okulyayin-tahta.deb
-```
+- **USB bellekle:** Paketi bilgisayara indirip USB belleğe kopyalayın
+  (https://github.com/Ertan88/antigravity-web-design-skills/releases/download/okul-pano-tahta/okulyayin-tahta.deb).
+  Tahtada dosyaya çift dokunun, **Kur**'a basın, yönetici şifresini girin.
+- **Uçbirimle:**
 
-Kurulumdan sonra tahtayı yeniden başlatın. Açılışta ekranda 6 haneli bir **eşleştirme kodu** görünür.
+  ```bash
+  wget -O /tmp/okulyayin-tahta.deb https://github.com/Ertan88/antigravity-web-design-skills/releases/download/okul-pano-tahta/okulyayin-tahta.deb
+  sudo apt install -y /tmp/okulyayin-tahta.deb
+  ```
+
+Yeniden başlatmak gerekmez: kilit ekranı birkaç saniye içinde açılır ve ekranda büyük bir **bağlama karekodu** çıkar.
+(Konsola geçişi kapatan ayar tahta ilk kez yeniden başladığında devreye girer.)
 
 ## 2. Tahtayı okula bağlayın
 
-Panelde **Akıllı tahtalar › Tahta ekle**: tahtadaki kodu yazın, tahtaya bir ad verin (ör. "9-A tahtası"), bulunduğu
-**sınıfı** seçin (laboratuvar, atölye, kütüphane gibi ortak dersliklerde sınıf seçmeyin) ve **katı** yazın. Kat, nöbet
-çizelgesindeki nöbet yeriyle aynı yazılmalıdır (ör. "1. Kat"); o katın nöbetçisi o tahtaları açıp kilitleyebilir.
+**Telefonla (önerilen):** Okul Yayın uygulamasında alt menünün ortasındaki karekod düğmesine dokunun, tahtadaki
+karekodu okutun. Açılan ekranda:
 
-Eşleşince tahta kilit ekranına geçer.
+- **Sınıf** tahtasıysa sınıfı seçin (ad kendiliğinden "10-A tahtası" olur).
+- **Atölye / laboratuvar** ise adını yazın (ör. "Kimya Laboratuvarı"), bu atölyeyi kullanan sınıfları ve atölyede
+  yapılan dersleri seçin. O saatte bu sınıflardan birinin bu derslerden biri varsa tahtada dersi ve öğretmeni yazar.
+  Meslek alanı branşlı öğretmenler de atölyenin sınıflarını ve derslerini telefondan değiştirebilir.
+- **Katı** nöbet yerleri listesinden seçin. Bina dışındaki yerler (Bahçe, Kantin önü…) panelde **Akıllı Tahtalar ›
+  Bina dışındaki nöbet yerleri** kartında bir kez işaretlenince listede çıkmaz.
+
+**Bilgisayarla:** Panelde **Akıllı tahtalar › Tahta ekle** ile tahtada küçük yazan 6 haneli kodu girin.
+
+**Toplu kurulum:** Panelde **Toplu kurulum › Kurulum anahtarı oluştur** ile 7 gün geçerli bir anahtar alın. Her
+tahtada kurulum komutunun sonuna `&& sudo okulyayin-tahta-baglan ANAHTAR` ekleyin (panel komutu hazır verir). Tahta
+okula kendiliğinden bağlanır ve "Kurulum bekliyor" olarak görünür; sonra tahtadaki karekodu okutup sınıfını ve
+katını seçin. Anahtar panelden iptal edilebilir.
 
 ## 3. Tahtayı sağlamlaştırın (önemli)
 
@@ -69,6 +86,17 @@ Paket, konsola geçişi (Ctrl+Alt+F1…F6) ve Ctrl+Alt+Backspace'i kendisi kapat
   silinir.
 - **Acil durum:** Panoda acil durum başlatılınca bütün tahtalarda kırmızı ekran ve talimatlar çıkar; tahta açık ya
   da sınavda olsa da üstte durur, kapatılamaz, acil durum bitince kalkar.
+
+## Programı kaldırma
+
+Terminal gerekmez:
+
+1. **Uzaktan (internet varsa):** Panelde ya da telefonda tahta penceresinde **Programı tahtadan kaldır**. Tahtanın adı
+   yazılıp düğme basılı tutulur. Tahta kapalıysa açılınca kaldırır; listede "Kaldırılmayı bekliyor" görünür.
+2. **Kaldırma kodu (internet yoksa):** İdare tahta penceresinde **İnternet yoksa: kaldırma kodu** ile 6 haneli kod
+   alır; tahtadaki **İnternet yoksa: kod gir** alanına yazılınca program kendini kaldırır. Kod 30 saniye geçerlidir.
+3. **Son çare:** Pardus **Yazılım Merkezi**'nde "Okul Yayın Akıllı Tahta" aranıp **Kaldır**'a basılır (yönetici
+   şifresi ister).
 
 ## 5. Güncelleme
 
