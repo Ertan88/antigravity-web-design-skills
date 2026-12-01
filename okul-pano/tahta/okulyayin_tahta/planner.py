@@ -150,7 +150,8 @@ def lock_view(plan, now_utc, offset_min):
     else:
         view["headline"] = "Bugün ders yok"
         view["subline"] = "Tahta kilitli"
-    duty = plan.get("duty") or []
+    # Atölye ve laboratuvarda nöbetçi gösterilmez
+    duty = [] if board.get("kind") == "workshop" else (plan.get("duty") or [])
     anns = [a for a in (plan.get("announcements") or []) if a.get("title")]
     if anns:
         # Duyuru alanı açılır; nöbetçi üst satıra taşınır (tasarım B)

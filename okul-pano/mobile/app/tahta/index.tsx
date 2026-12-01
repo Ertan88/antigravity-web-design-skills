@@ -1,6 +1,6 @@
 import { errorText } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api } from '../../src/api.ts';
@@ -36,7 +36,8 @@ export default function Tahtalar() {
   const { school, role, can } = useAuth();
   const admin = role === 'owner' || role === 'admin';
   const canNotice = admin || can('announcements.manage');
-  const [notice, setNotice] = useState(false);
+  const { anons } = useLocalSearchParams<{ anons?: string }>();
+  const [notice, setNotice] = useState(anons === '1');
   const [sendAll, setSendAll] = useState(false);
   const [fileFor, setFileFor] = useState(false);
   const qc = useQueryClient();
@@ -143,12 +144,7 @@ export default function Tahtalar() {
                   key={b.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${b.name}, ${t.label}`}
-                  onPress={() => {
-                    setResult(null);
-                    setExam(Boolean(b.exam));
-                    setFileFor(false);
-                    setOpen(b);
-                  }}
+                  onPress={() => router.push(`/tahta/${b.id}`)}
                   style={{ width: '31.5%', minHeight: 74, borderRadius: 14, padding: 10, backgroundColor: t.bg, justifyContent: 'center', gap: 3 }}
                 >
                   <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }} numberOfLines={1}>

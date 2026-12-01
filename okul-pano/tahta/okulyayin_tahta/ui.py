@@ -469,7 +469,7 @@ class LockWindow(Gtk.Window):
         rrect(cr, kx, ky, kw, kh, 36 * s)
         cr.set_source_rgba(1, 1, 1, 0.12)
         cr.fill()
-        text(cr, "İnternet yoksa: Kod ile giriniz", kx + kw / 2, ky + 24 * s, 16 * s, align="center", max_w=kw - 20 * s)
+        text(cr, "İnternet yoksa: kod ile giriniz", kx + kw / 2, ky + 24 * s, 16 * s, align="center", max_w=kw - 20 * s)
         self.hits.append(((kx, ky, kw, kh), ("keypad", None)))
         if not st.get("online"):
             text(cr, "● Çevrimdışı · kodla açılabilir", pad, top + 540 * s, 24 * s, color=GOLD)

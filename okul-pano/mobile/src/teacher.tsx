@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from './text.tsx';
 import { membershipLabel, useAuth } from './auth.tsx';
+import { useBoards } from './boards.tsx';
 import { useEvents, useExamSchedule, useExams, useInbox, useMeToday, useNow, useUpcomingHolidays, type MeToday } from './data.ts';
 import { relativeDayWord } from '@okulpano/shared/coverText';
 import { examRoles } from '@okulpano/shared/examCore';
@@ -80,6 +81,8 @@ export function TeacherHome() {
   const now = useNow(60_000);
   const day = today.data ? teacherDay(today.data, now) : null;
   const linked = Boolean(today.data?.teacher);
+  const boards = useBoards();
+  const hasBoards = (boards.data?.length ?? 0) > 0;
   // Kadroda olmayan kişide (ör. memur) gözlem ve izin bildirme yok; rehber öğretmen gözlemi yine görür
   const quick: { label: string; icon: IconName; tone: TileTone; to: string }[] = [
     ...(linked ? [{ label: 'İzin bildir', icon: 'calendar-plus' as IconName, tone: 'peach' as TileTone, to: '/izin' }] : []),
@@ -88,6 +91,8 @@ export function TeacherHome() {
     ...(linked ? [{ label: 'Hatırlatma', icon: 'alarm' as IconName, tone: 'sun' as TileTone, to: '/hatirlatmalar' }] : []),
     // Gözlem alt menüde; yerine sorun bildirme (12)
     { label: 'Sorun bildir', icon: 'alert-triangle', tone: 'mint', to: '/sorun-bildir' },
+    // Akıllı tahta: açtığı tahtanın kontrolü (sınav sayacı, dosya, uzat, kilitle); yoksa karekod okutma
+    ...(hasBoards ? [{ label: 'Tahta', icon: 'qr-code-outline' as IconName, tone: 'lilac' as TileTone, to: '/tahta/benim' }] : []),
   ];
   return (
     <Screen refreshing={today.isRefetching} onRefresh={() => void today.refetch()}>
@@ -193,6 +198,20 @@ function ObserveCard({ className }: { className?: string }) {
 
 /** Dört eşit kutu: simge ve kısa ad */
 function QuickGrid({ items }: { items: { label: string; icon: IconName; tone: TileTone; to: string }[] }) {
+  // Dörtten çoksa üçlü satırlar (boş yer eşit genişlikte doldurulur)
+  const per = items.length > 4 ? 3 : Math.max(1, items.length);
+  const rows: (typeof items)[] = [];
+  for (let i = 0; i < items.length; i += per) rows.push(items.slice(i, i + per));
+  return (
+    <View style={{ gap: 8 }}>
+      {rows.map((row, r) => (
+        <QuickRow key={r} items={row} per={per} />
+      ))}
+    </View>
+  );
+}
+
+function QuickRow({ items, per }: { items: { label: string; icon: IconName; tone: TileTone; to: string }[]; per: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {items.map((q) => (
@@ -221,6 +240,9 @@ function QuickGrid({ items }: { items: { label: string; icon: IconName; tone: Ti
             {q.label}
           </Text>
         </Pressable>
+      ))}
+      {Array.from({ length: per - items.length }, (_, i) => (
+        <View key={`bos${i}`} style={{ flex: 1 }} />
       ))}
     </View>
   );

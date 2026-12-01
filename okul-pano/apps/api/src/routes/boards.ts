@@ -302,6 +302,9 @@ export async function boardRoutes(app: FastifyInstance) {
       health: showWho ? (b.health ?? null) : null,
       unlocked: b.unlockedUntil && b.unlockedUntil > now ? { until: b.unlockedUntil, by: showWho && b.unlockedBy ? (openers.get(b.unlockedBy) ?? null) : null } : null,
       exam: activeExam(b, now),
+      // Öğretmenin kendi açtığı (ya da sınavını başlattığı) tahta: Bugün'deki "Tahta" düğmesi doğrudan buna gider
+      mine: Boolean((b.unlockedBy === req.ctx.userId && b.unlockedUntil && b.unlockedUntil > now) || (b.exam?.byUserId === req.ctx.userId && activeExam(b, now))),
+      lessonEnd: b.unlockedUntil && b.unlockedUntil > now ? b.lessonEnd : null,
     }));
   }
 

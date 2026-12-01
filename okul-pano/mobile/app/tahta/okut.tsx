@@ -6,7 +6,8 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
-import { UnlockCard, type ScanResult, type UnlockResult } from '../../src/boards.tsx';
+import { type ScanResult } from '../../src/boards.tsx';
+import { setLastResult } from '../../src/lastBoard.ts';
 import { codeFromQr } from '../../src/pair.tsx';
 import { colors } from '../../src/theme.ts';
 import { Button, Card, Empty, Loading, Screen, T } from '../../src/ui.tsx';
@@ -17,7 +18,6 @@ export default function TahtaOkut() {
   const path = useSchoolPath('boards/scan');
   const { school, can } = useAuth();
   const qc = useQueryClient();
-  const [result, setResult] = useState<UnlockResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const done = useRef(false);
@@ -45,7 +45,9 @@ export default function TahtaOkut() {
     try {
       const r = await api<ScanResult>(path, { method: 'POST', body: { text } });
       if ('setup' in r) return router.replace(`/tahta/bagla?id=${r.boardId}`);
-      setResult(r);
+      // Sonuç tahta kontrol ekranında gösterilir (internetsiz kod ya da açılmama nedeni)
+      setLastResult(r);
+      router.replace(`/tahta/${r.boardId}`);
       await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
     } catch (e) {
       setError(errorText(e, 'Okunamadı'));
@@ -55,12 +57,6 @@ export default function TahtaOkut() {
     }
   };
 
-  if (result)
-    return (
-      <Screen back title="Tahta">
-        <UnlockCard result={result} onDone={() => router.back()} />
-      </Screen>
-    );
   if (!permission)
     return (
       <Screen back title="Tahtayı aç">

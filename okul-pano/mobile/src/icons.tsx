@@ -6,6 +6,7 @@
 import type { ComponentType } from 'react';
 import type { SvgProps } from 'react-native-svg';
 import IconBolt from '@tabler/icons-react-native/IconBolt';
+import IconLockOpen from '@tabler/icons-react-native/IconLockOpen';
 import IconBug from '@tabler/icons-react-native/IconBug';
 import IconBulb from '@tabler/icons-react-native/IconBulb';
 import IconDesk from '@tabler/icons-react-native/IconDesk';
@@ -209,6 +210,7 @@ export const ICONS = {
   'list': IconList,
   'location-outline': IconMapPin,
   'lock-closed-outline': IconLock,
+  'lock-open-outline': IconLockOpen,
   'log-out-outline': IconLogout,
   'mail': IconMailFilled,
   'mail-outline': IconMail,

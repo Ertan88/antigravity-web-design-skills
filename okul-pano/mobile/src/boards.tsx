@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
 import { FilePanel } from './boardFiles.tsx';
+import { BoardHero } from './boardHero.tsx';
 import { useSchoolQuery } from './data.ts';
 import { rememberBoard } from './lastBoard.ts';
 import { storage } from './storage.ts';
@@ -34,6 +35,9 @@ export interface BoardRow {
   needsSetup: boolean;
   removeRequested: boolean;
   paired: boolean;
+  /** Bu kullanıcının açtığı ya da sınavını başlattığı tahta */
+  mine: boolean;
+  lessonEnd: string | null;
 }
 
 export interface BoardExam {
@@ -134,19 +138,8 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
   if (exam) {
     const left = (Date.parse(exam.until) - now) / 1000;
     return (
-      <Card style={{ gap: 10, paddingVertical: 20 }}>
-        <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink }}>
-          {boardName} · {left > 0 ? 'Sınav sürüyor' : 'Süre doldu'}
-        </Text>
-        {exam.title && (
-          <T size={13} color={colors.muted}>
-            {exam.title}
-          </T>
-        )}
-        <Text style={{ fontSize: 44, fontWeight: '800', color: left > 0 ? colors.ink : colors.danger, fontVariant: ['tabular-nums'] }}>{mmss(left)}</Text>
-        <T size={12.5} color={colors.muted}>
-          Bitiş {hhmm(exam.until)} · tahtaya dokunulamaz{exam.by ? ` · başlatan: ${exam.by}` : ''}
-        </T>
+      <View style={{ gap: 10 }}>
+        <BoardHero center tone="amber" pill={left > 0 ? 'SINAV SÜRÜYOR' : 'SÜRE DOLDU'} big={mmss(left)} sub={`${exam.title ? `${exam.title} · ` : ''}Bitiş ${hhmm(exam.until)}${exam.by ? ` · ${exam.by}` : ''}`} />
         {error && (
           <T size={13} color={colors.danger}>
             {error}
@@ -174,7 +167,7 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
         <Button variant="secondary" onPress={onClose}>
           Kapat
         </Button>
-      </Card>
+      </View>
     );
   }
 
