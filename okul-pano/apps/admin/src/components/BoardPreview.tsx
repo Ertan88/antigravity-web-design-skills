@@ -1,3 +1,4 @@
+import { DateTimeInput } from './pickers.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, ExternalLink, RotateCcw } from './icons.tsx';
 import clsx from 'clsx';
@@ -49,7 +50,7 @@ export function BoardPreview({ screenId, compact = false, portrait = false }: { 
               <span>Zaman makinesi</span>
             </div>
             <div className="w-56">
-              <Input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="h-9" aria-label="Önizleme zamanı" />
+              <DateTimeInput value={at} onChange={(e) => setAt(e.target.value)} className="h-9" aria-label="Önizleme zamanı" />
             </div>
             {at && (
               <button type="button" onClick={() => setAt('')} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-ink">

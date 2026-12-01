@@ -1,3 +1,4 @@
+import { DateTimeInput } from '../components/pickers.tsx';
 import { tickerSchema } from '@okulpano/shared';
 import { TextCursorInput } from '../components/icons.tsx';
 import { CrudPage } from '../components/CrudPage.tsx';
@@ -43,10 +44,10 @@ export function Ticker() {
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Yayın başlangıcı" error={errors.startsAt}>
-              {(id) => <Input id={id} type="datetime-local" value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}
+              {(id) => <DateTimeInput id={id} value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}
             </Field>
             <Field label="Yayın bitişi" error={errors.endsAt}>
-              {(id) => <Input id={id} type="datetime-local" value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} />}
+              {(id) => <DateTimeInput id={id} value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} />}
             </Field>
           </div>
           <Toggle checked={v.isActive} onChange={(x) => set('isActive', x)} label="Yayında" />

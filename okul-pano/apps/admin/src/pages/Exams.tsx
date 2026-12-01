@@ -1,3 +1,4 @@
+import { DateTimeInput } from '../components/pickers.tsx';
 import { countdown, examSchema } from '@okulpano/shared';
 import { GraduationCap } from '../components/icons.tsx';
 import { CrudPage } from '../components/CrudPage.tsx';
@@ -59,7 +60,7 @@ export function Exams() {
             )}
           </Field>
           <Field label="Sınav tarihi ve saati" error={errors.examAt} help="Resmî tarihleri ÖSYM / MEB duyurularından kontrol edin.">
-            {(id) => <Input id={id} type="datetime-local" value={v.examAt} onChange={(e) => set('examAt', e.target.value)} invalid={Boolean(errors.examAt)} />}
+            {(id) => <DateTimeInput id={id} value={v.examAt} onChange={(e) => set('examAt', e.target.value)} invalid={Boolean(errors.examAt)} />}
           </Field>
           <Toggle checked={v.isActive} onChange={(x) => set('isActive', x)} label="Panoda göster" />
         </>

@@ -1,4 +1,4 @@
-import { DateInput } from '../components/pickers.tsx';
+import { DateTimeInput, DateInput, TimeInput } from '../components/pickers.tsx';
 import { achievementDesign, achievementSchema, bookSchema, schoolEventSchema } from '@okulpano/shared';
 import { CalendarDays, Library, Trophy } from '../components/icons.tsx';
 import { CrudPage } from '../components/CrudPage.tsx';
@@ -190,9 +190,9 @@ export function Achievements() {
             </Field>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Yayın başlangıcı">{(id) => <Input id={id} type="datetime-local" value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}</Field>
+              <Field label="Yayın başlangıcı">{(id) => <DateTimeInput id={id} value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}</Field>
               <Field label="Yayın bitişi" error={errors.endsAt}>
-                {(id) => <Input id={id} type="datetime-local" value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} invalid={Boolean(errors.endsAt)} />}
+                {(id) => <DateTimeInput id={id} value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} invalid={Boolean(errors.endsAt)} />}
               </Field>
             </div>
           )}
@@ -278,7 +278,7 @@ export function Events() {
             <Field label="Tarih" error={errors.date}>
               {(id) => <DateInput id={id} value={v.date} onChange={(e) => set('date', e.target.value)} invalid={Boolean(errors.date)} />}
             </Field>
-            <Field label="Saat">{(id) => <Input id={id} value={v.time} maxLength={20} onChange={(e) => set('time', e.target.value)} placeholder="14:00" />}</Field>
+            <Field label="Saat">{(id) => <TimeInput id={id} value={v.time} onChange={(e) => set('time', e.target.value)} placeholder="ör. 14:00" />}</Field>
             <Field label="Yer">{(id) => <Input id={id} value={v.place} maxLength={60} onChange={(e) => set('place', e.target.value)} placeholder="Kütüphane" />}</Field>
           </div>
           <Toggle checked={v.isActive} onChange={(x) => set('isActive', x)} label="Panoda göster" />
@@ -361,9 +361,9 @@ export function Books() {
             {() => <ImageUpload value={v.coverUrl} onChange={(url) => set('coverUrl', url)} aspect="aspect-[2/3] max-w-36" hint="Dikey kapak · en fazla 10 MB" />}
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Yayın başlangıcı">{(id) => <Input id={id} type="datetime-local" value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}</Field>
+            <Field label="Yayın başlangıcı">{(id) => <DateTimeInput id={id} value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}</Field>
             <Field label="Yayın bitişi" error={errors.endsAt}>
-              {(id) => <Input id={id} type="datetime-local" value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} invalid={Boolean(errors.endsAt)} />}
+              {(id) => <DateTimeInput id={id} value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} invalid={Boolean(errors.endsAt)} />}
             </Field>
           </div>
           <Toggle checked={v.isActive} onChange={(x) => set('isActive', x)} label="Panoda göster" />

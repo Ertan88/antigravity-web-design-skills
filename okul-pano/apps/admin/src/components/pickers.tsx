@@ -411,3 +411,49 @@ export function TimeInput({
     </>
   );
 }
+
+/**
+ * Tarih ve saat birlikte (`Input type="datetime-local"` yerine): solda takvim, sağda saat kadranı. Değer
+ * "2026-10-29T09:00" (tarayıcının yerel saati) ya da boş. Saat seçilmeden gün seçilirse `defaultTime` kullanılır.
+ */
+export function DateTimeInput({
+  id,
+  value,
+  onChange,
+  min,
+  max,
+  className,
+  invalid,
+  disabled,
+  defaultTime = '09:00',
+  'aria-label': ariaLabel,
+}: {
+  id?: string;
+  value: string | null | undefined;
+  onChange: (e: ChangeLike) => void;
+  min?: string;
+  max?: string;
+  className?: string;
+  invalid?: boolean;
+  disabled?: boolean;
+  defaultTime?: string;
+  'aria-label'?: string;
+}) {
+  const v = value ?? '';
+  const date = /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '';
+  const time = /T(\d{2}:\d{2})/.exec(v)?.[1] ?? '';
+  const emit = (d: string, t: string) => onChange({ target: { value: d ? `${d}T${t || defaultTime}` : '' } });
+  return (
+    <div className={clsx('flex gap-2', className)}>
+      <DateInput id={id} aria-label={ariaLabel ? `${ariaLabel} (gün)` : undefined} value={date} min={min?.slice(0, 10)} max={max?.slice(0, 10)} invalid={invalid} disabled={disabled} className="min-w-0 flex-[3]" onChange={(e) => emit(e.target.value, time)} />
+      <TimeInput
+        aria-label={ariaLabel ? `${ariaLabel} (saat)` : 'Saat'}
+        value={time}
+        invalid={invalid}
+        disabled={disabled}
+        className="min-w-0 flex-[2]"
+        onChange={(e) => emit(date || localToday(), e.target.value)}
+      />
+    </div>
+  );
+}

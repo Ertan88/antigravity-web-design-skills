@@ -1,3 +1,4 @@
+import { TimeInput } from '../../components/pickers.tsx';
 import {
   compressDay,
   computeBellStatus,
@@ -545,24 +546,14 @@ export function DayFlow({
 /** 24 saatlik saat kutusu (SS:DD): tarayıcı diline bağlı 12 saat biçimi olmasın diye düz yazı; geçerli olunca uygulanır */
 /** 24 saat biçiminde saat kutusu ("0830", "8.30" de olur); Enter ya da odaktan çıkınca kaydedilir */
 export function TimeBox({ value, onChange, label, small, className }: { value: string; onChange: (v: string) => void; label: string; small?: boolean; className?: string }) {
-  const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
-  const commit = () => {
-    const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(text.trim());
-    const hm = m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${m[1]!.padStart(2, '0')}:${m[2]}` : null;
-    if (hm && hm !== value) onChange(hm);
-    else setText(value);
-  };
+  // Ortak saat kutusu: yazılır ya da saat simgesiyle kadran açılır (zil düzeninde ders başı kısayolu yok)
   return (
-    <input
-      inputMode="numeric"
-      value={text}
+    <TimeInput
       aria-label={label}
-      maxLength={5}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-      className={className ?? clsx('w-[3.6rem] rounded-md border border-slate-200 bg-surface px-1.5 text-right tabular-nums', small ? 'mt-0.5 text-xs text-slate-500' : 'text-sm font-bold text-ink')}
+      bells={false}
+      value={value}
+      onChange={(e) => e.target.value && e.target.value !== value && onChange(e.target.value)}
+      className={className ? clsx(className, 'h-8! w-[6.2rem]! px-2!') : clsx('h-8! w-[6.2rem]! px-2!', small ? 'text-xs text-slate-500' : 'text-sm font-bold text-ink')}
     />
   );
 }

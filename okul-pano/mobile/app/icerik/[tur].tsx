@@ -21,6 +21,7 @@ type Row = Record<string, unknown> & { id: string; isActive?: boolean };
 type FieldDef =
   | { key: string; label: string; type: 'text'; max: number; required?: boolean; multiline?: boolean; placeholder?: string }
   | { key: string; label: string; type: 'date' | 'datetime'; required?: boolean }
+  | { key: string; label: string; type: 'time'; required?: boolean }
   | { key: string; label: string; type: 'choice'; options: { value: string; label: string }[] }
   | { key: string; label: string; type: 'photo'; aspect: [number, number] };
 
@@ -83,7 +84,7 @@ const KINDS: Record<string, Kind> = {
     fields: [
       { key: 'title', label: 'Etkinlik', type: 'text', max: 100, required: true },
       { key: 'date', label: 'Tarih', type: 'date', required: true },
-      { key: 'time', label: 'Saat', type: 'text', max: 20, placeholder: 'ör. 14:00' },
+      { key: 'time', label: 'Saat', type: 'time' },
       { key: 'place', label: 'Yer', type: 'text', max: 60, placeholder: 'ör. Konferans salonu' },
       { key: 'organizer', label: 'Düzenleyen', type: 'text', max: 60, placeholder: 'ör. Satranç kulübü' },
     ],
@@ -413,6 +414,8 @@ function Editor({ kind, row, path, onDone }: { kind: Kind; row: Row | null; path
             </Card>
           );
         }
+        if (f.type === 'time')
+          return <TimeField key={f.key} label={f.label} value={values[f.key] || null} clearable placeholder="ör. 14:00" onChange={(v) => set(f.key, v ?? '')} />;
         if (f.type === 'date')
           return <DateField key={f.key} label={f.label} value={values[f.key] || null} clearable={!('required' in f && f.required)} onChange={(v) => set(f.key, v ?? '')} />;
         if (f.type === 'datetime')

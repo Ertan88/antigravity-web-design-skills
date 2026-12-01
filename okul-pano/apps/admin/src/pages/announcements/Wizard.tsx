@@ -1,4 +1,4 @@
-import { TimeInput } from '../../components/pickers.tsx';
+import { DateTimeInput, TimeInput } from '../../components/pickers.tsx';
 import { announcementSchema, autoSlideSeconds, designTemplate, hasAdvancedPlan, PLAN_WEEKDAYS, planConflict, planSentence, presetEnd, UNTIL_PRESETS, untilChoiceOf, type UntilChoice, designTitle, parseYouTubeUrl, youTubeThumbnail, type AnnouncementDesign } from '@okulpano/shared';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
@@ -424,7 +424,7 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
         {until === 'date' && (
           <div className="mt-3 max-w-72">
             <Field label="Yayından kalkacağı an" error={errors.endsAt}>
-              {(id) => <Input id={id} type="datetime-local" value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} invalid={Boolean(errors.endsAt)} />}
+              {(id) => <DateTimeInput id={id} value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} invalid={Boolean(errors.endsAt)} />}
             </Field>
           </div>
         )}
@@ -478,7 +478,7 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
           <div className="space-y-4 border-t border-slate-100 px-4 py-4">
             <div className="max-w-72">
               <Field label="Yayın başlangıcı" help="Boşsa hemen">
-                {(id) => <Input id={id} type="datetime-local" value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}
+                {(id) => <DateTimeInput id={id} value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}
               </Field>
             </div>
             <Field label="Haftanın günleri" help="Hiçbiri seçili değilse her gün">
