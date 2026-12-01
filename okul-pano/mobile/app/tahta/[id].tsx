@@ -16,7 +16,7 @@ import { Button, Card, ErrorNote, Icon, Loading, Screen, T, type IconName } from
 
 /*
  * Tahta kontrolü (tasarım A): üstte canlı durum kartı (açık / kilitli / sınav), altta büyük düğmeler (sınav sayacı,
- * dosya gönder, +5 dk, anons), ayrı ve kırmızı "Şimdi kilitle". Karekod okutulunca ve sonra Bugün'deki "Tahta"
+ * dosya gönder, +2 dk, anons), ayrı ve kırmızı "Şimdi kilitle". Karekod okutulunca ve sonra Bugün'deki "Tahta"
  * düğmesinden ya da idarenin tahta listesinden açılır.
  */
 
@@ -153,7 +153,7 @@ export default function TahtaKontrol() {
             <Tile icon="paperclip" bg={dark ? '#123c41' : '#e6f2f3'} title="Dosya gönder" text="PDF, sunu, resim" onPress={() => router.push(`/tahta/dosya?id=${b.id}`)} />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Tile icon="add" bg={dark ? '#1e2547' : '#eef2ff'} title="+5 dk uzat" text={b.unlocked ? `${hhmm(b.unlocked.until)}'den sonra` : 'Tahta açık değil'} disabled={!b.unlocked || !b.lessonEnd || busy === 'extend'} onPress={() => void run('extend')} />
+            <Tile icon="add" bg={dark ? '#1e2547' : '#eef2ff'} title="+2 dk uzat" text={b.unlocked ? `${hhmm(b.unlocked.until)}'den sonra` : 'Tahta açık değil'} disabled={!b.unlocked || !b.lessonEnd || busy === 'extend'} onPress={() => void run('extend')} />
             {admin ? (
               <Tile icon="megaphone-outline" bg={dark ? '#10301e' : '#f0fdf4'} title="Anons" text="Tahtaların üstünde" onPress={() => router.push('/tahta?anons=1')} />
             ) : (

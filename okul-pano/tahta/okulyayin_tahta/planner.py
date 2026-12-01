@@ -10,6 +10,12 @@ import time
 LUNCH_MIN = 30
 WARN_SEC = 120
 ADMIN_OFFLINE_MIN = 10
+# Tahtadaki "+2 dk": sunucudaki kuralla aynı (dersin bitişinden en çok 10 dk sonrasına kadar)
+EXTEND_STEP_SEC = 120
+EXTEND_MAX_SEC = 600
+# Dersler bittikten sonra kilitli ve kullanılmayan tahta en az bu kadar kilitli kalınca kapanır
+SHUTDOWN_IDLE_SEC = 300
+SHUTDOWN_WARN_SEC = 60
 # Sınav süresi dolunca "Süre doldu" en çok bu kadar görünür (sunucudaki EXAM_GRACE_MIN ile aynı)
 EXAM_GRACE_SEC = 15 * 60
 EXAM_SOON_SEC = 5 * 60
@@ -97,7 +103,37 @@ def offline_unlock_until(kind, plan, now_utc, offset_min):
     if kind == "lesson" and plan.get("board", {}).get("breakExempt") and st["kind"] in ("break", "lunch"):
         last = sorted_periods(plan.get("periods"))[-1]
         return now_utc + (clock_sec(last["end"]) - sec)
+    # Dersler bitti: öğretmen kodu okulun belirlediği süre kadar açar (etüt, kurs)
+    if kind == "lesson" and st["kind"] == "after":
+        return now_utc + int((plan.get("afterHours") or {}).get("minutes") or 30) * 60
     return None
+
+
+def extend_target(unlocked_until, lesson_end, now_utc, offset_min):
+    """Tahtadan "+2 dk" (internet yokken): yeni bitiş ya da uzatılamıyorsa None"""
+    if unlocked_until is None or not lesson_end or unlocked_until <= now_utc:
+        return None
+    sec = school_seconds(now_utc, offset_min)
+    cap = now_utc + (clock_sec(lesson_end) + EXTEND_MAX_SEC - sec)
+    nxt = min(unlocked_until + EXTEND_STEP_SEC, cap)
+    return nxt if nxt > unlocked_until else None
+
+
+def shutdown_due(plan, now_utc, offset_min, locked_since):
+    """Dersler bitti, kapanma süresi doldu ve tahta en az 5 dakikadır kilitli: kapanmaya kalan saniye (<= 0 hemen),
+    kapanma yoksa None. Okul kapattıysa (afterHours.shutdown false) ya da bugün ders yoksa kapanmaz."""
+    ah = plan.get("afterHours") or {}
+    if not ah.get("shutdown") or locked_since is None:
+        return None
+    ps = sorted_periods(plan.get("periods"))
+    if not ps:
+        return None
+    sec = school_seconds(now_utc, offset_min)
+    at = clock_sec(ps[-1]["end"]) + int(ah.get("minutes") or 30) * 60
+    if sec < at:
+        return None
+    idle_end = locked_since + SHUTDOWN_IDLE_SEC
+    return max(0, int(idle_end - now_utc))
 
 
 def lesson_details(info, board):
@@ -192,7 +228,7 @@ def lock_view(plan, now_utc, offset_min):
             view["subline"] = "Öğretmen karekodu okutarak açar"
     elif st["kind"] == "after":
         view["headline"] = "Dersler bitti"
-        view["subline"] = "Tahta yarına kadar kilitli"
+        view["subline"] = "Etüt ve kurs için öğretmenler karekodla açabilir"
     else:
         view["headline"] = "Bugün ders yok"
         view["subline"] = "Tahta kilitli"

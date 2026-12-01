@@ -9,7 +9,9 @@ import { formatClock, parseClock } from './time.ts';
  *   Ortak derslikte (laboratuvar, atölye) dersin öğretmeni bilinmediği için bütün öğretmenler.
  *   Okul "bütün öğretmenler" seçtiyse (varsayılan) sınıftaki karekodu okutan her öğretmen de açar (anyTeacher);
  *   uzaktan açmada bu geçerli değildir (karekod sınıfta bulunmayı gösterir).
- * - Teneffüs, öğle arası, ders dışı, tatil: yalnızca idare, acil durum için en çok 10 dakika.
+ * - Dersler bittikten sonra (etüt, kurs, toplantı): öğretmenler ve idare karekodla açar; tahta okulun belirlediği süre
+ *   (varsayılan 30 dk) sonra kendiliğinden kilitlenir.
+ * - Teneffüs, öğle arası, ilk dersten önce, tatil: yalnızca idare, acil durum için en çok 10 dakika.
  * - "Teneffüste açık" istisnası olan tahta (ör. kütüphane): ders saatindeki kural günün sonuna kadar geçerlidir.
  */
 
@@ -42,6 +44,8 @@ export interface BoardAccessInput {
   dutyTeacherIds: readonly string[];
   /** Ders saatinde her öğretmen açabilir (okul ayarı "bütün öğretmenler" ve karekodla açma) */
   anyTeacher?: boolean;
+  /** Dersler bittikten sonra açılan tahtanın açık kalma süresi (okul ayarı, dakika) */
+  afterHoursMin?: number;
 }
 
 export type BoardAccess =
@@ -50,9 +54,11 @@ export type BoardAccess =
 
 /** İdarenin ders dışında acil durum için açtığı tahtanın en uzun açık kalma süresi */
 export const BOARD_EMERGENCY_MIN = 10;
-/** "+5 dk uzat": dersin bitişinden en çok bu kadar sonrasına kadar */
+/** "+2 dk uzat": dersin bitişinden en çok bu kadar sonrasına kadar */
 export const BOARD_EXTEND_MAX_MIN = 10;
-export const BOARD_EXTEND_STEP_MIN = 5;
+export const BOARD_EXTEND_STEP_MIN = 2;
+/** Dersler bittikten sonra açılan tahtanın varsayılan açık kalma süresi (dakika) */
+export const BOARD_AFTER_HOURS_MIN = 30;
 
 const clock = (sec: number) => formatClock(Math.min(sec, 24 * 3600 - 60));
 
@@ -89,6 +95,11 @@ export function boardAccess(input: BoardAccessInput): BoardAccess {
     };
   }
 
+  // Dersler bitti: öğretmenler ve idare açar (etüt, kurs, toplantı); okulun belirlediği süre sonra kilitlenir
+  if (phase === 'after' && (actor.admin || actor.teacherId)) {
+    return { allowed: true, as: actor.admin ? 'admin' : 'teacher', phase, until: clock(now + (input.afterHoursMin ?? BOARD_AFTER_HOURS_MIN) * 60), periodNo: null };
+  }
+
   // Teneffüs, öğle arası, ders dışı, tatil: yalnızca idare, kısa süre
   if (actor.admin) return { allowed: true, as: 'admin', phase, until: clock(now + BOARD_EMERGENCY_MIN * 60), periodNo: null };
   const reason =
@@ -99,7 +110,7 @@ export function boardAccess(input: BoardAccessInput): BoardAccess {
         : phase === 'before'
           ? `Dersler başlamadı. ${nextOpen}'de ilk ders başlayınca açılabilir.`
           : phase === 'after'
-            ? 'Dersler bitti; tahta yarına kadar kilitli kalır.'
+            ? 'Dersler bitti; tahtayı öğretmenler ve idare açabilir.'
             : 'Bugün ders yok; tahta kilitli kalır.';
   return { allowed: false, phase, reason, nextOpen };
 }

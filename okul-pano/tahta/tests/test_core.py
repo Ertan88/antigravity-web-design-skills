@@ -120,3 +120,32 @@ class WorkshopTodayTest(unittest.TestCase):
         les = [{"no": 1, "subject": "Elektrik", "className": "10-A", "teachers": ["Can Er"]}, {"no": 2, "subject": "Elektrik", "className": "10-A", "teachers": ["Can Er"]}, {"no": 3, "subject": "Pano", "className": "12-A", "teachers": ["Ali Kaya"]}]
         rows = planner.workshop_today({"periods": per, "lessons": les}, planner.clock_sec("10:05"))
         self.assertEqual(rows, [("08:30–10:00", "10-A · Elektrik · Can Er", "past"), ("10:10–10:50", "12-A · Pano · Ali Kaya", "now")])
+
+
+class AfterHoursTest(unittest.TestCase):
+    PER = [{"no": 1, "start": "08:30", "end": "09:10"}, {"no": 2, "start": "09:20", "end": "10:00"}]
+
+    def test_extend_two_minutes_capped(self):
+        day0 = 1796158800  # okul saatiyle gece yarısı (offset 180)
+        at = lambda hhmm: day0 + planner.clock_sec(hhmm)
+        now = at("09:58")
+        self.assertEqual(planner.extend_target(at("10:00"), "10:00", now, 180), at("10:02"))
+        self.assertEqual(planner.extend_target(at("10:09"), "10:00", now, 180), at("10:10"))
+        self.assertIsNone(planner.extend_target(at("10:10"), "10:00", now, 180))
+        self.assertIsNone(planner.extend_target(at("10:05"), None, now, 180))
+
+    def test_offline_teacher_code_after_lessons(self):
+        day0 = 1796158800
+        at = lambda hhmm: day0 + planner.clock_sec(hhmm)
+        plan = {"periods": self.PER, "afterHours": {"minutes": 45}}
+        self.assertEqual(planner.offline_unlock_until("lesson", plan, at("15:00"), 180), at("15:45"))
+        self.assertIsNone(planner.offline_unlock_until("lesson", plan, at("09:15"), 180))
+
+    def test_shutdown_after_minutes_and_idle(self):
+        day0 = 1796158800
+        at = lambda hhmm: day0 + planner.clock_sec(hhmm)
+        plan = {"periods": self.PER, "afterHours": {"minutes": 30, "shutdown": True}}
+        self.assertIsNone(planner.shutdown_due(plan, at("10:20"), 180, at("10:00")))
+        self.assertEqual(planner.shutdown_due(plan, at("10:31"), 180, at("10:00")), 0)
+        self.assertEqual(planner.shutdown_due(plan, at("10:31"), 180, at("10:30")), 240)
+        self.assertIsNone(planner.shutdown_due(dict(plan, afterHours={"minutes": 30, "shutdown": False}), at("11:00"), 180, at("10:00")))

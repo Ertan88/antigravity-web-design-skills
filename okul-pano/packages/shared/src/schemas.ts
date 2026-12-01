@@ -169,6 +169,10 @@ export const schoolSettingsSchema = z.object({
   lunchThresholdMin: z.number().int().min(10).max(180).default(30),
   /** Akıllı tahta: ders saatinde kim açar. 'all': karekodu okutan her öğretmen; 'lesson': yalnızca dersin öğretmeni */
   boardOpeners: z.enum(['all', 'lesson']).default('all'),
+  /** Akıllı tahta: dersler bittikten sonra açılan tahta bu kadar dakika sonra kilitlenir */
+  boardAfterHoursMin: z.number().int().min(10).max(240).default(30),
+  /** Akıllı tahta: son dersten bu süre sonra kilitli ve kullanılmayan tahta kendini kapatır */
+  boardAutoShutdown: z.boolean().default(true),
   /** Akıllı tahta: bina dışındaki nöbet yerleri (tahta katı listesinde çıkmaz) */
   boardOutdoorAreas: z.array(z.string().trim().max(60)).max(100).default([]),
   /** İkili öğretim: sabahçı ve öğlenci sınıfların zilleri ayrı */

@@ -344,6 +344,8 @@ class LockWindow(Gtk.Window):
                 self.draw_keypad(cr, w, h, s)
         if notice:
             draw_notice_band(cr, w, s, notice)
+        elif st.get("shutdownIn") is not None and mode == "locked":
+            draw_notice_band(cr, w, s, {"text": "Dersler bitti. Tahta {} sonra kapanacak.".format(_mmss(st["shutdownIn"])), "sub": "Kullanmak için karekodu okutun; tahta açılınca kapanmaz."})
 
     def draw_emergency(self, cr, w, h, s, em):
         """Acil durum: bütün tahtalarda kırmızı tam ekran, panodaki talimatlar; kapatılamaz"""
@@ -676,7 +678,8 @@ def draw_notice_band(cr, w, s, n):
     cr.fill()
     text(cr, "!", x + 64 * s, y + 32 * s, 32 * s, color=(0.11, 0.1, 0.09), align="center")
     text(cr, n.get("text", ""), x + 122 * s, y + 20 * s, 28 * s, max_w=bw - 150 * s)
-    text(cr, "İdareden{} · {} saniye sonra kalkar".format(" (" + n["by"] + ")" if n.get("by") else "", n.get("left", 0)), x + 122 * s, y + 70 * s, 18 * s, alpha=0.65, weight=Pango.Weight.NORMAL, max_w=bw - 150 * s)
+    sub = n.get("sub") or "İdareden{} · {} saniye sonra kalkar".format(" (" + n["by"] + ")" if n.get("by") else "", n.get("left", 0))
+    text(cr, sub, x + 122 * s, y + 70 * s, 18 * s, alpha=0.65, weight=Pango.Weight.NORMAL, max_w=bw - 150 * s)
 
 
 def draw_full_notice(cr, w, h, s, n):
@@ -850,34 +853,118 @@ def draw_qr(cr, payload, x, y, size):
     cr.fill()
 
 
-class WarnWindow(Gtk.Window):
-    """Açık tahtada kilitlenmeye 2 dakika kala altta bant (yakalama yok, dersi bölmez)"""
+def draw_lock_icon(cr, x, y, size, color):
+    """Küçük asma kilit (yazı tipinde simge olmayabilir)"""
+    cr.new_path()
+    cr.set_source_rgb(*color)
+    cr.set_line_width(max(1.5, size * 0.13))
+    r = size * 0.26
+    cr.arc(x + size / 2, y + size * 0.42, r, math.pi, 0)
+    cr.stroke()
+    rrect(cr, x + size * 0.14, y + size * 0.42, size * 0.72, size * 0.52, size * 0.1)
+    cr.fill()
+
+
+class _TapWindow(Gtk.Window):
+    """Dokunulabilen küçük üst pencere (odak almaz, çalışılan pencerenin üstünde durur)"""
 
     def __init__(self, app):
-        super().__init__(type=Gtk.WindowType.POPUP)
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.app = app
+        self.set_decorated(False)
         self.set_keep_above(True)
-        self.area = Gtk.DrawingArea()
-        self.area.connect("draw", self.on_draw)
-        self.add(self.area)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_accept_focus(False)
+        self.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
         mon = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
-        geo = mon.get_geometry()
-        bw, bh = int(geo.width * 0.6), int(geo.height * 0.09)
+        self.geo = mon.get_geometry()
+        self.work = mon.get_workarea()
+        self.s = min(self.geo.width / 1920.0, self.geo.height / 1080.0)
+        self.area = Gtk.DrawingArea()
+        self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.TOUCH_MASK)
+        self.area.connect("draw", self.on_draw)
+        self.area.connect("button-press-event", lambda w, e: self.press(e.x, e.y))
+        self.area.connect("touch-event", lambda w, e: self.press(e.x, e.y) if e.type == Gdk.EventType.TOUCH_BEGIN else None)
+        self.add(self.area)
+        self.hits = []
+
+    def press(self, x, y):
+        for (hx, hy, hw, hh), kind in self.hits:
+            if hx <= x <= hx + hw and hy <= y <= hy + hh:
+                self.app.board_action(kind)
+                return True
+        return False
+
+
+class WarnWindow(_TapWindow):
+    """Açık tahtada kilitlenmeye 2 dakika kala üstte ince hap: geri sayım, "+2 dk" ve "Şimdi kilitle" (tasarım A)"""
+
+    def __init__(self, app, below_notice=False):
+        super().__init__(app)
+        s = self.s
+        bw, bh = int(1120 * s), int(84 * s)
         self.set_default_size(bw, bh)
-        self.move(geo.x + (geo.width - bw) // 2, geo.y + geo.height - bh - int(geo.height * 0.04))
+        top = (170 if below_notice else 14) * s
+        self.move(self.geo.x + (self.geo.width - bw) // 2, self.geo.y + int(top))
+        self.message = None
+        self.message_until = 0.0
 
     def on_draw(self, widget, cr):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
-        s = h / 100.0
-        cr.rectangle(0, 0, w, h)
-        cr.set_source_rgb(0.09, 0.09, 0.1)
-        cr.fill()
-        cr.rectangle(0, 0, 10 * s, h)
-        cr.set_source_rgb(*GOLD)
-        cr.fill()
-        left = (self.app.state or {}).get("warn") or 0
-        text(cr, "{} sonra zil çalacak ve tahta kilitlenecek.".format(_mmss(left)), 40 * s, 18 * s, 30 * s, max_w=w - 80 * s)
-        text(cr, "Açık dosyalar kapanmaz. Öğretmen telefondan 5 dakika uzatabilir.", 40 * s, 58 * s, 20 * s, alpha=0.7, weight=Pango.Weight.NORMAL, max_w=w - 80 * s)
+        s = self.s
+        st = self.app.state or {}
+        self.hits = []
+        cr.set_source_rgb(0.11, 0.1, 0.09)
+        cr.paint()
+        draw_lock_icon(cr, 26 * s, (h - 30 * s) / 2, 30 * s, GOLD)
+        left = st.get("warn") or 0
+        if self.message and time.monotonic() < self.message_until:
+            label = self.message
+        elif st.get("afterHours"):
+            label = "Tahta {} sonra kilitlenecek".format(_mmss(left))
+        else:
+            label = "Teneffüste kilitlenecek · {}".format(_mmss(left))
+        # Düğmeler sağdan sola
+        x = w - 18 * s
+        buttons = [("Şimdi kilitle", "lock-now", False)]
+        if st.get("canExtend"):
+            buttons.insert(0, ("+2 dk", "extend", True))
+        for label_b, kind, gold in reversed(buttons):
+            tw, _ = text(cr, label_b, -10000, -10000, 22 * s)
+            bw = tw + 44 * s
+            x -= bw
+            rrect(cr, x, (h - 56 * s) / 2, bw, 56 * s, 16 * s)
+            if gold:
+                cr.set_source_rgb(*GOLD)
+            else:
+                cr.set_source_rgba(RED[0], RED[1], RED[2], 0.28)
+            cr.fill()
+            text(cr, label_b, x + bw / 2, (h - 56 * s) / 2 + 13 * s, 22 * s, align="center", color=(0.11, 0.1, 0.09) if gold else (1, 0.82, 0.82))
+            self.hits.append(((x, 0, bw, h), kind))
+            x -= 12 * s
+        text(cr, label, 72 * s, (h - 30 * s) / 2, 24 * s, max_w=x - 84 * s)
+
+
+class LockButton(_TapWindow):
+    """Tahta açıkken görev çubuğunun hemen üstünde, sağ altta kırmızı "Kilitle" (tasarım C): tek dokunuşla kilitler"""
+
+    def __init__(self, app):
+        super().__init__(app)
+        s = self.s
+        bw, bh = int(200 * s), int(58 * s)
+        self.set_default_size(bw, bh)
+        wa = self.work
+        self.move(wa.x + wa.width - bw - int(16 * s), wa.y + wa.height - bh - int(10 * s))
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        s = self.s
+        cr.set_source_rgb(0.86, 0.15, 0.15)
+        cr.paint()
+        draw_lock_icon(cr, 20 * s, (h - 26 * s) / 2, 26 * s, (1, 1, 1))
+        text(cr, "Kilitle", 60 * s, (h - 28 * s) / 2, 24 * s, max_w=w - 70 * s)
+        self.hits = [((0, 0, w, h), "lock-now")]
 
 
 def _mmss(sec):
@@ -893,6 +980,7 @@ class App:
         self.message = ""
         self.windows = []
         self.warn = None
+        self.lock_button = None
         self.notice = None
         self.toast = None
         self.files = []
@@ -995,11 +1083,18 @@ class App:
             self.toast.file = self.files[0]
         warn = self.state.get("warn") if not locked else None
         if warn and self.warn is None:
-            self.warn = WarnWindow(self)
+            self.warn = WarnWindow(self, below_notice=self.notice is not None and not self.notice.full)
             self.warn.show_all()
         elif not warn and self.warn is not None:
             self.warn.destroy()
             self.warn = None
+        # Tahta açıkken sağ altta "Kilitle"
+        if not locked and self.lock_button is None:
+            self.lock_button = LockButton(self)
+            self.lock_button.show_all()
+        elif locked and self.lock_button is not None:
+            self.lock_button.destroy()
+            self.lock_button = None
         self.redraw()
         return True
 
@@ -1045,6 +1140,14 @@ class App:
             if r and w.get_visible() and w.primary:
                 w.area.queue_draw_area(*r)
         return True
+
+    def board_action(self, kind):
+        """Üstteki hap ve sağ alttaki düğme: Şimdi kilitle ya da +2 dk"""
+        out = self.client.call({"op": kind}) or {}
+        if kind == "extend" and not out.get("ok") and self.warn is not None:
+            self.warn.message = out.get("message") or "Uzatılamadı."
+            self.warn.message_until = time.monotonic() + 4
+        self.tick()
 
     def file_action(self, f, kind):
         """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""

@@ -186,6 +186,8 @@ export interface BoardDay {
   dutyTeacherIds: string[];
   duty: { area: string; teacherName: string }[];
   lunchThresholdMin: number;
+  /** Dersler bittikten sonra açılan tahtanın açık kalma süresi (okul ayarı) */
+  afterHoursMin: number;
   staff: Map<string, string>;
 }
 
@@ -245,6 +247,7 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
     dutyTeacherIds: dutyPeople.map((x) => x.who.teacherId),
     duty: dutyPeople.map((x) => ({ area: x.area, teacherName: x.who.teacherName })),
     lunchThresholdMin: ctx.settings.lunchThresholdMin ?? 30,
+    afterHoursMin: (ctx.settings as { boardAfterHoursMin?: number }).boardAfterHoursMin ?? 30,
     staff: new Map(ctx.staff.map((s) => [s.id, s.fullName])),
   };
 }
@@ -264,6 +267,7 @@ export function accessFor(day: BoardDay, board: Board, actor: { admin: boolean; 
     secondsOfDay: day.secondsOfDay,
     periods: day.periods,
     lunchThresholdMin: day.lunchThresholdMin,
+    afterHoursMin: day.afterHoursMin,
     board: { shared: board.kind === 'workshop' || !board.classGroupId, breakExempt: board.breakExempt },
     actor,
     lessonTeacherIds: p ? (day.lessons.get(p.no)?.teacherIds ?? []) : [],

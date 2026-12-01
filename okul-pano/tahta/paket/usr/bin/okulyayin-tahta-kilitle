@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+# "Tahtayı kilitle" kısayolu (uygulama menüsünden görev çubuğuna sabitlenebilir): tahtayı hemen kilitler
+import json
+import socket
+
+try:
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(5)
+    s.connect("/run/okulyayin-tahta/ui.sock")
+    s.sendall((json.dumps({"op": "lock-now"}) + "\n").encode("utf-8"))
+    s.recv(4096)
+    s.close()
+except OSError:
+    pass

@@ -316,7 +316,7 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {result.lessonEnd && (
           <Button variant="secondary" loading={busy === 'extend'} disabled={Boolean(busy)} onPress={() => void run('extend')} style={{ flex: 1 }}>
-            +5 dk uzat
+            +2 dk uzat
           </Button>
         )}
         <Button loading={busy === 'lock'} disabled={Boolean(busy)} onPress={() => void run('lock')} style={{ flex: 1 }}>

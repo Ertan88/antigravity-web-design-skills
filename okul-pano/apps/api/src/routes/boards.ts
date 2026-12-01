@@ -38,7 +38,7 @@ const statusSchema = z.object({
   locked: z.boolean().optional(),
   /** İnternet yokken kodla açılışlar ve kurcalama denemeleri (tahta bağlanınca bildirir) */
   events: z
-    .array(z.object({ action: z.enum(['offline-unlock', 'tamper', 'auto-lock']), at: z.string().max(40), note: z.string().max(200).optional() }))
+    .array(z.object({ action: z.enum(['offline-unlock', 'tamper', 'auto-lock', 'shutdown']), at: z.string().max(40), note: z.string().max(200).optional() }))
     .max(50)
     .optional(),
 });
@@ -143,6 +143,8 @@ export async function boardRoutes(app: FastifyInstance) {
       announcements: await lockAnnouncements(db, school.id, now, zonedParts(now, school.timezone).weekday),
       emergency: school.emergency ? { title: EMERGENCY_INFO[school.emergency.type].title, instructions: EMERGENCY_INFO[school.emergency.type].instructions, message: school.emergency.message } : null,
       // Güncelleme: kanalın bildirimi (sürüm, paket, imza); kurulum ders saatinde yapılmaz
+      // Dersler bittikten sonra: açılan tahta bu kadar dakika sonra kilitlenir; kullanılmayan tahta kendini kapatır
+      afterHours: { minutes: school.settings?.boardAfterHoursMin ?? 30, shutdown: school.settings?.boardAutoShutdown ?? true },
       update: { channel: board.channel, manifestUrl: `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${board.channel === 'beta' ? '-beta' : ''}/tahta.json` },
     };
   });
@@ -189,6 +191,29 @@ export async function boardRoutes(app: FastifyInstance) {
       const at = new Date(e.at);
       await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: e.action, note: e.note ?? null, createdAt: Number.isNaN(at.getTime()) ? new Date() : at });
     }
+    return reply.status(204).send();
+  });
+
+  /** Tahtanın üstündeki "+2 dk": sunucudaki kural aynı (dersin bitişinden en çok 10 dk sonrasına kadar), kayda düşer */
+  app.post('/api/board/extend', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const { board, school } = await resolveBoard(req);
+    const now = nowFor(req);
+    if (!board.unlockedUntil || board.unlockedUntil <= now || !board.lessonEnd) throw badRequest('Tahta açık değil ya da ders sonrası açılmış; uzatılamaz.');
+    const cur = zonedParts(board.unlockedUntil, school.timezone);
+    const hhmm = `${String(cur.hour).padStart(2, '0')}:${String(cur.minute).padStart(2, '0')}`;
+    const next = todayAt(now, school.timezone, extendUntil(hhmm, board.lessonEnd));
+    if (next.getTime() <= board.unlockedUntil.getTime()) return { ok: false, until: board.unlockedUntil.toISOString(), reason: 'En çok dersin bitişinden 10 dakika sonrasına kadar uzatılır.' };
+    await db.update(boards).set({ unlockedUntil: next }).where(eq(boards.id, board.id));
+    boardHub.send(board.id, { type: 'unlock', until: next.toISOString(), by: null, lessonEnd: board.lessonEnd });
+    await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: 'extend', note: 'tahtadan' });
+    return { ok: true, until: next.toISOString() };
+  });
+
+  /** Tahtanın üstündeki "Şimdi kilitle" ve görev çubuğundaki "Kilitle" */
+  app.post('/api/board/lock', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, board.id));
+    await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: 'lock', note: 'tahtadan' });
     return reply.status(204).send();
   });
 

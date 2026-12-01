@@ -87,6 +87,10 @@ class Agent:
         self.files_lock = threading.Lock()
         self.files_again = False  # indirme sürerken yeni dosya haberi geldi
         self.pending = {}  # indirilmekte olanlar: id -> {"name", "by", "size", "got"}
+        self.update_state = None  # son güncelleme denetimi: {"state", "latest", "at"} (panelde tahta tahta görünür)
+        self.locked_since = time.time()  # kapanma: dersler bittikten sonra en az 5 dk kilitli kalmalı
+        self.shutdown_at = None  # kapanmaya geri sayım (kilit ekranında yazar)
+        self.powering_off = False
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
         self.pairing = None
@@ -430,6 +434,8 @@ class Agent:
             pass
         h["clockOffsetSec"] = round(self.offset, 1)
         h["uiAlive"] = time.time() - self.last_ui < 30
+        if self.update_state:
+            h["update"] = self.update_state
         return h
 
     def os_name(self):
@@ -484,16 +490,20 @@ class Agent:
                 self.fetch_plan()
                 self.fetch_files()
 
+    def post_status(self):
+        if not self.state.get("token"):
+            return
+        with self.lock:
+            events, self.events = self.events, []
+        try:
+            self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "events": events})
+        except Exception:
+            with self.lock:
+                self.events = events + self.events
+
     def status_loop(self):
         while not self.stop:
-            if self.state.get("token"):
-                with self.lock:
-                    events, self.events = self.events, []
-                try:
-                    self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "events": events})
-                except Exception:
-                    with self.lock:
-                        self.events = events + self.events
+            self.post_status()
             time.sleep(300)
 
     def check_update(self, force=False):
@@ -504,12 +514,21 @@ class Agent:
         sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
         # Ders saatinde, açık tahtada, sınavda ve acil durumda kurulmaz; teneffüste yalnızca 5 dakikadan çok kalmışsa
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         if not planner.update_allowed(st, self.is_open(), self.in_exam() or bool(plan.get("emergency"))):
+            # Panelden "Şimdi güncelle" denince neden beklediği görünsün
+            if force:
+                self.update_state = {"state": "waiting", "at": stamp}
+                self.post_status()
             return
         try:
-            updater.check_and_install(upd["manifestUrl"], VERSION, STATE_DIR, log)
+            installed, latest = updater.check_and_install(upd["manifestUrl"], VERSION, STATE_DIR, log)
+            self.update_state = {"state": "installing" if installed else "latest", "latest": latest, "at": stamp}
         except Exception as e:
             log("güncelleme olmadı:", e)
+            self.update_state = {"state": "failed", "error": str(e)[:120], "at": stamp}
+        if force or (self.update_state or {}).get("state") == "installing":
+            self.post_status()
 
     def update_loop(self):
         # Açılıştan 2 dakika sonra, sonra 10 dakikada bir (kapalıyken yayımlanan sürüm açılınca alınır)
@@ -560,6 +579,81 @@ class Agent:
         self.tries = []
         return {"ok": True}
 
+    # ---------- Tahtadan kilitle ve uzat ----------
+
+    def lock_now(self):
+        """Üstteki "Şimdi kilitle" ve görev çubuğundaki "Kilitle": hemen kilitlenir, sunucuya bildirilir"""
+        with self.lock:
+            was_open = self.unlocked_until is not None
+            self.unlocked_until = None
+            self.lesson_end = None
+        if was_open:
+            log("tahtadan kilitlendi")
+
+            def tell():
+                try:
+                    self.request("POST", "/api/board/lock", {})
+                except Exception:
+                    with self.lock:
+                        self.events.append({"action": "auto-lock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "tahtadan kilitlendi"})
+
+            threading.Thread(target=tell, daemon=True).start()
+        return {"ok": True}
+
+    def extend_now(self):
+        """Üstteki "+2 dk": internet varsa sunucu karar verir (aynı kural, kayda düşer), yoksa tahta aynı sınırla uzatır"""
+        now = self.now()
+        if self.online:
+            try:
+                _, r = self.request("POST", "/api/board/extend", {})
+                if r and r.get("ok"):
+                    with self.lock:
+                        self.unlocked_until = iso_to_unix(r["until"])
+                    return {"ok": True}
+                return {"ok": False, "message": (r or {}).get("reason") or "Uzatılamadı."}
+            except Exception:
+                pass
+        with self.lock:
+            nxt = planner.extend_target(self.unlocked_until, self.lesson_end, now, (self.plan or {}).get("utcOffsetMin", 180))
+            if nxt is None:
+                return {"ok": False, "message": "En çok dersin bitişinden 10 dakika sonrasına kadar uzatılır."}
+            self.unlocked_until = nxt
+            self.events.append({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "tahtadan +2 dk (internet yokken)"})
+        return {"ok": True}
+
+    # ---------- Ders sonrası kapanma ----------
+
+    def shutdown_loop(self):
+        """Dersler bittikten sonra okulun belirlediği süre dolunca kilitli ve kullanılmayan tahta kendini kapatır
+        (unutulan tahta gece açık kalmaz). Kapanmadan 1 dakika önce kilit ekranında geri sayım çıkar; açılırsa vazgeçilir."""
+        while not self.stop:
+            time.sleep(10)
+            now = self.now()
+            if self.is_open() or self.in_exam() or (self.plan or {}).get("emergency"):
+                self.locked_since = None
+                self.shutdown_at = None
+                continue
+            if self.locked_since is None:
+                self.locked_since = now
+            plan = self.plan or {}
+            left = planner.shutdown_due(plan, now, plan.get("utcOffsetMin", 180), self.locked_since)
+            if left is None or left > planner.SHUTDOWN_WARN_SEC:
+                self.shutdown_at = None
+                continue
+            # Her durumda en az 1 dakikalık geri sayım gösterilir (biri tahtadaysa karekodla açıp vazgeçirir)
+            if self.shutdown_at is None:
+                self.shutdown_at = now + planner.SHUTDOWN_WARN_SEC
+                continue
+            if now >= self.shutdown_at and not self.powering_off:
+                self.powering_off = True
+                with self.lock:
+                    self.events.append({"action": "shutdown", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "dersler bitti, kullanılmadığı için kapandı"})
+                self.post_status()
+                log("dersler bitti, tahta kapanıyor")
+                if os.environ.get("OYT_NO_POWEROFF"):
+                    continue
+                subprocess.run(["systemctl", "poweroff"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     def ui_state(self):
         self.last_ui = time.time()
         now = self.now()
@@ -588,6 +682,9 @@ class Agent:
                 "qr": self.qr[0],
                 "qrLeft": max(0, int(self.qr[1] - now)),
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
+                "canExtend": bool(open_ and planner.extend_target(self.unlocked_until, self.lesson_end, now, offset_min)),
+                "afterHours": bool(open_ and not self.lesson_end),
+                "shutdownIn": max(0, int(self.shutdown_at - now)) if self.shutdown_at and not open_ else None,
                 "notice": notice,
                 "logo": os.path.join(LOGO_DIR, "logo") if os.path.exists(os.path.join(LOGO_DIR, "logo")) else None,
                 # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın); kilitliyken yalnızca sayısı
@@ -612,6 +709,10 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.ack_file(str(msg.get("id", ""))[:40])
             elif op == "code":
                 out = agent.try_code(str(msg.get("code", ""))[:12])
+            elif op == "lock-now":
+                out = agent.lock_now()
+            elif op == "extend":
+                out = agent.extend_now()
             else:
                 out = {"error": "bilinmeyen istek"}
             self.wfile.write((json.dumps(out, ensure_ascii=False) + "\n").encode("utf-8"))
@@ -637,7 +738,7 @@ def main():
     srv.agent = agent
     # Kilit ekranı oturum kullanıcısıyla çalışır: sokete herkes bağlanabilir, gizli bilgi verilmez
     os.chmod(SOCKET_PATH, 0o666)
-    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.watch_loop, agent.plan_loop):
+    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop):
         threading.Thread(target=target, daemon=True).start()
     updater.mark_healthy(STATE_DIR)
     log("başladı, sürüm", VERSION, "sunucu", agent.server)

@@ -38,8 +38,14 @@ Kural `packages/shared/src/boardAccess.ts` içindedir ve test edilir. Sırası:
    açar; uzaktan açmada (karekodsuz) bu geçerli değildir, çünkü karekod sınıfta bulunmayı gösterir. "Yalnızca dersin
    öğretmeni" seçilirse yukarıdaki liste geçerlidir.
    Açılan tahta o dersin bitiş ziline kadar açık kalır.
-3. **Teneffüs, öğle arası, ilk dersten önce, son dersten sonra, tatil:** tahta kilitlidir. Yalnızca idare acil
-   durum için açabilir (açık kalma süresi en çok 10 dakika). Nöbetçi teneffüste yalnızca kilitler.
+3. **Teneffüs, öğle arası, ilk dersten önce, tatil:** tahta kilitlidir. Yalnızca idare acil durum için açabilir
+   (açık kalma süresi en çok 10 dakika). Nöbetçi teneffüste yalnızca kilitler.
+   **Son dersten sonra** (etüt, kurs, toplantı) öğretmenler ve idare karekodla açar; tahta okulun belirlediği süre
+   (Ayarlar › Dersler bitince, varsayılan 30 dakika) sonra kilitlenir. Okul açık bıraktıysa, son dersten bu süre sonra
+   kilitli ve en az 5 dakikadır kullanılmayan tahta kendini kapatır (önce 1 dakika geri sayım; açılırsa vazgeçilir).
+   Kilitlenmeye 2 dakika kala tahtanın üstünde geri sayım, "+2 dk" (dersin bitişinden en çok 10 dakika sonrasına kadar,
+   kayda düşer) ve "Şimdi kilitle" çıkar. Tahta açıkken sağ altta "Kilitle" düğmesi durur; uygulama menüsündeki
+   "Tahtayı kilitle" görev çubuğuna sabitlenebilir.
 4. Ders programı yüklenmemiş sınıfta yalnızca nöbetçi ve idare açar.
 5. Ortak derslik (laboratuvar, atölye, kütüphane) tahtası: o saatte o derslikte dersi olan öğretmen ders programında
    derslik bilgisi olmadığı için bilinmez; ortak derslikte ders saatinde **bütün öğretmenler** açabilir.

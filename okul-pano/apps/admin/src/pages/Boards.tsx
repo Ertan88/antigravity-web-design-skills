@@ -68,7 +68,8 @@ const INSTALL = 'wget -O /tmp/okulyayin-tahta.deb https://github.com/Ertan88/ant
 const ACTION: Record<string, string> = {
   unlock: 'Açtı',
   lock: 'Kilitledi',
-  extend: '5 dk uzattı',
+  extend: 'Süreyi uzattı',
+  shutdown: 'Dersler bitti, kullanılmadığı için kapandı',
   'offline-unlock': 'İnternetsiz kodla açıldı',
   tamper: 'Kurcalama',
   'auto-lock': 'Zil ile kilitlendi',
@@ -80,6 +81,18 @@ const ACTION: Record<string, string> = {
 const VIA: Record<string, string> = { lesson: 'dersin öğretmeni', cover: 'görevlendirilen', duty: 'nöbetçi', admin: 'idare', shared: 'ortak derslik', teacher: 'öğretmen, karekodla' };
 
 const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+
+/** Son güncelleme denetiminin sonucu (tahta bildirir): panelde "Hepsini güncelle" sonrası ne olduğu görünsün */
+function updateText(b: Board): string | null {
+  const u = b.health?.update as { state?: string; latest?: string } | undefined;
+  if (!u?.state) return b.agentVersion ? `sürüm ${b.agentVersion}` : null;
+  const v = b.agentVersion ? `sürüm ${b.agentVersion}` : '';
+  if (u.state === 'latest') return `${v} · güncel`;
+  if (u.state === 'installing') return `güncelleniyor${u.latest ? ` → ${u.latest}` : ''}`;
+  if (u.state === 'waiting') return `${v} · ders bitince güncellenecek`;
+  if (u.state === 'failed') return `${v} · güncelleme olmadı`;
+  return v || null;
+}
 
 function status(b: Board): { label: string; cls: string } {
   // Panelin renk tokenları koyu temada kendiliğinden ters döner (index.css); ayrıca dark: rengi verilmez
@@ -299,6 +312,56 @@ const OPENERS: { value: SchoolSettings['boardOpeners']; title: string; text: str
 ];
 
 /** Ders saatinde kim açar (okul ayarı); teneffüs kuralını değiştirmez */
+/** Dersler bittikten sonra: açılan tahta ne kadar açık kalır, kullanılmayan tahta kendini kapatır mı */
+function AfterHoursCard() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const minutes = school.data?.settings.boardAfterHoursMin ?? 30;
+  const shutdown = school.data?.settings.boardAutoShutdown ?? true;
+  const save = async (settings: Partial<SchoolSettings>) => {
+    setBusy(true);
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings } });
+      qc.setQueryData([schoolId, 'school'], data);
+      toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Dersler bitince</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Etüt, kurs ya da toplantı için öğretmenler ve idare karekodla açar. Açılan tahta bu süre sonra kendiliğinden kilitlenir.</p>
+      <Field label="Açık kalma süresi" className="mt-3">
+        {(id) => (
+          <Select id={id} value={String(minutes)} disabled={busy || !school.data} onChange={(e) => void save({ boardAfterHoursMin: Number(e.target.value) })}>
+            {[15, 30, 45, 60, 90, 120].map((m) => (
+              <option key={m} value={m}>
+                {m} dakika
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <div className="mt-3">
+        <Toggle
+          checked={shutdown}
+          disabled={busy || !school.data}
+          onChange={(v) => void save({ boardAutoShutdown: v })}
+          label="Kullanılmayan tahta kendini kapatsın"
+          description={`Son dersten ${minutes} dakika sonra kilitli ve en az 5 dakikadır kullanılmayan tahta kapanır (unutulan tahta gece açık kalmaz). Kapanmadan önce 1 dakika geri sayım çıkar.`}
+        />
+      </div>
+    </Card>
+  );
+}
+
 function RulesCard() {
   const school = useSchool();
   const path = useSchoolPath();
@@ -323,7 +386,7 @@ function RulesCard() {
   return (
     <Card className="p-5">
       <h2 className="text-base font-bold">Ders saatinde kim açar?</h2>
-      <p className="mt-0.5 text-xs text-slate-500">Teneffüste ve ders dışında tahtayı yalnızca idare açar; bu ayar onu değiştirmez.</p>
+      <p className="mt-0.5 text-xs text-slate-500">Teneffüste ve ilk dersten önce tahtayı yalnızca idare açar; bu ayar onu değiştirmez.</p>
       <div className="mt-3 space-y-2" role="radiogroup" aria-label="Ders saatinde kim açar">
         {OPENERS.map((o) => {
           const on = value === o.value;
@@ -626,7 +689,9 @@ export function BoardsPage() {
   const update = async (b: Board | null) => {
     try {
       const r = await api<{ count: number; online: number }>(`${path}/update`, { method: 'POST', body: { boardId: b?.id ?? null } });
-      toast.success(r.online ? `${r.online} tahta ilk uygun anda güncellenecek` : 'Tahta çevrimdışı; açılınca kendisi güncellenir');
+      toast.success(r.online ? `${r.online} tahtaya güncelleme istendi; sonuç birkaç saniye içinde kutularda görünür` : 'Tahta çevrimdışı; açılınca kendisi güncellenir');
+      // Tahtalar denetimi yapıp durumlarını bildirir: kutular kısa süre sonra yenilenir
+      for (const ms of [4000, 12000, 30000]) setTimeout(() => void refresh(), ms);
     } catch (e) {
       toast.error(errorText(e, 'Olmadı'));
     }
@@ -705,7 +770,8 @@ export function BoardsPage() {
                           <button key={b.id} type="button" onClick={() => openEdit(b)} className={clsx('rounded-2xl p-4 text-left transition hover:brightness-95', st.cls)}>
                             <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
                             <div className="mt-0.5 text-xs font-bold">{st.label}</div>
-                            <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null, b.agentVersion ? `sürüm ${b.agentVersion}` : null].filter(Boolean).join(' · ')}</div>
+                            <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
+                            {updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>}
                           </button>
                         );
                       })}
@@ -772,6 +838,7 @@ export function BoardsPage() {
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="space-y-5">
             <RulesCard />
+            <AfterHoursCard />
             <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />
           </div>
           <div className="space-y-5">

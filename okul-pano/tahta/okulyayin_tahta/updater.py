@@ -56,7 +56,7 @@ def check_and_install(manifest_url, current, state_dir, log):
     with urllib.request.urlopen(urllib.request.Request(manifest_url, headers={"User-Agent": "okulyayin-tahta"}), timeout=30) as r:
         m = json.loads(r.read().decode("utf-8"))
     if parse_version(m["version"]) <= parse_version(current):
-        return False
+        return False, m["version"]
     base = manifest_url.rsplit("/", 1)[0]
     work = os.path.join(state_dir, "guncelleme")
     os.makedirs(work, exist_ok=True)
@@ -78,7 +78,7 @@ def check_and_install(manifest_url, current, state_dir, log):
         json.dump(pending, f)
     log("güncelleme kuruluyor:", current, "→", m["version"])
     install(deb)
-    return True
+    return True, m["version"]
 
 
 def mark_healthy(state_dir):

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tahtayı kilitle
+Comment=Etkileşimli tahtayı hemen kilitler (Okul Yayın)
+Exec=/usr/bin/okulyayin-tahta-kilitle
+Icon=system-lock-screen
+Terminal=false
+Categories=Utility;
