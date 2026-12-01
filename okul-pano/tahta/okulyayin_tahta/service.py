@@ -94,8 +94,6 @@ class Agent:
         self.powering_off = False
         self.unlock_admin = False  # son açan idare mi (USB "her zaman engelle"de idare açınca serbest)
         self.usb_blocked = None  # USB bellek şu an engelli mi (değişince uygulanır)
-        self.mirror = None  # telefondan yansıtma: {"by", "seq"} (kare RUN_DIR/mirror.jpg)
-        self.remote = []  # telefon kumandası komutları (kilit ekranı programı sırayla uygular)
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
         self.pairing = None
@@ -437,21 +435,6 @@ class Agent:
             self.set_exam((data or {}).get("exam"))
         elif event == "plan":
             self.fetch_plan()
-        elif event == "mirror":
-            if (data or {}).get("on"):
-                with self.lock:
-                    start = self.mirror is None
-                    self.mirror = {"by": (data or {}).get("by"), "seq": 0}
-                if start:
-                    threading.Thread(target=self.mirror_loop, daemon=True).start()
-            else:
-                with self.lock:
-                    self.mirror = None
-        elif event == "remote":
-            cmd = (data or {}).get("cmd")
-            if cmd and self.is_open():
-                with self.lock:
-                    self.remote = (self.remote + [cmd])[-50:]
         elif event == "update":
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
 
@@ -655,62 +638,6 @@ class Agent:
                     log("USB bellek ayarlanamadı:", e)
             time.sleep(5)
 
-    # ---------- Ekran yansıtma ----------
-
-    def mirror_loop(self):
-        """Yansıtma sürerken sunucudan yeni kareyi bekler, RUN_DIR/mirror.jpg'ye yazar (kilit ekranı programı gösterir).
-        Tahta kilitlenince ya da sunucu bitirince durur."""
-        path = os.path.join(RUN_DIR, "mirror.jpg")
-        while not self.stop:
-            with self.lock:
-                m = self.mirror
-            if m is None:
-                break
-            if not self.is_open():
-                self.mirror_stop()
-                break
-            try:
-                req = urllib.request.Request(
-                    "{}/api/board/mirror?after={}".format(self.server, m["seq"]),
-                    headers={"Authorization": "Bearer " + self.state["token"], "User-Agent": "okulyayin-tahta/" + VERSION},
-                )
-                with urllib.request.urlopen(req, timeout=25) as r:
-                    if r.status == 204:
-                        continue
-                    data = r.read()
-                    seq = int(r.headers.get("X-Seq") or 0)
-                with open(path + ".part", "wb") as f:
-                    f.write(data)
-                os.chmod(path + ".part", 0o644)
-                os.replace(path + ".part", path)
-                with self.lock:
-                    if self.mirror is not None:
-                        self.mirror["seq"] = seq
-            except urllib.error.HTTPError as e:
-                if e.code == 410:
-                    with self.lock:
-                        self.mirror = None
-                    break
-                time.sleep(2)
-            except Exception:
-                time.sleep(2)
-
-    def mirror_stop(self):
-        with self.lock:
-            was = self.mirror is not None
-            self.mirror = None
-        if was:
-            try:
-                self.request("POST", "/api/board/mirror/stop", {})
-            except Exception:
-                pass
-        return {"ok": True}
-
-    def remote_pop(self):
-        with self.lock:
-            out, self.remote = self.remote, []
-        return {"cmds": out if self.is_open() else []}
-
     # ---------- Tahtadan kilitle ve uzat ----------
 
     def lock_now(self):
@@ -719,8 +646,6 @@ class Agent:
             was_open = self.unlocked_until is not None
             self.unlocked_until = None
             self.lesson_end = None
-        if self.mirror is not None:
-            threading.Thread(target=self.mirror_stop, daemon=True).start()
         if was_open:
             log("tahtadan kilitlendi")
 
@@ -826,7 +751,6 @@ class Agent:
                 "waiting": len(self.inbox) + len(self.pending),
                 "volumeMax": int(plan.get("volumeMax") or 100),
                 "weather": [str(x)[:120] for x in (plan.get("weatherAlerts") or [])][:4],
-                "mirror": {"by": self.mirror.get("by"), "seq": self.mirror.get("seq", 0), "path": os.path.join(RUN_DIR, "mirror.jpg")} if open_ and self.mirror else None,
                 "version": VERSION,
             }
 
@@ -877,10 +801,6 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.try_code(str(msg.get("code", ""))[:12])
             elif op == "lock-now":
                 out = agent.lock_now()
-            elif op == "mirror-stop":
-                out = agent.mirror_stop()
-            elif op == "remote":
-                out = agent.remote_pop()
             elif op == "extend":
                 out = agent.extend_now()
             else:

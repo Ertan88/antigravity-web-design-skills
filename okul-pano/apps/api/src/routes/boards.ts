@@ -11,7 +11,6 @@ import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from 
 import { tell } from '../lib/push.ts';
 import { getWeather } from '../lib/weather.ts';
 import { boardUsageReport, recordBoardOpen } from '../lib/boardUsage.ts';
-import { pushFrame, startMirror, stopBoardMirror, stopMirrorByKey, waitFrame } from '../lib/boardMirror.ts';
 import { exportFileName, newWorkbook, sendXlsx, styleHeader, toBuffer } from '../lib/excel.ts';
 
 /*
@@ -70,8 +69,6 @@ export async function boardRoutes(app: FastifyInstance) {
   const { db, env } = app.deps;
   /** Sesli anons kayıtları (bellekte, 10 dk) */
   const voiceClips = new Map<string, { data: Buffer; ext: string; boards: Set<string>; expires: number }>();
-  // Yansıtma kareleri (JPEG) ham gövdeyle gelir
-  app.addContentTypeParser('image/jpeg', { parseAs: 'buffer', bodyLimit: 1_500_000 }, (_req, body, done) => done(null, body));
 
   const secretOf = (b: Board) => (b.secret ? decryptSecret(b.secret, env.JWT_SECRET) : null);
   /** Şimdiki zaman; yalnızca testlerde "x-test-now" başlığıyla sabitlenir */
@@ -253,40 +250,7 @@ export async function boardRoutes(app: FastifyInstance) {
   app.post('/api/board/lock', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { board } = await resolveBoard(req);
     await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, board.id));
-    stopBoardMirror(board.id);
     await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: 'lock', note: 'tahtadan' });
-    return reply.status(204).send();
-  });
-
-  /* ---------- Ekran yansıtma (telefon → sunucu → tahta) ---------- */
-
-  /** Telefondan kare (oturum anahtarıyla; giriş gerekmez, anahtar 1 saatlik ve tek tahtalık) */
-  app.post('/api/mirror/frame', { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const key = String(req.headers['x-mirror-key'] ?? '');
-    const body = req.body as Buffer | undefined;
-    if (!key || !Buffer.isBuffer(body) || !body.length) return reply.status(400).send();
-    return reply.status(pushFrame(key, body) ? 204 : 410).send();
-  });
-  /** Telefon durdurdu */
-  app.delete('/api/mirror/frame', async (req, reply) => {
-    const boardId = stopMirrorByKey(String(req.headers['x-mirror-key'] ?? ''));
-    if (boardId) boardHub.send(boardId, { type: 'mirror', on: false });
-    return reply.status(204).send();
-  });
-  /** Tahta yeni kareyi bekler (en çok 15 sn) */
-  app.get('/api/board/mirror', async (req, reply) => {
-    const { board } = await resolveBoard(req);
-    const after = Number((req.query as { after?: string }).after ?? 0) || 0;
-    const r = await waitFrame(board.id, after, 15_000);
-    reply.header('Cache-Control', 'no-store');
-    if (r === 'ended') return reply.status(410).send();
-    if (r === 'none') return reply.status(204).send();
-    return reply.header('Content-Type', 'image/jpeg').header('X-Seq', String(r.seq)).send(r.frame);
-  });
-  /** Tahtadaki "Durdur" ya da tahta kilitlendi */
-  app.post('/api/board/mirror/stop', async (req, reply) => {
-    const { board } = await resolveBoard(req);
-    stopBoardMirror(board.id);
     return reply.status(204).send();
   });
 
@@ -649,7 +613,6 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!(await canLock(req, b))) throw forbidden('Bu tahtayı kilitleme yetkiniz yok.');
     await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, b.id));
     boardHub.send(b.id, { type: 'lock', reason: 'manual' });
-    stopBoardMirror(b.id);
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock' });
     return { ok: true, delivered: boardHub.isOnline(b.id) };
   });
@@ -713,7 +676,6 @@ export async function boardRoutes(app: FastifyInstance) {
     for (const b of target) {
       await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, b.id));
       boardHub.send(b.id, { type: 'lock', reason: 'manual' });
-    stopBoardMirror(b.id);
       await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock', note: 'toplu' });
     }
     return { ok: true, count: target.length };
@@ -735,42 +697,6 @@ export async function boardRoutes(app: FastifyInstance) {
     boardHub.send(b.id, { type: 'unlock', until: next.toISOString(), by: null, lessonEnd: b.lessonEnd });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'extend' });
     return { ok: true, until: next.toISOString() };
-  });
-
-  /** Ekranı tahtaya yansıt: tahta açık olmalı; açan öğretmen, dersin öğretmeni, nöbetçi ya da idare */
-  app.post(`${base}/:id/mirror`, member, async (req) => {
-    const b = await loadBoard(req);
-    const now = nowFor(req);
-    if (!b.unlockedUntil || b.unlockedUntil <= now) throw badRequest('Tahta açık değil. Önce karekodu okutup tahtayı açın.');
-    if (!(await canStartExam(req, b))) throw forbidden('Bu tahtaya yansıtma yetkiniz yok.');
-    const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
-    const key = startMirror(b.id, me?.fullName ?? 'Öğretmen');
-    boardHub.send(b.id, { type: 'mirror', on: true, by: me?.fullName ?? null });
-    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'mirror' });
-    return { key, path: '/api/mirror/frame', online: boardHub.isOnline(b.id) };
-  });
-  /** Telefon kumandası: sunum tuşları, fare ve klavye; tahta açıkken, yansıtmayla aynı yetki */
-  const remoteSchema = z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('key'), key: z.enum(['next', 'prev', 'black', 'fullscreen', 'escape', 'enter', 'backspace']) }),
-    z.object({ kind: z.literal('move'), dx: z.number().int().min(-400).max(400), dy: z.number().int().min(-400).max(400) }),
-    z.object({ kind: z.literal('click'), button: z.enum(['left', 'right']) }),
-    z.object({ kind: z.literal('scroll'), dy: z.number().int().min(-10).max(10) }),
-    z.object({ kind: z.literal('text'), text: z.string().min(1).max(500) }),
-  ]);
-  app.post(`${base}/:id/remote`, { ...member, config: { rateLimit: { max: 1200, timeWindow: '1 minute' } } }, async (req) => {
-    const b = await loadBoard(req);
-    const cmd = parse(remoteSchema, req.body);
-    if (!b.unlockedUntil || b.unlockedUntil <= nowFor(req)) throw badRequest('Tahta açık değil.');
-    if (!(await canStartExam(req, b))) throw forbidden('Bu tahtayı kumandayla yönetme yetkiniz yok.');
-    boardHub.send(b.id, { type: 'remote', cmd });
-    return { ok: true, online: boardHub.isOnline(b.id) };
-  });
-
-  app.delete(`${base}/:id/mirror`, member, async (req) => {
-    const b = await loadBoard(req);
-    stopBoardMirror(b.id);
-    boardHub.send(b.id, { type: 'mirror', on: false });
-    return { ok: true };
   });
 
   /* ---------- Sınav sayacı ---------- */

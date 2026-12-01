@@ -6,13 +6,7 @@
 import type { ComponentType } from 'react';
 import type { SvgProps } from 'react-native-svg';
 import IconBolt from '@tabler/icons-react-native/IconBolt';
-import IconDeviceRemote from '@tabler/icons-react-native/IconDeviceRemote';
-import IconPlayerStop from '@tabler/icons-react-native/IconPlayerStop';
-import IconKeyboard from '@tabler/icons-react-native/IconKeyboard';
 import IconMicrophone from '@tabler/icons-react-native/IconMicrophone';
-import IconArrowUp from '@tabler/icons-react-native/IconArrowUp';
-import IconArrowDown from '@tabler/icons-react-native/IconArrowDown';
-import IconPointer from '@tabler/icons-react-native/IconPointer';
 import IconLockOpen from '@tabler/icons-react-native/IconLockOpen';
 import IconBug from '@tabler/icons-react-native/IconBug';
 import IconBulb from '@tabler/icons-react-native/IconBulb';
@@ -239,13 +233,7 @@ export const ICONS = {
   'person-add-outline': IconUserPlus,
   'person-circle-outline': IconUserCircle,
   'phone-portrait-outline': IconDeviceMobile,
-  'remote-outline': IconDeviceRemote,
-  'stop-circle-outline': IconPlayerStop,
-  'keyboard-outline': IconKeyboard,
   'mic-outline': IconMicrophone,
-  'arrow-up': IconArrowUp,
-  'arrow-down': IconArrowDown,
-  'hand-left-outline': IconPointer,
   'download-outline': IconDownload,
   'play': IconPlayerPlayFilled,
   'play-circle-outline': IconPlayerPlay,

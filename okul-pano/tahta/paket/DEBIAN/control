@@ -3,7 +3,7 @@ Version: @@VERSION@@
 Section: education
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.7), python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-3.0, gir1.2-gdkpixbuf-2.0, gpgv, systemd, xdotool, espeak-ng, gstreamer1.0-tools
+Depends: python3 (>= 3.7), python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-3.0, gir1.2-gdkpixbuf-2.0, gpgv, systemd, espeak-ng, gstreamer1.0-tools
 Recommends: gstreamer1.0-plugins-good, gstreamer1.0-libav
 Maintainer: Okul Yayın <destek@okulyayin.local>
 Description: Okul Yayın Akıllı Tahta (kilit ekranı)

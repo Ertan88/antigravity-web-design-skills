@@ -29,18 +29,7 @@ export type BoardMessage =
   /** Tahtaya dosya gönderildi: tahta bekleyen dosyaları indirir */
   | { type: 'file' }
   /** Programı tahtadan kaldır */
-  | { type: 'remove' }
-  /** Telefondan ekran yansıtma başladı / bitti: tahta kareleri /api/board/mirror ile çeker */
-  | { type: 'mirror'; on: boolean; by?: string | null }
-  /** Telefon kumandası: sunum tuşları, fare ve klavye */
-  | { type: 'remote'; cmd: RemoteCommand };
-
-export type RemoteCommand =
-  | { kind: 'key'; key: 'next' | 'prev' | 'black' | 'fullscreen' | 'escape' | 'enter' | 'backspace' }
-  | { kind: 'move'; dx: number; dy: number }
-  | { kind: 'click'; button: 'left' | 'right' }
-  | { kind: 'scroll'; dy: number }
-  | { kind: 'text'; text: string };
+  | { type: 'remove' };
 
 /* ---------- Dosya gönderme ---------- */
 

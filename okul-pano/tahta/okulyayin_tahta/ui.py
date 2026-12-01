@@ -982,86 +982,6 @@ class LockButton(_TapWindow):
         self.hits = [((0, 0, w, h), "lock-now")]
 
 
-class MirrorWindow(_TapWindow):
-    """Telefondan yansıtma: tam ekran canlı görüntü, solda üstte kimin yansıttığı, sağda üstte "Durdur" (sağ alttaki Kilitle düğmesiyle çakışmaz) (tahta açıkken)"""
-
-    def __init__(self, app):
-        super().__init__(app)
-        self.set_default_size(self.geo.width, self.geo.height)
-        self.move(self.geo.x, self.geo.y)
-        self.seq = -1
-        self.pixbuf = None
-
-    def update(self, m):
-        if m and m.get("seq") != self.seq and m.get("seq"):
-            try:
-                self.pixbuf = GdkPixbuf.Pixbuf.new_from_file(m["path"])
-                self.seq = m["seq"]
-            except Exception:
-                pass
-        self.area.queue_draw()
-
-    def on_draw(self, widget, cr):
-        w, h = widget.get_allocated_width(), widget.get_allocated_height()
-        s = self.s
-        st = self.app.state or {}
-        m = st.get("mirror") or {}
-        cr.set_source_rgb(0.03, 0.03, 0.04)
-        cr.paint()
-        if self.pixbuf is not None:
-            pw, ph = self.pixbuf.get_width(), self.pixbuf.get_height()
-            k = min(w / pw, h / ph)
-            cr.save()
-            cr.translate((w - pw * k) / 2, (h - ph * k) / 2)
-            cr.scale(k, k)
-            Gdk.cairo_set_source_pixbuf(cr, self.pixbuf, 0, 0)
-            cr.paint()
-            cr.restore()
-        else:
-            text(cr, "Telefon görüntüsü bekleniyor…", w / 2, h / 2 - 20 * s, 32 * s, align="center", alpha=0.7)
-        who = "{} yansıtıyor".format(m.get("by")) if m.get("by") else "Telefondan yansıtılıyor"
-        tw, _ = text(cr, who, -10000, -10000, 20 * s)
-        rrect(cr, 20 * s, 20 * s, tw + 40 * s, 48 * s, 24 * s)
-        cr.set_source_rgba(0, 0, 0, 0.55)
-        cr.fill()
-        text(cr, who, 40 * s, 30 * s, 20 * s)
-        bw, bh = 200 * s, 64 * s
-        bx, by = w - bw - 20 * s, 20 * s
-        rrect(cr, bx, by, bw, bh, 18 * s)
-        cr.set_source_rgb(0.86, 0.15, 0.15)
-        cr.fill()
-        text(cr, "Durdur", bx + bw / 2, by + 16 * s, 26 * s, align="center")
-        self.hits = [((bx, by, bw, bh), "mirror-stop")]
-
-
-# Telefon kumandası: sunum tuşları (LibreOffice Impress, PDF görüntüleyici ve tarayıcıda çalışır)
-REMOTE_KEYS = {"next": "Next", "prev": "Prior", "black": "b", "fullscreen": "F5", "escape": "Escape", "enter": "Return", "backspace": "BackSpace"}
-
-
-def run_remote(cmd):
-    """Kumanda komutunu oturumda uygular (xdotool); yoksa sessizce geçer"""
-    if not shutil.which("xdotool") or not isinstance(cmd, dict):
-        return
-    k = cmd.get("kind")
-    args = None
-    if k == "key" and cmd.get("key") in REMOTE_KEYS:
-        args = ["key", REMOTE_KEYS[cmd["key"]]]
-    elif k == "move":
-        dx, dy = int(max(-400, min(400, cmd.get("dx") or 0))), int(max(-400, min(400, cmd.get("dy") or 0)))
-        args = ["mousemove_relative", "--", str(dx), str(dy)]
-    elif k == "click":
-        args = ["click", "3" if cmd.get("button") == "right" else "1"]
-    elif k == "scroll":
-        args = ["click", "--repeat", str(min(10, abs(int(cmd.get("dy") or 1)))), "5" if (cmd.get("dy") or 0) > 0 else "4"]
-    elif k == "text" and cmd.get("text"):
-        args = ["type", "--delay", "15", "--", str(cmd["text"])[:500]]
-    if args:
-        try:
-            subprocess.run(["xdotool"] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
-        except (OSError, subprocess.SubprocessError):
-            pass
-
-
 def play_notice(n):
     """Anons sesi: kayıt varsa çalar (GStreamer), "sesli oku" ise metni Türkçe okur (espeak-ng). Bir kez."""
     try:
@@ -1104,7 +1024,6 @@ class App:
         self.windows = []
         self.warn = None
         self.lock_button = None
-        self.mirror = None
         self.notice = None
         self.toast = None
         self.files = []
@@ -1127,8 +1046,6 @@ class App:
             self.windows.append(LockWindow(self, m, m == primary))
         self.tick()
         GLib.timeout_add(1000, self.tick)
-        # Telefon kumandası: komutlar 80 ms'de bir alınır (fare akıcı olsun)
-        GLib.timeout_add(80, self.remote_tick)
 
     def action(self, kind, arg):
         if kind == "keypad":
@@ -1223,16 +1140,6 @@ class App:
         elif not warn and self.warn is not None:
             self.warn.destroy()
             self.warn = None
-        # Telefondan yansıtma: tahta açıkken tam ekran
-        mirror = self.state.get("mirror") if not locked else None
-        if mirror and self.mirror is None:
-            self.mirror = MirrorWindow(self)
-            self.mirror.show_all()
-        elif not mirror and self.mirror is not None:
-            self.mirror.destroy()
-            self.mirror = None
-        if self.mirror is not None:
-            self.mirror.update(mirror)
         # Tahta açıkken sağ altta "Kilitle"
         if not locked and self.lock_button is None:
             self.lock_button = LockButton(self)
@@ -1284,13 +1191,6 @@ class App:
             r = getattr(w, "bar_rect", None)
             if r and w.get_visible() and w.primary:
                 w.area.queue_draw_area(*r)
-        return True
-
-    def remote_tick(self):
-        if (self.state or {}).get("mode") == "unlocked":
-            out = self.client.call({"op": "remote"}) or {}
-            for cmd in out.get("cmds") or []:
-                run_remote(cmd)
         return True
 
     def board_action(self, kind):

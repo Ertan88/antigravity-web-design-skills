@@ -202,24 +202,6 @@ describe('akıllı tahta', () => {
     expect((await owner.get(path('boards'))).json()[0].planPos).toEqual({ row: 'top', order: 2 });
   });
 
-  it('yansıtma ve kumanda: tahta açıkken; kare tahtaya ulaşır, durdurulunca biter', async () => {
-    expect((await as('Ayşe', 'POST', path(`boards/${boardId}/mirror`), LESSON)).statusCode).toBe(400);
-    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
-    const m = (await as('Ayşe', 'POST', path(`boards/${boardId}/mirror`), LESSON)).json();
-    expect(m.key).toBeTruthy();
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-    expectStatus(await t.app.inject({ method: 'POST', url: '/api/mirror/frame', headers: { 'content-type': 'image/jpeg', 'x-mirror-key': m.key }, payload: jpeg }), 204);
-    const got = await t.app.inject({ method: 'GET', url: '/api/board/mirror?after=0', headers: { authorization: `Bearer ${boardToken}` } });
-    expect(got.statusCode).toBe(200);
-    expect(got.headers['x-seq']).toBe('1');
-    expect(Buffer.compare(got.rawPayload, jpeg)).toBe(0);
-    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/remote`), LESSON, { kind: 'key', key: 'next' }), 200);
-    expect((await as('Ayşe', 'POST', path(`boards/${boardId}/remote`), LESSON, { kind: 'key', key: 'rm -rf' })).statusCode).toBe(400);
-    expectStatus(await t.app.inject({ method: 'POST', url: '/api/board/mirror/stop', headers: { authorization: `Bearer ${boardToken}` } }), 204);
-    expect((await t.app.inject({ method: 'POST', url: '/api/mirror/frame', headers: { 'content-type': 'image/jpeg', 'x-mirror-key': m.key }, payload: jpeg })).statusCode).toBe(410);
-    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
-  });
-
   it('sesli anons: idare kaydı gönderir, tahta indirir; öğretmen gönderemez', async () => {
     const m = multipartBody('file', 'anons.m4a', Buffer.from('ses-verisi'), 'audio/mp4');
     const sendAs = (token: string) => t.app.inject({ method: 'POST', url: path('boards/voice'), headers: { ...m.headers, authorization: `Bearer ${token}` }, payload: m.payload });

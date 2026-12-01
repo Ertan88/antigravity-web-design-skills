@@ -18,7 +18,7 @@ import { Button, Card, ErrorNote, Icon, Loading, Screen, T, type IconName } from
 
 /*
  * Tahta kontrolü (tasarım A): üstte canlı durum kartı (açık / kilitli / sınav), altta büyük düğmeler (sınav sayacı,
- * dosya gönder, +2 dk, anons, ekranı yansıt, kumanda), ayrı ve kırmızı "Şimdi kilitle". Karekod okutulunca ve sonra Bugün'deki "Tahta"
+ * dosya gönder, +2 dk, anons), ayrı ve kırmızı "Şimdi kilitle". Karekod okutulunca ve sonra Bugün'deki "Tahta"
  * düğmesinden ya da idarenin tahta listesinden açılır.
  */
 
@@ -164,12 +164,6 @@ export default function TahtaKontrol() {
               <Tile icon="qr-code-outline" bg={dark ? '#2a2620' : '#f5f5f4'} title="Yeniden okut" text="Başka tahta" onPress={() => router.push('/tahta/okut')} />
             )}
           </View>
-          {b.unlocked && (
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Tile icon="phone-portrait-outline" bg={dark ? '#26193f' : '#f3e8ff'} title="Ekranı yansıt" text="Telefon ekranı tahtada" onPress={() => router.push(`/tahta/yansit?id=${b.id}`)} />
-              <Tile icon="remote-outline" bg={dark ? '#0d2b3e' : '#e0f2fe'} title="Kumanda" text="Slayt, fare, klavye" onPress={() => router.push(`/tahta/kumanda?id=${b.id}`)} />
-            </View>
-          )}
           {b.unlocked && (
             <Button variant="delete" icon="lock-closed-outline" loading={busy === 'lock'} disabled={Boolean(busy)} onPress={() => void run('lock')}>
               Şimdi kilitle
