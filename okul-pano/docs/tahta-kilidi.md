@@ -120,4 +120,5 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 2. Okul entegrasyonu: duyuru (kilit ekranı, ders üstünde bant, tam ekran anons), dosya gönderme, acil durum, sınav
    modu, ses üst sınırı, kurcalama bildirimi, kat planı, kullanım raporu.
 3. Ek: sağlık durumu, USB'yi kapatma, sesli duyuru, hava uyarısı (yapıldı). Telefon ekranını yansıtma ve telefonu
-   kumanda yapma denendi, kaldırıldı. Zamanlı aç / kapat sonraya kaldı.
+   kumanda yapma denendi, kaldırıldı. Sabah kendiliğinden açma yapılmayacak (okul kararı: tahtayı nöbetçi ya da
+   öğretmen açar); ders bitince kendiliğinden kapanma vardır.
