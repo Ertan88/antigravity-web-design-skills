@@ -5,11 +5,12 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 ## 3 Aralık 2026 (2 Aralık'ta yapılanlar)
 
-Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12.4.deb, TvPano-okulyayin-1.5.0.apk.
+Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12.5.deb, TvPano-okulyayin-1.5.0.apk.
 
 ### Mesleki eğitim formları
 - [ ] Aylık devam çizelgesi: İşletmede Devam'da işaretlenen devamsızlıklar (D, İ, R, H) aynı ayın çizelgesinde görünüyor
       (ay seçiminin doğru ay olduğuna dikkat).
+- [ ] İşletmede Devam'da X (işletmede) işaretlenen günler çizelgede X; semboller kutusunda "8- (X) İşletmede".
 - [ ] Çizelgenin alt satırı fotoğraftaki gibi: üç imza, açıklama ve semboller yan yana; yazılar sıkışmıyor.
 - [ ] Koordinatör öğretmen imzası ayarlardan kapatılınca çizelgede iki imza kalıyor.
 - [ ] Aynı işletmenin öğrencileri alt alta; 8'den fazla öğrencide ikinci çizelge.
@@ -43,8 +44,9 @@ Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12
 - [ ] Tahtadan gelen dosyalar: tek tek silme (onay) ve "Tümünü sil" (basılı tutarak).
 - [ ] Sınav sayacı kartı: renk kartın tamamını kaplıyor, "Bitiş …" satırı okunuyor.
 
-### Akıllı tahta (0.12.4)
-- [ ] Panelde tahta 0.12.4'e geçmiş görünüyor.
+### Akıllı tahta (0.12.5)
+- [ ] Panelde tahta 0.12.5'e geçmiş görünüyor.
+- [ ] Telefondan dosya gönderilince kilit ekranında "İnternet bağlantısı yok" bir an çıkıp kaybolmuyor.
 - [ ] Teneffüste, öğle arasında ve ilk dersten önce öğretmen karekodla açıyor; tahta sıradaki ders bitince kilitleniyor.
 - [ ] İnternet kesikken karekod okutunca telefonda 6 haneli kod çıkıyor; kod tahtayı açıyor.
 - [ ] Tahta yeniden başlatılınca ya da güncellenince "kilit ekranı çalışmıyor" bildirimi gelmiyor.

@@ -246,7 +246,7 @@ const ATT_SYMBOLS: [string, string][] = [
   ['1- (İ) İzinli', '5- (D) Özürsüz Devamsız'],
   ['2- (H) Hasta Sevkli', '6- (S) Sabah'],
   ['3- (R) Raporlu', '7- (Ö) Öğle'],
-  ['4- (T) Resmî Tatil', ''],
+  ['4- (T) Resmî Tatil', '8- (X) İşletmede'],
 ];
 
 function drawAttendance(doc: Doc, f: AttendanceForm, ox: number, oy: number) {

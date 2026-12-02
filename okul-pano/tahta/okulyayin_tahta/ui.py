@@ -1533,7 +1533,13 @@ class App:
         self.vol_tick = getattr(self, "vol_tick", 0) + 1
         if st and self.vol_tick % 3 == 0:
             enforce_volume(st.get("volumeMax"))
-        # Hizmete ulaşılamıyorsa güvenli taraf: kilitli kal
+        # Hizmet bir an yanıt vermezse (yoğunluk) son durum birkaç saniye korunur; uzun sürerse güvenli taraf: kilitli kal
+        if st:
+            self.miss = 0
+        else:
+            self.miss = getattr(self, "miss", 0) + 1
+            if self.miss <= 4 and getattr(self, "state", None):
+                st = self.state
         self.state = st if st else {"mode": "locked", "view": None, "online": False}
         locked = self.state.get("mode") != "unlocked"
         if locked and self.state.get("mode") == "locked" and self.state.get("view"):

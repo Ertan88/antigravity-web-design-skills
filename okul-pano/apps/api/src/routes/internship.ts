@@ -1622,8 +1622,8 @@ export async function internshipRoutes(app: FastifyInstance) {
         // Sınıf adı: ana programın öneki yazılmaz (KURALLAR 3.6)
         const allClasses = (await db.select({ name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, req.ctx.schoolId))).map((c) => c.name);
         const main = mainClassProgram(allClasses);
-        // Yazılan harfler: okulda O, tatilde T, devamsızlıklar; işletmede (X), kontrol edilmemiş (?) ve kapalı (K) boş
-        const letter = (c: InternCell) => (c === 'TA' || c === 'T' ? 'T' : c === 'O' || (INTERN_ABSENCES as readonly string[]).includes(c) ? c : '');
+        // Yazılan harfler: okulda O, tatilde T, işletmede X, devamsızlıklar; kontrol edilmemiş (?) ve kapalı (K) boş
+        const letter = (c: InternCell) => (c === 'TA' || c === 'T' ? 'T' : c === 'O' || c === 'X' || (INTERN_ABSENCES as readonly string[]).includes(c) ? c : '');
         // Gri: işletme günü olmayan bölümler (hafta sonu, okul, tatil, işletme kapalı)
         const off = (c: InternCell) => c === 'W' || c === 'O' || c === 'TA' || c === 'T' || c === 'K';
         const num = (v: number) => String(v).replace('.', ',');

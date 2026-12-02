@@ -35,6 +35,7 @@ ENROLL_PATH = os.environ.get("OYT_ENROLL", "/etc/okulyayin-tahta/enroll.key")
 LOGO_DIR = os.environ.get("OYT_LOGO_DIR", "/var/lib/okulyayin-tahta-logo")
 
 MAX_TRIES = 5
+OFFLINE_GRACE_SEC = 20  # akış bu süreden kısa koparsa kilit ekranında "İnternet bağlantısı yok" yazmaz
 TRY_LOCK_SEC = 300
 
 
@@ -115,6 +116,8 @@ class Agent:
         self.offset = 0.0  # sunucu saati - yerel saat
         self.pairing = None
         self.online = False
+        self.ever_online = False
+        self.offline_since = None  # akış koptuğu an (kısa kopmalarda "İnternet bağlantısı yok" hemen çıkmaz)
         self.tries = []
         self.events = []
         self.last_ui = 0.0
@@ -435,7 +438,7 @@ class Agent:
                 self.pair_loop()
                 continue
             if not self.fetch_plan():
-                self.online = False
+                self.set_online(False)
                 time.sleep(10)
                 continue
             threading.Thread(target=self.fetch_files, daemon=True).start()
@@ -443,7 +446,7 @@ class Agent:
                 url = self.server + "/api/board/stream?token=" + self.state["token"]
                 req = urllib.request.Request(url, headers={"Accept": "text/event-stream", "User-Agent": "okulyayin-tahta/" + VERSION})
                 with urllib.request.urlopen(req, timeout=60) as r:
-                    self.online = True
+                    self.set_online(True)
                     event = None
                     for raw in r:
                         line = raw.decode("utf-8").rstrip("\n")
@@ -459,8 +462,36 @@ class Agent:
                     self.forget_key("akış")
             except Exception as e:
                 log("bağlantı koptu:", e)
-            self.online = False
-            time.sleep(5)
+            self.set_online(False)
+            # Kısa kopmada hemen yeniden bağlanır (uyarı payı içinde kalır)
+            time.sleep(2)
+
+    def set_online(self, value):
+        if value:
+            self.ever_online = True
+            self.offline_since = None
+        elif self.online or self.offline_since is None:
+            self.offline_since = time.time()
+        self.online = value
+
+    def online_view(self):
+        """Ekranda gösterilen bağlantı durumu: akış 20 saniyeden kısa kopup yeniden bağlanırsa "bağlantı yok" yazmaz"""
+        if self.online:
+            return True
+        return self.offline_since is not None and self.ever_online and time.time() - self.offline_since < OFFLINE_GRACE_SEC
+
+    def show_notice(self, data):
+        voice = self.fetch_voice(str(data["voice"])) if data.get("voice") else None
+        with self.lock:
+            self.notice = {
+                "id": "{:.3f}".format(time.time()),
+                "text": str(data.get("text", ""))[:140],
+                "full": bool(data.get("full")),
+                "by": data.get("by"),
+                "until": self.now() + min(120, int(data.get("seconds") or 20)),
+                "voice": voice,
+            }
+        log("anons:", "tam ekran" if self.notice["full"] else "bant")
 
     def on_event(self, event, data):
         if event == "unlock":
@@ -486,19 +517,8 @@ class Agent:
                 self.forget_key("panelden yenilendi")
             log("kilitlendi")
         elif event == "notice":
-            voice = None
-            if data.get("voice"):
-                voice = self.fetch_voice(str(data["voice"]))
-            with self.lock:
-                self.notice = {
-                    "id": "{:.3f}".format(time.time()),
-                    "text": str(data.get("text", ""))[:140],
-                    "full": bool(data.get("full")),
-                    "by": data.get("by"),
-                    "until": self.now() + min(120, int(data.get("seconds") or 20)),
-                    "voice": voice,
-                }
-            log("anons:", "tam ekran" if self.notice["full"] else "bant")
+            # Ses dosyası ayrı iş parçacığında iner: akış okuması beklemez
+            threading.Thread(target=self.show_notice, args=(data,), daemon=True).start()
         elif event == "remove":
             threading.Thread(target=self.uninstall, args=("panelden",), daemon=True).start()
         elif event == "file":
@@ -506,7 +526,7 @@ class Agent:
         elif event == "exam":
             self.set_exam((data or {}).get("exam"))
         elif event == "plan":
-            self.fetch_plan()
+            threading.Thread(target=self.fetch_plan, daemon=True).start()
         elif event == "update":
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
 
@@ -927,16 +947,16 @@ class Agent:
             em = plan.get("emergency")
             if em:
                 # Acil durum her şeyin üstünde: tahta açık ya da sınavda olsa da
-                return {"mode": "emergency", "online": self.online, "emergency": em, "version": VERSION}
+                return {"mode": "emergency", "online": self.online_view(), "emergency": em, "version": VERSION}
             notice = None
             if self.notice and now < self.notice["until"]:
                 notice = {"id": self.notice.get("id"), "text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now), "voice": self.notice.get("voice")}
             if planner.exam_active(self.exam, now):
-                return {"mode": "exam", "online": self.online, "exam": planner.exam_view(self.exam, plan, now, offset_min), "notice": notice, "version": VERSION}
+                return {"mode": "exam", "online": self.online_view(), "exam": planner.exam_view(self.exam, plan, now, offset_min), "notice": notice, "version": VERSION}
             open_ = planner.is_unlocked(self.unlocked_until, now)
             return {
                 "mode": "unlocked" if open_ else "locked",
-                "online": self.online,
+                "online": self.online_view(),
                 "view": planner.lock_view(plan, now, offset_min) if plan else None,
                 "qr": self.qr[0],
                 "qrLeft": max(0, int(self.qr[1] - now)),
