@@ -13,7 +13,7 @@ import { useSchoolPath } from "../lib/data.ts";
 
 /*
  * İşletmelerde mesleki eğitim formları: günlük rehberlik formu (hafta), aylık devam-devamsızlık çizelgesi ve aylık
- * rehberlik raporu (ay). Görev tarihleri işletmenin görev gününden gelir. Aylık formlarda kâğıt seçilir (bir A4'e iki
+ * rehberlik raporu (ay). Görev tarihleri işletmenin görev gününden gelir. Kâğıt seçilir (bir A4'e iki
  * A5, tek A4, tek A5); seçim ve rapor seçenekleri bu tarayıcıda hatırlanır.
  */
 
@@ -117,6 +117,9 @@ interface FormItem {
   id: string;
   name: string;
   coordinatorName: string | null;
+  /** İşletme adına imzalayan (işletme kaydındaki seçim) */
+  signerName?: string | null;
+  signerRole?: "contact" | "trainer";
   /** Kişinin kendi (koordinatörü olduğu) işletmesi */
   mine?: boolean;
   students: number;
@@ -227,9 +230,8 @@ export function InternshipForms() {
   const topicCount = q.data?.settings.topics.length ?? 0;
   const pickedTopics = prefs.topics.filter((i) => i < topicCount);
   const period = daily ? `week=${week}` : `month=${month}`;
-  const options = daily
-    ? ""
-    : `&paper=${prefs.paper}` +
+  const options =
+    `&paper=${prefs.paper}` +
       (type === "report"
         ? `&fill=${prefs.fill ? 1 : 0}&topics=${prefs.topicMode === "pick" ? (pickedTopics.length ? pickedTopics.join(",") : "none") : prefs.topicMode}`
         : "");
@@ -324,7 +326,7 @@ export function InternshipForms() {
     <div>
       <PageHeader
         title="Formlar"
-        description="Günlük rehberlik formu, aylık devam çizelgesi ve aylık rehberlik raporu. Aylık formlarda kâğıt seçilir: bir A4'e iki A5 form, tek A4 ya da tek A5. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin."
+        description="Günlük rehberlik formu, aylık devam çizelgesi ve aylık rehberlik raporu. Kâğıt seçilir: bir A4'e iki A5 form, tek A4 ya da tek A5. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={<Printer className="size-4" />} loading={busy === "print"} disabled={!formCount || Boolean(busy)} onClick={() => void output("print")}>
@@ -451,9 +453,11 @@ export function InternshipForms() {
             Çizelgeye İşletmede Devam sayfasındaki işaretler aktarılır. Aynı işletmenin öğrencileri alt alta yazılır; bir çizelgeye {perForm} öğrenci sığar.
           </p>
         )}
-        {q.data && !daily && (
+        {q.data && (
           <MonthlyOptions
             settings={q.data.settings}
+            type={type}
+            chosen={chosen}
             report={type === "report"}
             prefs={prefs}
             pickedTopics={pickedTopics}
@@ -512,17 +516,21 @@ function FormSettings({ settings, report }: { settings: FormsData["settings"]; r
 }
 
 /**
- * Aylık formların seçenekleri: kâğıt; raporda değerlendirme sütunu ve B bölümündeki rehberlik konuları. İmzalayanlar
+ * Formların seçenekleri: kâğıt (bütün formlarda); raporda değerlendirme sütunu ve B bölümündeki rehberlik konuları. İmzalayanlar
  * sabit ayardır (işletme kaydı ve Genel Ayarlar › Mesleki eğitim); burada yalnızca gösterilir.
  */
 function MonthlyOptions({
   settings,
+  type,
+  chosen,
   report,
   prefs,
   pickedTopics,
   onChange,
 }: {
   settings: FormsData["settings"];
+  type: FormType;
+  chosen: FormItem[];
   report: boolean;
   prefs: FormPrefs;
   pickedTopics: number[];
@@ -530,10 +538,15 @@ function MonthlyOptions({
 }) {
   const toggleTopic = (i: number) =>
     onChange({ topics: pickedTopics.includes(i) ? pickedTopics.filter((x) => x !== i) : [...pickedTopics, i].sort((a, b) => a - b) });
-  const signers = [
-    "İşletme: işletme kaydındaki seçim (yetkili ya da usta öğretici)",
-    ...(report ? [] : [settings.coordinatorSign ? "Koordinatör öğretmen: işletmenin koordinatörü" : "Koordinatör öğretmen imzası yok"]),
-    ...(report ? ["Koordinatör öğretmen: işletmenin koordinatörü"] : [`İncelendi: ${settings.managerName || "koordinatör müdür yardımcısı seçilmedi"}`]),
+  // İmzalayanlar adlarıyla: işletme tarafı her işletmenin kaydından, koordinatör işletmenin koordinatörü
+  const roleText = (r?: "contact" | "trainer") => (r === "trainer" ? "usta öğretici" : "yetkili");
+  const businessLines = chosen.map((b) => `${chosen.length > 1 ? `${b.name}: ` : ""}${b.signerName ? `${b.signerName} (${roleText(b.signerRole)})` : "ad girilmemiş"}`);
+  const coordinators = [...new Set(chosen.map((b) => b.coordinatorName ?? "seçilmedi"))];
+  const manager = settings.managerName || "koordinatör müdür yardımcısı seçilmedi";
+  const signers: [string, string[]][] = [
+    ["İşletme", businessLines.length ? businessLines : ["işletme seçilmedi"]],
+    ...(type === "attendance" && !settings.coordinatorSign ? [] : [["Koordinatör öğretmen", coordinators.length ? coordinators : ["işletme seçilmedi"]] as [string, string[]]]),
+    ...(type === "attendance" ? [["İncelendi", [manager]] as [string, string[]]] : type === "daily" ? [["Koordinatör müdür yardımcısı", [manager]] as [string, string[]]] : []),
   ];
   return (
     <div className="grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
@@ -595,9 +608,20 @@ function MonthlyOptions({
       )}
       <div className="border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-white/10">
         <p className="font-bold text-slate-600 dark:text-slate-300">İmzalayanlar</p>
-        <ul className="mt-1 grid gap-0.5">
-          {signers.map((x) => (
-            <li key={x}>{x}</li>
+        <ul className="mt-1 grid gap-1">
+          {signers.map(([who, names]) => (
+            <li key={who}>
+              <span className="font-semibold text-slate-600 dark:text-slate-300">{who}:</span>{" "}
+              {names.length === 1 ? (
+                names[0]
+              ) : (
+                <ul className="mt-0.5 grid gap-0.5 pl-3">
+                  {names.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
           ))}
         </ul>
         <p className="mt-1">
@@ -608,7 +632,7 @@ function MonthlyOptions({
           ) : (
             "Genel Ayarlar › Mesleki eğitim"
           )}{" "}
-          ve işletme kaydından değiştirilir; her yazdırmada yeniden seçilmez.
+          ve işletme kaydından (Düzenle › Formları işletme adına imzalayan) değiştirilir; her yazdırmada yeniden seçilmez.
         </p>
       </div>
     </div>

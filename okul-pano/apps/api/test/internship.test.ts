@@ -556,5 +556,9 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
     const list = (await owner.get(`${base}/internship/businesses`)).json() as { id: string; formSigner: string }[];
     expect(list.find((b) => b.id === biz.usta)!.formSigner).toBe('trainer');
     expect((await coord.patch(`${base}/internship/businesses/${biz.usta}/info`, { formSigner: 'mudur' })).statusCode).toBe(400);
+    // Formlar sayfasında imzalayanın adı görünür; günlük formda da kâğıt seçilir
+    const fl = (await owner.get(`${base}/internship/forms?type=attendance&month=2026-10`)).json() as { items: { id: string; signerName: string | null; signerRole: string }[] };
+    expect(fl.items.find((b) => b.id === biz.usta)).toMatchObject({ signerName: 'Zeynep KURT', signerRole: 'trainer' });
+    expect(media((await owner.get(`${base}/internship/forms.pdf?type=daily&week=2026-10-05&paper=a4`)).rawPayload)[0]).toEqual([595, 842]);
   });
 });

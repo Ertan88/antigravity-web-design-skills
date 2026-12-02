@@ -197,7 +197,7 @@ function drawDaily(doc: Doc, f: DailyForm, ox: number, oy: number) {
   doc.text('Bu form "Aylık Rehberlik Formu"nun doldurulmasında esas alınır ve rapora eklenir.', x + pad, doc.y + 4, { width: w - 2 * pad });
 }
 
-export const dailyFormsPdf = (forms: DailyForm[]) => sheets(forms, false, 'a5x2', 'Günlük rehberlik formu', drawDaily);
+export const dailyFormsPdf = (forms: DailyForm[], paper: FormPaper = 'a5x2') => sheets(forms, false, paper, 'Günlük rehberlik formu', drawDaily);
 
 /* ---------- Aylık devam-devamsızlık bildirim çizelgesi (A5 yatay, MEB formu) ---------- */
 

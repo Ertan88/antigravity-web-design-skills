@@ -72,6 +72,9 @@ interface FormItem {
   id: string;
   name: string;
   coordinatorName: string | null;
+  /** İşletme adına imzalayan (işletme kaydındaki seçim) */
+  signerName?: string | null;
+  signerRole?: 'contact' | 'trainer';
   /** Kişinin kendi (koordinatörü olduğu) işletmesi */
   mine?: boolean;
   students: number;
@@ -196,9 +199,8 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
     try {
       const period = daily ? `week=${week}` : `month=${month}`;
       const label = daily ? `Günlük Rehberlik Formu ${trDate(week)}` : `${type === 'attendance' ? 'Aylık Devam Çizelgesi' : 'Aylık Rehberlik Raporu'} ${monthName(month)}`;
-      const options = daily
-        ? ''
-        : `&paper=${prefs.paper}` +
+      const options =
+        `&paper=${prefs.paper}` +
           (type === 'report'
             ? `&fill=${prefs.fill ? 1 : 0}&topics=${prefs.topicMode === 'pick' ? (pickedTopics.length ? pickedTopics.join(',') : 'none') : prefs.topicMode}`
             : '');
@@ -219,7 +221,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
     <Sheet open onClose={onClose}>
       <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>Formlar</Text>
       <T size={12.5} color={colors.faint} style={{ marginTop: 2, marginBottom: 10 }}>
-        Aylık formlarda kâğıt seçilir: bir A4'e iki A5 form, tek A4 ya da tek A5. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin.
+        Kâğıt seçilir: bir A4'e iki A5 form, tek A4 ya da tek A5. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin.
       </T>
       <Segmented
         options={[
@@ -348,7 +350,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
             Aynı işletmenin öğrencileri alt alta yazılır; bir çizelgeye {perForm} öğrenci sığar.
           </T>
         )}
-        {!daily && settings && (
+        {settings && (
           <View style={{ gap: 8, marginTop: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
             <T size={13} weight="700" color={colors.muted}>
               Kâğıt
@@ -409,12 +411,20 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
                 )}
               </>
             )}
-            <T size={12} color={colors.faint}>
-              {type === 'report'
-                ? 'İmzalayanlar: işletme kaydındaki seçim (yetkili ya da usta öğretici) ve işletmenin koordinatör öğretmeni.'
-                : `İmzalayanlar: işletme kaydındaki seçim${settings.coordinatorSign === false ? '' : ', işletmenin koordinatör öğretmeni'} ve ${settings.managerName ? `İncelendi: ${settings.managerName}` : 'koordinatör müdür yardımcısı (seçilmedi)'}.`}{' '}
-              Genel ayarlar › Mesleki eğitim ve işletme kaydından değiştirilir.
-            </T>
+            <View style={{ gap: 3 }}>
+              <T size={12.5} weight="700" color={colors.muted}>
+                İmzalayanlar
+              </T>
+              {signerLines(type, chosen, settings).map(([who, names]) => (
+                <T key={who} size={12} color={colors.faint}>
+                  <Text style={{ fontWeight: '700', color: colors.muted }}>{who}: </Text>
+                  {names.join(' · ')}
+                </T>
+              ))}
+              <T size={12} color={colors.faint}>
+                Genel ayarlar › Mesleki eğitim ve işletmenin kaydından (Düzenle › Formları işletme adına imzalayan) değiştirilir; her yazdırmada yeniden seçilmez.
+              </T>
+            </View>
           </View>
         )}
       </SheetScroll>
@@ -439,4 +449,17 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
       </View>
     </Sheet>
   );
+}
+
+/** İmzalayanlar adlarıyla: işletme tarafı her işletmenin kaydından, koordinatör işletmenin koordinatörü */
+function signerLines(type: FormType, chosen: FormItem[], settings: { managerName?: string; coordinatorSign?: boolean }): [string, string[]][] {
+  const role = (r?: 'contact' | 'trainer') => (r === 'trainer' ? 'usta öğretici' : 'yetkili');
+  const business = chosen.map((b) => `${chosen.length > 1 ? `${b.name}: ` : ''}${b.signerName ? `${b.signerName} (${role(b.signerRole)})` : 'ad girilmemiş'}`);
+  const coordinators = [...new Set(chosen.map((b) => b.coordinatorName ?? 'seçilmedi'))];
+  const manager = settings.managerName || 'koordinatör müdür yardımcısı seçilmedi';
+  return [
+    ['İşletme', business.length ? business : ['işletme seçilmedi']],
+    ...(type === 'attendance' && settings.coordinatorSign === false ? [] : [['Koordinatör öğretmen', coordinators.length ? coordinators : ['işletme seçilmedi']] as [string, string[]]]),
+    ...(type === 'attendance' ? [['İncelendi', [manager]] as [string, string[]]] : type === 'daily' ? [['Koordinatör müdür yardımcısı', [manager]] as [string, string[]]] : []),
+  ];
 }

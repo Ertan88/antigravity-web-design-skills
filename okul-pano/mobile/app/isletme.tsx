@@ -496,6 +496,7 @@ function InfoRows({ b }: { b: Business }) {
     ["Alan", b.areaName, null],
     ["İşletme yetkilisi", b.contactName, null],
     ["Usta öğretici", b.trainerName, null],
+    ["Formları imzalayan", b.formSigner === "trainer" ? `Usta öğretici${b.trainerName ? ` (${b.trainerName})` : ""}` : `İşletme yetkilisi${b.contactName ? ` (${b.contactName})` : ""}`, null],
     ["Telefon", b.phone, "tel"],
     ["E-posta", b.email, "mail"],
     ["Adres", b.address, "map"],

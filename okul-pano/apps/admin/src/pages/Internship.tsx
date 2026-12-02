@@ -1638,6 +1638,7 @@ function BusinessView({
         ["Öğrenci", `${b.students} öğrenci`],
         ["İşletme yetkilisi", b.contactName],
         ["Usta öğretici / eğitici personel", b.trainerName],
+        ["Formları imzalayan", b.formSigner === "trainer" ? `Usta öğretici${b.trainerName ? ` (${b.trainerName})` : ""}` : `İşletme yetkilisi${b.contactName ? ` (${b.contactName})` : ""}`],
         ["Telefon", b.phone],
         ["E-posta", b.email],
         ["Adres", b.address],

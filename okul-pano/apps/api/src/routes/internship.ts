@@ -457,12 +457,6 @@ const schoolYearStart = (iso: string) => {
   return Number(iso.slice(5, 7)) >= 9 ? `${y}-09-01` : `${y - 1}-09-01`;
 };
 
-/** Dönemin dışındaki günler boşaltılır (o işletmenin çizelgesinde sayılmaz) */
-const maskCells = (days: InternDay[], cells: InternCell[][], start: string | null, end: string | null): InternCell[][] =>
-  cells.map((c, i) => {
-    const d = days[i]!.date;
-    return (start && d < start) || (end && d > end) ? (['', ''] as InternCell[]) : c;
-  });
 
 export async function internshipRoutes(app: FastifyInstance) {
   const deps = app.deps;
@@ -1383,6 +1377,13 @@ export async function internshipRoutes(app: FastifyInstance) {
     return { days, items: list.map((b) => ({ ...b, dates: monthVisitDates(days, b.visitWeekday) })) };
   }
 
+  /** İşletme adına imzalayan: işletme kaydındaki seçim; seçilen kişinin adı yoksa öbürü */
+  const signerOf = (b: { contactName: string | null; trainerName: string | null; formSigner: string }) => {
+    const trainer = b.formSigner === 'trainer' ? Boolean(b.trainerName) || !b.contactName : !b.contactName && Boolean(b.trainerName);
+    const name = trainer ? b.trainerName : b.contactName;
+    return { signerName: name ? formalName(name) : null, signerRole: trainer ? ('trainer' as const) : ('contact' as const) };
+  };
+
   /** Okul Ayarları'ndan: program adı, resmî il ve ilçe */
   const formSettings = (req: FastifyRequest) => {
     const st = settingsOf(req);
@@ -1435,15 +1436,46 @@ export async function internshipRoutes(app: FastifyInstance) {
     // Dönemi kaydı olmayan eski atama: bütün ay şu anki işletmede
     const has = new Set(rows.map((r) => `${r.id}|${r.businessId}`));
     for (const x of all) if (businessIds.has(x.businessId!) && !has.has(`${x.id}|${x.businessId}`)) rows.push({ ...x, businessId: x.businessId!, start: null, end: null });
+    // Aynı öğrencinin aynı işletmedeki birden çok dönemi (ayrılıp dönme) tek satır
+    const merged = new Map<string, Row>();
+    for (const r of rows) {
+      const k = `${r.id}|${r.businessId}`;
+      const m = merged.get(k);
+      if (!m) merged.set(k, { ...r });
+      else {
+        m.start = !m.start || !r.start ? null : m.start < r.start ? m.start : r.start;
+        m.end = !m.end || !r.end ? null : m.end > r.end ? m.end : r.end;
+      }
+    }
+    rows.splice(0, rows.length, ...merged.values());
     const num = (v: string) => (/^\d+$/.test(v) ? Number(v) : Number.MAX_SAFE_INTEGER);
     rows.sort((a, b) => compareClassNames(a.className ?? '', b.className ?? '') || (a.listNo ?? 9999) - (b.listNo ?? 9999) || num(a.schoolNo) - num(b.schoolNo) || (a.start ?? '').localeCompare(b.start ?? ''));
     const classIds = [...new Set(rows.map((x) => x.classId).filter((x): x is string => Boolean(x)))];
     const [weekdays, marks] = await Promise.all([schoolWeekdays(deps, req.ctx.schoolId, classIds), marksInRange(deps, req.ctx.schoolId, from, to)]);
     const now = today(req);
+    // Öğrencinin bütün işletme dönemleri (başka işletmeler dahil): bir gün yalnızca o gün başka bir işletmede
+    // kayıtlıysa bu işletmenin çizelgesinden çıkar. Dönemi sonradan girilen öğrencinin (ör. sisteme eklendiği gün
+    // başlayan dönem) önceki günlerdeki işaretleri İşletmede Devam sayfasındaki gibi çizelgede görünür.
+    const studentIds = [...new Set(rows.map((r) => r.id))];
+    const allPeriods = studentIds.length
+      ? await db
+          .select({ studentId: internshipPeriods.studentId, businessId: internshipPeriods.businessId, start: internshipPeriods.startDate, end: internshipPeriods.endDate })
+          .from(internshipPeriods)
+          .where(
+            and(
+              eq(internshipPeriods.schoolId, req.ctx.schoolId),
+              inArray(internshipPeriods.studentId, studentIds),
+              or(isNull(internshipPeriods.startDate), lte(internshipPeriods.startDate, to)),
+              or(isNull(internshipPeriods.endDate), gte(internshipPeriods.endDate, from)),
+            ),
+          )
+      : [];
+    const covers = (p: { start: string | null; end: string | null }, d: string) => (!p.start || d >= p.start) && (!p.end || d <= p.end);
     return rows.map((x) => {
       const raw = classCells(req, days, x.classId, weekdays, marks.get(x.id) ?? new Map(), now);
-      const outside = days.map((d) => Boolean((x.start && d.date < x.start) || (x.end && d.date > x.end)));
-      return { ...x, cells: maskCells(days, raw, x.start, x.end), outside };
+      const others = allPeriods.filter((p) => p.studentId === x.id && p.businessId !== x.businessId);
+      const outside = days.map((d) => !covers(x, d.date) && others.some((p) => covers(p, d.date)));
+      return { ...x, cells: raw.map((c, i) => (outside[i] ? (['', ''] as InternCell[]) : c)), outside };
     });
   }
 
@@ -1466,7 +1498,7 @@ export async function internshipRoutes(app: FastifyInstance) {
         settings,
         monday: r.monday,
         friday: r.friday,
-        items: r.items.map((b) => ({ id: b.id, name: b.name, coordinatorName: b.coordinatorName, mine: b.mine, students: b.students, visitWeekday: b.visitWeekday, date: b.date, holiday: b.holiday })),
+        items: r.items.map((b) => ({ id: b.id, name: b.name, coordinatorName: b.coordinatorName, ...signerOf(b), mine: b.mine, students: b.students, visitWeekday: b.visitWeekday, date: b.date, holiday: b.holiday })),
       };
     }
     const month = q.month ?? today(req).slice(0, 7);
@@ -1495,6 +1527,7 @@ export async function internshipRoutes(app: FastifyInstance) {
         id: b.id,
         name: b.name,
         coordinatorName: b.coordinatorName,
+        ...signerOf(b),
         mine: b.mine,
         // Devam çizelgesi: ay içinde işletmede bulunmuş öğrenciler (ayrılanlar dahil)
         students: q.type === 'attendance' ? (rowCount.get(b.id) ?? 0) : b.students,
@@ -1522,8 +1555,7 @@ export async function internshipRoutes(app: FastifyInstance) {
     const schoolLine = [schoolFullName(school.name, st.schoolType), fs.programName].filter(Boolean).join(' ');
     const area = (b: { areaName: string | null; field: string | null }) => [b.areaName, b.field].filter(Boolean).join(' / ');
     // İşletme adına imzalayan: işletmenin kaydındaki seçim; seçilen kişinin adı yoksa öbürü
-    const signer = (b: { contactName: string | null; trainerName: string | null; formSigner: string }) =>
-      formalName((b.formSigner === 'trainer' ? b.trainerName || b.contactName : b.contactName || b.trainerName) ?? '');
+    const signer = (b: { contactName: string | null; trainerName: string | null; formSigner: string }) => signerOf(b).signerName ?? '';
     let pdf: Buffer;
     let name: string;
     if (q.type === 'daily') {
@@ -1541,7 +1573,7 @@ export async function internshipRoutes(app: FastifyInstance) {
         teacher: formalName(b.coordinatorName),
         manager: formalName(managerName),
       }));
-      pdf = await dailyFormsPdf(forms);
+      pdf = await dailyFormsPdf(forms, paper);
       name = `gunluk-rehberlik-formu-${r.monday}.pdf`;
     } else {
       const month = q.month ?? today(req).slice(0, 7);
