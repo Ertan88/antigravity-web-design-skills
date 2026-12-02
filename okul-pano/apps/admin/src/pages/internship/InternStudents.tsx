@@ -203,7 +203,7 @@ interface Totals {
 }
 interface InternRecord {
   student: { id: string; fullName: string; schoolNo: string; className: string | null };
-  business: { id: string; name: string; phone: string | null; contactName: string | null; coordinatorName: string | null; areaName: string | null } | null;
+  business: { id: string; name: string; phone: string | null; contactName: string | null; trainerName?: string | null; coordinatorName: string | null; areaName: string | null } | null;
   totals: Totals;
   periods: { businessId: string; businessName: string; coordinatorName: string | null; startDate: string | null; endDate: string | null; endReason?: string | null; current: boolean; totals: Totals }[];
   events: { date: string; half: 'am' | 'pm'; code: string; userName: string; sent: boolean }[];
@@ -255,11 +255,31 @@ function InternRecordDialog({ student, onClose, onMove }: { student: Intern | nu
             {r.business ? (
               <>
                 <div className="mt-1 font-bold text-ink">{r.business.name}</div>
-                <div className="text-sm text-slate-500">
-                  {[r.business.areaName, r.business.coordinatorName ? `Koordinatör: ${r.business.coordinatorName}` : 'Koordinatör seçilmedi', r.business.contactName ? `Yetkili: ${r.business.contactName}` : null, r.business.phone]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
+                {/* Bilgiler alt alta, her satırın başında adı (ör. "Usta öğretici: …") */}
+                <dl className="mt-2 grid gap-1 text-sm">
+                  {(
+                    [
+                      ['Alan', r.business.areaName],
+                      ['Koordinatör öğretmen', r.business.coordinatorName ?? 'Seçilmedi'],
+                      ['İşletme yetkilisi', r.business.contactName],
+                      ['Usta öğretici', r.business.trainerName],
+                      ['Telefon', r.business.phone],
+                    ] as [string, string | null | undefined][]
+                  ).map(([label, value]) => (
+                    <div key={label} className="flex gap-1.5">
+                      <dt className="shrink-0 text-slate-500">{label}:</dt>
+                      <dd className={value ? 'min-w-0 font-semibold text-ink' : 'text-slate-400'}>
+                        {value && label === 'Telefon' ? (
+                          <a href={`tel:${value.replace(/\s/g, '')}`} className="hover:underline">
+                            {value}
+                          </a>
+                        ) : (
+                          (value ?? 'Girilmemiş')
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </>
             ) : (
               <div className="mt-1 text-sm text-slate-500">İşletmesi yok.</div>

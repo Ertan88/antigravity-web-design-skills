@@ -42,7 +42,8 @@ export function Ticker() {
               <Input id={id} value={v.text} maxLength={200} onChange={(e) => set('text', e.target.value)} placeholder="ör. Okul servisleri 15:40'ta hareket eder." invalid={Boolean(errors.text)} />
             )}
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          {/* Başlangıç ve bitiş alt alta: tarih ve saat tek satırda sıkışmasın */}
+          <div className="grid gap-4">
             <Field label="Yayın başlangıcı" error={errors.startsAt}>
               {(id) => <DateTimeInput id={id} value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}
             </Field>
