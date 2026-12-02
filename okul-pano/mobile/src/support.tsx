@@ -10,6 +10,7 @@ import { Icon } from './ui.tsx';
 export const KIND_LOOK: Record<SupportTicket['kind'], { icon: IconName; tone: TileTone }> = {
   problem: { icon: 'bug', tone: 'rose' },
   suggestion: { icon: 'bulb', tone: 'sun' },
+  complaint: { icon: 'mood-sad', tone: 'peach' },
   question: { icon: 'help-circle-outline', tone: 'sky' },
 };
 

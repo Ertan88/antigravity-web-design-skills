@@ -160,8 +160,8 @@ export const NAV: NavGroup[] = [
     items: [
       // Herkes bildirir; idare pano görünümünde yönetir
       { to: '/sorunlar', label: 'Okul Sorunları', icon: AlertTriangle },
-      // Okul müdürü, müdür yardımcıları ve "Platforma yazar" yetkisi verilenler
-      { to: '/platforma-yaz', label: 'Platforma Yaz', icon: Lifebuoy2, permission: 'support.contact' },
+      // Herkes yazar (öğretmen yalnızca kendi taleplerini görür)
+      { to: '/platforma-yaz', label: 'Platforma Yaz', icon: Lifebuoy2 },
     ],
   },
   {

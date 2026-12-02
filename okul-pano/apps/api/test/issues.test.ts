@@ -87,12 +87,23 @@ describe('okul sorunları', () => {
 
 describe('destek talepleri', () => {
   let ticketId: string;
-  it('yalnızca müdür, müdür yardımcıları ve "Platforma yazar" yetkisi verilenler yazabilir', async () => {
-    expect((await teacher.post(`${base}/support`, { kind: 'problem', subject: 'Deneme konu', body: 'Açıklama metni' })).statusCode).toBe(403);
-    expect((await teacher.get(`${base}/support`)).statusCode).toBe(403);
+  it('öğretmen de yazar, yalnızca kendi taleplerini görür; günde en çok 5 talep; yöneticiler hepsini görür', async () => {
+    const mine = await teacher.post(`${base}/support`, { kind: 'complaint', subject: 'Deneme konu', body: 'Açıklama metni' });
+    expectStatus(mine, 201);
+    expect(mine.json().kind).toBe('complaint');
     expectStatus(await owner.post(`${base}/members`, { email: 'yetkili@sorun.test', fullName: 'Yetkili Öğretmen', password: 'GizliSifre42', role: 'editor', permissions: ['support.contact'] }), 201);
     const allowed = client(t.app, (await login(t.app, 'yetkili@sorun.test', 'GizliSifre42')).token);
-    expectStatus(await allowed.get(`${base}/support`), 200);
+    const other = await allowed.post(`${base}/support`, { kind: 'question', subject: 'Yetkili sorusu', body: 'Açıklama metni' });
+    expectStatus(other, 201);
+    // Öğretmen başkasının talebini görmez, yazamaz
+    expect((await teacher.get(`${base}/support`)).json().map((x: { subject: string }) => x.subject)).toEqual(['Deneme konu']);
+    expect((await teacher.get(`${base}/support/${other.json().id}`)).statusCode).toBe(404);
+    expect((await teacher.post(`${base}/support/${other.json().id}/messages`, { body: 'Merhaba' })).statusCode).toBe(404);
+    // Yetkili okulun bütün taleplerini görür
+    expect((await allowed.get(`${base}/support`)).json()).toHaveLength(2);
+    // Günlük sınır: öğretmen 5 talepten sonra yazamaz
+    for (let i = 0; i < 4; i++) expectStatus(await teacher.post(`${base}/support`, { kind: 'problem', subject: `Konu ${i}`, body: 'Açıklama metni' }), 201);
+    expect((await teacher.post(`${base}/support`, { kind: 'problem', subject: 'Altıncı', body: 'Açıklama metni' })).statusCode).toBe(429);
   });
 
   it('müdür yazar, platform yöneticisine bildirim gider; yanıt müdüre döner', async () => {
@@ -102,7 +113,7 @@ describe('destek talepleri', () => {
     ticketId = res.json().id;
     expect(to(TOK.root)).toHaveLength(1);
     const list = (await root.get('/api/platform/support')).json();
-    expect(list[0]).toMatchObject({ subject: 'Nöbet çizelgesi yazdırma', schoolName: 'Sorun Lisesi', status: 'new' });
+    expect(list.find((x: { id: string }) => x.id === ticketId)).toMatchObject({ subject: 'Nöbet çizelgesi yazdırma', schoolName: 'Sorun Lisesi', status: 'new' });
     sentPushes.length = 0;
     expect((await root.post(`/api/platform/support/${ticketId}/messages`, { body: 'Bir sonraki sürümde ekleniyor.' })).json().status).toBe('answered');
     expect(to(TOK.owner)).toHaveLength(1);

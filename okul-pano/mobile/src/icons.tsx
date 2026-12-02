@@ -9,6 +9,7 @@ import IconBolt from '@tabler/icons-react-native/IconBolt';
 import IconMicrophone from '@tabler/icons-react-native/IconMicrophone';
 import IconLockOpen from '@tabler/icons-react-native/IconLockOpen';
 import IconBug from '@tabler/icons-react-native/IconBug';
+import IconMoodSad from '@tabler/icons-react-native/IconMoodSad';
 import IconBulb from '@tabler/icons-react-native/IconBulb';
 import IconDesk from '@tabler/icons-react-native/IconDesk';
 import IconDroplet from '@tabler/icons-react-native/IconDroplet';
@@ -308,6 +309,7 @@ export const ICONS = {
   'droplet': IconDroplet,
   'desk': IconDesk,
   'bug': IconBug,
+  'mood-sad': IconMoodSad,
   'bulb': IconBulb,
   'lifebuoy': IconLifebuoy,
   'paperclip': IconPaperclip,

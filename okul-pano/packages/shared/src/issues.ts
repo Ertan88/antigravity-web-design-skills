@@ -47,7 +47,9 @@ export const messageSchema = z.object({
   body: z.string().trim().min(1, 'Mesaj boş').max(2000, 'Mesaj en fazla 2000 karakter'),
 });
 
-export const SUPPORT_KINDS = { problem: 'Sorun', suggestion: 'Öneri', question: 'Soru' } as const;
+export const SUPPORT_KINDS = { problem: 'Hata', suggestion: 'Öneri', complaint: 'Şikâyet', question: 'Soru' } as const;
+/** Okul yöneticisi olmayan kişinin (öğretmen) bir günde açabileceği en çok talep */
+export const SUPPORT_DAILY_LIMIT = 5;
 export type SupportKind = keyof typeof SUPPORT_KINDS;
 export const SUPPORT_KIND_KEYS = Object.keys(SUPPORT_KINDS) as SupportKind[];
 

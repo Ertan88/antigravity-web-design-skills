@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bug, Bulb, HelpCircle, Lifebuoy2, Lock, Paperclip, Send, X } from '../components/icons.tsx';
+import { Bug, Bulb, HelpCircle, Lifebuoy2, Lock, MoodSad, Paperclip, Send, X } from '../components/icons.tsx';
 import { shrinkImage } from '../components/ImageUpload.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, EmptyState, Field, Input, Modal, PageHeader, Spinner, Textarea, UploadBar } from '../components/ui.tsx';
@@ -13,12 +13,13 @@ import { useSchoolPath } from '../lib/data.ts';
 import { Thread } from './Issues.tsx';
 
 /*
- * Destek talepleri. Okul tarafı: yalnızca okul müdürü ve yöneticiler platform yöneticisine sorun / öneri / soru
- * yazar ("Platforma Yaz"). Platform tarafı: bütün okulların talepleri ("Destek talepleri").
+ * Destek talepleri. Okul tarafı: okuldaki herkes platform yöneticisine hata, öneri, şikâyet ya da soru yazar ("Platforma
+ * Yaz"); yöneticiler okulun bütün taleplerini, öğretmen yalnızca kendi taleplerini görür. Platform tarafı: bütün
+ * okulların talepleri ("Destek talepleri").
  */
 
-const KIND_ICON = { problem: Bug, suggestion: Bulb, question: HelpCircle };
-const KIND_TONE: Record<SupportKind, 'red' | 'amber' | 'blue'> = { problem: 'red', suggestion: 'amber', question: 'blue' };
+const KIND_ICON: Record<SupportKind, typeof Bug> = { problem: Bug, suggestion: Bulb, complaint: MoodSad, question: HelpCircle };
+const KIND_TONE: Record<SupportKind, 'red' | 'amber' | 'blue' | 'slate'> = { problem: 'red', suggestion: 'amber', complaint: 'slate', question: 'blue' };
 const STATUS_TONE: Record<SupportStatus, 'red' | 'amber' | 'green'> = { new: 'red', answered: 'amber', resolved: 'green' };
 const when = (iso: string) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
@@ -122,15 +123,14 @@ export function SupportPage() {
   const base = useSchoolPath('support');
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  // Müdür, müdür yardımcıları ve "Platforma yazar" yetkisi verilenler
+  // Herkes yazar; müdür, müdür yardımcıları ve "Platforma yazar" yetkisi verilenler okulun bütün taleplerini görür
   const manager = school?.role === 'owner' || school?.role === 'admin' || can('support.contact');
-  const list = useQuery({ queryKey: ['support', base, 'list'], queryFn: () => api<SupportTicket[]>(base), enabled: manager });
-  if (!manager) return <Alert tone="amber">Platforma yalnızca okul müdürü, müdür yardımcıları ve yetki verilen kişiler yazabilir.</Alert>;
+  const list = useQuery({ queryKey: ['support', base, 'list'], queryFn: () => api<SupportTicket[]>(base) });
   return (
     <div>
       <PageHeader
         title="Platforma Yaz"
-        description="Okul Yayın ekibine sorun, öneri ya da soru gönderin. Yanıt geldiğinde telefonunuza ve bildirim kutunuza haber gelir."
+        description={`Okul Yayın ekibine hata, öneri, şikâyet ya da soru gönderin. Yanıt geldiğinde telefonunuza ve bildirim kutunuza haber gelir.${manager ? '' : ' Talepleriniz yalnızca size ve Okul Yayın ekibine görünür.'}`}
         actions={
           <Button icon={<Send className="size-4" />} onClick={() => setCreating(true)}>
             Yeni talep
@@ -187,7 +187,7 @@ function NewTicket({ base, onClose, onCreated }: { base: string; onClose: () => 
       open
       onClose={onClose}
       title="Platforma yaz"
-      description="Okul Yayın ekibine sorun, öneri ya da soru"
+      description="Okul Yayın ekibine hata, öneri, şikâyet ya da soru"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -238,7 +238,7 @@ function NewTicket({ base, onClose, onCreated }: { base: string; onClose: () => 
           <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => void attach(e.target.files?.[0])} />
         </div>
         <p className="flex items-start gap-1.5 text-xs text-slate-500">
-          <Lock className="mt-0.5 size-3.5 shrink-0" /> Yalnızca okul müdürü ve yöneticiler yazabilir. Kişisel veri (öğrenci adı, T.C. kimlik no) yazmayın.
+          <Lock className="mt-0.5 size-3.5 shrink-0" /> Öğrenci adı ya da kişisel bilgi (T.C. kimlik no, telefon) yazmayın; ekran görüntüsünde de görünmesin.
         </p>
         {error && <Alert tone="red">{error}</Alert>}
       </div>

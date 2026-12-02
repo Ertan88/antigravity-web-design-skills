@@ -156,6 +156,7 @@ export const Temperature = wrap(T.IconTemperature, 'Temperature');
 export const Tool = wrap(T.IconTool, 'Tool');
 export const Wifi = wrap(T.IconWifi, 'Wifi');
 export const Lifebuoy2 = wrap(T.IconLifebuoy, 'Lifebuoy2');
+export const MoodSad = wrap(T.IconMoodSad, 'MoodSad');
 export const Bulb = wrap(T.IconBulb, 'Bulb');
 export const Bug = wrap(T.IconBug, 'Bug');
 export const HelpCircle = wrap(T.IconHelpCircle, 'HelpCircle');

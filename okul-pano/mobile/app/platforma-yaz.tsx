@@ -8,10 +8,14 @@ import { TicketRow } from '../src/support.tsx';
 import { colors } from '../src/theme.ts';
 import { Button, Empty, ErrorNote, Loading, Screen, T } from '../src/ui.tsx';
 
-/** Platforma yaz: okul müdürü, müdür yardımcıları ve yetki verilenler Okul Yayın ekibine sorun, öneri ya da soru iletir */
+/**
+ * Platforma yaz: okuldaki herkes Okul Yayın ekibine hata, öneri, şikâyet ya da soru iletir. Yöneticiler okulun bütün
+ * taleplerini, öğretmen yalnızca kendi taleplerini görür.
+ */
 export default function PlatformaYaz() {
   const { school, role, can } = useAuth();
-  const allowed = role === 'owner' || role === 'admin' || can('support.contact');
+  const allowed = Boolean(school);
+  const manager = role === 'owner' || role === 'admin' || can('support.contact');
   const path = useSchoolPath('support');
   const { id } = useLocalSearchParams<{ id?: string }>();
   const q = useQuery({ queryKey: [school?.id, 'support'], queryFn: () => api<SupportTicket[]>(path), enabled: Boolean(school) && allowed, refetchInterval: 60_000 });
@@ -21,7 +25,7 @@ export default function PlatformaYaz() {
   if (!allowed) {
     return (
       <Screen back title="Platforma yaz">
-        <Empty icon="lock-closed-outline" title="Yalnızca müdür, müdür yardımcıları ve yetkililer" text="Bir sorun görürseniz okul idarenize “Sorun bildir” ile iletin." />
+        <Empty icon="lock-closed-outline" title="Okul seçilmedi" text="Platforma yazmak için bir okula bağlı olmalısınız." />
       </Screen>
     );
   }
@@ -29,7 +33,7 @@ export default function PlatformaYaz() {
     <Screen
       back
       title="Platforma yaz"
-      subtitle="Sorun, öneri ve sorularınız Okul Yayın ekibine"
+      subtitle="Hata, öneri, şikâyet ve sorularınız Okul Yayın ekibine"
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
       footer={
@@ -47,7 +51,7 @@ export default function PlatformaYaz() {
         <Empty icon="lifebuoy" title="Henüz talebiniz yok" text="Yanıt geldiğinde telefonunuza ve bildirim kutunuza düşer." />
       )}
       <T size={12} color={colors.faint}>
-        Talepler okulunuzun bütün yöneticilerine görünür.
+        {manager ? 'Talepler okulunuzun bütün yöneticilerine görünür.' : 'Talepleriniz yalnızca size ve Okul Yayın ekibine görünür.'}
       </T>
     </Screen>
   );

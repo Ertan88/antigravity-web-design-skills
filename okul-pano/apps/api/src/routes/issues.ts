@@ -3,6 +3,7 @@ import {
   ISSUE_CATEGORIES,
   ISSUE_PHOTO_RETENTION_DAYS,
   ISSUE_STATUSES,
+  SUPPORT_DAILY_LIMIT,
   SUPPORT_KINDS,
   issueCreateSchema,
   issueUpdateSchema,
@@ -17,13 +18,13 @@ import {
   type SupportTicket,
   schoolFullName,
 } from '@okulpano/shared';
-import { and, asc, desc, eq, inArray, isNotNull, lt, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../context.ts';
 import { accessUser, schoolGuard } from '../context.ts';
 import { memberships, schoolIssueMessages, schoolIssues, schools, supportMessages, supportTickets, users } from '../db/schema.ts';
-import { badRequest, forbidden, notFound, parse } from '../lib/errors.ts';
+import { badRequest, forbidden, HttpError, notFound, parse } from '../lib/errors.ts';
 import { notifyUsers } from '../lib/push.ts';
 import { addToInbox } from './notifications.ts';
 
@@ -277,15 +278,19 @@ export async function issueRoutes(app: FastifyInstance) {
     return reply.status(201).send((await present([row], req.ctx.userId, true, req))[0]);
   });
 
-  /* ---------- Destek talepleri (okul müdürü / yöneticiler → platform) ---------- */
+  /* ---------- Destek talepleri (okuldaki herkes → platform) ---------- */
 
   const support = '/api/schools/:schoolId/support';
-  const managerOnly = async (req: FastifyRequest) => {
-    // Müdür, müdür yardımcıları ve "Platforma yazar" yetkisi verilenler
-    if (req.ctx.isSupport || !(isManager(req.ctx.role) || req.ctx.permissions.includes('support.contact')))
-      throw forbidden('Platforma yalnızca okul müdürü, müdür yardımcıları ve yetki verilen kişiler yazabilir.');
+  // Okulun bütün üyeleri yazar (destek hesabı hariç). Okulun bütün taleplerini müdür, müdür yardımcıları ve "Platforma
+  // yazar" yetkisi verilenler görür; öğretmen yalnızca kendi taleplerini görür (yazışma öğretmen ile platform arasında).
+  const memberOnly = async (req: FastifyRequest) => {
+    if (req.ctx.isSupport) throw forbidden();
   };
-  const supportGuard = { preHandler: [app.authenticate, schoolGuard(), managerOnly] };
+  const seesAll = (req: FastifyRequest) => isManager(req.ctx.role) || req.ctx.permissions.includes('support.contact');
+  const supportGuard = { preHandler: [app.authenticate, schoolGuard(), memberOnly] };
+  const ownTicket = (req: FastifyRequest, row: { userId: string | null }) => {
+    if (!seesAll(req) && row.userId !== req.ctx.userId) throw notFound('Talep bulunamadı.');
+  };
 
   async function superAdmins() {
     return (await db.select({ id: users.id }).from(users).where(eq(users.isSuperAdmin, true))).map((u) => u.id);
@@ -331,18 +336,33 @@ export async function issueRoutes(app: FastifyInstance) {
   }
 
   app.get(support, supportGuard, async (req) => {
-    const rows = await db.select().from(supportTickets).where(eq(supportTickets.schoolId, req.ctx.schoolId)).orderBy(desc(supportTickets.updatedAt)).limit(200);
+    const rows = await db
+      .select()
+      .from(supportTickets)
+      .where(and(eq(supportTickets.schoolId, req.ctx.schoolId), seesAll(req) ? undefined : eq(supportTickets.userId, req.ctx.userId)))
+      .orderBy(desc(supportTickets.updatedAt))
+      .limit(200);
     return presentTickets(rows, req.ctx.userId);
   });
 
   app.get(`${support}/:id`, supportGuard, async (req) => {
     const [row] = await db.select().from(supportTickets).where(and(eq(supportTickets.id, (req.params as { id: string }).id), eq(supportTickets.schoolId, req.ctx.schoolId)));
     if (!row) throw notFound('Talep bulunamadı.');
+    ownTicket(req, row);
     return (await presentTickets([row], req.ctx.userId, true))[0];
   });
 
   app.post(support, { ...supportGuard, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = parse(supportCreateSchema, req.body);
+    // Öğretmen günde en çok SUPPORT_DAILY_LIMIT talep açar (yöneticilerde sınır yok)
+    if (!seesAll(req)) {
+      const since = new Date(Date.now() - 24 * 3600_000);
+      const [c] = await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(supportTickets)
+        .where(and(eq(supportTickets.schoolId, req.ctx.schoolId), eq(supportTickets.userId, req.ctx.userId), gte(supportTickets.createdAt, since)));
+      if ((c?.n ?? 0) >= SUPPORT_DAILY_LIMIT) throw new HttpError(429, `Bir günde en çok ${SUPPORT_DAILY_LIMIT} talep gönderebilirsiniz. Var olan talebinize yazarak devam edebilirsiniz.`);
+    }
     if (body.attachmentUrl && !body.attachmentUrl.startsWith(`/uploads/${req.ctx.schoolId}/`)) throw badRequest('Ek bu okula ait değil.');
     const [row] = await db.insert(supportTickets).values({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, kind: body.kind, area: body.area, subject: body.subject }).returning();
     await db.insert(supportMessages).values({ ticketId: row!.id, userId: req.ctx.userId, body: body.body, attachmentUrl: body.attachmentUrl ?? null });
@@ -358,6 +378,7 @@ export async function issueRoutes(app: FastifyInstance) {
   app.post(`${support}/:id/messages`, { ...supportGuard, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     const [row] = await db.select().from(supportTickets).where(and(eq(supportTickets.id, (req.params as { id: string }).id), eq(supportTickets.schoolId, req.ctx.schoolId)));
     if (!row) throw notFound('Talep bulunamadı.');
+    ownTicket(req, row);
     const { body } = parse(messageSchema, req.body);
     await db.insert(supportMessages).values({ ticketId: row.id, userId: req.ctx.userId, body });
     // Okul yeniden yazınca talep yeniden açılır
