@@ -173,6 +173,11 @@ describe('akıllı tahta', () => {
     expect(boardCondition({ online: true, health: { ...fresh, uiAlive: false }, unlockedUntil: null, examActive: false }, now, true)).toBe('ui');
     expect(boardCondition({ online: true, health: { ...fresh, uiAlive: true, locked: false }, unlockedUntil: new Date(now.getTime() - 5 * 60_000), examActive: false }, now, true)).toBe('unlocked');
     expect(boardCondition({ online: true, health: { ...fresh, uiAlive: true, locked: false }, unlockedUntil: new Date(now.getTime() + 60_000), examActive: false }, now, true)).toBe('ok');
+    // Panelden kilitlendi; tahtanın son bildirimi kilitlenmeden önceydi: sorun sayılmaz (eski bildirim)
+    const before = { at: new Date(now.getTime() - 60_000).toISOString(), uiAlive: true, locked: false };
+    expect(boardCondition({ online: true, health: { ...before, lockedAt: new Date(now.getTime() - 30_000).toISOString() }, unlockedUntil: null, examActive: false }, now, true)).toBe('ok');
+    // Kilitlendikten sonra hâlâ "açığım" diyorsa sorun
+    expect(boardCondition({ online: true, health: { ...fresh, uiAlive: true, locked: false, lockedAt: new Date(now.getTime() - 5 * 60_000).toISOString() }, unlockedUntil: null, examActive: false }, now, true)).toBe('unlocked');
     // Tahta "kilit ekranı çalışmıyor" bildirince idareye bir kez bildirim
     const post = () => t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: false } } });
     expectStatus(await post(), 204);
@@ -243,7 +248,7 @@ describe('akıllı tahta', () => {
   it('tahtadan telefona dosya: yalnızca açan öğretmene gider; kilitliyken gönderilemez', async () => {
     const send = (name: string) => {
       const m = multipartBody('file', name, Buffer.from('ders-notu'), 'application/pdf');
-      return t.app.inject({ method: 'POST', url: '/api/board/outbox', headers: { ...m.headers, authorization: `Bearer ${boardToken}` }, payload: m.payload });
+      return t.app.inject({ method: 'POST', url: '/api/board/outbox', headers: { ...m.headers, authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON }, payload: m.payload });
     };
     expect((await send('Ders notu.pdf')).statusCode).toBe(409);
     expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);

@@ -91,6 +91,8 @@ class Agent:
         self.lock = threading.RLock()
         self.unlocked_until = None
         self.lesson_end = None
+        # Tahta yeni açıldıysa (kapatılıp açıldı) sunucu "açık" dese de kilitli başlar
+        self.boot_lock = uptime_sec() < 600
         # Sınav sayacı (zamanlar unix): yeniden başlatmada kaybolmasın diye diskte de tutulur
         self.exam = self.parse_exam(load_json(os.path.join(STATE_DIR, "exam.json"), None))
         self.inbox = load_json(os.path.join(STATE_DIR, "inbox.json"), [])  # indirilmiş, öğretmenin henüz görmediği dosyalar
@@ -331,8 +333,15 @@ class Agent:
             self.plan = plan
             save_json(os.path.join(STATE_DIR, "plan.json"), plan, 0o644)
             lk = plan.get("lock")
+            boot = self.boot_lock and bool(lk)
+            self.boot_lock = False
+            if boot:
+                lk = None
             self.unlocked_until = iso_to_unix(lk["unlockedUntil"]) if lk else None
             self.lesson_end = lk.get("lessonEnd") if lk else None
+        if boot:
+            log("açılış: tahta açık kalmış, kilitlendi")
+            threading.Thread(target=lambda: self.request("POST", "/api/board/lock", {}), daemon=True).start()
         self.set_exam(plan.get("exam"))
         threading.Thread(target=self.fetch_logo, args=((plan.get("school") or {}).get("logoUrl"),), daemon=True).start()
         if plan.get("remove"):

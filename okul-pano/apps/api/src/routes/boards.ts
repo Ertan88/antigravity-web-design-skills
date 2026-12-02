@@ -81,6 +81,9 @@ export async function boardRoutes(app: FastifyInstance) {
 
   /* ================= Tahta (cihaz) ================= */
 
+  /** Kilitleme: açık kalma süresi silinir; kilitlendiği an saklanır (öncesindeki "açık" bildirimi sorun sayılmaz) */
+  const lockedNow = (b: Board) => ({ unlockedUntil: null, unlockedBy: null, lessonEnd: null, health: { ...((b.health ?? {}) as Record<string, unknown>), lockedAt: new Date().toISOString() } });
+
   async function resolveBoard(req: FastifyRequest, queryToken?: string) {
     const header = req.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice(7) : queryToken;
@@ -219,9 +222,20 @@ export async function boardRoutes(app: FastifyInstance) {
       await tell(app.deps, school.id, admins.map((a) => a.userId), { kind: 'board-problem', title: `${board.name}: sorun`, body: `${board.name} ${text}.`, to: '/akilli-tahtalar', url: '/tahta', key: `board-problem:${board.id}:${problem}:${now.toISOString().slice(0, 13)}` });
     }
     health.alerted = problem;
+    if (typeof prev.lockedAt === 'string' && health.lockedAt === undefined) health.lockedAt = prev.lockedAt;
+    // Tahta kendini kilitledi ama sunucuya iletemedi (internet kesikti): son açılıştan sonraysa sunucu da kilitli sayar
+    const selfLocks = (body.events ?? []).filter((e) => e.action === 'auto-lock').map((e) => Date.parse(e.at)).filter((t) => Number.isFinite(t));
+    let unlockPatch = {};
+    if (selfLocks.length && board.unlockedUntil && board.unlockedUntil > now) {
+      const [last] = await db.select({ at: boardEvents.createdAt }).from(boardEvents).where(and(eq(boardEvents.boardId, board.id), eq(boardEvents.action, 'unlock'))).orderBy(desc(boardEvents.createdAt)).limit(1);
+      if (!last || Math.max(...selfLocks) > last.at.getTime()) {
+        unlockPatch = { unlockedUntil: null, unlockedBy: null, lessonEnd: null };
+        health.lockedAt = new Date(Math.max(...selfLocks)).toISOString();
+      }
+    }
     await db
       .update(boards)
-      .set({ agentVersion: body.version ?? board.agentVersion, health, lastSeenAt: new Date(), lastIp: req.ip ?? null })
+      .set({ agentVersion: body.version ?? board.agentVersion, health, lastSeenAt: new Date(), lastIp: req.ip ?? null, ...unlockPatch })
       .where(eq(boards.id, board.id));
     for (const e of body.events ?? []) {
       const at = new Date(e.at);
@@ -255,7 +269,7 @@ export async function boardRoutes(app: FastifyInstance) {
   /** Tahtanın üstündeki "Şimdi kilitle" ve görev çubuğundaki "Kilitle" */
   app.post('/api/board/lock', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { board } = await resolveBoard(req);
-    await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, board.id));
+    await db.update(boards).set(lockedNow(board)).where(eq(boards.id, board.id));
     await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: 'lock', note: 'tahtadan' });
     return reply.status(204).send();
   });
@@ -266,7 +280,7 @@ export async function boardRoutes(app: FastifyInstance) {
    * açtığı bilinmediği için gönderilemez). Dosya 24 saat tutulur. */
   app.post('/api/board/outbox', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     const { board, school } = await resolveBoard(req);
-    const now = new Date();
+    const now = nowFor(req);
     if (!board.unlockedBy || !board.unlockedUntil || board.unlockedUntil <= now) throw new HttpError(409, 'Tahtayı açan öğretmen bilinmiyor. Dosya, karekodla açılmış tahtadan telefona gönderilir.');
     await db.delete(boardOutbox).where(lt(boardOutbox.expiresAt, now));
     let file;
@@ -417,7 +431,8 @@ export async function boardRoutes(app: FastifyInstance) {
       lastSeenAt: b.lastSeenAt,
       agentVersion: b.agentVersion,
       health: showWho ? (b.health ?? null) : null,
-      unlocked: b.unlockedUntil && b.unlockedUntil > now ? { until: b.unlockedUntil, by: showWho && b.unlockedBy ? (openers.get(b.unlockedBy) ?? null) : null } : null,
+      // Kapalı (çevrimdışı) tahta açık görünmez: tahta yeniden açılınca kilitli başlar
+      unlocked: b.unlockedUntil && b.unlockedUntil > now && boardHub.isOnline(b.id) ? { until: b.unlockedUntil, by: showWho && b.unlockedBy ? (openers.get(b.unlockedBy) ?? null) : null } : null,
       exam: activeExam(b, now),
       // Öğretmenin kendi açtığı (ya da sınavını başlattığı) tahta: Bugün'deki "Tahta" düğmesi doğrudan buna gider
       mine: Boolean((b.unlockedBy === req.ctx.userId && b.unlockedUntil && b.unlockedUntil > now) || (b.exam?.byUserId === req.ctx.userId && activeExam(b, now))),
@@ -729,7 +744,7 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!secret || !verifyQr(secret, qr)) throw badRequest('Karekod geçersiz. Tahtadaki güncel karekodu okutun.');
     const nowSec = Math.floor(nowFor(req).getTime() / 1000);
     if (qr.exp < nowSec || qr.exp > nowSec + QR_MAX_AGE_SEC) throw badRequest('Karekodun süresi doldu. Tahtadaki güncel karekodu okutun.');
-    if (!(await useNonce(db, qr.nonce, qr.exp))) throw badRequest('Bu karekod zaten kullanıldı. Tahtadaki yeni karekodu okutun.');
+    if (!(await useNonce(db, qr.nonce, qr.exp, nowFor(req)))) throw badRequest('Bu karekod zaten kullanıldı. Tahtadaki yeni karekodu okutun.');
     // Kurulum anahtarıyla bağlanmış, adı verilmemiş tahta: idare okutunca kurulum formu açılır
     if (b.needsSetup) {
       if (isAdmin(req) || req.ctx.permissions.includes('screens.manage')) return reply.send({ setup: true, boardId: b.id, board: b.name });
@@ -761,7 +776,7 @@ export async function boardRoutes(app: FastifyInstance) {
   app.post(`${base}/:id/lock`, member, async (req) => {
     const b = await loadBoard(req);
     if (!(await canLock(req, b))) throw forbidden('Bu tahtayı kilitleme yetkiniz yok.');
-    await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, b.id));
+    await db.update(boards).set(lockedNow(b)).where(eq(boards.id, b.id));
     boardHub.send(b.id, { type: 'lock', reason: 'manual' });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock' });
     return { ok: true, delivered: boardHub.isOnline(b.id) };
@@ -824,7 +839,7 @@ export async function boardRoutes(app: FastifyInstance) {
       if (!target.length || !(await canLock(req, target[0]!))) throw forbidden('Tahtaları kilitleme yetkiniz yok.');
     }
     for (const b of target) {
-      await db.update(boards).set({ unlockedUntil: null, unlockedBy: null, lessonEnd: null }).where(eq(boards.id, b.id));
+      await db.update(boards).set(lockedNow(b)).where(eq(boards.id, b.id));
       boardHub.send(b.id, { type: 'lock', reason: 'manual' });
       await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock', note: 'toplu' });
     }

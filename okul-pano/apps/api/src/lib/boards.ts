@@ -155,8 +155,8 @@ export function verifyQr(secret: string, p: QrPayload): boolean {
 export const QR_MAX_AGE_SEC = 90;
 
 /** Aynı karekod ikinci kez kabul edilmez */
-export async function useNonce(db: DB, nonce: string, exp: number): Promise<boolean> {
-  await db.delete(boardNonces).where(lt(boardNonces.expiresAt, new Date()));
+export async function useNonce(db: DB, nonce: string, exp: number, now = new Date()): Promise<boolean> {
+  await db.delete(boardNonces).where(lt(boardNonces.expiresAt, now));
   const rows = await db
     .insert(boardNonces)
     .values({ nonce, expiresAt: new Date((exp + 120) * 1000) })
@@ -314,7 +314,10 @@ export function boardCondition(b: { online: boolean; health: Record<string, unkn
   if (!fresh) return 'ok';
   if (h.uiAlive === false) return 'ui';
   const shouldLock = !b.examActive && (!b.unlockedUntil || now.getTime() - b.unlockedUntil.getTime() > LOCK_GRACE_MS);
-  if (h.locked === false && shouldLock) return 'unlocked';
+  // Yalnızca kilitlenmesi gereken andan sonra "açığım" dediyse (kilitlenmeden hemen önceki eski bildirim sayılmaz)
+  const lockAt = b.unlockedUntil ? b.unlockedUntil.getTime() : typeof h.lockedAt === 'string' ? Date.parse(h.lockedAt) : NaN;
+  const reportedAfterLock = !Number.isFinite(lockAt) || at > lockAt + LOCK_GRACE_MS;
+  if (h.locked === false && shouldLock && reportedAfterLock) return 'unlocked';
   return 'ok';
 }
 

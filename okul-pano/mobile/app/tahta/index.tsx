@@ -182,8 +182,8 @@ function TahtaListesi() {
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 13, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
                 >
                   <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.dot }} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
                       {b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}
                     </Text>
                     {b.unlocked?.by && !b.exam ? (
