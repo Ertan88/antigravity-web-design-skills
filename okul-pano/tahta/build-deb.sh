@@ -14,6 +14,9 @@ sed -i "s|@@SERVER@@|$SERVER|" "$ROOT/opt/okulyayin-tahta/okulyayin_tahta/servic
 sed -i "s|@@VERSION@@|$VERSION|" "$ROOT/DEBIAN/control"
 [ -n "$PUBKEY" ] && cp "$PUBKEY" "$ROOT/usr/share/okulyayin-tahta/okulyayin-tahta.gpg"
 cp ../docs/tahta-kilidi.md "$ROOT/usr/share/doc/okulyayin-tahta/"
+# Proje simgesi: Pardus menüsündeki kısayolda ve paket bilgisinde görünür
+mkdir -p "$ROOT/usr/share/icons/hicolor/scalable/apps"
+cp ../brand/okulyayin-ikon.svg "$ROOT/usr/share/icons/hicolor/scalable/apps/okulyayin.svg"
 find "$ROOT" -type d -exec chmod 755 {} +
 find "$ROOT/opt" "$ROOT/etc" "$ROOT/lib" "$ROOT/usr/share" -type f -exec chmod 644 {} +
 mkdir -p dist

@@ -246,7 +246,7 @@ const ATT_SYMBOLS: [string, string][] = [
   ['1- (İ) İzinli', '5- (D) Özürsüz Devamsız'],
   ['2- (H) Hasta Sevkli', '6- (S) Sabah'],
   ['3- (R) Raporlu', '7- (Ö) Öğle'],
-  ['4- (T) Resmî Tatil', 'O: Okulda (ders programı)'],
+  ['4- (T) Resmî Tatil', ''],
 ];
 
 function drawAttendance(doc: Doc, f: AttendanceForm, ox: number, oy: number) {
@@ -353,11 +353,9 @@ function drawAttendance(doc: Doc, f: AttendanceForm, ox: number, oy: number) {
   ctext('Özürsüz', totX + totW, cy, totW, h5, 'sans-b', 5);
   cy += h5;
 
-  // Alt bölümler aşağıdan yukarıya: açıklama ve semboller, imzalar
-  const noteH = 40;
-  const sigH = 46;
-  const noteY = r2(bottom - noteH);
-  const sigY = noteY - sigH;
+  // Alt bölüm (MEB formundaki gibi tek satır): imzalar, açıklama, semboller
+  const sigH = 60;
+  const sigY = r2(bottom - sigH);
 
   // Öğrenci satırları (her öğrenci için S ve Ö); en az bir satır
   const n = Math.max(1, f.students.length);
@@ -393,34 +391,43 @@ function drawAttendance(doc: Doc, f: AttendanceForm, ox: number, oy: number) {
     cy += bh;
   }
 
-  // İmzalar: İşletme Eğitim Yetkilisi · Koordinatör Öğretmen (okul ayarı) · İncelendi
+  // Alt satır (MEB formundaki gibi yan yana): İşletme Eğitim Yetkilisi · Koordinatör Öğretmen (okul ayarı) · İncelendi ·
+  // açıklama · semboller. Sıkışmasın diye açıklama ve sembollere yeterli genişlik verilir; imzalar kalan yeri paylaşır.
   const sigs: { title: string; name: string; sub: string }[] = [
     { title: 'İşletme Eğitim Yetkilisi', name: f.businessSigner, sub: 'Kaşe - İmza' },
     ...(f.teacher !== null ? [{ title: 'Koordinatör Öğretmen', name: f.teacher, sub: 'İmza' }] : []),
     { title: 'İncelendi', name: f.manager, sub: 'İmza' },
   ];
-  const sw = w / sigs.length;
+  const noteW = r2(w * 0.205);
+  const symW = r2(w * 0.265);
+  const sw = (w - noteW - symW) / sigs.length;
   sigs.forEach((g, i) => {
     const gx = x + i * sw;
     cell(gx, sigY, sw, sigH);
-    doc.font('sans-b').fontSize(7).text(g.title, gx, sigY + 4, { width: sw, align: 'center' });
-    doc.font('sans').fontSize(6.6).text('__/__/____', gx, sigY + 14, { width: sw, align: 'center' });
-    doc.font('sans-b').fontSize(6.8).text(g.name || ' ', gx + 4, sigY + 24, { width: sw - 8, align: 'center', height: 9, ellipsis: true });
-    doc.font('sans').fontSize(6.4).text(g.sub, gx, sigY + sigH - 10, { width: sw, align: 'center' });
+    doc.font('sans-b').fontSize(7).text(g.title, gx + 2, sigY + 5, { width: sw - 4, align: 'center' });
+    doc.font('sans').fontSize(6.6).text('__/__/____', gx, sigY + 16, { width: sw, align: 'center' });
+    doc.font('sans-b').fontSize(6.6).text(g.name || ' ', gx + 3, sigY + 27, { width: sw - 6, align: 'center', height: 9, ellipsis: true });
+    doc.font('sans').fontSize(6.4).text(g.sub, gx, sigY + sigH - 11, { width: sw, align: 'center' });
   });
-
-  // Açıklama (solda) ve semboller (sağda, iki sütun): sıkışmasın diye imzaların altında ayrı satır
-  const noteW = r2(w * 0.5);
-  const symW = w - noteW;
-  cell(x, noteY, noteW, noteH);
-  cell(x + noteW, noteY, symW, noteH);
-  doc.font('sans').fontSize(6.1).text(ATT_NOTE, x + 5, noteY + 4, { width: noteW - 10, align: 'justify', lineGap: 0.3 });
-  doc.font('sans-b').fontSize(6.4).text('Devamsızlığın Gösterileceği Semboller', x + noteW, noteY + 3.5, { width: symW, align: 'center' });
-  const half = (symW - 12) / 2;
+  const nx = x + sw * sigs.length;
+  cell(nx, sigY, noteW, sigH);
+  // Açıklama kutuya sığana kadar küçülür (en çok 5,6 nk)
+  let ns = 5.6;
+  doc.font('sans').fontSize(ns);
+  while (ns > 4.4 && doc.heightOfString(ATT_NOTE, { width: noteW - 6, lineGap: 0.2 }) > sigH - 5) {
+    ns -= 0.1;
+    doc.fontSize(ns);
+  }
+  const nh = doc.heightOfString(ATT_NOTE, { width: noteW - 6, lineGap: 0.2 });
+  doc.text(ATT_NOTE, nx + 3, sigY + (sigH - nh) / 2, { width: noteW - 6, lineGap: 0.2 });
+  const yx = nx + noteW;
+  cell(yx, sigY, symW, sigH);
+  doc.font('sans-b').fontSize(6.2).text('Devamsızlığın Gösterileceği Semboller', yx + 2, sigY + 5, { width: symW - 4, align: 'center' });
+  const colW = (symW - 8) / 2;
   ATT_SYMBOLS.forEach(([a, b], i) => {
-    const yy = noteY + 12.5 + i * 6.6;
-    doc.font('sans').fontSize(6.1).text(a, x + noteW + 8, yy, { width: half, lineBreak: false });
-    doc.text(b, x + noteW + 8 + half, yy, { width: half, lineBreak: false });
+    const yy = sigY + 18 + i * 9.5;
+    doc.font('sans').fontSize(5.9).text(a, yx + 4, yy, { width: colW + 6, lineBreak: false });
+    if (b) doc.text(b, yx + 4 + colW + 2, yy, { width: colW, lineBreak: false });
   });
 }
 

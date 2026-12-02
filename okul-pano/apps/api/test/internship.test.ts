@@ -536,7 +536,7 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
     expect(sections[0]!.items[9]!.answer).toBe('HAYIR');
     expect(sections[1]!.items[2]!.answer).toBe('KONU');
     expect(sections[1]!.items[3]!.answer).toBe('HAYIR');
-    expect(sections[2]!.items.every((x) => x.answer === '')).toBe(true);
+    expect(sections[2]!.items.map((x) => x.answer)).toEqual(['EVET', 'EVET', 'EVET', 'EVET', '']);
     expect(sections[0]!.items[1]!.text).toContain('planlanmış mı');
     const edited = { ...def.internshipReport, topics: ['Deneme konusu'] };
     expect((await coord.put(`${base}/internship/settings`, { internshipReport: edited })).statusCode).toBe(403);

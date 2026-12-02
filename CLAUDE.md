@@ -20,6 +20,10 @@ Böyle bir durum varsa kullanıcı **onaylanmaz**. Yanlış açıkça söylenir;
 
 - Kullanıcı onay ya da düzeltme vermeden kodlamaya geçilmez.
 - Arayüz değişikliklerinde önce tasarım örnekleri ve alternatifler gösterilir (A / B / C), seçim beklenir.
+- **Tasarımda yalnızca istenen değişiklik yapılır.** Kullanıcının verdiği örnek (fotoğraf, gerçek form, ekran
+  görüntüsü, seçilen tasarım) birebir uygulanır. İstenmeyen hiçbir öğe eklenmez, çıkarılmaz, yeri ya da düzeni
+  değiştirilmez. Bir sorunu (sıkışma, taşma vb.) çözmek için düzeni değiştirmek gerekiyorsa değiştirilmez, önce
+  kullanıcıya sorulur. Sorun önce düzeni bozmadan çözülmeye çalışılır (yazı boyutu, sütun genişliği, satır kırma).
 
 ## 3. Ürün satılacak: hiçbir okula özel sabit yok
 

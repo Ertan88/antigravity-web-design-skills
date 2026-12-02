@@ -478,10 +478,10 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
     {
       title: 'C. İşletme ile ilgili konular:',
       items: [
-        { text: 'İşletmelerde mesleki eğitim, yıllık çalışma takvimine uygun olarak sürdürülüyor mu?', answer: '' },
-        { text: 'İşletmede meslek eğitiminin mevzuata göre sürdürülmesi ile ilgili gerekli tedbirler alınıyor mu? (MEB Ortaöğretim Kurumları Yönetmeliği, madde 144)', answer: '' },
-        { text: 'Okul, öğretim programlarını (Gelişim Tablosu) işletmeye verdi mi?', answer: '' },
-        { text: 'Öğrenciler için gelişim tablosu uygulanıyor mu?', answer: '' },
+        { text: 'İşletmelerde mesleki eğitim, yıllık çalışma takvimine uygun olarak sürdürülüyor mu?', answer: 'EVET' },
+        { text: 'İşletmede meslek eğitiminin mevzuata göre sürdürülmesi ile ilgili gerekli tedbirler alınıyor mu? (MEB Ortaöğretim Kurumları Yönetmeliği, madde 144)', answer: 'EVET' },
+        { text: 'Okul, öğretim programlarını (Gelişim Tablosu) işletmeye verdi mi?', answer: 'EVET' },
+        { text: 'Öğrenciler için gelişim tablosu uygulanıyor mu?', answer: 'EVET' },
         { text: 'İşletme yetkililerinin meslek eğitiminin uygulanışı ve öğretim programları konusundaki görüş ve önerileri nelerdir?', answer: '' },
       ],
     },

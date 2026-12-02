@@ -40,6 +40,16 @@ def fmt_mmss(sec):
     return "{:02d}:{:02d}".format(sec // 60, sec % 60)
 
 
+TR_MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+TR_DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+
+
+def fmt_date(now_utc, offset_min):
+    """Okulun saatiyle bugünün tarihi (ör. 2 Aralık 2026 Çarşamba)"""
+    t = time.gmtime(now_utc + offset_min * 60)
+    return "{} {} {} {}".format(t.tm_mday, TR_MONTHS[t.tm_mon - 1], t.tm_year, TR_DAYS[t.tm_wday])
+
+
 def school_seconds(now_utc, offset_min):
     """Okulun saatiyle günün saniyesi"""
     return int(now_utc + offset_min * 60) % 86400
@@ -192,6 +202,7 @@ def lock_view(plan, now_utc, offset_min):
         "seconds": "{:02d}".format(int(now_utc + offset_min * 60) % 60),
         "place": " · ".join(x for x in [room, board.get("floor")] if x),
         "clock": fmt_clock(sec),
+        "date": fmt_date(now_utc, offset_min),
         "phase": st["kind"],
         "ring": None,
         "ring_label": "",

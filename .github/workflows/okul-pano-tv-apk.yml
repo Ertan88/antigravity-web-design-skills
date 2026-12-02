@@ -83,3 +83,12 @@ jobs:
             gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES"
           fi
           gh release upload "$TAG" "Okul-Yayin-Pano.apk#Okul Yayın Pano" --clobber
+          VER=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          # Paylaşım için sürüm numaralı kopya (TvPano-okulyayin-<sürüm>.apk); eskileri kaldırılır. Sabit adlı dosya
+          # (uygulama içi güncelleme ve indirme bağlantıları onu kullanır) olduğu gibi kalır.
+          SHARE="TvPano-okulyayin-$VER.apk"
+          cp "Okul-Yayin-Pano.apk" "$SHARE"
+          for old in $(gh release view "$TAG" --json assets --jq '.assets[].name' | grep '^TvPano-okulyayin-' | grep -vx "$SHARE"); do
+            gh release delete-asset "$TAG" "$old" --yes || true
+          done
+          gh release upload "$TAG" "$SHARE" --clobber

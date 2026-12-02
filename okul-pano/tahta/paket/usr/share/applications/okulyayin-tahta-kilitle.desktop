@@ -3,6 +3,6 @@ Type=Application
 Name=Tahtayı kilitle
 Comment=Etkileşimli tahtayı hemen kilitler (Okul Yayın)
 Exec=/usr/bin/okulyayin-tahta-kilitle
-Icon=system-lock-screen
+Icon=okulyayin
 Terminal=false
 Categories=Utility;

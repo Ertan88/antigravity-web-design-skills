@@ -366,7 +366,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
               <>
                 <ToggleRow
                   label="Değerlendirme sütununu doldur"
-                  description="Ayarlardaki cevaplar yazılır (ör. A-10 ve B-4 HAYIR, C ve D boş, diğerleri EVET)."
+                  description="Ayarlardaki cevaplar yazılır (ör. A-10 ve B-4 HAYIR, C-5 ve D boş, diğerleri EVET)."
                   value={prefs.fill}
                   onChange={(fill) => setPrefs({ fill })}
                 />

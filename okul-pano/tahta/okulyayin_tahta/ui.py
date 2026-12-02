@@ -248,6 +248,9 @@ def draw_header(cr, w, s, pad, v, logo):
     text(cr, clock, w - pad - (sw + 6 * s if sec else 0), pad - 22 * s, 82 * s, align="right")
     if sec:
         text(cr, sec, w - pad, pad + 34 * s, 40 * s, alpha=0.6, align="right")
+    # Saatin altında tarih
+    if v.get("date"):
+        text(cr, v["date"], w - pad, pad + 90 * s, 22 * s, alpha=0.75, weight=Pango.Weight.SEMIBOLD, align="right")
 
 
 def draw_brand(cr, cx, y, s):
@@ -632,7 +635,7 @@ class LockWindow(Gtk.Window):
                 cr.arc(fx + 40 * s, fy + fh / 2, 22 * s, 0, 2 * math.pi)
                 cr.set_source_rgba(GREEN[0], GREEN[1], GREEN[2], 0.25)
                 cr.fill()
-                draw_clip(cr, fx + 30 * s, fy + fh / 2 - 10 * s, 20 * s, GREEN)
+                draw_clip(cr, fx + 40 * s - 14 * s, fy + fh / 2 - 14 * s, 28 * s, GREEN)
                 text(cr, "{} dosya geldi".format(waiting), fx + 76 * s, fy + 12 * s, 22 * s, color=GREEN, max_w=fw - 90 * s)
                 text(cr, "Tahta açılınca sağ altta açılır", fx + 76 * s, fy + 42 * s, 16 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=fw - 90 * s)
         # Alttaki sabit açıklama yok: ekranın tamamı bilgiye ayrılır
@@ -710,16 +713,34 @@ _qr_cache = {}
 
 
 def draw_clip(cr, x, y, size, color):
-    """Küçük ataş simgesi"""
+    """Ataç simgesi (24'lük ızgarada çizilir, `size` kenar uzunluğu): çapraz duran, iç içe iki kıvrımlı tel"""
+    k = size / 24.0
+    cr.save()
+    cr.translate(x, y)
+    cr.scale(k, k)
     cr.new_path()
     cr.set_source_rgb(*color)
-    cr.set_line_width(max(1.5, size * 0.12))
-    r = size * 0.22
-    cr.arc(x + r, y + size - r, r, math.pi * 0.0, math.pi)
-    cr.line_to(x, y + r)
-    cr.arc(x + r, y + r, r, math.pi, 0)
-    cr.line_to(x + 2 * r, y + size * 0.62)
+    cr.set_line_width(2.2)
+    cr.set_line_cap(1)  # yuvarlak uç
+    cr.set_line_join(1)
+
+    def half(p1, p2):
+        # İki nokta arasında yarım daire (saat yönünün tersine)
+        cx, cy = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2
+        r = math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 2
+        a = math.atan2(p1[1] - cy, p1[0] - cx)
+        cr.arc_negative(cx, cy, r, a, a - math.pi)
+
+    cr.move_to(15, 7)
+    cr.line_to(8.5, 13.5)
+    half((8.5, 13.5), (11.5, 16.5))
+    cr.line_to(18, 10)
+    half((18, 10), (12, 4))
+    cr.line_to(5.5, 10.5)
+    half((5.5, 10.5), (14.5, 19.5))
+    cr.line_to(21, 13)
     cr.stroke()
+    cr.restore()
 
 
 def draw_notice_band(cr, w, s, n):

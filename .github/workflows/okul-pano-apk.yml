@@ -111,5 +111,14 @@ jobs:
             gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES"
           fi
           gh release upload "$TAG" "Okul-Yayin.apk#Okul Yayın" --clobber
+          VER=$(node -p "require('./app.json').expo.version")
+          # Paylaşım için sürüm numaralı kopya (Mobil-okulyayin-<sürüm>.apk); eskileri kaldırılır. Sabit adlı dosya
+          # (uygulama içi güncelleme ve indirme bağlantıları onu kullanır) olduğu gibi kalır.
+          SHARE="Mobil-okulyayin-$VER.apk"
+          cp "Okul-Yayin.apk" "$SHARE"
+          for old in $(gh release view "$TAG" --json assets --jq '.assets[].name' | grep '^Mobil-okulyayin-' | grep -vx "$SHARE"); do
+            gh release delete-asset "$TAG" "$old" --yes || true
+          done
+          gh release upload "$TAG" "$SHARE" --clobber
           # Eski adla yüklenmiş dosya kaldırılır
           gh release delete-asset "$TAG" okul-pano.apk --yes 2>/dev/null || true

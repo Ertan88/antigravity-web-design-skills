@@ -6,4 +6,6 @@ if [ -d /run/systemd/system ]; then
   systemctl enable okulyayin-tahta.service || true
   systemctl restart okulyayin-tahta.service || true
 fi
+# Proje simgesi menüde hemen görünsün
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true
 exit 0

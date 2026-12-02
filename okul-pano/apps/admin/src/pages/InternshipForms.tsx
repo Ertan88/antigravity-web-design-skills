@@ -547,7 +547,7 @@ function MonthlyOptions({
             checked={prefs.fill}
             onChange={(fill) => onChange({ fill })}
             label="Değerlendirme sütununu doldur"
-            description="Ayarlardaki cevaplar yazılır (ör. A-10 ve B-4 HAYIR, C ve D boş, diğerleri EVET)."
+            description="Ayarlardaki cevaplar yazılır (ör. A-10 ve B-4 HAYIR, C-5 ve D boş, diğerleri EVET)."
           />
           {prefs.fill && (
             <div className="grid gap-1.5">

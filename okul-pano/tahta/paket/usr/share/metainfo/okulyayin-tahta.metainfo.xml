@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Paket bilgisi: paket kurulum ve yazılım merkezi pencerelerinde ad, açıklama ve proje simgesi -->
+<component type="desktop-application">
+  <id>okulyayin-tahta-kilitle.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>Okul Yayın Etkileşimli Tahta</name>
+  <summary>Etkileşimli tahta kilidi ve okul panosu</summary>
+  <description>
+    <p>Etkileşimli tahtayı ders saatlerine göre kilitler; öğretmen telefonundan karekodla açar.</p>
+  </description>
+  <icon type="stock">okulyayin</icon>
+  <launchable type="desktop-id">okulyayin-tahta-kilitle.desktop</launchable>
+</component>

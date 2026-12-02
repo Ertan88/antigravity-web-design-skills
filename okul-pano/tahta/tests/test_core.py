@@ -56,6 +56,11 @@ class PlannerTest(unittest.TestCase):
         self.assertEqual(planner.bell_status(PERIODS, planner.clock_sec("13:00"))["kind"], "after")
         self.assertEqual(planner.bell_status([], 0)["kind"], "off")
 
+    def test_fmt_date(self):
+        # 2 Aralık 2026 09:00 UTC, okul saati UTC+3
+        t = 1796202000
+        self.assertEqual(planner.fmt_date(t, 180), "2 Aralık 2026 Çarşamba")
+
     def test_lock_view_break(self):
         v = planner.lock_view(PLAN, at("10:15"), 180)
         self.assertEqual(v["clock"], "10:15")

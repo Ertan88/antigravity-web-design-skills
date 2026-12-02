@@ -117,6 +117,15 @@ jobs:
               gh release create "$TAG" --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES"
             fi
             gh release upload "$TAG" $FILES --clobber
+            VER="${{ steps.deb.outputs.version }}"
+            # Paylaşım için sürüm numaralı kopya (Etkilesimli-tahta-okulyayin-<sürüm>.deb); eskileri kaldırılır. Sabit adlı dosya
+            # (uygulama içi güncelleme ve indirme bağlantıları onu kullanır) olduğu gibi kalır.
+            SHARE="Etkilesimli-tahta-okulyayin-$VER.deb"
+            cp "$DEB" "$SHARE"
+            for old in $(gh release view "$TAG" --json assets --jq '.assets[].name' | grep '^Etkilesimli-tahta-okulyayin-' | grep -vx "$SHARE"); do
+              gh release delete-asset "$TAG" "$old" --yes || true
+            done
+            gh release upload "$TAG" "$SHARE" --clobber
           }
           publish okul-pano-tahta-beta "Okulyayın · Akıllı tahta (deneme kanalı)"
           # Kararlı kanal: elle seçilince, henüz hiç yayınlanmadıysa (ilk sürüm) ya da orada henüz imzalı sürüm yoksa
