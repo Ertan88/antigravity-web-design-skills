@@ -527,6 +527,8 @@ export const businesses = pgTable(
     contactName: text('contact_name'),
     /** Usta öğretici / eğitici personel: öğrenciyle işletmede ilgilenen kişi */
     trainerName: text('trainer_name'),
+    /** Rehberlik formlarında işletme adına imzalayan: işletme yetkilisi ya da usta öğretici */
+    formSigner: text('form_signer').$type<'contact' | 'trainer'>().notNull().default('contact'),
     email: text('email'),
     /** Faaliyet alanı / dal (ör. "Mobilya", "Elektrik tesisatı") */
     field: text('field'),

@@ -10,7 +10,7 @@ import { DatePickSheet } from './datePick.tsx';
 import { Sheet, SheetScroll } from './sheet.tsx';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
-import { Badge, Button, Card, Chip, Empty, Field, Icon, Loading, T } from './ui.tsx';
+import { Badge, Button, Card, Chip, Empty, Field, Icon, Loading, T, ToggleRow } from './ui.tsx';
 
 /*
  * İşletmeler ekranının idare sekmeleri (webdeki gibi, 1A): Koordinatörler ve Ayarlar. Alanlar ve meslek öğretmenlerinin
@@ -246,6 +246,8 @@ interface InternshipSettings {
   internshipManagerUserId: string | null;
   internshipProgramName: string;
   internshipTechnical: { classIds: string[]; start: string | null; end: string | null };
+  internshipCoordinatorSign: boolean;
+  reportIsDefault?: boolean;
   canPickManager: boolean;
 }
 
@@ -262,13 +264,19 @@ export function SettingsTab() {
   const q = useSchoolQuery<InternshipSettings>('internship/settings');
   const people = useSchoolQuery<{ userId: string; fullName: string }[]>('internship/manager-candidates');
   const classes = useSchoolQuery<{ id: string; name: string }[]>('classes');
-  const [v, setV] = useState<Omit<InternshipSettings, 'canPickManager'> | null>(null);
+  const [v, setV] = useState<Omit<InternshipSettings, 'canPickManager' | 'reportIsDefault'> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [picking, setPicking] = useState<'start' | 'end' | null>(null);
   useEffect(() => {
-    if (q.data && !v) setV({ internshipManagerUserId: q.data.internshipManagerUserId, internshipProgramName: q.data.internshipProgramName, internshipTechnical: q.data.internshipTechnical });
+    if (q.data && !v)
+      setV({
+        internshipManagerUserId: q.data.internshipManagerUserId,
+        internshipProgramName: q.data.internshipProgramName,
+        internshipTechnical: q.data.internshipTechnical,
+        internshipCoordinatorSign: q.data.internshipCoordinatorSign ?? true,
+      });
   }, [q.data, v]);
   const tech = v?.internshipTechnical;
   const badRange = Boolean(tech?.start && tech?.end && tech.start > tech.end);
@@ -287,6 +295,7 @@ export function SettingsTab() {
           ...(q.data?.canPickManager ? { internshipManagerUserId: v.internshipManagerUserId } : {}),
           internshipProgramName: v.internshipProgramName,
           internshipTechnical: v.internshipTechnical,
+          internshipCoordinatorSign: v.internshipCoordinatorSign,
         },
       });
       await qc.invalidateQueries({ predicate: (x) => x.queryKey[0] === school?.id && String(x.queryKey[1] ?? '').startsWith('internship') });
@@ -312,6 +321,22 @@ export function SettingsTab() {
         Koordinatör müdür yardımcısı bütün işletmeleri ve öğrencileri görür; devamsızlık ve rapor bildirimlerini alır.
       </T>
       <Field label="Program adı" value={v.internshipProgramName} onChangeText={(t) => setV({ ...v, internshipProgramName: t })} maxLength={80} help="Günlük rehberlik formunda okul adının yanına yazılır." />
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>Formlar ve imzalayanlar</Text>
+        <T size={12.5} color={colors.muted}>
+          Her yazdırmada yeniden seçilmez. “İncelendi” imzası koordinatör müdür yardımcısınındır. İşletme adına kimin imzalayacağı işletme kaydında seçilir.
+        </T>
+        <ToggleRow
+          label="Devam çizelgesinde koordinatör öğretmen imzası"
+          description="Kapatılırsa çizelgede yalnızca işletme ve “İncelendi” imza yerleri olur."
+          value={v.internshipCoordinatorSign}
+          onChange={(c) => setV({ ...v, internshipCoordinatorSign: c })}
+        />
+        <T size={12} color={colors.faint}>
+          Rehberlik raporunun soruları ve rehberlik konuları web panelinde Genel Ayarlar › Mesleki eğitim bölümünden düzenlenir.{' '}
+          {q.data?.reportIsDefault === false ? 'Okulun düzenlediği sorular kullanılıyor.' : 'MEB formu kullanılıyor.'}
+        </T>
+      </View>
       <View style={{ gap: 8 }}>
         <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>Teknik program stajı</Text>
         <T size={12.5} color={colors.muted}>

@@ -6,15 +6,42 @@ import { ChevronLeft, ChevronRight, FileDown, Printer } from "../components/icon
 import { useToast } from "../components/Toast.tsx";
 import { Link, useNavigate } from "react-router-dom";
 import { choose } from "../components/confirm.tsx";
-import { Alert, Button, MonthPicker, PageHeader, Segmented, Spinner } from "../components/ui.tsx";
+import { Alert, Button, MonthPicker, PageHeader, Segmented, Spinner, Toggle } from "../components/ui.tsx";
 import { api, fetchBlob, saveBlob } from "../lib/api.ts";
 import { useAuth } from "../lib/auth.tsx";
 import { useSchoolPath } from "../lib/data.ts";
 
 /*
  * İşletmelerde mesleki eğitim formları: günlük rehberlik formu (hafta), aylık devam-devamsızlık çizelgesi ve aylık
- * rehberlik raporu (ay). Görev tarihleri işletmenin görev gününden gelir; PDF'te her form A5, ikisi bir A4'te.
+ * rehberlik raporu (ay). Görev tarihleri işletmenin görev gününden gelir. Aylık formlarda kâğıt seçilir (bir A4'e iki
+ * A5, tek A4, tek A5); seçim ve rapor seçenekleri bu tarayıcıda hatırlanır.
  */
+
+type Paper = "a5x2" | "a4" | "a5";
+type TopicMode = "auto" | "pick" | "none";
+interface FormPrefs {
+  paper: Paper;
+  /** Rapor: değerlendirme sütununa EVET / HAYIR yazılsın */
+  fill: boolean;
+  topicMode: TopicMode;
+  /** "Seçerek": seçilen rehberlik konuları (ayarlardaki listenin sırası) */
+  topics: number[];
+}
+const PREFS_KEY = "okulpano.internshipFormPrefs";
+const DEFAULT_PREFS: FormPrefs = { paper: "a5x2", fill: true, topicMode: "auto", topics: [] };
+function loadPrefs(): FormPrefs {
+  try {
+    const v = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "null") as Partial<FormPrefs> | null;
+    return { ...DEFAULT_PREFS, ...(v ?? {}) };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+const PAPERS: { value: Paper; label: string }[] = [
+  { value: "a5x2", label: "A4'e iki form" },
+  { value: "a4", label: "Tek A4" },
+  { value: "a5", label: "Tek A5" },
+];
 
 /**
  * PDF'yi yazdırma penceresiyle açar: görünmez bir çerçevede yüklenir, tarayıcının yazdır penceresi açılır. Tarayıcı
@@ -102,7 +129,16 @@ interface FormItem {
 }
 
 interface FormsData {
-  settings: { programName: string; district: string; province: string; canEdit: boolean };
+  settings: {
+    programName: string;
+    district: string;
+    province: string;
+    canEdit: boolean;
+    managerName: string;
+    coordinatorSign: boolean;
+    topics: string[];
+    rowsPerForm: number;
+  };
   monday?: string;
   friday?: string;
   month?: string;
@@ -173,11 +209,31 @@ export function InternshipForms() {
   const shown = items.filter((b) => usable(b) && (scopeView === "all" || b.mine)).sort((a, b) => (daily ? (a.date ?? '').localeCompare(b.date ?? '') : 0));
   const noDay = attendance ? 0 : items.filter((b) => !b.visitWeekday).length;
   const chosen = shown.filter((b) => picked.has(b.id));
+  const perForm = q.data?.settings.rowsPerForm ?? 8;
   const formCount =
-    type === "attendance" ? chosen.reduce((n, b) => n + Math.max(1, Math.ceil(b.students / 5)), 0) : chosen.length;
+    type === "attendance" ? chosen.reduce((n, b) => n + Math.max(1, Math.ceil(b.students / perForm)), 0) : chosen.length;
   const [busy, setBusy] = useState<"download" | "print" | null>(null);
+  const [prefs, setPrefsState] = useState<FormPrefs>(loadPrefs);
+  const setPrefs = (p: Partial<FormPrefs>) =>
+    setPrefsState((old) => {
+      const next = { ...old, ...p };
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      } catch {
+        /* gizli pencere */
+      }
+      return next;
+    });
+  const topicCount = q.data?.settings.topics.length ?? 0;
+  const pickedTopics = prefs.topics.filter((i) => i < topicCount);
   const period = daily ? `week=${week}` : `month=${month}`;
-  const pdfPath = `${path}/forms.pdf?type=${type}&${period}&ids=${chosen.map((b) => b.id).join(",")}`;
+  const options = daily
+    ? ""
+    : `&paper=${prefs.paper}` +
+      (type === "report"
+        ? `&fill=${prefs.fill ? 1 : 0}&topics=${prefs.topicMode === "pick" ? (pickedTopics.length ? pickedTopics.join(",") : "none") : prefs.topicMode}`
+        : "");
+  const pdfPath = `${path}/forms.pdf?type=${type}&${period}&ids=${chosen.map((b) => b.id).join(",")}${options}`;
   const label = daily
     ? `Günlük Rehberlik Formu ${trDate(week)}`
     : `${type === "attendance" ? "Aylık Devam Çizelgesi" : "Aylık Rehberlik Raporu"} ${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
@@ -268,7 +324,7 @@ export function InternshipForms() {
     <div>
       <PageHeader
         title="Formlar"
-        description="Günlük rehberlik formu, aylık devam çizelgesi ve aylık rehberlik raporu. Her form A5 boyutundadır; iki form bir A4 kâğıda sığar. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin."
+        description="Günlük rehberlik formu, aylık devam çizelgesi ve aylık rehberlik raporu. Aylık formlarda kâğıt seçilir: bir A4'e iki A5 form, tek A4 ya da tek A5. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={<Printer className="size-4" />} loading={busy === "print"} disabled={!formCount || Boolean(busy)} onClick={() => void output("print")}>
@@ -392,8 +448,17 @@ export function InternshipForms() {
         )}
         {attendance && (
           <p className="text-xs text-slate-500">
-            Çizelgeye İşletmede Devam sayfasındaki işaretler aktarılır. Bir çizelgeye 5 öğrenci sığar.
+            Çizelgeye İşletmede Devam sayfasındaki işaretler aktarılır. Aynı işletmenin öğrencileri alt alta yazılır; bir çizelgeye {perForm} öğrenci sığar.
           </p>
+        )}
+        {q.data && !daily && (
+          <MonthlyOptions
+            settings={q.data.settings}
+            report={type === "report"}
+            prefs={prefs}
+            pickedTopics={pickedTopics}
+            onChange={setPrefs}
+          />
         )}
         {q.data && !attendance && <FormSettings settings={q.data.settings} report={type === "report"} />}
       </div>
@@ -443,5 +508,109 @@ function FormSettings({ settings, report }: { settings: FormsData["settings"]; r
       )}
       {missing && report ? "; il ve ilçe girilmezse raporda boş kalır." : "."}
     </p>
+  );
+}
+
+/**
+ * Aylık formların seçenekleri: kâğıt; raporda değerlendirme sütunu ve B bölümündeki rehberlik konuları. İmzalayanlar
+ * sabit ayardır (işletme kaydı ve Genel Ayarlar › Mesleki eğitim); burada yalnızca gösterilir.
+ */
+function MonthlyOptions({
+  settings,
+  report,
+  prefs,
+  pickedTopics,
+  onChange,
+}: {
+  settings: FormsData["settings"];
+  report: boolean;
+  prefs: FormPrefs;
+  pickedTopics: number[];
+  onChange: (p: Partial<FormPrefs>) => void;
+}) {
+  const toggleTopic = (i: number) =>
+    onChange({ topics: pickedTopics.includes(i) ? pickedTopics.filter((x) => x !== i) : [...pickedTopics, i].sort((a, b) => a - b) });
+  const signers = [
+    "İşletme: işletme kaydındaki seçim (yetkili ya da usta öğretici)",
+    ...(report ? [] : [settings.coordinatorSign ? "Koordinatör öğretmen: işletmenin koordinatörü" : "Koordinatör öğretmen imzası yok"]),
+    ...(report ? ["Koordinatör öğretmen: işletmenin koordinatörü"] : [`İncelendi: ${settings.managerName || "koordinatör müdür yardımcısı seçilmedi"}`]),
+  ];
+  return (
+    <div className="grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-white/10">
+      <div className="grid gap-1.5">
+        <p className="text-sm font-bold text-ink">Kâğıt</p>
+        <Segmented<Paper> value={prefs.paper} onChange={(paper) => onChange({ paper })} options={PAPERS} />
+      </div>
+      {report && (
+        <>
+          <Toggle
+            checked={prefs.fill}
+            onChange={(fill) => onChange({ fill })}
+            label="Değerlendirme sütununu doldur"
+            description="Ayarlardaki cevaplar yazılır (ör. A-10 ve B-4 HAYIR, C ve D boş, diğerleri EVET)."
+          />
+          {prefs.fill && (
+            <div className="grid gap-1.5">
+              <p className="text-sm font-bold text-ink">Rehberlik konuları (B-3)</p>
+              <Segmented<TopicMode>
+                value={prefs.topicMode}
+                onChange={(topicMode) => onChange({ topicMode })}
+                options={[
+                  { value: "auto", label: "Otomatik" },
+                  { value: "pick", label: "Seçerek" },
+                  { value: "none", label: "Boş" },
+                ]}
+              />
+              <p className="text-xs text-slate-500">
+                {prefs.topicMode === "auto"
+                  ? "Her işletmeye listeden iki konu yazılır; işletmeden işletmeye ve aydan aya değişir."
+                  : prefs.topicMode === "pick"
+                    ? "Seçtiğiniz konular bütün işletmelerin raporuna yazılır."
+                    : "Koordinatör konuları elle yazar."}
+              </p>
+              {prefs.topicMode === "pick" && (
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rehberlik konuları">
+                  {settings.topics.map((t, i) => {
+                    const on = pickedTopics.includes(i);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleTopic(i)}
+                        className={clsx(
+                          "min-h-8 rounded-full px-3 text-left text-xs font-semibold ring-1 transition",
+                          on ? "bg-ink text-surface ring-ink" : "bg-surface text-slate-700 ring-slate-200 hover:ring-slate-300 dark:text-slate-200 dark:ring-white/15",
+                        )}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      <div className="border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-white/10">
+        <p className="font-bold text-slate-600 dark:text-slate-300">İmzalayanlar</p>
+        <ul className="mt-1 grid gap-0.5">
+          {signers.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+        <p className="mt-1">
+          {settings.canEdit ? (
+            <Link to="/ayarlar?sekme=mesleki" className="font-semibold underline">
+              Genel Ayarlar › Mesleki eğitim
+            </Link>
+          ) : (
+            "Genel Ayarlar › Mesleki eğitim"
+          )}{" "}
+          ve işletme kaydından değiştirilir; her yazdırmada yeniden seçilmez.
+        </p>
+      </div>
+    </div>
   );
 }

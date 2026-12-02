@@ -1,5 +1,12 @@
 import {
   businessInfoSchema,
+  DEFAULT_REPORT_SETTINGS,
+  pickReportTopics,
+  REPORT_D_TITLE,
+  REPORT_NOTE,
+  reportSettingsSchema,
+  classDisplayName,
+  mainClassProgram,
   businessSchema,
   businessStudentsSchema,
   internCells,
@@ -35,7 +42,6 @@ import {
   INTERN_END_REASONS,
   parseClassName,
   compareClassNames,
-  areaShort,
   formalName,
   schoolFullName,
   mondayOf,
@@ -51,7 +57,7 @@ import { randomUUID } from 'node:crypto';
 import { audit, schoolGuard, UUID_RE, type AppDeps } from '../context.ts';
 import { businesses, classGroups, internshipMarks, internshipPeriods, memberships, schools, students, teacherBranches, teachers, teacherTitles, timetableEntries, users } from '../db/schema.ts';
 import { holidaysAndHalfDays } from '../lib/dayinfo.ts';
-import { ATTENDANCE_ROWS, attendanceFormsPdf, dailyFormsPdf, reportFormsPdf, type AttendanceForm, type DailyForm, type ReportForm } from '../lib/internshipForms.ts';
+import { ATTENDANCE_ROWS, attendanceFormsPdf, dailyFormsPdf, FORM_PAPERS, reportFormsPdf, type AttendanceForm, type DailyForm, type ReportForm } from '../lib/internshipForms.ts';
 import { badRequest, forbidden, notFound, parse } from '../lib/errors.ts';
 import { notifyUsers } from '../lib/push.ts';
 import { addToInbox } from './notifications.ts';
@@ -500,6 +506,9 @@ export async function internshipRoutes(app: FastifyInstance) {
   const settingsBody = z.object({
     internshipManagerUserId: z.uuid().nullable().optional(),
     internshipProgramName: z.string().trim().max(80).optional(),
+    internshipCoordinatorSign: z.boolean().optional(),
+    /** null: MEB formuna dön */
+    internshipReport: reportSettingsSchema.nullable().optional(),
     internshipTechnical: z
       .object({
         classIds: z.array(z.uuid()).max(200),
@@ -515,6 +524,9 @@ export async function internshipRoutes(app: FastifyInstance) {
       internshipManagerUserId: st.internshipManagerUserId ?? null,
       internshipProgramName: st.internshipProgramName,
       internshipTechnical: st.internshipTechnical,
+      internshipCoordinatorSign: st.internshipCoordinatorSign,
+      internshipReport: st.internshipReport ?? DEFAULT_REPORT_SETTINGS,
+      reportIsDefault: !st.internshipReport,
       canPickManager: canPickManager(req),
     };
   });
@@ -543,6 +555,11 @@ export async function internshipRoutes(app: FastifyInstance) {
       ...(body.internshipManagerUserId !== undefined ? { internshipManagerUserId: body.internshipManagerUserId } : {}),
       ...(body.internshipProgramName !== undefined ? { internshipProgramName: body.internshipProgramName } : {}),
       ...(tech ? { internshipTechnical: tech } : {}),
+      ...(body.internshipCoordinatorSign !== undefined ? { internshipCoordinatorSign: body.internshipCoordinatorSign } : {}),
+      // Varsayılanla aynıysa saklanmaz: MEB formu güncellenince okul da güncel formu alır
+      ...(body.internshipReport !== undefined
+        ? { internshipReport: body.internshipReport && JSON.stringify(body.internshipReport) !== JSON.stringify(DEFAULT_REPORT_SETTINGS) ? body.internshipReport : null }
+        : {}),
     });
     await db.update(schools).set({ settings }).where(eq(schools.id, req.ctx.schoolId));
     await audit(req, 'update', 'Mesleki eğitim ayarları', null, null);
@@ -619,6 +636,7 @@ export async function internshipRoutes(app: FastifyInstance) {
           address: businesses.address,
           contactName: businesses.contactName,
           trainerName: businesses.trainerName,
+          formSigner: businesses.formSigner,
           email: businesses.email,
           field: businesses.field,
           notes: businesses.notes,
@@ -1253,6 +1271,7 @@ export async function internshipRoutes(app: FastifyInstance) {
           address: businesses.address,
           contactName: businesses.contactName,
           trainerName: businesses.trainerName,
+          formSigner: businesses.formSigner,
           email: businesses.email,
           field: businesses.field,
           notes: businesses.notes,
@@ -1295,6 +1314,12 @@ export async function internshipRoutes(app: FastifyInstance) {
     week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     month: monthSchema.optional(),
     ids: z.string().max(20000).optional(),
+    /** Kâğıt: bir A4'e iki A5 (varsayılan), tek A4, tek A5 */
+    paper: z.enum(FORM_PAPERS).optional(),
+    /** Rapor: değerlendirme sütunu kendiliğinden dolsun mu (varsayılan evet) */
+    fill: z.enum(['0', '1']).optional(),
+    /** Rapor: rehberlik konuları; "auto" her işletmeye ayrı ikisi, "none" boş, yoksa seçilen konuların sırası (0,3,5) */
+    topics: z.string().max(200).optional(),
   });
 
   /** Görünen işletmeler: koordinatör, alan, öğrenci sayısı ve görev günüyle */
@@ -1309,6 +1334,8 @@ export async function internshipRoutes(app: FastifyInstance) {
           email: businesses.email,
           address: businesses.address,
           contactName: businesses.contactName,
+          trainerName: businesses.trainerName,
+          formSigner: businesses.formSigner,
           field: businesses.field,
           areaName: teacherBranches.name,
           coordinatorName: teachers.fullName,
@@ -1423,7 +1450,16 @@ export async function internshipRoutes(app: FastifyInstance) {
   /** Yazdırma penceresi: seçilen hafta ya da ayın görevleri */
   app.get(`${base}/forms`, member, async (req) => {
     const q = parse(formQuery, req.query);
-    const settings = { ...formSettings(req), canEdit: isManager(req) };
+    const st = settingsOf(req);
+    const settings = {
+      ...formSettings(req),
+      canEdit: isManager(req),
+      // Sabit imzacılar ve rapor seçenekleri (Genel Ayarlar › Mesleki eğitim)
+      managerName: st.internshipManagerUserId ? formalName(await userName(deps, st.internshipManagerUserId)) : '',
+      coordinatorSign: st.internshipCoordinatorSign,
+      topics: (st.internshipReport ?? DEFAULT_REPORT_SETTINGS).topics,
+      rowsPerForm: ATTENDANCE_ROWS,
+    };
     if (q.type === 'daily') {
       const r = await weekItems(req, q.week ?? today(req));
       return {
@@ -1478,25 +1514,30 @@ export async function internshipRoutes(app: FastifyInstance) {
   app.get(`${base}/forms.pdf`, member, async (req, reply) => {
     const q = parse(formQuery, req.query);
     const picked = q.ids ? new Set(q.ids.split(',').filter((x) => UUID_RE.test(x))) : null;
+    const paper = q.paper ?? 'a5x2';
     const st = settingsOf(req);
     const managerName = st.internshipManagerUserId ? await userName(deps, st.internshipManagerUserId) : '';
     const school = req.ctx.school;
     const fs = formSettings(req);
+    const schoolLine = [schoolFullName(school.name, st.schoolType), fs.programName].filter(Boolean).join(' ');
     const area = (b: { areaName: string | null; field: string | null }) => [b.areaName, b.field].filter(Boolean).join(' / ');
+    // İşletme adına imzalayan: işletmenin kaydındaki seçim; seçilen kişinin adı yoksa öbürü
+    const signer = (b: { contactName: string | null; trainerName: string | null; formSigner: string }) =>
+      formalName((b.formSigner === 'trainer' ? b.trainerName || b.contactName : b.contactName || b.trainerName) ?? '');
     let pdf: Buffer;
     let name: string;
     if (q.type === 'daily') {
       const r = await weekItems(req, q.week ?? today(req));
       const chosen = r.items.filter((b) => b.date && (picked ? picked.has(b.id) : !b.holiday));
       const forms: DailyForm[] = chosen.map((b) => ({
-        schoolLine: [schoolFullName(school.name, st.schoolType), fs.programName].filter(Boolean).join(' '),
+        schoolLine,
         business: b.name,
         students: b.students,
         responsible: b.students,
         address: b.address ?? '',
         area: area(b),
         date: trDate(b.date),
-        contact: formalName(b.contactName),
+        contact: signer(b),
         teacher: formalName(b.coordinatorName),
         manager: formalName(managerName),
       }));
@@ -1508,59 +1549,88 @@ export async function internshipRoutes(app: FastifyInstance) {
       // Devam çizelgesi görev gününe bağlı değildir (öğrencisi olan her işletme); rapor görev tarihleriyle
       const att = q.type === 'attendance' ? await attendanceRows(req, r.days, month, new Set(r.items.filter((b) => !picked || picked.has(b.id)).map((b) => b.id))) : [];
       const chosen = r.items.filter((b) => (picked ? picked.has(b.id) : q.type === 'attendance' ? att.some((x) => x.businessId === b.id) : b.dates.length > 0));
-      const monthText = `${MONTHS_TR[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
+      const monthName = MONTHS_TR[Number(month.slice(5, 7)) - 1]!;
+      const monthTitle = monthName.charAt(0) + monthName.slice(1).toLocaleLowerCase('tr-TR');
       if (q.type === 'report') {
+        const rs = st.internshipReport ?? DEFAULT_REPORT_SETTINGS;
+        const fill = q.fill !== '0';
+        const chosenTopics =
+          q.topics && q.topics !== 'auto' && q.topics !== 'none'
+            ? [...new Set(q.topics.split(',').map(Number))].filter((i) => Number.isInteger(i) && i >= 0 && i < rs.topics.length).map((i) => rs.topics[i]!)
+            : null;
         const forms: ReportForm[] = chosen.map((b) => ({
-          addressee: `${schoolFullName(school.name, st.schoolType)} Müdürlüğüne`,
-          place: [fs.district, fs.province.toLocaleUpperCase('tr-TR')].filter(Boolean).join('/'),
-          area: b.areaName ?? '',
-          date: trDate(b.dates.at(-1)),
+          school: schoolLine,
+          place: [fs.district, fs.province].filter(Boolean).join('/'),
+          // "BİLİŞİM TEKNOLOJİLERİ ALANI": alan adı "Alanı" ile bitmiyorsa eklenir
+          area: b.areaName ? (/\balan[ıi]?$/i.test(b.areaName.trim()) ? b.areaName : `${b.areaName} Alanı`) : '',
           business: b.name,
           address: b.address ?? '',
-          contact: formalName(b.contactName),
+          businessSigner: signer(b),
           teacher: formalName(b.coordinatorName),
           dates: b.dates.map(trDate),
+          sections: rs.sections.map((sec) => ({
+            title: sec.title,
+            items: sec.items.map((it) => ({
+              text: it.text,
+              answer: !fill
+                ? ''
+                : it.answer === 'KONU'
+                  ? q.topics === 'none'
+                    ? []
+                    : (chosenTopics ?? pickReportTopics(rs.topics, `${b.id}|${month}`))
+                  : it.answer,
+            })),
+          })),
+          dTitle: REPORT_D_TITLE,
+          note: REPORT_NOTE,
         }));
-        pdf = await reportFormsPdf(forms);
+        pdf = await reportFormsPdf(forms, paper);
         name = `aylik-rehberlik-raporu-${month}.pdf`;
       } else {
-        const all = att;
-        const letter = (c: InternCell) => (c === 'TA' || c === 'T' ? 'T' : c === 'W' || c === '?' || c === '' || c === 'K' ? '' : c);
+        // Sınıf adı: ana programın öneki yazılmaz (KURALLAR 3.6)
+        const allClasses = (await db.select({ name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, req.ctx.schoolId))).map((c) => c.name);
+        const main = mainClassProgram(allClasses);
+        // Yazılan harfler: okulda O, tatilde T, devamsızlıklar; işletmede (X), kontrol edilmemiş (?) ve kapalı (K) boş
+        const letter = (c: InternCell) => (c === 'TA' || c === 'T' ? 'T' : c === 'O' || (INTERN_ABSENCES as readonly string[]).includes(c) ? c : '');
+        // Gri: işletme günü olmayan bölümler (hafta sonu, okul, tatil, işletme kapalı)
+        const off = (c: InternCell) => c === 'W' || c === 'O' || c === 'TA' || c === 'T' || c === 'K';
         const num = (v: number) => String(v).replace('.', ',');
+        const lastDay = String(r.days.length).padStart(2, '0');
         const forms: AttendanceForm[] = [];
         for (const b of chosen) {
-          const rows = all
+          const rows = att
             .filter((x) => x.businessId === b.id)
             .map((x) => {
-              const cells = x.cells;
-              const t = internTotals(cells);
+              const t = internTotals(x.cells);
               return {
                 name: formalName(x.fullName),
                 no: x.schoolNo,
-                className: x.className ?? '',
-                area: areaShort(x.areaName),
-                // İşletmede olmadığı günler (ayrıldıktan sonra ya da gelmeden önce) "–"
-                cells: cells.map(([am, pm], i) => (x.outside[i] && r.days[i]!.weekday < 6 ? ['–', '–'] : [letter(am ?? ''), letter(pm ?? '')]) as [string, string]),
+                area: [x.areaName ? x.areaName.toLocaleUpperCase('tr-TR') : '', b.field].filter(Boolean).join(' / '),
+                className: x.className ? classDisplayName(x.className, main) : '',
+                // İşletmede olmadığı günler (gelmeden önce, ayrıldıktan sonra) gri ve boş
+                cells: x.cells.map(([am, pm], i) => (x.outside[i] ? ['', ''] : [letter(am ?? ''), letter(pm ?? '')]) as [string, string]),
+                gray: x.cells.map(([am, pm], i) => [x.outside[i] || off(am ?? ''), x.outside[i] || off(pm ?? '')] as [boolean, boolean]),
                 excused: num(t.excused),
                 unexcused: num(t.unexcused),
               };
             });
           for (let i = 0; i < Math.max(1, rows.length); i += ATTENDANCE_ROWS)
             forms.push({
-              school: schoolFullName(school.name, st.schoolType),
+              school: schoolLine,
               business: b.name,
               phone: b.phone ?? '',
               email: b.email ?? '',
-              month: monthText,
+              month: `${month.slice(0, 4)}/${monthTitle}`,
+              period: `01.${monthTitle}.${month.slice(0, 4)} - ${lastDay}.${monthTitle}.${month.slice(0, 4)}`,
               daysInMonth: r.days.length,
-              weekend: r.days.map((d) => d.weekday >= 6),
               issued: trDate(b.dates.at(-1)),
-              contact: formalName(b.contactName),
+              businessSigner: signer(b),
+              teacher: st.internshipCoordinatorSign ? formalName(b.coordinatorName) : null,
               manager: formalName(managerName),
               students: rows.slice(i, i + ATTENDANCE_ROWS),
             });
         }
-        pdf = await attendanceFormsPdf(forms);
+        pdf = await attendanceFormsPdf(forms, paper);
         name = `aylik-devam-cizelgesi-${month}.pdf`;
       }
     }

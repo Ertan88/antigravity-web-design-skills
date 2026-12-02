@@ -1,11 +1,12 @@
 import { DateInput } from '../components/pickers.tsx';
-import { compareClassNames, parseClassName } from '@okulpano/shared';
+import { compareClassNames, parseClassName, type ReportSettings } from '@okulpano/shared';
 import { classLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useToast } from '../components/Toast.tsx';
-import { Alert, Button, Card, Field, Input, Modal, Select, Spinner } from '../components/ui.tsx';
+import { Alert, Button, Card, Field, Input, Modal, Select, Spinner, Toggle } from '../components/ui.tsx';
+import { ReportSettingsDialog } from './InternshipReportSettings.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useList, useSchoolPath, type ClassGroup } from '../lib/data.ts';
@@ -19,6 +20,9 @@ interface InternshipSettings {
   internshipManagerUserId: string | null;
   internshipProgramName: string;
   internshipTechnical: Technical;
+  internshipCoordinatorSign: boolean;
+  internshipReport: ReportSettings;
+  reportIsDefault: boolean;
   canPickManager: boolean;
 }
 
@@ -79,10 +83,17 @@ export function InternshipSettingsDialog({ open, onClose, inline }: { open: bool
     enabled: open,
   });
   const classes = useList<ClassGroup>('classes');
-  const [v, setV] = useState<Omit<InternshipSettings, 'canPickManager'> | null>(null);
+  const [v, setV] = useState<Pick<InternshipSettings, 'internshipManagerUserId' | 'internshipProgramName' | 'internshipTechnical' | 'internshipCoordinatorSign'> | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (open && q.data) setV({ internshipManagerUserId: q.data.internshipManagerUserId, internshipProgramName: q.data.internshipProgramName, internshipTechnical: q.data.internshipTechnical });
+    if (open && q.data)
+      setV({
+        internshipManagerUserId: q.data.internshipManagerUserId,
+        internshipProgramName: q.data.internshipProgramName,
+        internshipTechnical: q.data.internshipTechnical,
+        internshipCoordinatorSign: q.data.internshipCoordinatorSign,
+      });
     if (!open) setV(null);
   }, [open, q.data]);
 
@@ -107,6 +118,7 @@ export function InternshipSettingsDialog({ open, onClose, inline }: { open: bool
           ...(q.data?.canPickManager ? { internshipManagerUserId: v.internshipManagerUserId } : {}),
           internshipProgramName: v.internshipProgramName,
           internshipTechnical: v.internshipTechnical,
+          internshipCoordinatorSign: v.internshipCoordinatorSign,
         },
       });
       await qc.invalidateQueries({ predicate: (x) => x.queryKey[0] === schoolId && (x.queryKey[1] === 'internship' || x.queryKey[1] === 'school') });
@@ -120,6 +132,7 @@ export function InternshipSettingsDialog({ open, onClose, inline }: { open: bool
   };
 
   return (
+    <>
     <SettingsPanel
       inline={inline}
       open={open}
@@ -172,6 +185,27 @@ export function InternshipSettingsDialog({ open, onClose, inline }: { open: bool
 
           <div className="grid gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
             <div>
+              <p className="text-sm font-bold text-ink">Formlar ve imzalayanlar</p>
+              <p className="text-xs text-slate-500">
+                Her yazdırmada yeniden seçilmez. “İncelendi” imzası koordinatör müdür yardımcısınındır. İşletme adına kimin imzalayacağı (yetkili ya da usta öğretici) işletme kaydında seçilir.
+              </p>
+            </div>
+            <Toggle
+              checked={v.internshipCoordinatorSign}
+              onChange={(c) => setV({ ...v, internshipCoordinatorSign: c })}
+              label="Devam çizelgesinde koordinatör öğretmen imzası"
+              description="Kapatılırsa çizelgede yalnızca işletme ve “İncelendi” imza yerleri olur."
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="secondary" size="sm" onClick={() => setReportOpen(true)}>
+                Rapor sorularını düzenle
+              </Button>
+              <span className="text-xs text-slate-500">{q.data?.reportIsDefault ? 'MEB formu kullanılıyor.' : 'Okulun düzenlediği sorular kullanılıyor.'}</span>
+            </div>
+          </div>
+
+          <div className="grid gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
+            <div>
               <p className="text-sm font-bold text-ink">Teknik program stajı</p>
               <p className="text-xs text-slate-500">
                 Anadolu Teknik Programı (ATP) sınıfları listelenir. Seçilen sınıflar staj tarihleri arasında her iş günü işletmededir; bu günlerde devam çizelgesinde okul günü olmaz. Tarihlerin dışında ders programı geçerlidir.
@@ -216,5 +250,7 @@ export function InternshipSettingsDialog({ open, onClose, inline }: { open: bool
         </div>
       )}
     </SettingsPanel>
+    {q.data && <ReportSettingsDialog open={reportOpen} onClose={() => setReportOpen(false)} value={q.data.internshipReport} isDefault={q.data.reportIsDefault} />}
+    </>
   );
 }

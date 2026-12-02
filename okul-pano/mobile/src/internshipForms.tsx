@@ -9,12 +9,25 @@ import { useSchoolQuery } from './data.ts';
 import { Sheet, SheetScroll } from './sheet.tsx';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
-import { Button, Icon, Loading, Segmented, T } from './ui.tsx';
+import { storage } from './storage.ts';
+import { Button, Chip, Icon, Loading, Segmented, T, ToggleRow } from './ui.tsx';
 
 /*
- * İşletmelerde mesleki eğitim formları (mobil): görev günü seçimi ve form yazdırma sayfası. PDF sunucuda hazırlanır
- * (her form A5, ikisi bir A4'te); telefonda paylaşım menüsüyle kaydedilir ya da yazdırılır.
+ * İşletmelerde mesleki eğitim formları (mobil): görev günü seçimi ve form yazdırma sayfası. PDF sunucuda hazırlanır;
+ * aylık formlarda kâğıt seçilir (bir A4'e iki A5, tek A4, tek A5). Telefonda paylaşım menüsüyle kaydedilir ya da
+ * yazdırılır. Kâğıt ve rapor seçenekleri bu telefonda hatırlanır.
  */
+
+type Paper = 'a5x2' | 'a4' | 'a5';
+type TopicMode = 'auto' | 'pick' | 'none';
+interface FormPrefs {
+  paper: Paper;
+  fill: boolean;
+  topicMode: TopicMode;
+  topics: number[];
+}
+const PREFS_KEY = 'okulpano.internshipFormPrefs';
+const DEFAULT_PREFS: FormPrefs = { paper: 'a5x2', fill: true, topicMode: 'auto', topics: [] };
 
 export const VISIT_DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'];
 const VISIT_SHORT = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu'];
@@ -101,7 +114,12 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
   const [month, setMonth] = useState(() => localToday().slice(0, 7));
   const daily = type === 'daily';
   const attendance = type === 'attendance';
-  const q = useSchoolQuery<{ items: FormItem[]; monthOpen?: boolean; today?: string; settings: { programName: string; district: string; province: string } }>(
+  const q = useSchoolQuery<{
+    items: FormItem[];
+    monthOpen?: boolean;
+    today?: string;
+    settings: { programName: string; district: string; province: string; managerName?: string; coordinatorSign?: boolean; topics?: string[]; rowsPerForm?: number };
+  }>(
     `internship/forms?type=${type}&${daily ? `week=${week}` : `month=${month}`}`,
   );
   const items = useMemo(() => q.data?.items ?? [], [q.data]);
@@ -124,7 +142,23 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
   const settings = q.data?.settings;
   const placeMissing = type === 'report' && settings && (!settings.province || !settings.district);
   const chosen = shown.filter((b) => picked.has(b.id));
-  const formCount = type === 'attendance' ? chosen.reduce((n, b) => n + Math.max(1, Math.ceil(b.students / 5)), 0) : chosen.length;
+  const perForm = settings?.rowsPerForm ?? 8;
+  const formCount = type === 'attendance' ? chosen.reduce((n, b) => n + Math.max(1, Math.ceil(b.students / perForm)), 0) : chosen.length;
+  const [prefs, setPrefsState] = useState<FormPrefs>(DEFAULT_PREFS);
+  useEffect(() => {
+    void storage
+      .get(PREFS_KEY)
+      .then((raw) => raw && setPrefsState({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<FormPrefs>) }))
+      .catch(() => undefined);
+  }, []);
+  const setPrefs = (p: Partial<FormPrefs>) =>
+    setPrefsState((old) => {
+      const next = { ...old, ...p };
+      void storage.set(PREFS_KEY, JSON.stringify(next)).catch(() => undefined);
+      return next;
+    });
+  const topics = settings?.topics ?? [];
+  const pickedTopics = prefs.topics.filter((i) => i < topics.length);
   const [busy, setBusy] = useState<'print' | 'share' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -162,7 +196,13 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
     try {
       const period = daily ? `week=${week}` : `month=${month}`;
       const label = daily ? `Günlük Rehberlik Formu ${trDate(week)}` : `${type === 'attendance' ? 'Aylık Devam Çizelgesi' : 'Aylık Rehberlik Raporu'} ${monthName(month)}`;
-      const url = `${path}/forms.pdf?type=${type}&${period}&ids=${chosen.map((b) => b.id).join(',')}`;
+      const options = daily
+        ? ''
+        : `&paper=${prefs.paper}` +
+          (type === 'report'
+            ? `&fill=${prefs.fill ? 1 : 0}&topics=${prefs.topicMode === 'pick' ? (pickedTopics.length ? pickedTopics.join(',') : 'none') : prefs.topicMode}`
+            : '');
+      const url = `${path}/forms.pdf?type=${type}&${period}&ids=${chosen.map((b) => b.id).join(',')}${options}`;
       if (mode === 'print') await printPdf(url);
       else await sharePdf(url, `${label}.pdf`);
     } catch (e) {
@@ -179,7 +219,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
     <Sheet open onClose={onClose}>
       <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>Formlar</Text>
       <T size={12.5} color={colors.faint} style={{ marginTop: 2, marginBottom: 10 }}>
-        Her form A5 boyutundadır; iki form bir A4 kâğıda sığar. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin.
+        Aylık formlarda kâğıt seçilir: bir A4'e iki A5 form, tek A4 ya da tek A5. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin.
       </T>
       <Segmented
         options={[
@@ -302,6 +342,80 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
           <T size={12.5} color={colors.faint}>
             Görev günü seçilmemiş {noDay} işletme listede yok. Görev günü işletmenin kartından seçilir.
           </T>
+        )}
+        {attendance && (
+          <T size={12.5} color={colors.faint}>
+            Aynı işletmenin öğrencileri alt alta yazılır; bir çizelgeye {perForm} öğrenci sığar.
+          </T>
+        )}
+        {!daily && settings && (
+          <View style={{ gap: 8, marginTop: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
+            <T size={13} weight="700" color={colors.muted}>
+              Kâğıt
+            </T>
+            <Segmented<Paper>
+              value={prefs.paper}
+              onChange={(paper) => setPrefs({ paper })}
+              options={[
+                { value: 'a5x2', label: "A4'e iki" },
+                { value: 'a4', label: 'Tek A4' },
+                { value: 'a5', label: 'Tek A5' },
+              ]}
+            />
+            {type === 'report' && (
+              <>
+                <ToggleRow
+                  label="Değerlendirme sütununu doldur"
+                  description="Ayarlardaki cevaplar yazılır (ör. A-10 ve B-4 HAYIR, C ve D boş, diğerleri EVET)."
+                  value={prefs.fill}
+                  onChange={(fill) => setPrefs({ fill })}
+                />
+                {prefs.fill && (
+                  <>
+                    <T size={13} weight="700" color={colors.muted}>
+                      Rehberlik konuları (B-3)
+                    </T>
+                    <Segmented<TopicMode>
+                      value={prefs.topicMode}
+                      onChange={(topicMode) => setPrefs({ topicMode })}
+                      options={[
+                        { value: 'auto', label: 'Otomatik' },
+                        { value: 'pick', label: 'Seçerek' },
+                        { value: 'none', label: 'Boş' },
+                      ]}
+                    />
+                    <T size={12.5} color={colors.faint}>
+                      {prefs.topicMode === 'auto'
+                        ? 'Her işletmeye listeden iki konu yazılır; işletmeden işletmeye ve aydan aya değişir.'
+                        : prefs.topicMode === 'pick'
+                          ? 'Seçtiğiniz konular bütün işletmelerin raporuna yazılır.'
+                          : 'Koordinatör konuları elle yazar.'}
+                    </T>
+                    {prefs.topicMode === 'pick' && (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {topics.map((t, i) => (
+                          <Chip
+                            key={t}
+                            label={t}
+                            selected={pickedTopics.includes(i)}
+                            onPress={() =>
+                              setPrefs({ topics: pickedTopics.includes(i) ? pickedTopics.filter((x) => x !== i) : [...pickedTopics, i].sort((a, b) => a - b) })
+                            }
+                          />
+                        ))}
+                      </View>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            <T size={12} color={colors.faint}>
+              {type === 'report'
+                ? 'İmzalayanlar: işletme kaydındaki seçim (yetkili ya da usta öğretici) ve işletmenin koordinatör öğretmeni.'
+                : `İmzalayanlar: işletme kaydındaki seçim${settings.coordinatorSign === false ? '' : ', işletmenin koordinatör öğretmeni'} ve ${settings.managerName ? `İncelendi: ${settings.managerName}` : 'koordinatör müdür yardımcısı (seçilmedi)'}.`}{' '}
+              Genel ayarlar › Mesleki eğitim ve işletme kaydından değiştirilir.
+            </T>
+          </View>
         )}
       </SheetScroll>
       {error && (

@@ -76,6 +76,7 @@ interface Business {
   address: string | null;
   contactName: string | null;
   trainerName: string | null;
+  formSigner?: "contact" | "trainer";
   email: string | null;
   field: string | null;
   notes: string | null;
@@ -1734,6 +1735,7 @@ function BusinessForm({
     field: "",
     contactName: "",
     trainerName: "",
+    formSigner: "contact" as "contact" | "trainer",
     phone: "",
     email: "",
     address: "",
@@ -1756,6 +1758,7 @@ function BusinessForm({
             field: b.field ?? "",
             contactName: b.contactName ?? "",
             trainerName: b.trainerName ?? "",
+            formSigner: b.formSigner ?? "contact",
             phone: b.phone ?? "",
             email: b.email ?? "",
             address: b.address ?? "",
@@ -1787,6 +1790,7 @@ function BusinessForm({
           field,
           contactName,
           trainerName,
+          formSigner,
           phone,
           email,
           address,
@@ -1799,6 +1803,7 @@ function BusinessForm({
             field,
             contactName,
             trainerName,
+            formSigner,
             phone,
             email,
             address,
@@ -1959,6 +1964,29 @@ function BusinessForm({
                 value={form.trainerName}
                 onChange={set("trainerName")}
               />
+            )}
+          </Field>
+          <Field
+            label="Formları işletme adına imzalayan"
+            help="Devam çizelgesi ve rehberlik formlarında işletme imza yerine bu kişinin adı yazılır."
+            className="sm:col-span-2"
+          >
+            {(id) => (
+              <Select
+                id={id}
+                value={form.formSigner}
+                onChange={(e) =>
+                  setForm({ ...form, formSigner: e.target.value as "contact" | "trainer" })
+                }
+                className="max-w-sm"
+              >
+                <option value="contact">
+                  İşletme yetkilisi{form.contactName ? ` (${form.contactName})` : ""}
+                </option>
+                <option value="trainer">
+                  Usta öğretici{form.trainerName ? ` (${form.trainerName})` : ""}
+                </option>
+              </Select>
             )}
           </Field>
           <Field label="Telefon">

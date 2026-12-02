@@ -271,6 +271,8 @@ export const businessSchema = z.object({
   contactName: optionalText(120),
   /** Usta öğretici / eğitici personel */
   trainerName: optionalText(120),
+  /** Rehberlik formlarında işletme adına imzalayan */
+  formSigner: z.enum(['contact', 'trainer']).optional(),
   email: optionalText(120).refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Geçerli bir e-posta yazın'),
   /** Dal / faaliyet (serbest metin) */
   field: optionalText(120),
@@ -414,4 +416,108 @@ export function formalName(full: string | null | undefined): string {
   const cap = (w: string) => w.charAt(0).toLocaleUpperCase('tr-TR') + w.slice(1).toLocaleLowerCase('tr-TR');
   if (parts.length === 1) return cap(parts[0]!);
   return [...parts.slice(0, -1).map(cap), parts[parts.length - 1]!.toLocaleUpperCase('tr-TR')].join(' ');
+}
+
+/* ---------- Aylık rehberlik rapor formu: sorular ve otomatik değerlendirme ---------- */
+
+/**
+ * Değerlendirme sütununa kendiliğinden yazılan: EVET, HAYIR, boş ya da KONU (koordinatörün eğitici personele yaptığı
+ * rehberliğin konuları, rehberlik konuları listesinden seçilir).
+ */
+export const REPORT_ANSWERS = ['EVET', 'HAYIR', '', 'KONU'] as const;
+export type ReportAnswer = (typeof REPORT_ANSWERS)[number];
+export const REPORT_ANSWER_TEXT: Record<ReportAnswer, string> = { EVET: 'EVET', HAYIR: 'HAYIR', '': 'Boş', KONU: 'Rehberlik konuları' };
+
+export const reportSettingsSchema = z.object({
+  sections: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1, 'Bölüm başlığı gerekli').max(120),
+        items: z
+          .array(z.object({ text: z.string().trim().min(1, 'Soru boş olamaz').max(300), answer: z.enum(REPORT_ANSWERS) }))
+          .min(1)
+          .max(15),
+      }),
+    )
+    .min(1)
+    .max(6),
+  topics: z.array(z.string().trim().min(1).max(120)).max(30),
+});
+export type ReportSettings = z.infer<typeof reportSettingsSchema>;
+
+/**
+ * Varsayılan: okulların kullandığı MEB formu (A, B, C bölümleri; D ve alttaki açıklama sabittir). İfadeler aynı,
+ * yalnızca yazımı düzeltildi. Okul Ayarlar'dan değiştirebilir (yönetmelik değişince).
+ */
+export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
+  sections: [
+    {
+      title: 'A. Ortaöğretim Kurumları Yönetmeliği ile ilgili konular:',
+      items: [
+        { text: 'Usta öğretici / eğitici personelin yıllık eğitim planı (Gelişim Tablosu) var mı? Uygulanıyor mu? Öğrencilere sürekli aynı işlem mi yoksa rotasyona göre mi eğitim yaptırılıyor?', answer: 'EVET' },
+        { text: 'Öğrencilerin günlük çalışmaları yıllık eğitim planına uygun olarak planlanmış mı?', answer: 'EVET' },
+        { text: 'Öğrenci devam-devamsızlık durumu günlük olarak takip ediliyor mu?', answer: 'EVET' },
+        { text: 'İşletmelerde mesleki eğitim çalışmaları puanla değerlendiriliyor mu?', answer: 'EVET' },
+        { text: 'Yapılan işlerle ilgili olarak her öğrenciye iş dosyası tutturuluyor mu?', answer: 'EVET' },
+        { text: 'Öğrencilere 3308 sayılı Kanunun 25. maddesine göre aylık ücret ödeniyor mu?', answer: 'EVET' },
+        { text: 'İşletmelerde mesleki eğitim, çalışma saatleri içerisinde yapılıyor mu?', answer: 'EVET' },
+        { text: 'İş güvenliği konusunda öğrencilere yeterli bilgi veriliyor ve gerekli tedbirler alınıyor mu?', answer: 'EVET' },
+        { text: 'Öğrenciler disiplin, kılık ve kıyafet ile işletmenin kurallarına uyuyor mu?', answer: 'EVET' },
+        { text: 'Öğrencilerin telafi eğitimine alınması gerekiyor mu? Gerekiyorsa hangi konularda telafi eğitimi uygulanmalı?', answer: 'HAYIR' },
+      ],
+    },
+    {
+      title: 'B. Eğitici personelle ilgili konular:',
+      items: [
+        { text: 'İşletmenin meslek eğitimi ile görevli personelinin usta öğreticilik belgesi var mı?', answer: 'EVET' },
+        { text: 'Eğitici personelin sorumlu olduğu öğrenci grubu sayısı MEB Ortaöğretim Kurumları Yönetmeliğinin 135. maddesine uygun mu?', answer: 'EVET' },
+        { text: 'İşletmelerde mesleki eğitim konusunda koordinatör öğretmen tarafından eğitici personele yapılan rehberlik ve konusu nedir?', answer: 'KONU' },
+        { text: 'Eğitici personelin geliştirme ve uyum kursuna ihtiyacı var mı?', answer: 'HAYIR' },
+      ],
+    },
+    {
+      title: 'C. İşletme ile ilgili konular:',
+      items: [
+        { text: 'İşletmelerde mesleki eğitim, yıllık çalışma takvimine uygun olarak sürdürülüyor mu?', answer: '' },
+        { text: 'İşletmede meslek eğitiminin mevzuata göre sürdürülmesi ile ilgili gerekli tedbirler alınıyor mu? (MEB Ortaöğretim Kurumları Yönetmeliği, madde 144)', answer: '' },
+        { text: 'Okul, öğretim programlarını (Gelişim Tablosu) işletmeye verdi mi?', answer: '' },
+        { text: 'Öğrenciler için gelişim tablosu uygulanıyor mu?', answer: '' },
+        { text: 'İşletme yetkililerinin meslek eğitiminin uygulanışı ve öğretim programları konusundaki görüş ve önerileri nelerdir?', answer: '' },
+      ],
+    },
+  ],
+  topics: [
+    'İş sağlığı ve güvenliği kuralları',
+    'Kişisel koruyucu donanım kullanımı',
+    'Yıllık eğitim planına (Gelişim Tablosu) göre çalışma',
+    'Öğrencilerin farklı işlerde (rotasyonla) çalıştırılması',
+    'Günlük devam-devamsızlık takibi',
+    'İş dosyasının düzenli tutulması',
+    'Mesleki eğitimin puanla değerlendirilmesi',
+    'Mesleki etik ve iş disiplini',
+    'Öğrenciyle iletişim ve motivasyon',
+    'Çalışma saatleri ve dinlenme süreleri',
+    'Ücret ödemesi ve sigorta işlemleri',
+    'Telafi eğitimi gereken konular',
+  ],
+};
+
+export const REPORT_D_TITLE = 'D. Açıklanması gereken diğer hususlar:';
+export const REPORT_NOTE = 'AÇIKLAMA: Bu form, her işletme için her ay ayrı ayrı doldurulacak, kurum idaresine verilecektir.';
+
+/**
+ * Otomatik rehberlik konusu seçimi: işletme ve aya göre sabit (yeniden yazdırınca aynı), işletmeden işletmeye ve aydan
+ * aya değişir.
+ */
+export function pickReportTopics(topics: readonly string[], seed: string, count = 2): string[] {
+  if (!topics.length) return [];
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619) >>> 0;
+  const out: string[] = [];
+  const pool = [...topics];
+  while (out.length < Math.min(count, topics.length)) {
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    out.push(pool.splice(h % pool.length, 1)[0]!);
+  }
+  return out;
 }

@@ -28,6 +28,7 @@ import {
   DeleteIconButton,
   EditIconButton,
   Segmented,
+  Choice,
   Empty,
   ErrorNote,
   Field,
@@ -52,6 +53,8 @@ interface Business {
   address: string | null;
   contactName: string | null;
   trainerName: string | null;
+  /** Formlarda işletme adına imzalayan */
+  formSigner?: "contact" | "trainer";
   email: string | null;
   notes: string | null;
   areaId: string | null;
@@ -565,6 +568,7 @@ function InfoSheet({
         INFO_FIELDS.map((f) => [f.key, business?.[f.key] ?? ""]),
       ) as Record<InfoKey, string>,
   );
+  const [signer, setSigner] = useState<"contact" | "trainer">(business?.formSigner ?? "contact");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
@@ -572,9 +576,10 @@ function InfoSheet({
     setBusy(true);
     setError(null);
     try {
-      const body = Object.fromEntries(
-        INFO_FIELDS.map((f) => [f.key, form[f.key].trim() || null]),
-      );
+      const body = {
+        ...Object.fromEntries(INFO_FIELDS.map((f) => [f.key, form[f.key].trim() || null])),
+        formSigner: signer,
+      };
       if (business)
         await api(`${path}/${business.id}/info`, { method: "PATCH", body });
       else await api(path, { method: "POST", body });
@@ -621,6 +626,19 @@ function InfoSheet({
             }
           />
         ))}
+        <View style={{ gap: 6 }}>
+          <T size={13} weight="700" color={colors.muted}>
+            Formları işletme adına imzalayan
+          </T>
+          <Choice<"contact" | "trainer">
+            value={signer}
+            onChange={setSigner}
+            options={[
+              { value: "contact", label: "İşletme yetkilisi", description: form.contactName.trim() || "Adı girilmemiş" },
+              { value: "trainer", label: "Usta öğretici", description: form.trainerName.trim() || "Adı girilmemiş" },
+            ]}
+          />
+        </View>
       </SheetScroll>
       {error && (
         <T size={13} color={colors.danger} style={{ marginTop: 8 }}>

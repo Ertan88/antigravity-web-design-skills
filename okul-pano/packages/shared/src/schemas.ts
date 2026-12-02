@@ -9,6 +9,7 @@ import { validatePeriods } from './bell.ts';
 import { PERMISSION_KEYS } from './permissions.ts';
 import { CONDUCT_GROUP_KEYS, SCHOOL_LEVEL_KEYS, type ConductGroup, type SchoolLevel } from './conduct.ts';
 import { parseYouTubeUrl } from './youtube.ts';
+import { reportSettingsSchema } from './internship.ts';
 
 /*
  * Tüm giriş doğrulama şemaları tek yerde: API aynı şemayla doğrular, yönetim paneli
@@ -207,6 +208,10 @@ export const schoolSettingsSchema = z.object({
   internshipCoordinatorTeacherIds: z.array(z.uuid()).max(500).optional(),
   /** Rehberlik formlarında okul adının yanına yazılan program (ör. "Anadolu Meslek Programı"); boşsa yazılmaz */
   internshipProgramName: z.string().trim().max(80).default('Anadolu Meslek Programı'),
+  /** Aylık devam çizelgesinde koordinatör öğretmen imza yeri (bazı okullarda yoktur) */
+  internshipCoordinatorSign: z.boolean().default(true),
+  /** Aylık rehberlik raporunun soruları, otomatik değerlendirmeleri ve rehberlik konuları; boşsa MEB formu */
+  internshipReport: reportSettingsSchema.nullable().default(null),
   /** Resmî belgelerdeki il ve ilçe (ör. rehberlik raporunun "İlçe/İl" satırı); panodaki hava durumu yerinden ayrıdır */
   province: z.string().trim().max(40).default(''),
   district: z.string().trim().max(60).default(''),

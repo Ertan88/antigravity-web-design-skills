@@ -516,4 +516,45 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
     expect((await vp.put(`${base}/internship/settings`, { internshipManagerUserId: null })).statusCode).toBe(403);
     expectStatus(await owner.put(`${base}/internship/settings`, { internshipTechnical: { classIds: [], start: null, end: null } }), 200);
   });
+
+  it('formlar: kâğıt seçimi, rapor soruları ayarı, koordinatör imzası ve işletme adına imzalayan', async () => {
+    const media = (body: Buffer) => [...body.toString('latin1').matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => [Math.round(Number(m[1])), Math.round(Number(m[2]))]);
+    // Kâğıt: A4'e iki form (A4 dikey), tek A4 (yatay), tek A5 (yatay)
+    const two = await owner.get(`${base}/internship/forms.pdf?type=attendance&month=2026-10`);
+    expectStatus(two, 200);
+    expect(media(two.rawPayload)[0]).toEqual([595, 842]);
+    const a4 = await owner.get(`${base}/internship/forms.pdf?type=attendance&month=2026-10&paper=a4`);
+    expect(media(a4.rawPayload)[0]).toEqual([842, 595]);
+    const a5 = await owner.get(`${base}/internship/forms.pdf?type=attendance&month=2026-10&paper=a5`);
+    expect(media(a5.rawPayload)[0]).toEqual([595, 421]);
+    expect((await owner.get(`${base}/internship/forms.pdf?type=attendance&month=2026-10&paper=a3`)).statusCode).toBe(400);
+    // Rapor: varsayılan MEB formu; okul değiştirir, varsayılana döner
+    const def = (await owner.get(`${base}/internship/settings`)).json();
+    expect(def.reportIsDefault).toBe(true);
+    expect(def.internshipCoordinatorSign).toBe(true);
+    const sections = def.internshipReport.sections as { title: string; items: { text: string; answer: string }[] }[];
+    expect(sections[0]!.items[9]!.answer).toBe('HAYIR');
+    expect(sections[1]!.items[2]!.answer).toBe('KONU');
+    expect(sections[1]!.items[3]!.answer).toBe('HAYIR');
+    expect(sections[2]!.items.every((x) => x.answer === '')).toBe(true);
+    expect(sections[0]!.items[1]!.text).toContain('planlanmış mı');
+    const edited = { ...def.internshipReport, topics: ['Deneme konusu'] };
+    expect((await coord.put(`${base}/internship/settings`, { internshipReport: edited })).statusCode).toBe(403);
+    expectStatus(await owner.put(`${base}/internship/settings`, { internshipReport: edited, internshipCoordinatorSign: false }), 200);
+    const got = (await owner.get(`${base}/internship/settings`)).json();
+    expect(got.reportIsDefault).toBe(false);
+    expect(got.internshipReport.topics).toEqual(['Deneme konusu']);
+    expect(got.internshipCoordinatorSign).toBe(false);
+    expect((await owner.get(`${base}/internship/forms?type=report&month=2026-10`)).json().settings).toMatchObject({ coordinatorSign: false, topics: ['Deneme konusu'] });
+    for (const q of ['fill=1&topics=auto', 'fill=0', 'topics=0', 'topics=none', 'paper=a4']) expectStatus(await owner.get(`${base}/internship/forms.pdf?type=report&month=2026-10&${q}`), 200);
+    expectStatus(await owner.get(`${base}/internship/forms.pdf?type=attendance&month=2026-10`), 200);
+    expect((await owner.put(`${base}/internship/settings`, { internshipReport: { sections: [], topics: [] } })).statusCode).toBe(400);
+    expectStatus(await owner.put(`${base}/internship/settings`, { internshipReport: null, internshipCoordinatorSign: true }), 200);
+    expect((await owner.get(`${base}/internship/settings`)).json().reportIsDefault).toBe(true);
+    // İşletme adına imzalayan: koordinatör kendi işletmesinde seçer
+    expectStatus(await coord.patch(`${base}/internship/businesses/${biz.usta}/info`, { trainerName: 'Zeynep Kurt', formSigner: 'trainer' }), 200);
+    const list = (await owner.get(`${base}/internship/businesses`)).json() as { id: string; formSigner: string }[];
+    expect(list.find((b) => b.id === biz.usta)!.formSigner).toBe('trainer');
+    expect((await coord.patch(`${base}/internship/businesses/${biz.usta}/info`, { formSigner: 'mudur' })).statusCode).toBe(400);
+  });
 });
