@@ -1,3 +1,4 @@
+import { Stepper } from '../../components/numberControls.tsx';
 import { TimeInput } from '../../components/pickers.tsx';
 import {
   compressDay,
@@ -495,11 +496,11 @@ export function DayFlow({
             <div className="flex flex-wrap items-end gap-2 text-sm">
               <label className="text-xs font-semibold text-slate-600">
                 Ders (dk)
-                <Input type="number" min={10} max={60} value={shortened.lesson} onChange={(e) => setShortened({ ...shortened, lesson: Number(e.target.value) })} className="mt-1 w-20" />
+                <Stepper min={10} max={60} unit="dk" aria-label="Ders süresi" value={shortened.lesson} onChange={(n) => setShortened({ ...shortened, lesson: Number(n) })} className="mt-1 flex" />
               </label>
               <label className="text-xs font-semibold text-slate-600">
                 Teneffüs (dk)
-                <Input type="number" min={0} max={30} value={shortened.brk} onChange={(e) => setShortened({ ...shortened, brk: Number(e.target.value) })} className="mt-1 w-20" />
+                <Stepper min={0} max={30} unit="dk" aria-label="Teneffüs süresi" value={shortened.brk} onChange={(n) => setShortened({ ...shortened, brk: Number(n) })} className="mt-1 flex" />
               </label>
               <Button
                 size="sm"

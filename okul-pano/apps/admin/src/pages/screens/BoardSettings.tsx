@@ -1,3 +1,4 @@
+import { Stepper } from '../../components/numberControls.tsx';
 import { SettingsLink } from '../../components/SettingsLink.tsx';
 import { resolveLayout, SPECIAL_THEMES, type BoardLayout, type SchoolSettings } from '@okulpano/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -195,21 +196,11 @@ export function Appearance({ editable }: { editable: boolean }) {
 
       <Section title="Akış" description="Slayt, kayan yazı ve zil sayacı.">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Slayt süresi (sn)" help="Kısa duyurular en az bu kadar kalır; uzun duyurular metne göre uzar">
-            {(id) => <Input id={id} type="number" min={3} max={300} disabled={!editable} value={s.slideDurationSec} onChange={(e) => set('slideDurationSec', Number(e.target.value))} />}
+          <Field label="Slayt süresi" help="Kısa duyurular en az bu kadar kalır; uzun duyurular metne göre uzar">
+            {(id) => <Stepper id={id} min={3} max={300} unit="sn" disabled={!editable} value={s.slideDurationSec} onChange={(n) => set('slideDurationSec', Number(n))} />}
           </Field>
-          <Field label="En uzun slayt süresi (sn)" help="Bir duyuru en çok bu kadar kalır; elle daha uzun süre girilen duyuru onaya düşer">
-            {(id) => (
-              <Input
-                id={id}
-                type="number"
-                min={10}
-                max={300}
-                disabled={!editable}
-                value={s.slideMaxDurationSec ?? 60}
-                onChange={(e) => set('slideMaxDurationSec', Number(e.target.value))}
-              />
-            )}
+          <Field label="En uzun slayt süresi" help="Bir duyuru en çok bu kadar kalır; elle daha uzun süre girilen duyuru onaya düşer">
+            {(id) => <Stepper id={id} min={10} max={300} unit="sn" disabled={!editable} value={s.slideMaxDurationSec ?? 60} onChange={(n) => set('slideMaxDurationSec', Number(n))} />}
           </Field>
           <Field label="Kayan yazı hızı">
             {(id) => (
@@ -314,10 +305,10 @@ export function Appearance({ editable }: { editable: boolean }) {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="İlk dersten kaç dakika önce açılsın">
-                  {(id) => <Input id={id} type="number" min={0} max={240} disabled={!editable} value={s.sleepBeforeMin} onChange={(e) => set('sleepBeforeMin', Number(e.target.value))} />}
+                  {(id) => <Stepper id={id} min={0} max={240} unit="dk" disabled={!editable} value={s.sleepBeforeMin} onChange={(n) => set('sleepBeforeMin', Number(n))} />}
                 </Field>
                 <Field label="Son dersten kaç dakika sonra uyusun">
-                  {(id) => <Input id={id} type="number" min={0} max={240} disabled={!editable} value={s.sleepAfterMin} onChange={(e) => set('sleepAfterMin', Number(e.target.value))} />}
+                  {(id) => <Stepper id={id} min={0} max={240} unit="dk" disabled={!editable} value={s.sleepAfterMin} onChange={(n) => set('sleepAfterMin', Number(n))} />}
                 </Field>
               </div>
             )}

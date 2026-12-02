@@ -1,3 +1,4 @@
+import { Stepper as NumberStepper } from '../../components/numberControls.tsx';
 import { DateTimeInput, TimeInput } from '../../components/pickers.tsx';
 import { announcementSchema, autoSlideSeconds, designTemplate, hasAdvancedPlan, PLAN_WEEKDAYS, planConflict, planSentence, presetEnd, UNTIL_PRESETS, untilChoiceOf, type UntilChoice, designTitle, parseYouTubeUrl, youTubeThumbnail, type AnnouncementDesign } from '@okulpano/shared';
 import clsx from 'clsx';
@@ -452,7 +453,9 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
           {manualDuration && (
             <div className="mt-3 max-w-56">
               <Field label="Saniye" error={errors.durationSec}>
-                {(id) => <Input id={id} type="number" min={3} max={300} value={v.durationSec} onChange={(e) => set('durationSec', e.target.value)} placeholder={`Otomatik (${auto})`} />}
+                {(id) => (
+                  <NumberStepper id={id} min={3} max={300} unit="sn" value={v.durationSec === '' ? '' : Number(v.durationSec)} onChange={(n) => set('durationSec', n === '' ? '' : String(n))} placeholder={String(auto)} />
+                )}
               </Field>
             </div>
           )}

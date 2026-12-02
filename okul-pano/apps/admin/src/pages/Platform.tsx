@@ -1,3 +1,4 @@
+import { Stepper } from '../components/numberControls.tsx';
 import { HoldButton } from '../components/confirm.tsx';
 import { schoolFullName } from '@okulpano/shared';
 import { createSchoolSchema, PLANS, trialStatus, type Plan, errorText } from '@okulpano/shared';
@@ -6,7 +7,7 @@ import { ArrowLeftRight, Building2, Check, Download, Inbox, Lock, Plus, Search, 
 import { OwnerTransferDialog, type TransferResult } from '../components/OwnerTransferDialog.tsx';
 import { InviteDialog, type InviteResult } from './users/Credentials.tsx';
 import { AccountFinderDialog } from './platform/AccountFinder.tsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Table, Td, Toggle } from '../components/ui.tsx';
 import { closeSubscription, confirm } from '../components/confirm.tsx';
@@ -277,15 +278,7 @@ export function Platform() {
                   <div className="flex items-center gap-2">
                     <Badge tone={s.screenCount >= s.maxScreens ? 'amber' : 'slate'}>{s.screenCount}</Badge>
                     <span className="text-slate-400">/</span>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={500}
-                      defaultValue={s.maxScreens}
-                      className="h-9 w-20"
-                      aria-label="Ekran limiti"
-                      onBlur={(e) => Number(e.target.value) !== s.maxScreens && patch.mutate({ id: s.id, body: { maxScreens: Number(e.target.value) } })}
-                    />
+                    <ScreenLimit value={s.maxScreens} onSave={(n) => patch.mutate({ id: s.id, body: { maxScreens: n } })} />
                   </div>
                 </Td>
                 <Td className="whitespace-nowrap text-slate-500">
@@ -432,7 +425,7 @@ export function Platform() {
               )}
             </Field>
             <Field label="Ekran limiti" error={form.errors.maxScreens}>
-              {(id) => <Input id={id} type="number" min={1} value={v.maxScreens} onChange={(e) => form.set('maxScreens', Number(e.target.value))} />}
+              {(id) => <Stepper id={id} min={1} max={500} value={v.maxScreens} onChange={(n) => form.set('maxScreens', Number(n))} />}
             </Field>
           </div>
           <div className="border-t border-slate-100 pt-4">
@@ -453,4 +446,11 @@ export function Platform() {
       </Modal>
     </>
   );
+}
+
+/** Okul satırında ekran sınırı: değişince (bırakınca ya da yazma bitince) kaydedilir */
+function ScreenLimit({ value, onSave }: { value: number; onSave: (n: number) => void }) {
+  const [v, setV] = useState<number | ''>(value);
+  useEffect(() => setV(value), [value]);
+  return <Stepper min={1} max={500} value={v} aria-label="Ekran limiti" onChange={setV} onCommit={(n) => n !== '' && n !== value && onSave(n)} />;
 }

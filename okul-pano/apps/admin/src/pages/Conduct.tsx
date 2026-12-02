@@ -1,3 +1,4 @@
+import { Stepper } from '../components/numberControls.tsx';
 import { DateInput } from '../components/pickers.tsx';
 import { confirm } from '../components/confirm.tsx';
 import { classLabel } from '../lib/classLabel.ts';
@@ -1516,20 +1517,6 @@ function ConductSettingsCards({ settings, onSave }: { settings: SchoolSettings |
   const rule = settings?.conductAlert ?? { enabled: true, days: 7, minus: 3 };
   const [days, setDays] = useState(String(rule.days));
   const [minus, setMinus] = useState(String(rule.minus));
-  const num = (v: string, min: number, max: number, fallback: number) => {
-    const n = Math.round(Number(v));
-    return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
-  };
-  const saveRule = () => {
-    const next = {
-      ...rule,
-      days: num(days, 1, 60, rule.days),
-      minus: num(minus, 1, 20, rule.minus),
-    };
-    setDays(String(next.days));
-    setMinus(String(next.minus));
-    if (next.days !== rule.days || next.minus !== rule.minus) onSave({ conductAlert: next });
-  };
   return (
     <>
       <Card className="p-5">
@@ -1540,16 +1527,22 @@ function ConductSettingsCards({ settings, onSave }: { settings: SchoolSettings |
         <Toggle checked={rule.enabled} onChange={(v) => onSave({ conductAlert: { ...rule, enabled: v } })} label="Uyarı açık" />
         <div className={clsx('mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold', !rule.enabled && 'opacity-50')}>
           Bir öğrenci
-          <Input type="number" min={1} max={60} value={days} onChange={(e) => setDays(e.target.value)} onBlur={saveRule} className="w-16! text-center" aria-label="Gün" disabled={!rule.enabled} />
+          <Stepper
+            min={1}
+            max={60}
+            value={Number(days)}
+            onChange={(n) => setDays(String(n))}
+            onCommit={(n) => n !== '' && n !== rule.days && onSave({ conductAlert: { ...rule, days: n } })}
+            aria-label="Gün"
+            disabled={!rule.enabled}
+          />
           gün içinde
-          <Input
-            type="number"
+          <Stepper
             min={1}
             max={20}
-            value={minus}
-            onChange={(e) => setMinus(e.target.value)}
-            onBlur={saveRule}
-            className="w-16! text-center"
+            value={Number(minus)}
+            onChange={(n) => setMinus(String(n))}
+            onCommit={(n) => n !== '' && n !== rule.minus && onSave({ conductAlert: { ...rule, minus: n } })}
             aria-label="Eksi sayısı"
             disabled={!rule.enabled}
           />

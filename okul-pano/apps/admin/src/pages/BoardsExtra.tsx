@@ -1,3 +1,4 @@
+import { Slider } from '../components/numberControls.tsx';
 import { BOARD_FAULT_LABELS, errorText, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -41,21 +42,19 @@ export function VolumeCard() {
     <Card className="p-5">
       <h2 className="text-base font-bold">Ses üst sınırı</h2>
       <p className="mt-0.5 text-xs text-slate-500">Tahtanın sesi bu düzeyin üstüne çıkamaz. Konferans salonu, müzik sınıfı gibi yerlere tahtanın kendi ayarından ayrı sınır verilir.</p>
-      <div className="mt-4 flex items-center gap-3">
-        <input
-          type="range"
+      <div className="mt-2 max-w-md">
+        <Slider
           min={30}
           max={100}
           step={5}
           value={v}
           disabled={!school.data}
           aria-label="Ses üst sınırı"
-          onChange={(e) => setValue(Number(e.target.value))}
-          onPointerUp={() => void save(v)}
-          onKeyUp={() => void save(v)}
-          className="h-2 flex-1 cursor-pointer accent-ink"
+          format={(n) => (n >= 100 ? 'Sınır yok' : `%${n}`)}
+          ticks={[30, 50, 70, 100]}
+          onChange={setValue}
+          onCommit={(n) => void save(n)}
         />
-        <span className="w-24 text-right text-sm font-extrabold tabular-nums">{v >= 100 ? 'Sınır yok' : `%${v}`}</span>
       </div>
       <p className="mt-2 text-xs text-slate-500">Tahtanın kendi Android'i ve kasadaki ses tuşları bu sınırın dışında kalır.</p>
     </Card>

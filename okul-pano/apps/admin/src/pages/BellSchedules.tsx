@@ -1,3 +1,4 @@
+import { Stepper } from '../components/numberControls.tsx';
 import { TimeInput } from '../components/pickers.tsx';
 import { classLabel } from '../lib/classLabel.ts';
 import {
@@ -131,15 +132,7 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
         </Field>
         <Field label="Kaç derslik gün" error={errors.lessonCount} help={v.weekdays.length ? 'Seçili günlerde ders sayısına bakılmaz' : 'Günün ders sayısı bu olunca seçilir'}>
           {(id) => (
-            <Input
-              id={id}
-              type="number"
-              min={1}
-              max={30}
-              value={v.lessonCount}
-              onChange={(ev) => set('lessonCount', ev.target.value === '' ? '' : Number(ev.target.value))}
-              placeholder={String(v.periods.length || '')}
-            />
+            <Stepper id={id} min={1} max={30} value={v.lessonCount} onChange={(n) => set('lessonCount', n)} placeholder={String(v.periods.length || '')} />
           )}
         </Field>
       </div>
@@ -156,23 +149,13 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
           <div className="mt-4 space-y-4">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Field label="İlk ders">{(id) => <TimeInput id={id} bells={false} value={gen.firstStart} onChange={(e) => setGen({ ...gen, firstStart: e.target.value })} />}</Field>
-              <Field label="Ders süresi (dk)">{(id) => <Input id={id} type="number" min={10} max={120} value={gen.lessonMin} onChange={(e) => setGen({ ...gen, lessonMin: Number(e.target.value) })} />}</Field>
-              <Field label="Teneffüs (dk)">{(id) => <Input id={id} type="number" min={0} max={60} value={gen.breakMin} onChange={(e) => setGen({ ...gen, breakMin: Number(e.target.value) })} />}</Field>
-              <Field label="Ders sayısı">{(id) => <Input id={id} type="number" min={1} max={16} value={gen.count} onChange={(e) => setGen({ ...gen, count: Number(e.target.value) })} />}</Field>
-              <Field label="Öğle arası şu dersten sonra">{(id) => <Input id={id} type="number" min={0} max={15} value={gen.lunchAfter} onChange={(e) => setGen({ ...gen, lunchAfter: Number(e.target.value) })} />}</Field>
-              <Field label="Öğle arası (dk)">{(id) => <Input id={id} type="number" min={0} max={120} value={gen.lunchMin} onChange={(e) => setGen({ ...gen, lunchMin: Number(e.target.value) })} />}</Field>
-              <Field label="Öğleden sonra teneffüs (dk)" help="Boşsa sabahki teneffüs süresi">
-                {(id) => (
-                  <Input
-                    id={id}
-                    type="number"
-                    min={0}
-                    max={60}
-                    value={gen.afternoonBreakMin}
-                    placeholder={String(gen.breakMin)}
-                    onChange={(e) => setGen({ ...gen, afternoonBreakMin: e.target.value === '' ? '' : Number(e.target.value) })}
-                  />
-                )}
+              <Field label="Ders süresi">{(id) => <Stepper id={id} min={10} max={120} unit="dk" value={gen.lessonMin} onChange={(n) => setGen({ ...gen, lessonMin: Number(n) })} />}</Field>
+              <Field label="Teneffüs">{(id) => <Stepper id={id} min={0} max={60} unit="dk" value={gen.breakMin} onChange={(n) => setGen({ ...gen, breakMin: Number(n) })} />}</Field>
+              <Field label="Ders sayısı">{(id) => <Stepper id={id} min={1} max={16} value={gen.count} onChange={(n) => setGen({ ...gen, count: Number(n) })} />}</Field>
+              <Field label="Öğle arası şu dersten sonra">{(id) => <Stepper id={id} min={0} max={15} value={gen.lunchAfter} onChange={(n) => setGen({ ...gen, lunchAfter: Number(n) })} />}</Field>
+              <Field label="Öğle arası">{(id) => <Stepper id={id} min={0} max={120} unit="dk" value={gen.lunchMin} onChange={(n) => setGen({ ...gen, lunchMin: Number(n) })} />}</Field>
+              <Field label="Öğleden sonra teneffüs" help="Boşsa sabahki teneffüs süresi">
+                {(id) => <Stepper id={id} min={0} max={60} unit="dk" value={gen.afternoonBreakMin} placeholder={String(gen.breakMin)} onChange={(n) => setGen({ ...gen, afternoonBreakMin: n })} />}
               </Field>
             </div>
             <Button
