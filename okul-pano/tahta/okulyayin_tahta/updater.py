@@ -45,8 +45,9 @@ def gpg_ok(deb, sig):
 
 
 def install(deb):
-    """Kurulum hizmetin denetim grubunun dışında çalışır (hizmet yeniden başlarken yarıda kalmasın)"""
-    cmd = ["dpkg", "-i", deb]
+    """Kurulum hizmetin denetim grubunun dışında çalışır (hizmet yeniden başlarken yarıda kalmasın). Yeni sürüm
+    tahtada olmayan bir pakete bağlıysa dpkg yarıda kalır; o zaman eksik paket Pardus deposundan tamamlanır."""
+    cmd = ["sh", "-c", 'dpkg -i "$1" || DEBIAN_FRONTEND=noninteractive apt-get -y -f --no-install-recommends install', "kurulum", deb]
     if shutil.which("systemd-run"):
         cmd = ["systemd-run", "--unit=okulyayin-tahta-kurulum", "--collect", "--quiet"] + cmd
     subprocess.run(cmd, check=True)
