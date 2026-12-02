@@ -1,0 +1,56 @@
+# Deneme listesi
+
+Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
+Tahtaya özgü uzun liste: `tahta-deneme.md`.
+
+## 3 Aralık 2026 (2 Aralık'ta yapılanlar)
+
+Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12.4.deb, TvPano-okulyayin-1.5.0.apk.
+
+### Mesleki eğitim formları
+- [ ] Aylık devam çizelgesi: İşletmede Devam'da işaretlenen devamsızlıklar (D, İ, R, H) aynı ayın çizelgesinde görünüyor
+      (ay seçiminin doğru ay olduğuna dikkat).
+- [ ] Çizelgenin alt satırı fotoğraftaki gibi: üç imza, açıklama ve semboller yan yana; yazılar sıkışmıyor.
+- [ ] Koordinatör öğretmen imzası ayarlardan kapatılınca çizelgede iki imza kalıyor.
+- [ ] Aynı işletmenin öğrencileri alt alta; 8'den fazla öğrencide ikinci çizelge.
+- [ ] Rehberlik raporu gerçek formdaki gibi; değerlendirme sütunu: A-10, B-4 HAYIR; C-5 ve D boş; diğerleri EVET.
+- [ ] B-3 rehberlik konuları: Otomatik, Seçerek ve Boş seçenekleri.
+- [ ] Kâğıt seçimi (A4'e iki, tek A4, tek A5) üç formda da; günlük formda da.
+- [ ] Formlar sayfasında "İmzalayanlar" adlarıyla görünüyor (web ve mobil).
+- [ ] İşletme kaydında "Formları işletme adına imzalayan" (yetkili / usta öğretici); mobilde Düzenle'den değişiyor.
+- [ ] Ayarlar › Mesleki eğitim › Rapor sorularını düzenle; MEB formuna dön.
+
+### Duyurular
+- [ ] Hazır şablonda tarih takvimle, saat kadranla; saat ve not alanları alt alta; slaytta "14 Kasım 2026 Cuma" yazıyor.
+- [ ] Şablon adımında tek önizleme ("Panoda nasıl görünecek").
+- [ ] Nerede? Bütün panolar / Seçtiğim panolar, "Akıllı tahtalarda da"; Ne kadar süre? Bugün, 1 hafta, 2 hafta,
+      Tarihe kadar, Bitiş yok; altında "Hemen başlar · … akşamı biter".
+- [ ] "＋ Başlangıç tarihi, gün ve saat sınırı (gelişmiş)" açılıyor; eski duyuruların ayarları korunuyor.
+
+### Gözlem
+- [ ] Puan doğrudan bugüne yazılıyor; "Geçmiş tarih" takvimi açıyor; geçmiş gün seçiliyken bant ve "Bugüne dön".
+
+### Panel (web)
+- [ ] Sayı kutuları (− / ＋, basılı tutunca hızlanır) ve ses üst sınırı kaydırma çubuğu; açık ve koyu temada.
+- [ ] Platforma yaz: öğretmen yazabiliyor, yalnızca kendi taleplerini görüyor, "Şikâyet" türü, günde en çok 5 talep.
+- [ ] İşletmeler › Öğrenciler: öğrenci penceresinde bilgiler etiketli satırlarda.
+- [ ] Kayan yazı: başlangıç ve bitiş alt alta.
+- [ ] Akıllı tahtalar: kartta "Kilitle" / "Uzaktan aç" ve "⋯" menüsü; karta tıklayınca ayarlar.
+- [ ] Akıllı tahtalar › Ayarlar: solda başlıklar, sağda tek bölüm; bina dışındaki nöbet yerleri çift görünmüyor.
+
+### Mobil uygulama
+- [ ] Sesli anons: mikrofon izni soruluyor; kayıt yapılıyor.
+- [ ] Tahtadan gelen dosyalar: tek tek silme (onay) ve "Tümünü sil" (basılı tutarak).
+- [ ] Sınav sayacı kartı: renk kartın tamamını kaplıyor, "Bitiş …" satırı okunuyor.
+
+### Akıllı tahta (0.12.4)
+- [ ] Panelde tahta 0.12.4'e geçmiş görünüyor.
+- [ ] Teneffüste, öğle arasında ve ilk dersten önce öğretmen karekodla açıyor; tahta sıradaki ders bitince kilitleniyor.
+- [ ] İnternet kesikken karekod okutunca telefonda 6 haneli kod çıkıyor; kod tahtayı açıyor.
+- [ ] Tahta yeniden başlatılınca ya da güncellenince "kilit ekranı çalışmıyor" bildirimi gelmiyor.
+- [ ] Kilit ekranında saatin altında tarih; "İnternet bağlantısı yok" yazısının tamamı (ğ, y dahil) yanıp sönüyor.
+- [ ] Sağ altta "Telefona gönder" ve "Tahtayı kilitle": köşeler yuvarlak, kenarda beyazlık yok.
+- [ ] "Telefona gönder" yalnızca tahtayı açan öğretmen telefondan tahtaya dosya gönderdiyse görünüyor.
+- [ ] Dosya geldi kutusu düğmelerin üstünde, sağ üstte × ile kapanıyor.
+- [ ] Dosya inerken internet kesilince "Bağlantı kesildi, yeniden deneniyor…" yazıyor; bağlantı gelince iniyor.
+- [ ] Pardus menüsünde "Tahtayı kilitle" kısayolunda proje simgesi.
