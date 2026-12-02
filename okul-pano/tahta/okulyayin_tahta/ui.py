@@ -18,6 +18,7 @@ import threading
 import time
 import wave
 
+import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -1023,45 +1024,133 @@ class WarnWindow(_TapWindow):
         text(cr, label, 72 * s, (h - 30 * s) / 2, 24 * s, max_w=x - 84 * s)
 
 
-class LockButton(_TapWindow):
-    """Tahta açıkken görev çubuğunun hemen üstünde, sağ altta kırmızı "Kilitle" (tasarım C): tek dokunuşla kilitler"""
+def measure(label, size, weight=Pango.Weight.HEAVY):
+    """Yazının genişliği (pencere boyutu çizimden önce bilinsin diye)"""
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
+    cr = cairo.Context(surf)
+    layout = PangoCairo.create_layout(cr)
+    desc = Pango.FontDescription.from_string("{} {}".format(FONT, max(1, int(size))))
+    desc.set_weight(weight)
+    layout.set_font_description(desc)
+    layout.set_text(label, -1)
+    return layout.get_pixel_size()[0]
 
-    def __init__(self, app):
-        super().__init__(app)
-        s = self.s
-        bw, bh = int(200 * s), int(58 * s)
+
+def pill_shape(win, w, h):
+    """Pencerenin köşelerini gerçekten yuvarlatır (X şekil uzantısı; birleştirici olmayan tahtada da çalışır)"""
+    try:
+        r = h / 2.0
+        region = cairo.Region()
+        for y in range(h):
+            dy = abs(y + 0.5 - r)
+            dx = r - math.sqrt(max(0.0, r * r - dy * dy))
+            region.union(cairo.RectangleInt(int(math.floor(dx)), y, max(0, w - 2 * int(math.floor(dx))), 1))
+        win.shape_combine_region(region)
+    except Exception:
+        pass
+
+
+def draw_phone_icon(cr, x, y, size, color):
+    """Telefona gönder: telefon ve içine giren ok"""
+    cr.new_path()
+    cr.set_source_rgb(*color)
+    lw = max(1.5, size * 0.1)
+    cr.set_line_width(lw)
+    cr.set_line_cap(1)
+    cr.set_line_join(1)
+    # Telefon (sağda)
+    rrect(cr, x + size * 0.42, y + size * 0.06, size * 0.5, size * 0.88, size * 0.12)
+    cr.stroke()
+    cr.move_to(x + size * 0.6, y + size * 0.8)
+    cr.line_to(x + size * 0.74, y + size * 0.8)
+    cr.stroke()
+    # Ok (soldan telefona)
+    cr.move_to(x + size * 0.04, y + size * 0.5)
+    cr.line_to(x + size * 0.6, y + size * 0.5)
+    cr.stroke()
+    cr.move_to(x + size * 0.44, y + size * 0.34)
+    cr.line_to(x + size * 0.6, y + size * 0.5)
+    cr.line_to(x + size * 0.44, y + size * 0.66)
+    cr.stroke()
+
+
+class _PillButton(_TapWindow):
+    """Tahta açıkken sağ altta yuvarlak, renkli düğme (tasarım A): solda beyaz daire içinde simge, yanında adı"""
+
+    LABEL = ""
+    COLOR = (0, 0, 0)
+    KIND = ""
+    H = 62
+    FONT_SIZE = 22
+
+    @classmethod
+    def size_for(cls, s):
+        return int(cls.H * s + 16 * s + measure(cls.LABEL, cls.FONT_SIZE * s) + 26 * s), int(cls.H * s)
+
+    def size(self):
+        return self.size_for(self.s)
+
+    def place(self, right):
+        """`right`: düğmenin sağ kenarı (ekran koordinatı)"""
+        bw, bh = self.size()
         self.set_default_size(bw, bh)
+        self.set_size_request(bw, bh)
         wa = self.work
-        self.move(wa.x + wa.width - bw - int(16 * s), wa.y + wa.height - bh - int(10 * s))
+        self.move(int(right - bw), wa.y + wa.height - bh - int(12 * self.s))
+        self.connect("realize", lambda *_: pill_shape(self, bw, bh))
+        return bw
+
+    def icon(self, cr, x, y, size):
+        pass
 
     def on_draw(self, widget, cr):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
         s = self.s
-        cr.set_source_rgb(0.86, 0.15, 0.15)
-        cr.paint()
-        draw_lock_icon(cr, 20 * s, (h - 26 * s) / 2, 26 * s, (1, 1, 1))
-        text(cr, "Kilitle", 60 * s, (h - 28 * s) / 2, 24 * s, max_w=w - 70 * s)
-        self.hits = [((0, 0, w, h), "lock-now")]
+        rrect(cr, 0, 0, w, h, h / 2)
+        cr.set_source_rgb(*self.COLOR)
+        cr.fill()
+        pad = 6 * s
+        d = h - 2 * pad
+        cr.arc(pad + d / 2, h / 2, d / 2, 0, 2 * math.pi)
+        cr.set_source_rgba(1, 1, 1, 0.18)
+        cr.fill()
+        isz = d * 0.56
+        self.icon(cr, pad + (d - isz) / 2, (h - isz) / 2, isz)
+        text(cr, self.LABEL, pad + d + 12 * s, (h - self.FONT_SIZE * s * 1.36) / 2, self.FONT_SIZE * s, color=(1, 1, 1), weight=Pango.Weight.HEAVY)
+        self.hits = [((0, 0, w, h), self.KIND)]
 
 
-class OutButton(_TapWindow):
-    """Tahta açıkken "Kilitle"nin solunda "Telefona al" (tasarım A): bu derste kaydedilen dosyalar öğretmenin telefonuna"""
+class LockButton(_PillButton):
+    """Sağ altta kırmızı "Tahtayı kilitle": tek dokunuşla kilitler"""
+
+    LABEL = "Tahtayı kilitle"
+    COLOR = (0.776, 0.157, 0.157)
+    KIND = "lock-now"
 
     def __init__(self, app):
         super().__init__(app)
-        s = self.s
-        bw, bh = int(230 * s), int(58 * s)
-        self.set_default_size(bw, bh)
         wa = self.work
-        self.move(wa.x + wa.width - int(200 * s) - int(16 * s) - int(12 * s) - bw, wa.y + wa.height - bh - int(10 * s))
+        self.width = self.place(wa.x + wa.width - int(16 * self.s))
 
-    def on_draw(self, widget, cr):
-        w, h = widget.get_allocated_width(), widget.get_allocated_height()
-        s = self.s
-        cr.set_source_rgb(*TEAL)
-        cr.paint()
-        text(cr, "Telefona al", w / 2, (h - 28 * s) / 2, 24 * s, align="center", max_w=w - 20 * s)
-        self.hits = [((0, 0, w, h), "out-open")]
+    def icon(self, cr, x, y, size):
+        draw_lock_icon(cr, x, y, size, (1, 1, 1))
+
+
+class OutButton(_PillButton):
+    """"Tahtayı kilitle"nin solunda "Telefona gönder": bu derste kaydedilen dosyalar öğretmenin telefonuna"""
+
+    LABEL = "Telefona gönder"
+    COLOR = TEAL
+    KIND = "out-open"
+
+    def __init__(self, app):
+        super().__init__(app)
+        wa = self.work
+        lock_w = LockButton.size_for(self.s)[0]
+        self.place(wa.x + wa.width - int(16 * self.s) - lock_w - int(12 * self.s))
+
+    def icon(self, cr, x, y, size):
+        draw_phone_icon(cr, x, y, size, (1, 1, 1))
 
 
 class OutPanel(_TapWindow):
@@ -1098,7 +1187,7 @@ class OutPanel(_TapWindow):
         cr.set_line_width(2 * s)
         cr.rectangle(s, s, w - 2 * s, h - 2 * s)
         cr.stroke()
-        text(cr, "Dosyalarınızı almak ister misiniz?" if self.auto else "Telefona al", 28 * s, 22 * s, 28 * s, max_w=w - 56 * s)
+        text(cr, "Dosyalarınızı almak ister misiniz?" if self.auto else "Telefona gönder", 28 * s, 22 * s, 28 * s, max_w=w - 56 * s)
         text(cr, "Bu derste kaydedilen dosyalar" if self.files else "Bu derste kaydedilen dosya yok", 28 * s, 68 * s, 20 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
         y = 110 * s
         if not self.files:

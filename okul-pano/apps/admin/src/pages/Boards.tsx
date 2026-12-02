@@ -3,9 +3,10 @@ import { BOARD_FAULT_LABELS, errorText, sharedRoomLabels, type BoardFaultKind, t
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { Copy, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw } from '../components/icons.tsx';
+import { Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw, Settings, Trash2 } from '../components/icons.tsx';
+import { Popover } from '../components/pickers.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
@@ -421,7 +422,7 @@ function RulesCard() {
   return (
     <Card className="p-5">
       <h2 className="text-base font-bold">Ders saatinde kim açar?</h2>
-      <p className="mt-0.5 text-xs text-slate-500">Teneffüste ve ilk dersten önce tahtayı yalnızca idare açar; bu ayar onu değiştirmez.</p>
+      <p className="mt-0.5 text-xs text-slate-500">Teneffüste, öğle arasında ve ilk dersten önce tahtayı bütün öğretmenler ve idare açar; tahta sıradaki ders bitince kilitlenir. Bu ayar yalnızca ders saatleri içindir.</p>
       <div className="mt-3 space-y-2" role="radiogroup" aria-label="Ders saatinde kim açar">
         {OPENERS.map((o) => {
           const on = value === o.value;
@@ -641,20 +642,48 @@ export function BoardsPage() {
   const openFaultCount = all.reduce((n, b) => n + (b.openFaults?.length ?? 0), 0);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('sekme') === 'arizalar' ? 'faults' : 'boards'));
   const [view, setView] = useState<'boxes' | 'plan'>('boxes');
+  // Kart (tasarım A): üstüne tıklamak ayarları açar; sık işlem kartta (Kilitle / Uzaktan aç), seyrek olanlar "⋯" menüsünde
   const box = (b: Board) => {
     const st = status(b);
+    const canAct = b.paired && !b.needsSetup;
     return (
-      <button key={b.id} type="button" onClick={() => openEdit(b)} className={clsx('w-full rounded-2xl p-4 text-left transition hover:brightness-95', st.cls)}>
-        <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
-        <div className="mt-0.5 text-xs font-bold">{st.label}</div>
-        <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
-        {updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>}
-        {Boolean(b.openFaults?.length) && (
-          <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-extrabold text-red-700">
-            <span className="truncate">Arıza: {b.openFaults!.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ')}</span>
+      <div key={b.id} className={clsx('flex w-full flex-col rounded-2xl text-left transition', st.cls)}>
+        <button type="button" onClick={() => openEdit(b)} className="min-w-0 rounded-t-2xl p-4 pb-2 text-left hover:brightness-95">
+          <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
+          <div className="mt-0.5 text-xs font-bold">{st.label}</div>
+          <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
+          {updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>}
+          {Boolean(b.openFaults?.length) && (
+            <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-extrabold text-red-700">
+              <span className="truncate">Arıza: {b.openFaults!.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ')}</span>
+            </div>
+          )}
+        </button>
+        {canAct && (
+          <div className="mt-auto flex items-center gap-1.5 px-4 pb-3">
+            {b.unlocked ? (
+              <button type="button" onClick={() => void act(b, 'lock')} className={cardBtn}>
+                <Lock className="size-3.5" /> Kilitle
+              </button>
+            ) : (
+              isAdmin && (
+                <button type="button" onClick={() => void act(b, 'unlock')} className={cardBtn}>
+                  <LockOpen className="size-3.5" /> Uzaktan aç
+                </button>
+              )
+            )}
+            <BoardMenu
+              board={b}
+              isAdmin={isAdmin}
+              onSettings={() => openEdit(b)}
+              onUpdate={() => void update(b)}
+              onReset={() => void act(b, 'reset')}
+              onRemoveCode={() => void getRemoveCode(b)}
+              onUninstall={() => void uninstall(b)}
+            />
           </div>
         )}
-      </button>
+      </div>
     );
   };
   const [noticeOpen, setNoticeOpen] = useState(false);
@@ -933,6 +962,11 @@ export function BoardsPage() {
 
       <NoticeModal open={noticeOpen} onClose={() => setNoticeOpen(false)} floors={floors} />
       <FileModal open={fileOpen} onClose={() => setFileOpen(false)} floors={floors} />
+      <Modal open={Boolean(removeCode)} onClose={() => setRemoveCode(null)} title="Kaldırma kodu" footer={<Button onClick={() => setRemoveCode(null)}>Tamam</Button>}>
+        <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-200 dark:ring-rose-500/30">
+          <b className="mr-2 font-mono text-lg tracking-[0.3em]">{removeCode}</b>Tahtada "İnternet yoksa: kod gir"e dokunup yazın; program kendini kaldırır. Kod 30 saniye geçerlidir.
+        </p>
+      </Modal>
 
       <Modal
         open={adding || Boolean(editing)}
@@ -969,42 +1003,6 @@ export function BoardsPage() {
             </Field>
           )}
           <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} options={options.data} />
-          {editing && editing.paired && (
-            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-white/10">
-              {editing.unlocked ? (
-                <Button variant="secondary" icon={<Lock className="size-4" />} onClick={() => void act(editing, 'lock')}>
-                  Kilitle
-                </Button>
-              ) : (
-                isAdmin && (
-                  <Button variant="secondary" icon={<LockOpen className="size-4" />} onClick={() => void act(editing, 'unlock')}>
-                    Uzaktan aç
-                  </Button>
-                )
-              )}
-              <Button variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => void act(editing, 'reset')}>
-                Anahtarı yenile
-              </Button>
-              <Button variant="secondary" icon={<RefreshCw className="size-4" />} onClick={() => void update(editing)}>
-                Şimdi güncelle
-              </Button>
-              {isAdmin && (
-                <>
-                  <Button variant="delete" onClick={() => void uninstall(editing)}>
-                    Programı tahtadan kaldır
-                  </Button>
-                  <Button variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => void getRemoveCode(editing)}>
-                    İnternet yoksa: kaldırma kodu
-                  </Button>
-                </>
-              )}
-              {removeCode && (
-                <p className="w-full rounded-xl bg-rose-50 p-3 text-sm text-rose-900 ring-1 ring-rose-200">
-                  <b className="mr-2 font-mono text-lg tracking-[0.3em]">{removeCode}</b>Tahtada "İnternet yoksa: kod gir"e dokunup yazın; program kendini kaldırır. Kod 30 saniye geçerlidir.
-                </p>
-              )}
-            </div>
-          )}
           {editing?.health && (
             <p className="text-xs text-slate-500">
               {[editing.health.diskFreeGb != null ? `boş disk ${String(editing.health.diskFreeGb)} GB` : null, editing.health.clockOffsetSec != null ? `saat farkı ${String(editing.health.clockOffsetSec)} sn` : null, editing.health.uiAlive === false ? 'kilit ekranı yanıt vermiyor' : null]
@@ -1016,5 +1014,64 @@ export function BoardsPage() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+const cardBtn =
+  'inline-flex h-8 items-center gap-1.5 rounded-full bg-white/85 px-3 text-xs font-extrabold text-slate-800 ring-1 ring-black/10 transition hover:bg-white dark:bg-white/10 dark:text-slate-100 dark:ring-white/15 dark:hover:bg-white/15';
+
+/** Tahta kartındaki "⋯" menüsü: seyrek ve riskli işlemler (riskliler kırmızı, en altta) */
+function BoardMenu({
+  board,
+  isAdmin,
+  onSettings,
+  onUpdate,
+  onReset,
+  onRemoveCode,
+  onUninstall,
+}: {
+  board: Board;
+  isAdmin: boolean;
+  onSettings: () => void;
+  onUpdate: () => void;
+  onReset: () => void;
+  onRemoveCode: () => void;
+  onUninstall: () => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const item = (label: string, icon: React.ReactNode, onClick: () => void, danger = false) => (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        setOpen(false);
+        onClick();
+      }}
+      className={clsx(
+        'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold',
+        danger ? 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/10' : 'text-ink hover:bg-slate-100 dark:hover:bg-white/10',
+      )}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+  return (
+    <>
+      <button ref={ref} type="button" aria-label={`${board.name}: diğer işlemler`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={clsx(cardBtn, 'px-2')}>
+        <Dots className="size-4" />
+      </button>
+      <Popover anchor={ref.current} open={open} onClose={() => setOpen(false)} width={250}>
+        <div role="menu" className="grid gap-0.5">
+          {item('Şimdi güncelle', <RefreshCw className="size-4" />, onUpdate)}
+          {item('Anahtarı yenile', <KeyRound className="size-4" />, onReset)}
+          {item('Ayarlar', <Settings className="size-4" />, onSettings)}
+          {isAdmin && item('İnternet yoksa: kaldırma kodu', <KeyRound className="size-4" />, onRemoveCode)}
+          {isAdmin && <div className="my-1 border-t border-slate-100 dark:border-white/10" />}
+          {isAdmin && item('Programı tahtadan kaldır', <Trash2 className="size-4" />, onUninstall, true)}
+        </div>
+      </Popover>
+    </>
   );
 }

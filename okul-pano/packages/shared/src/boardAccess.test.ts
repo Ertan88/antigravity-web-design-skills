@@ -32,24 +32,24 @@ describe('tahta: kim açar', () => {
     expect(boardAccess(base('09:30', { actor: { admin: false, teacherId: 't-nobet' } }))).toMatchObject({ allowed: true, as: 'duty' });
   });
 
-  it('teneffüste öğretmen ve nöbetçi açamaz; idare 10 dakika açar', () => {
-    const r = boardAccess(base('10:05'));
-    expect(r).toMatchObject({ allowed: false, phase: 'break', nextOpen: '10:10' });
-    expect(boardAccess(base('10:05', { actor: { admin: false, teacherId: 't-nobet' } }))).toMatchObject({ allowed: false });
-    expect(boardAccess(base('10:05', { actor: { admin: true, teacherId: null } }))).toMatchObject({ allowed: true, as: 'admin', until: '10:15' });
+  it('teneffüste öğretmen, nöbetçi ve idare açar; sıradaki ders bitince kilitlenir', () => {
+    expect(boardAccess(base('10:05'))).toMatchObject({ allowed: true, as: 'teacher', phase: 'break', until: '10:50' });
+    expect(boardAccess(base('10:05', { actor: { admin: false, teacherId: 't-nobet' } }))).toMatchObject({ allowed: true, until: '10:50' });
+    expect(boardAccess(base('10:05', { actor: { admin: true, teacherId: null } }))).toMatchObject({ allowed: true, as: 'admin', until: '10:50' });
   });
 
-  it('öğle arası, dersten önce, dersten sonra ve tatil kilitli', () => {
-    expect(boardAccess(base('11:00'))).toMatchObject({ allowed: false, phase: 'lunch', nextOpen: '11:30' });
-    expect(boardAccess(base('08:00'))).toMatchObject({ allowed: false, phase: 'before', nextOpen: '08:30' });
+  it('öğle arasında ve dersten önce sıradaki ders bitene kadar; tatilde okulun süresi; öğretmen olmayan açamaz', () => {
+    expect(boardAccess(base('11:00'))).toMatchObject({ allowed: true, phase: 'lunch', until: '12:10' });
+    expect(boardAccess(base('08:00'))).toMatchObject({ allowed: true, phase: 'before', until: '09:10' });
+    expect(boardAccess(base('10:00', { periods: [] }))).toMatchObject({ allowed: true, phase: 'off', until: '10:30' });
+    expect(boardAccess(base('11:00', { actor: { admin: false, teacherId: null } }))).toMatchObject({ allowed: false, phase: 'lunch' });
     expect(boardAccess(base('13:00', { actor: { admin: false, teacherId: null } }))).toMatchObject({ allowed: false, phase: 'after', nextOpen: null });
-    expect(boardAccess(base('10:00', { periods: [] }))).toMatchObject({ allowed: false, phase: 'off' });
   });
 
-  it('ortak derslikte derste bütün öğretmenler açar; teneffüste açamaz', () => {
+  it('ortak derslikte derste bütün öğretmenler açar; teneffüste de açar', () => {
     const shared = { board: { shared: true, breakExempt: false }, actor: { admin: false, teacherId: 't-baska' }, lessonTeacherIds: [] };
     expect(boardAccess(base('09:30', shared))).toMatchObject({ allowed: true, as: 'shared' });
-    expect(boardAccess(base('10:05', shared))).toMatchObject({ allowed: false });
+    expect(boardAccess(base('10:05', shared))).toMatchObject({ allowed: true, phase: 'break' });
   });
 
   it('teneffüste açık istisnası: gün içinde açılır ve gün sonuna kadar açık kalır', () => {
@@ -58,12 +58,11 @@ describe('tahta: kim açar', () => {
     expect(boardAccess(base('13:00', exempt))).toMatchObject({ allowed: true, phase: 'after', until: '13:30' });
   });
 
-  it('okul ayarı "bütün öğretmenler": derste her öğretmen karekodla açar; teneffüste yine açamaz', () => {
+  it('okul ayarı "bütün öğretmenler": derste her öğretmen karekodla açar', () => {
     const other = { actor: { admin: false, teacherId: 't-baska' }, anyTeacher: true };
     expect(boardAccess(base('09:30', other))).toMatchObject({ allowed: true, as: 'teacher', until: '10:00' });
     // Dersin öğretmeni yine "lesson" olarak kaydedilir
     expect(boardAccess(base('09:30', { anyTeacher: true }))).toMatchObject({ allowed: true, as: 'lesson' });
-    expect(boardAccess(base('10:05', other))).toMatchObject({ allowed: false, phase: 'break' });
     expect(boardAccess(base('09:30', { actor: { admin: false, teacherId: null }, anyTeacher: true }))).toMatchObject({ allowed: false });
   });
 
@@ -81,6 +80,6 @@ describe('tahta: kim açar', () => {
     expect(boardAccess(base('13:00', { actor: { admin: false, teacherId: 't-baska' } }))).toMatchObject({ allowed: true, as: 'teacher', phase: 'after', until: '13:30' });
     expect(boardAccess(base('13:00', { actor: { admin: true, teacherId: null }, afterHoursMin: 90 }))).toMatchObject({ allowed: true, as: 'admin', until: '14:30' });
     // Teneffüste öğretmen yine açamaz
-    expect(boardAccess(base('10:05', { actor: { admin: false, teacherId: 't-baska' } }))).toMatchObject({ allowed: false, phase: 'break' });
+    expect(boardAccess(base('10:05', { actor: { admin: false, teacherId: 't-baska' } }))).toMatchObject({ allowed: true, phase: 'break', until: '10:50' });
   });
 });

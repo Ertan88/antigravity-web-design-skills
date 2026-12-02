@@ -11,7 +11,8 @@ import { formatClock, parseClock } from './time.ts';
  *   uzaktan açmada bu geçerli değildir (karekod sınıfta bulunmayı gösterir).
  * - Dersler bittikten sonra (etüt, kurs, toplantı): öğretmenler ve idare karekodla açar; tahta okulun belirlediği süre
  *   (varsayılan 30 dk) sonra kendiliğinden kilitlenir.
- * - Teneffüs, öğle arası, ilk dersten önce, tatil: yalnızca idare, acil durum için en çok 10 dakika.
+ * - Teneffüs, öğle arası, ilk dersten önce: öğretmenler ve idare açar; tahta sıradaki ders bitince kilitlenir.
+ * - Tatil, ders olmayan gün: öğretmenler ve idare açar; okulun belirlediği süre sonra kilitlenir.
  * - "Teneffüste açık" istisnası olan tahta (ör. kütüphane): ders saatindeki kural günün sonuna kadar geçerlidir.
  */
 
@@ -100,18 +101,21 @@ export function boardAccess(input: BoardAccessInput): BoardAccess {
     return { allowed: true, as: actor.admin ? 'admin' : 'teacher', phase, until: clock(now + (input.afterHoursMin ?? BOARD_AFTER_HOURS_MIN) * 60), periodNo: null };
   }
 
-  // Teneffüs, öğle arası, ders dışı, tatil: yalnızca idare, kısa süre
-  if (actor.admin) return { allowed: true, as: 'admin', phase, until: clock(now + BOARD_EMERGENCY_MIN * 60), periodNo: null };
+  // Teneffüs, öğle arası, ilk dersten önce: öğretmenler ve idare açar; tahta sıradaki ders bitince kilitlenir.
+  // Tatil ve ders olmayan gün: okulun belirlediği süre (dersler bittikten sonraki gibi).
+  if (actor.admin || actor.teacherId) {
+    const as: BoardOpener = actor.admin ? 'admin' : 'teacher';
+    if (status.kind === 'break' || status.kind === 'before') {
+      return { allowed: true, as, phase, until: status.next.end, periodNo: null };
+    }
+    return { allowed: true, as, phase, until: clock(now + (input.afterHoursMin ?? BOARD_AFTER_HOURS_MIN) * 60), periodNo: null };
+  }
   const reason =
-    phase === 'break'
-      ? `Teneffüste tahta kilitli kalır.${nextOpen ? ` ${nextOpen}'de ders başlayınca dersin öğretmeni açabilir.` : ''}`
-      : phase === 'lunch'
-        ? `Öğle arasında tahta kilitli kalır.${nextOpen ? ` ${nextOpen}'de ders başlayınca açılabilir.` : ''}`
-        : phase === 'before'
-          ? `Dersler başlamadı. ${nextOpen}'de ilk ders başlayınca açılabilir.`
-          : phase === 'after'
-            ? 'Dersler bitti; tahtayı öğretmenler ve idare açabilir.'
-            : 'Bugün ders yok; tahta kilitli kalır.';
+    phase === 'break' || phase === 'lunch' || phase === 'before'
+      ? 'Tahtayı öğretmenler ve idare açabilir.'
+      : phase === 'after'
+        ? 'Dersler bitti; tahtayı öğretmenler ve idare açabilir.'
+        : 'Bugün ders yok; tahtayı öğretmenler ve idare açabilir.';
   return { allowed: false, phase, reason, nextOpen };
 }
 

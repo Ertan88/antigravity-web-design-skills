@@ -44,7 +44,7 @@ denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 
 ## Tahtadan telefona dosya
 
-- [ ] Tahta karekodla açılınca sağ altta "Telefona al" görünüyor; internetsiz kodla açılınca görünmüyor.
+- [ ] Tahta karekodla açılınca sağ altta "Telefona gönder" görünüyor; internetsiz kodla açılınca görünmüyor.
 - [ ] Derste Masaüstüne kaydedilen dosya listede çıkıyor; eski dosyalar çıkmıyor.
 - [ ] "Telefonuma gönder" sonrası telefona bildirim geliyor; "Tahtadan gelen dosyalar"dan kaydediliyor.
 - [ ] Kilitlenmeye 2 dk kala tahta kendisi soruyor (bir kez).
@@ -53,7 +53,7 @@ denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 ## Gün akışı
 
 - [ ] Ders saatinde karekodla açma, teneffüste kendiliğinden kilitlenme, üstteki "+2 dk" ve "Şimdi kilitle".
-- [ ] Sağ alttaki "Kilitle" düğmesi çalışıyor.
+- [ ] Sağ alttaki "Tahtayı kilitle" ve "Telefona gönder" düğmeleri çalışıyor; köşeleri yuvarlak görünüyor.
 - [ ] Dersler bittikten sonra öğretmen açabiliyor; ayarlanan dakika sonra kilitleniyor.
 - [ ] Son dersten sonra kullanılmayan tahta geri sayımla kendiliğinden kapanıyor.
 - [ ] Kilit ekranında "BUGÜNKÜ DERSLER" listesi ve karekod kartının altındaki derslik / atölye adı tam görünüyor.

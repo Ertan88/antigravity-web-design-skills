@@ -86,7 +86,7 @@ export default function TahtaOkut() {
         </T>
       )}
       <T size={12.5} color={colors.faint} style={{ textAlign: 'center' }}>
-        Ders saatinde dersin öğretmeni, görevlendirilen öğretmen, nöbetçi ve idare açabilir. Teneffüste tahta kilitli kalır.
+        Ders saatinde dersin öğretmeni, görevlendirilen öğretmen, nöbetçi ve idare açabilir. Teneffüste ve öğle arasında öğretmenler ve idare açar; tahta sıradaki ders bitince kilitlenir.
       </T>
     </Screen>
   );

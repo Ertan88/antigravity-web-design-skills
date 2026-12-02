@@ -118,6 +118,7 @@ class Agent:
         self.tries = []
         self.events = []
         self.last_ui = 0.0
+        self.started_at = time.monotonic()
         # Tahtadan telefona dosya: açıldığı an (bu derste kaydedilenler), açan biliniyor mu (internetsiz kodda bilinmez)
         self.opened_at = None
         self.opened_known = False
@@ -484,8 +485,12 @@ class Agent:
         except OSError:
             pass
         h["clockOffsetSec"] = round(self.offset, 1)
-        # Kısa yeniden başlatmalar (kilit ekranı 10-20 sn içinde kendiliğinden açılır) sorun sayılmaz
-        h["uiAlive"] = time.time() - self.last_ui < 90
+        # Kısa yeniden başlatmalar (kilit ekranı 10-20 sn içinde kendiliğinden açılır) sorun sayılmaz. Hizmet yeni
+        # başladıysa (açılış, güncelleme) ve kilit ekranı henüz bağlanmadıysa ya da kimse oturum açmadıysa (giriş ekranı)
+        # durum bilinmiyor: gönderilmez, yanlış "kilit ekranı çalışmıyor" bildirimi gitmez.
+        alive = time.time() - self.last_ui < 90
+        if alive or (time.monotonic() - self.started_at > 300 and self.has_graphical_session()):
+            h["uiAlive"] = alive
         if self.update_state:
             h["update"] = self.update_state
         return h
@@ -499,6 +504,22 @@ class Agent:
         except OSError:
             pass
         return platform.platform()
+
+    def has_graphical_session(self):
+        """Etkin bir masaüstü oturumu var mı (giriş ekranında kilit ekranı programı çalışmaz)"""
+        if not shutil.which("loginctl"):
+            return True
+        try:
+            out = subprocess.run(["loginctl", "list-sessions", "--no-legend"], stdout=subprocess.PIPE, universal_newlines=True, timeout=5).stdout
+            for line in out.splitlines():
+                sid = line.split()[0]
+                props = subprocess.run(["loginctl", "show-session", sid, "-p", "Type", "-p", "Active", "-p", "Class"], stdout=subprocess.PIPE, universal_newlines=True, timeout=5).stdout
+                p = dict(x.split("=", 1) for x in props.splitlines() if "=" in x)
+                if p.get("Active") == "yes" and p.get("Type") in ("x11", "wayland") and p.get("Class") == "user":
+                    return True
+        except Exception:
+            return True
+        return False
 
     def ensure_ui(self):
         """Kilit ekranı kapatılmışsa (ör. görev yöneticisinden) etkin oturumda yeniden açılır"""

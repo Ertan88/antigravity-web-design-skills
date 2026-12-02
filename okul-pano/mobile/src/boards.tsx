@@ -384,7 +384,12 @@ function VoiceRecorder({ floor, onSent }: { floor: string | null; onSent: (msg: 
   const start = async () => {
     setError(null);
     const perm = await requestRecordingPermissionsAsync();
-    if (!perm.granted) return setError('Mikrofon izni verilmedi.');
+    if (!perm.granted)
+      return setError(
+        perm.canAskAgain === false
+          ? 'Mikrofon izni kapalı. Telefonun Ayarlar › Uygulamalar › Okul Yayın › İzinler bölümünden mikrofonu açın.'
+          : 'Mikrofon izni verilmedi.',
+      );
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     await recorder.prepareToRecordAsync();
     recorder.record();

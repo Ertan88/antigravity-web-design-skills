@@ -1,22 +1,46 @@
 import { errorText } from '@okulpano/shared';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
+import { api } from '../../src/api.ts';
 import { useSchoolPath } from '../../src/auth.tsx';
 import { useOutbox, type OutboxFile } from '../../src/boards.tsx';
 import { shareFile } from '../../src/download.ts';
 import { Text } from '../../src/text.tsx';
 import { colors } from '../../src/theme.ts';
-import { Button, Card, Icon, Loading, Screen, T } from '../../src/ui.tsx';
+import { Button, Card, confirm, DeleteIconButton, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const time = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(':', '.');
 
-/** Tahtadan gelen dosyalar: öğretmenin tahtada "Telefona al" ile gönderdikleri; 24 saat sonra sunucudan silinir */
+/** Tahtadan gelen dosyalar: öğretmenin tahtada "Telefona gönder" ile gönderdikleri; 24 saat sonra sunucudan silinir */
 export default function TahtadanGelen() {
   const q = useOutbox();
   const path = useSchoolPath('boards/outbox');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Tek dosya: onay penceresiyle; hepsi: basılı tutarak (KURALLAR 3.5)
+  const remove = async (f: OutboxFile | null) => {
+    const ok = await confirm(
+      f
+        ? { title: 'Dosya silinsin mi?', message: `"${f.name}" sunucudan silinir. Telefonunuza kaydettiğiniz kopya kalır.`, tone: 'danger', confirmLabel: 'Sil' }
+        : {
+            title: 'Bütün dosyalar silinsin mi?',
+            message: `${q.data?.length ?? 0} dosya sunucudan silinir. Telefonunuza kaydettiğiniz kopyalar kalır.`,
+            tone: 'danger',
+            confirmLabel: 'Hepsini sil',
+            hold: true,
+            holdLabel: 'Silmek için basılı tutun',
+          },
+    );
+    if (!ok) return;
+    setError(null);
+    try {
+      await api(`${path}/${f ? f.id : 'all'}`, { method: 'DELETE' });
+      await q.refetch();
+    } catch (e) {
+      setError(errorText(e, 'Silinemedi'));
+    }
+  };
   const save = async (f: OutboxFile) => {
     setBusy(f.id);
     setError(null);
@@ -29,7 +53,17 @@ export default function TahtadanGelen() {
     }
   };
   return (
-    <Screen back title="Tahtadan gelen dosyalar">
+    <Screen
+      back
+      title="Tahtadan gelen dosyalar"
+      right={
+        q.data?.length ? (
+          <Button variant="delete" size="sm" onPress={() => void remove(null)}>
+            Tümünü sil
+          </Button>
+        ) : undefined
+      }
+    >
       {q.isLoading ? (
         <Loading />
       ) : !q.data?.length ? (
@@ -37,7 +71,7 @@ export default function TahtadanGelen() {
           <Icon name="download-outline" size={28} color={colors.muted} />
           <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink }}>Gelen dosya yok</Text>
           <T size={13} color={colors.muted} style={{ textAlign: 'center' }}>
-            Tahtada sağ alttaki "Telefona al" ile bu derste kaydettiğiniz dosyaları buraya gönderebilirsiniz.
+            Tahtada sağ alttaki "Telefona gönder" ile bu derste kaydettiğiniz dosyaları buraya gönderebilirsiniz.
           </T>
         </Card>
       ) : (
@@ -55,10 +89,11 @@ export default function TahtadanGelen() {
               <Button variant="secondary" icon="download-outline" loading={busy === f.id} disabled={Boolean(busy)} onPress={() => void save(f)}>
                 Kaydet
               </Button>
+              <DeleteIconButton label={`${f.name} dosyasını sil`} disabled={Boolean(busy)} onPress={() => void remove(f)} />
             </Card>
           ))}
           <T size={12} color={colors.muted}>
-            Dosyalar 24 saat sonra silinir. "Kaydet" ile telefonunuza, Drive'a ya da e-postaya kaydedin.
+            Dosyalar 24 saat sonra kendiliğinden silinir. "Kaydet" ile telefonunuza, Drive'a ya da e-postaya kaydedin.
           </T>
         </ScrollView>
       )}

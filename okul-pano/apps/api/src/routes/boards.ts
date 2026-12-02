@@ -1,4 +1,4 @@
-import { BOARD_EMERGENCY_MIN, BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes } from 'node:crypto';
@@ -208,7 +208,9 @@ export async function boardRoutes(app: FastifyInstance) {
     // Kilit durumu ve kilit ekranı sağlığı: sunucu beklenenle karşılaştırır (liste ve idare bildirimi)
     const health: Record<string, unknown> = body.health ? { ...body.health, os: body.os ?? null, locked: body.locked ?? null, at: now.toISOString() } : { ...prev };
     const cond = boardCondition({ online: true, health, unlockedUntil: board.unlockedUntil, examActive: Boolean(activeExam(board, now)) }, now, false);
-    const problem = cond === 'ui' || cond === 'unlocked' ? cond : null;
+    // "Kilit ekranı çalışmıyor" yalnızca art arda iki bildirimde (en az bir dakika) sürerse sorun sayılır: kilit ekranı
+    // kısa süre yeniden başlarken ya da tahta yeni açılırken bildirim gitmez
+    const problem = cond === 'unlocked' || (cond === 'ui' && prev.uiAlive === false) ? cond : null;
     // Aynı sorun düzelmeden ikinci kez bildirilmez
     if (problem && prev.alerted !== problem) {
       const admins = await db.select({ userId: memberships.userId }).from(memberships).where(and(eq(memberships.schoolId, board.schoolId), inArray(memberships.role, ['owner', 'admin'])));
@@ -465,6 +467,20 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!row) throw notFound('Dosya bulunamadı ya da süresi doldu.');
     reply.header('Content-Type', row.contentType).header('Cache-Control', 'no-store').header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(row.name)}`);
     return reply.send(Buffer.from(row.data));
+  });
+
+  /** Tahtadan gelen dosyayı sil (yalnızca kendisininki); `all` ise kişinin bütün dosyaları */
+  app.delete(`${base}/outbox/:fileId`, member, async (req, reply) => {
+    const { fileId } = req.params as { fileId: string };
+    const own = and(eq(boardOutbox.schoolId, req.ctx.schoolId), eq(boardOutbox.userId, req.ctx.userId));
+    if (fileId === 'all') {
+      await db.delete(boardOutbox).where(own);
+      return reply.status(204).send();
+    }
+    if (!UUID_RE.test(fileId)) throw notFound();
+    const gone = await db.delete(boardOutbox).where(and(own, eq(boardOutbox.id, fileId))).returning({ id: boardOutbox.id });
+    if (!gone.length) throw notFound('Dosya bulunamadı.');
+    return reply.status(204).send();
   });
 
   /* ---------- Arıza bildirimi ---------- */

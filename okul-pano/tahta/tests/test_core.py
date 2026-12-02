@@ -76,8 +76,10 @@ class PlannerTest(unittest.TestCase):
 
     def test_offline_unlock_rules(self):
         self.assertEqual(planner.offline_unlock_until("lesson", PLAN, at("09:45"), 180), at("10:10"))
-        self.assertIsNone(planner.offline_unlock_until("lesson", PLAN, at("10:15"), 180))
-        self.assertEqual(planner.offline_unlock_until("admin", PLAN, at("10:15"), 180), at("10:25"))
+        # Teneffüste öğretmen ve idare açar: sıradaki ders bitene kadar
+        self.assertEqual(planner.offline_unlock_until("lesson", PLAN, at("10:15"), 180), at("11:10"))
+        self.assertEqual(planner.offline_unlock_until("admin", PLAN, at("10:15"), 180), at("11:10"))
+        self.assertIsNone(planner.offline_unlock_until("remove", PLAN, at("10:15"), 180))
 
     def test_warn(self):
         self.assertEqual(planner.warn_remaining(at("10:10"), at("10:08")), 120)
@@ -187,7 +189,8 @@ class AfterHoursTest(unittest.TestCase):
         at = lambda hhmm: day0 + planner.clock_sec(hhmm)
         plan = {"periods": self.PER, "afterHours": {"minutes": 45}}
         self.assertEqual(planner.offline_unlock_until("lesson", plan, at("15:00"), 180), at("15:45"))
-        self.assertIsNone(planner.offline_unlock_until("lesson", plan, at("09:15"), 180))
+        # Teneffüste sıradaki ders bitene kadar
+        self.assertEqual(planner.offline_unlock_until("lesson", plan, at("09:15"), 180), at("10:00"))
 
     def test_shutdown_after_minutes_and_idle(self):
         day0 = 1796158800

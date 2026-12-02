@@ -18,7 +18,7 @@ const control =
 type ChangeLike = { target: { value: string } };
 
 /** Kutunun altında (yer yoksa üstünde) açılan katman; dışarı tıklayınca ve Esc ile kapanır */
-function Popover({ anchor, open, onClose, children, width }: { anchor: HTMLElement | null; open: boolean; onClose: () => void; children: ReactNode; width: number }) {
+export function Popover({ anchor, open, onClose, children, width }: { anchor: HTMLElement | null; open: boolean; onClose: () => void; children: ReactNode; width: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; up: boolean } | null>(null);
   useLayoutEffect(() => {

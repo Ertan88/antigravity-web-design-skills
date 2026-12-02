@@ -38,13 +38,14 @@ Kural `packages/shared/src/boardAccess.ts` içindedir ve test edilir. Sırası:
    açar; uzaktan açmada (karekodsuz) bu geçerli değildir, çünkü karekod sınıfta bulunmayı gösterir. "Yalnızca dersin
    öğretmeni" seçilirse yukarıdaki liste geçerlidir.
    Açılan tahta o dersin bitiş ziline kadar açık kalır.
-3. **Teneffüs, öğle arası, ilk dersten önce, tatil:** tahta kilitlidir. Yalnızca idare acil durum için açabilir
-   (açık kalma süresi en çok 10 dakika). Nöbetçi teneffüste yalnızca kilitler.
+3. **Teneffüs, öğle arası, ilk dersten önce:** öğretmenler ve idare karekodla açar; tahta sıradaki ders bitince
+   kendiliğinden kilitlenir. **Tatil ve ders olmayan gün:** öğretmenler ve idare açar; okulun belirlediği süre sonra
+   kilitlenir. Açanın adı kayıtlara yazılır.
    **Son dersten sonra** (etüt, kurs, toplantı) öğretmenler ve idare karekodla açar; tahta okulun belirlediği süre
    (Ayarlar › Dersler bitince, varsayılan 30 dakika) sonra kilitlenir. Okul açık bıraktıysa, son dersten bu süre sonra
    kilitli ve en az 5 dakikadır kullanılmayan tahta kendini kapatır (önce 1 dakika geri sayım; açılırsa vazgeçilir).
    Kilitlenmeye 2 dakika kala tahtanın üstünde geri sayım, "+2 dk" (dersin bitişinden en çok 10 dakika sonrasına kadar,
-   kayda düşer) ve "Şimdi kilitle" çıkar. Tahta açıkken sağ altta "Kilitle" düğmesi durur; uygulama menüsündeki
+   kayda düşer) ve "Şimdi kilitle" çıkar. Tahta açıkken sağ altta "Tahtayı kilitle" düğmesi durur; uygulama menüsündeki
    "Tahtayı kilitle" görev çubuğuna sabitlenebilir.
 4. Ders programı yüklenmemiş sınıfta yalnızca nöbetçi ve idare açar.
 5. Ortak derslik (laboratuvar, atölye, kütüphane) tahtası: o saatte o derslikte dersi olan öğretmen ders programında
@@ -66,8 +67,8 @@ internet kesilse ya da tahta yeniden başlasa da sürer. Kayıtlarda başlatma v
   karekod ikinci kez kabul edilmez. Karekodun fotoğrafı işe yaramaz.
 - Okutan kişinin yetkisini sunucu denetler (madde 3); tahta yalnızca sunucudan gelen komutla açılır.
 - **İnternet yoksa:** telefon (internete bağlıyken) yetkiyi sunucuda denetletir ve 6 haneli bir kod alır. Kod tahtanın
-  gizli anahtarından TOTP ile üretilir (30 sn); ders kodu ile idare kodu ayrı anahtarlarla üretilir. Tahta teneffüste
-  yalnızca idare kodunu kabul eder. Art arda 5 yanlış kodda kod girişi 5 dakika kapanır ve "kurcalama" kaydı düşer.
+  gizli anahtarından TOTP ile üretilir (30 sn); ders kodu ile idare kodu ayrı anahtarlarla üretilir. Teneffüste ve öğle
+  arasında iki kod da tahtayı sıradaki dersin sonuna kadar açar. Art arda 5 yanlış kodda kod girişi 5 dakika kapanır ve "kurcalama" kaydı düşer.
 - Tahta ile sunucu arasındaki anahtar eşleştirmede bir kez verilir; panelden yenilenebilir.
 - Kayıtlar: hangi tahtayı kim, ne zaman açtı ya da kilitledi. Yalnızca idare görür; 30 gün sonra silinir. Kullanım
   raporu derslik bazındadır, kişi adı içermez.
@@ -126,7 +127,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   çerezler, kayıtlı şifreler, oturumlar, site verileri ve geçmiş silinir. Aynı öğretmen sonraki derste yeniden açarsa
   hiçbir şey silinmez. Yer imleri ve tarayıcı ayarları kalır. Sunucu tahtaya kişinin adını değil, tahtaya özel bir iz
   gönderir. Firefox, Chromium, Chrome, Brave, Yandex, Opera ve Vivaldi desteklenir.
-- **Tahtadan telefona dosya:** tahta açıkken sağ altta "Kilitle"nin yanında "Telefona al" düğmesi var. Bu derste
+- **Tahtadan telefona dosya:** tahta açıkken sağ altta "Tahtayı kilitle"nin yanında "Telefona gönder" düğmesi var. Bu derste
   (tahta açıldığından beri) Masaüstü, Belgeler, İndirilenler ve Resimler klasörlerine kaydedilen dosyalar listelenir.
   Seçilenler yalnızca tahtayı açan öğretmenin telefonuna gider; telefonda "Tahtadan gelen dosyalar"da durur ve 24 saat
   sonra sunucudan silinir. Kilitlenmeye 2 dakika kala bu derste kaydedilen dosya varsa tahta kendisi sorar (bir kez).

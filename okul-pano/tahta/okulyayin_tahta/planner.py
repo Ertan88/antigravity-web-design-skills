@@ -9,7 +9,6 @@ import time
 
 LUNCH_MIN = 30
 WARN_SEC = 120
-ADMIN_OFFLINE_MIN = 10
 # Tahtadaki "+2 dk": sunucudaki kuralla aynı (dersin bitişinden en çok 10 dk sonrasına kadar)
 EXTEND_STEP_SEC = 120
 EXTEND_MAX_SEC = 600
@@ -102,21 +101,21 @@ def is_unlocked(unlocked_until, now_utc):
 
 
 def offline_unlock_until(kind, plan, now_utc, offset_min):
-    """İnternetsiz kodla açılış: ders kodu yalnızca ders saatinde (ders sonuna kadar), idare kodu 10 dakika.
+    """İnternetsiz kodla açılış (öğretmen ve idare aynı): derste ders sonuna kadar; teneffüs, öğle arası ve ilk dersten
+    önce sıradaki ders bitene kadar; dersler bittikten sonra ve ders olmayan günde okulun belirlediği süre (etüt, kurs).
     Açılamıyorsa None."""
+    if kind not in ("lesson", "admin"):
+        return None
     sec = school_seconds(now_utc, offset_min)
     st = bell_status(plan.get("periods"), sec)
-    if kind == "admin":
-        return now_utc + ADMIN_OFFLINE_MIN * 60
-    if kind == "lesson" and st["kind"] == "lesson":
+    if st["kind"] == "lesson":
         return now_utc + st["remaining"]
-    if kind == "lesson" and plan.get("board", {}).get("breakExempt") and st["kind"] in ("break", "lunch"):
+    if plan.get("board", {}).get("breakExempt") and st["kind"] in ("break", "lunch"):
         last = sorted_periods(plan.get("periods"))[-1]
         return now_utc + (clock_sec(last["end"]) - sec)
-    # Dersler bitti: öğretmen kodu okulun belirlediği süre kadar açar (etüt, kurs)
-    if kind == "lesson" and st["kind"] == "after":
-        return now_utc + int((plan.get("afterHours") or {}).get("minutes") or 30) * 60
-    return None
+    if st["kind"] in ("break", "lunch", "before"):
+        return now_utc + (clock_sec(st["next"]["end"]) - sec)
+    return now_utc + int((plan.get("afterHours") or {}).get("minutes") or 30) * 60
 
 
 def extend_target(unlocked_until, lesson_end, now_utc, offset_min):

@@ -3,7 +3,7 @@
     "name": "Okul Yayın",
     "slug": "okul-pano",
     "scheme": "okulpano",
-    "version": "1.41.0",
+    "version": "1.41.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#f7f6f3",
@@ -34,7 +34,7 @@
         "WRITE_CALENDAR",
         "RECORD_AUDIO"
       ],
-      "versionCode": 1210,
+      "versionCode": 1211,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0E5E66"
@@ -88,7 +88,7 @@
         {
           "cameraPermission": "Duyuru ve başarı fotoğrafı çekmek için kamera kullanılır.",
           "photosPermission": "Duyuru ve başarı fotoğrafı seçmek için galeri kullanılır.",
-          "microphonePermission": false
+          "microphonePermission": "İdarenin tahtalara sesli anons kaydetmesi için mikrofon kullanılır."
         }
       ],
       [
@@ -108,7 +108,7 @@
         "expo-camera",
         {
           "cameraPermission": "Panoyu eşleştirmek için QR kodu okutmak ve fotoğraf çekmek için kamera kullanılır.",
-          "microphonePermission": false,
+          "microphonePermission": "İdarenin tahtalara sesli anons kaydetmesi için mikrofon kullanılır.",
           "recordAudioAndroid": false
         }
       ],
