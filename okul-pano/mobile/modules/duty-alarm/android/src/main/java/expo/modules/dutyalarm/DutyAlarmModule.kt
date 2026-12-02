@@ -18,9 +18,10 @@ class AlarmItem : Record {
   @Field var place: String = ""
   @Field var note: String = ""
   @Field var until: Double = 0.0
+  @Field var footer: String = ""
 }
 
-/** Nöbet sabahı tam ekran alarmı (yalnızca Android): uygulama gelecek alarmları verir, telefon kendisi çalar */
+/** Tam ekran alarm (yalnızca Android): nöbet sabahı ve kişinin kurduğu alarmlar; uygulama gelecek alarmları verir */
 class DutyAlarmModule : Module() {
   private val context: Context
     get() = requireNotNull(appContext.reactContext) { "React bağlamı yok" }
@@ -32,7 +33,7 @@ class DutyAlarmModule : Module() {
       val c = context
       // Ertelenmiş ve şu an çalan alarmlar korunur; gerisi yeni listeyle değişir
       val keep = AlarmStore.all(c).filter { it.id.contains('~') && it.at > System.currentTimeMillis() }
-      AlarmStore.save(c, items.map { Alarm(it.id, it.at.toLong(), it.headline, it.place, it.note, it.until.toLong()) } + keep)
+      AlarmStore.save(c, items.map { Alarm(it.id, it.at.toLong(), it.headline, it.place, it.note, it.until.toLong(), it.footer) } + keep)
       AlarmScheduler.scheduleAll(c)
       true
     }

@@ -22,7 +22,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Tam ekran nöbet alarmı (tasarım B): saat, tarih, nöbet yeri; "10 dk sonra yeniden" ve "Kapat" */
+/** Tam ekran alarm (tasarım B): saat, tarih, nöbet yeri; "10 dk sonra yeniden" ve "Kapat" */
 class AlarmActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
   private var alarmId: String? = null
@@ -108,7 +108,7 @@ class AlarmActivity : Activity() {
     }
     if (a != null && AlarmNotifier.canSnooze(a)) root.addView(button("10 dk sonra yeniden", false, AlarmScheduler.ACTION_SNOOZE))
     root.addView(button("Kapat", true, AlarmScheduler.ACTION_DISMISS))
-    root.addView(label("Okul Yayın · Nöbet sabahı", 13f, Color.parseColor("#78828C"), top = 16))
+    root.addView(label(a?.footer?.takeIf { it.isNotBlank() } ?: "Okul Yayın", 13f, Color.parseColor("#78828C"), top = 16))
     setContentView(root)
   }
 

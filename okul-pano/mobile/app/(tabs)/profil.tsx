@@ -400,6 +400,7 @@ export default function Menu() {
         <SectionTitle>Uygulama ayarları</SectionTitle>
         <Card style={{ paddingVertical: 4, gap: 0 }}>
           <ListRow tile={{ icon: 'notifications-outline', tone: 'sun' }} title="Bildirimler" onPress={() => router.push('/hatirlatmalar')} />
+          <ListRow tile={{ icon: 'alarm', tone: 'peach' }} title="Alarmlarım" onPress={() => router.push('/alarmlar')} />
           <ListRow tile={{ icon: 'shield-checkmark-outline', tone: 'lilac' }} title="Güvenlik" onPress={() => router.push('/hesap/guvenlik')} last />
         </Card>
       </View>

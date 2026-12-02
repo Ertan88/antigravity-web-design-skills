@@ -7,6 +7,7 @@ import type { MeToday, MyDuties } from './data.ts';
 import { dayBellPeriods } from './day.ts';
 import { storage } from './storage.ts';
 import { DutyAlarm, type DutyAlarmItem } from '../modules/duty-alarm/index.ts';
+import { setAlarmGroup } from './alarms.ts';
 
 /*
  * Nöbet hatırlatmaları: telefonun kendisinde kurulan bildirimler (sunucu ve internet gerekmez). Ayarlar telefonda
@@ -169,11 +170,7 @@ export function useDutyReminders(enabled: boolean) {
     const alarms: DutyAlarmItem[] = DutyAlarm
       ? all.flatMap((r) => (r.alarm ? [{ id: `nobet-${r.at.getTime()}`, at: r.at.getTime(), headline: r.alarm.headline, place: r.alarm.place, note: r.alarm.note, until: r.alarm.until.getTime() }] : []))
       : [];
-    try {
-      DutyAlarm?.schedule(alarms);
-    } catch {
-      /* eski uygulama sürümü */
-    }
+    void setAlarmGroup('nobet', alarms.map((x) => ({ ...x, footer: 'Okul Yayın · Nöbet sabahı' })));
     void scheduleReminders(DutyAlarm ? all.filter((r) => !r.alarm) : all).catch(() => undefined);
   }, [enabled, me.data, duties.data, settings]);
 }

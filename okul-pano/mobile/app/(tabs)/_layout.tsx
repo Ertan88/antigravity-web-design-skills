@@ -4,6 +4,7 @@ import { useSchoolQuery } from "../../src/data.ts";
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactElement } from "react";
 import { useTabsBackGuard } from "../../src/exitGuard.ts";
 import { useDutyReminders, useExamReminders } from "../../src/reminders.ts";
+import { useMyAlarmSync } from "../../src/alarms.ts";
 import { SpecialDayPopup } from "../../src/specialDay.tsx";
 import { centeredText, Text } from "../../src/text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -237,6 +238,7 @@ export default function TabsLayout() {
   // Nöbet hatırlatmaları: öğretmen kaydı olan herkesin telefonunda kurulur
   useDutyReminders(isTeacher);
   useExamReminders(isTeacher);
+  useMyAlarmSync();
   // Telefonun alt sistem çubuğu (üç düğmeli gezinme) menünün üstüne binmesin
   const insets = useSafeAreaInsets();
   // Yüzer alt menü: kenarlardan boşluklu, yuvarlak köşeli, yarı saydam kart. Sayfalar menünün altından akar;

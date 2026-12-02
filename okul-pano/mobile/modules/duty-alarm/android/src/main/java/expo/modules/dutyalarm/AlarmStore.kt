@@ -5,11 +5,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Kurulan alarm (telefon yeniden başlayınca yeniden kurulsun diye saklanır) */
-data class Alarm(val id: String, val at: Long, val headline: String, val place: String, val note: String, val until: Long) {
-  fun toJson(): JSONObject = JSONObject().put("id", id).put("at", at).put("headline", headline).put("place", place).put("note", note).put("until", until)
+data class Alarm(val id: String, val at: Long, val headline: String, val place: String, val note: String, val until: Long, val footer: String = "") {
+  fun toJson(): JSONObject = JSONObject().put("id", id).put("at", at).put("headline", headline).put("place", place).put("note", note).put("until", until).put("footer", footer)
 
   companion object {
-    fun fromJson(o: JSONObject) = Alarm(o.getString("id"), o.getLong("at"), o.optString("headline"), o.optString("place"), o.optString("note"), o.optLong("until"))
+    fun fromJson(o: JSONObject) = Alarm(o.getString("id"), o.getLong("at"), o.optString("headline"), o.optString("place"), o.optString("note"), o.optLong("until"), o.optString("footer"))
   }
 }
 

@@ -63,3 +63,20 @@ describe('nextWake ve zonedToEpoch', () => {
     expect(new Date(zonedToEpoch('2026-03-29', at('03:30'), 'Europe/Berlin')).toISOString()).toBe('2026-03-29T01:30:00.000Z');
   });
 });
+
+describe('belirlenen açılış ve kapanış saatleri', () => {
+  const fixed = { ...settings, sleepHoursMode: 'fixed' as const, sleepWakeAt: '07:30', sleepAt: '17:30' };
+  it('okul günlerinde belirlenen saatlere göre; zil çizelgesi yoksa da çalışır', () => {
+    expect(isSleepTime({ settings: fixed, periods, secondsOfDay: at('07:29'), offDay: false })).toBe(true);
+    expect(isSleepTime({ settings: fixed, periods, secondsOfDay: at('07:30'), offDay: false })).toBe(false);
+    expect(isSleepTime({ settings: fixed, periods, secondsOfDay: at('16:30'), offDay: false })).toBe(false);
+    expect(isSleepTime({ settings: fixed, periods: null, secondsOfDay: at('18:00'), offDay: false })).toBe(true);
+  });
+  it('tatilde hafta sonu ayarına göre; geçersiz saatte zil çizelgesine döner', () => {
+    expect(isSleepTime({ settings: fixed, periods: null, secondsOfDay: at('10:00'), offDay: true })).toBe(true);
+    const bad = { ...fixed, sleepWakeAt: '18:00', sleepAt: '08:00' };
+    // Zil çizelgesine göre 15:30'da uyur (son ders 15:00 + 30 dk)
+    expect(isSleepTime({ settings: bad, periods, secondsOfDay: at('16:00'), offDay: false })).toBe(true);
+    expect(isSleepTime({ settings: bad, periods, secondsOfDay: at('12:00'), offDay: false })).toBe(false);
+  });
+});

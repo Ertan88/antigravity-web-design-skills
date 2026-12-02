@@ -55,9 +55,24 @@ export interface SleepSettings {
   sleepBeforeMin: number;
   /** Hafta sonu ve tatil günlerinde gün boyu uyusun */
   sleepOffDays: boolean;
+  /** Açılış ve kapanış: zil çizelgesine göre (varsayılan) ya da okulun belirlediği saatlerde */
+  sleepHoursMode?: 'bell' | 'fixed';
+  /** Belirlenen saatler (okul günlerinde): açılış ve kapanış, "HH:MM" */
+  sleepWakeAt?: string;
+  sleepAt?: string;
 }
 
-const toSec = (hm: string) => {
+const CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Belirlenen saatler geçerliyse (açılış kapanıştan önce) saniye olarak; değilse null (zil çizelgesine dönülür) */
+export function fixedSleepHours(s: SleepSettings): { wake: number; sleep: number } | null {
+  if (s.sleepHoursMode !== 'fixed' || !s.sleepWakeAt || !s.sleepAt || !CLOCK_RE.test(s.sleepWakeAt) || !CLOCK_RE.test(s.sleepAt)) return null;
+  const wake = toSec(s.sleepWakeAt);
+  const sleep = toSec(s.sleepAt);
+  return wake < sleep ? { wake, sleep } : null;
+}
+
+const toSec = (hm: string): number => {
   const [h, m] = hm.split(':').map(Number);
   return (h ?? 0) * 3600 + (m ?? 0) * 60;
 };
@@ -76,6 +91,9 @@ export function isSleepTime(o: {
   const s = o.settings;
   if (s.sleepMode === 'off') return false;
   if (o.offDay) return s.sleepOffDays;
+  // Okulun belirlediği saatler (geçersizse zil çizelgesine göre devam edilir)
+  const fixed = fixedSleepHours(s);
+  if (fixed) return o.secondsOfDay < fixed.wake || o.secondsOfDay >= fixed.sleep;
   if (!o.periods?.length) return false;
   const sorted = sortPeriods(o.periods);
   const wake = toSec(sorted[0]!.start) - s.sleepBeforeMin * 60;

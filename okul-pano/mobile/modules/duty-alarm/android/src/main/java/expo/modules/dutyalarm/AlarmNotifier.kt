@@ -24,15 +24,15 @@ object AlarmNotifier {
 
   private fun channels(c: Context) {
     if (Build.VERSION.SDK_INT < 26) return
-    val ring = NotificationChannel(RING_CHANNEL, "Nöbet alarmı", NotificationManager.IMPORTANCE_HIGH).apply {
-      description = "Nöbet sabahı tam ekran alarm"
+    val ring = NotificationChannel(RING_CHANNEL, "Alarm", NotificationManager.IMPORTANCE_HIGH).apply {
+      description = "Nöbet sabahı ve kurduğunuz alarmlar"
       setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
       enableVibration(true)
       vibrationPattern = longArrayOf(0, 600, 400, 600, 400)
       setBypassDnd(true)
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
     }
-    val quiet = NotificationChannel(QUIET_CHANNEL, "Nöbet alarmı (çaldıktan sonra)", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) }
+    val quiet = NotificationChannel(QUIET_CHANNEL, "Alarm (çaldıktan sonra)", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) }
     nm(c).createNotificationChannel(ring)
     nm(c).createNotificationChannel(quiet)
   }

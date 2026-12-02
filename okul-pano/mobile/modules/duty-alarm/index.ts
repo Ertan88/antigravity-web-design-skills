@@ -12,8 +12,10 @@ export interface DutyAlarmItem {
   place: string;
   /** Alt satır, ör. "İlk ders 08.30" */
   note: string;
-  /** Bu andan sonra ertelenmez (ilk ders başı, epoch ms) */
+  /** Bu andan sonra ertelenmez (ilk ders başı, epoch ms); 0: her zaman ertelenebilir */
   until: number;
+  /** Ekranın altındaki küçük yazı, ör. "Okul Yayın · Nöbet sabahı" */
+  footer?: string;
 }
 
 interface DutyAlarmNative {

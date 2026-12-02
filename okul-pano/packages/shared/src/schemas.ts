@@ -117,6 +117,10 @@ export const schoolSettingsSchema = z.object({
   sleepAfterMin: z.number().int().min(0).max(240).default(30),
   sleepBeforeMin: z.number().int().min(0).max(240).default(30),
   sleepOffDays: z.boolean().default(true),
+  /** Açılış ve kapanış: zil çizelgesine göre ya da okulun belirlediği saatlerde (okul günlerinde) */
+  sleepHoursMode: z.enum(['bell', 'fixed']).default('bell'),
+  sleepWakeAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('07:30'),
+  sleepAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).default('17:30'),
   /** Uyku saatinde Pano TV uygulaması TV'yi beklemeye alır ve uyanma saatinde açmayı dener (destekleyen TV'lerde) */
   sleepPowerOff: z.boolean().default(false),
   /** Elle uygulanan özel gün teması (filigranı da gösterilir); renkler değişince temizlenir */

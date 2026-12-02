@@ -6,6 +6,7 @@ import { LayoutEditor } from '../../components/LayoutEditor.tsx';
 import { SaveBar } from '../../components/SaveBar.tsx';
 import { useToast } from '../../components/Toast.tsx';
 import { Button, Card, Field, Input, Segmented, Select, Spinner, Toggle } from '../../components/ui.tsx';
+import { TimeInput } from '../../components/pickers.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
 import { useSchool, useSchoolPath, type School } from '../../lib/data.ts';
@@ -281,16 +282,45 @@ export function Appearance({ editable }: { editable: boolean }) {
               {s.sleepMode === 'screensaver'
                 ? 'Siyah zeminde büyük saat, tarih ve okul adı görünür; ekranda iz kalmasın diye her dakika yer değiştirir.'
                 : 'Pano görünmeye devam eder ama çok koyulaşır.'}{' '}
-              Saatler o günün zil çizelgesinden hesaplanır; zil çizelgesi olmayan iş günlerinde pano hiç uyumaz.
+              {s.sleepHoursMode === 'fixed'
+                ? 'Okul günlerinde aşağıdaki saatlerde açılır ve uyur.'
+                : 'Saatler o günün zil çizelgesinden hesaplanır; zil çizelgesi olmayan iş günlerinde pano hiç uyumaz.'}
             </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="İlk dersten kaç dakika önce açılsın">
-                {(id) => <Input id={id} type="number" min={0} max={240} disabled={!editable} value={s.sleepBeforeMin} onChange={(e) => set('sleepBeforeMin', Number(e.target.value))} />}
-              </Field>
-              <Field label="Son dersten kaç dakika sonra uyusun">
-                {(id) => <Input id={id} type="number" min={0} max={240} disabled={!editable} value={s.sleepAfterMin} onChange={(e) => set('sleepAfterMin', Number(e.target.value))} />}
-              </Field>
+            <div>
+              <div className="mb-1.5 text-sm font-semibold text-slate-700">Açılış ve kapanış</div>
+              <Segmented
+                value={s.sleepHoursMode}
+                onChange={(x) => set('sleepHoursMode', x)}
+                options={[
+                  { value: 'bell', label: 'Zil çizelgesine göre' },
+                  { value: 'fixed', label: 'Belirlenen saatlerde' },
+                ]}
+              />
             </div>
+            {s.sleepHoursMode === 'fixed' ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Açılış" error={s.sleepWakeAt >= s.sleepAt ? 'Açılış kapanıştan önce olmalı; bu hâliyle zil çizelgesine göre çalışır.' : undefined}>
+                    {(id) => <TimeInput id={id} disabled={!editable} value={s.sleepWakeAt} onChange={(e) => e.target.value && set('sleepWakeAt', e.target.value)} />}
+                  </Field>
+                  <Field label="Kapanış">
+                    {(id) => <TimeInput id={id} disabled={!editable} value={s.sleepAt} onChange={(e) => e.target.value && set('sleepAt', e.target.value)} />}
+                  </Field>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Yalnızca okul günlerinde. Hafta sonu ve tatillerde aşağıdaki "hafta sonu" ayarına göre. TV kendini açamıyorsa pano bu saatlerde ekran koruyucuya geçer.
+                </p>
+              </>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="İlk dersten kaç dakika önce açılsın">
+                  {(id) => <Input id={id} type="number" min={0} max={240} disabled={!editable} value={s.sleepBeforeMin} onChange={(e) => set('sleepBeforeMin', Number(e.target.value))} />}
+                </Field>
+                <Field label="Son dersten kaç dakika sonra uyusun">
+                  {(id) => <Input id={id} type="number" min={0} max={240} disabled={!editable} value={s.sleepAfterMin} onChange={(e) => set('sleepAfterMin', Number(e.target.value))} />}
+                </Field>
+              </div>
+            )}
             <Toggle checked={s.sleepOffDays} onChange={(x) => set('sleepOffDays', x)} label="Hafta sonu ve tatil günlerinde gün boyu uyusun" />
             <Toggle
               checked={s.sleepPowerOff}

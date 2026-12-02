@@ -519,7 +519,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
   // Uyku saatinde TV'yi kapat ve uyanma saatinde aç (Pano TV uygulaması; okul ayarı açıksa)
   const wakeAt =
     scheduledSleep && !forcedSleep && power !== 'wake' && s.sleepPowerOff
-      ? cachedWake(`${today.isoDate}|${Math.floor(today.secondsOfDay / 60)}|${s.sleepBeforeMin}|${s.sleepAfterMin}|${s.sleepOffDays}|${Math.round(offsetMs / 60000)}`, () => {
+      ? cachedWake(`${today.isoDate}|${Math.floor(today.secondsOfDay / 60)}|${s.sleepBeforeMin}|${s.sleepAfterMin}|${s.sleepOffDays}|${s.sleepHoursMode}|${s.sleepWakeAt}|${s.sleepAt}|${Math.round(offsetMs / 60000)}`, () => {
           const w = nextWake({
             settings: s,
             fromIsoDate: today.isoDate,

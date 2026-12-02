@@ -148,7 +148,7 @@ export async function unregisterPush() {
  * Hatırlatmalar telefonda yerel olarak kurulur (sunucu ve internet gerekmez); her kurulumda aynı türdeki
  * öncekiler silinir. Tür: "duty" (nöbet) ya da "exam" (sınav takvimi).
  */
-export async function scheduleReminders(items: { at: Date; title: string; body: string; url: string }[], kind: 'duty' | 'exam' = 'duty'): Promise<boolean> {
+export async function scheduleReminders(items: { at: Date; title: string; body: string; url: string }[], kind: 'duty' | 'exam' | 'alarm' = 'duty'): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return false;
