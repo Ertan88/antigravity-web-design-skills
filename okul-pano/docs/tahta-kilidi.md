@@ -127,7 +127,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   çerezler, kayıtlı şifreler, oturumlar, site verileri ve geçmiş silinir. Aynı öğretmen sonraki derste yeniden açarsa
   hiçbir şey silinmez. Yer imleri ve tarayıcı ayarları kalır. Sunucu tahtaya kişinin adını değil, tahtaya özel bir iz
   gönderir. Firefox, Chromium, Chrome, Brave, Yandex, Opera ve Vivaldi desteklenir.
-- **Tahtadan telefona dosya:** tahta açıkken sağ altta "Tahtayı kilitle"nin yanında "Telefona gönder" düğmesi var. Bu derste
+- **Tahtadan telefona dosya:** tahta açıkken sağ altta "Tahtayı kilitle"nin yanında "Telefona gönder" düğmesi çıkar; düğme yalnızca tahtayı açan öğretmen o gün telefondan bu tahtaya dosya gönderdiyse görünür (varsayılan olarak gizlidir). Bu derste
   (tahta açıldığından beri) Masaüstü, Belgeler, İndirilenler ve Resimler klasörlerine kaydedilen dosyalar listelenir.
   Seçilenler yalnızca tahtayı açan öğretmenin telefonuna gider; telefonda "Tahtadan gelen dosyalar"da durur ve 24 saat
   sonra sunucudan silinir. Kilitlenmeye 2 dakika kala bu derste kaydedilen dosya varsa tahta kendisi sorar (bir kez).

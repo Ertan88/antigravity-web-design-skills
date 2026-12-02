@@ -312,14 +312,16 @@ export async function boardRoutes(app: FastifyInstance) {
   app.get('/api/board/files', async (req, reply) => {
     const { board } = await resolveBoard(req);
     const rows = await db
-      .select({ id: boardFiles.id, name: boardFiles.name, size: boardFiles.size, contentType: boardFiles.contentType, at: boardFiles.createdAt, by: users.fullName })
+      .select({ id: boardFiles.id, name: boardFiles.name, size: boardFiles.size, contentType: boardFiles.contentType, at: boardFiles.createdAt, by: users.fullName, userId: boardFiles.userId })
       .from(boardFileTargets)
       .innerJoin(boardFiles, eq(boardFiles.id, boardFileTargets.fileId))
       .leftJoin(users, eq(users.id, boardFiles.userId))
       .where(and(eq(boardFileTargets.boardId, board.id), isNull(boardFileTargets.deliveredAt), gt(boardFiles.expiresAt, new Date())))
       .orderBy(asc(boardFiles.createdAt));
     reply.header('Cache-Control', 'no-store');
-    return rows;
+    // who: gönderenin tahtaya özgü izi (açılıştaki "who" ile aynı): tahta, açan öğretmenin dosya gönderip
+    // göndermediğini kimliğini bilmeden anlar ("Telefona gönder" yalnızca o zaman görünür)
+    return rows.map(({ userId, ...r }) => ({ ...r, who: userId ? sha256(`${board.id}:${userId}`).slice(0, 16) : null }));
   });
 
   app.get('/api/board/files/:id', async (req, reply) => {

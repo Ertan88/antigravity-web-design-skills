@@ -44,7 +44,7 @@ denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 
 ## Tahtadan telefona dosya
 
-- [ ] Tahta karekodla açılınca sağ altta "Telefona gönder" görünüyor; internetsiz kodla açılınca görünmüyor.
+- [ ] "Telefona gönder" yalnızca tahtayı açan öğretmen telefondan tahtaya dosya gönderdiyse görünüyor; internetsiz kodla açılınca görünmüyor.
 - [ ] Derste Masaüstüne kaydedilen dosya listede çıkıyor; eski dosyalar çıkmıyor.
 - [ ] "Telefonuma gönder" sonrası telefona bildirim geliyor; "Tahtadan gelen dosyalar"dan kaydediliyor.
 - [ ] Kilitlenmeye 2 dk kala tahta kendisi soruyor (bir kez).

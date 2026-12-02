@@ -334,6 +334,9 @@ describe('akıllı tahta', () => {
     const board = (url: string, method: 'GET' | 'POST' = 'GET') => t.app.inject({ method, url, headers: { authorization: `Bearer ${boardToken}` } });
     const list = (await board('/api/board/files')).json();
     expect(list).toMatchObject([{ name: 'Üçgenler çalışma.pdf', by: 'Ayşe Yılmaz' }]);
+    // Gönderenin tahtaya özgü izi (açılıştaki "who" ile aynı biçim); kimlik bilgisi tahtaya gitmez
+    expect(list[0].who).toMatch(/^[0-9a-f]{16}$/);
+    expect(list[0].userId).toBeUndefined();
     const file = await board(`/api/board/files/${list[0].id}`);
     expect(file.body).toBe('%PDF-1.4 deneme');
     expectStatus(await board(`/api/board/files/${list[0].id}/received`, 'POST'), 204);

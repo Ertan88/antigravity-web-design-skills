@@ -687,6 +687,7 @@ export function BoardsPage() {
     );
   };
   const [noticeOpen, setNoticeOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<BoardSettingsTab>('open');
   const [fileOpen, setFileOpen] = useState(false);
   const openEdit = (b: Board) => {
     setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null, noiseOff: b.noiseOff ?? false });
@@ -934,28 +935,73 @@ export function BoardsPage() {
       )}
 
       {tab === 'settings' && isAdmin && (
-        <div className="grid gap-5 lg:grid-cols-2">
-          <div className="space-y-5">
-            <RulesCard />
-            <AfterHoursCard />
-            <VolumeCard />
-            <NoiseCard />
-            <UsbCard />
-            <CleanSessionsCard />
-            <FaultContactsCard />
-            <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />
-          </div>
-          <div className="space-y-5">
-            <EnrollCard />
-            <Card className="p-5">
-              <h2 className="text-base font-bold">Tahtaya kurulum</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Paketi USB bellekle (çift dokunup Kur) ya da uçbirimde şu satırla kurun. Kilit ekranı hemen açılır; ekrandaki karekodu telefonda ortadaki Okut düğmesiyle okutup sınıfı ve katı seçin. Sonra BIOS ve açılış menüsü şifresi ile tahtanın kaynak kilidini kurun.</p>
-              <div className="mt-3 flex items-start gap-2">
-                <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-[11px] break-all dark:bg-white/5">{INSTALL}</code>
-                <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Kurulum komutunu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL).then(() => toast.success('Kopyalandı'))} />
-              </div>
-              <p className="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-white/10">Tahtalar yeni sürümü kendileri alır: ders dışında, kilitliyken ya da 5 dakikadan uzun teneffüste. Kapalı tahta açılınca alır.</p>
-            </Card>
+        // Düzen (A): solda başlıklar, sağda seçili bölüm (Genel Ayarlar sayfasıyla aynı); telefonda açılır seçim
+        <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <nav aria-label="Tahta ayar bölümleri" className="grid content-start gap-1 lg:sticky lg:top-20">
+            <div className="lg:hidden">
+              <Select value={settingsTab} onChange={(e) => setSettingsTab(e.target.value as BoardSettingsTab)} aria-label="Ayar bölümü">
+                {BOARD_SETTINGS_TABS.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            {BOARD_SETTINGS_TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setSettingsTab(t.key)}
+                aria-current={settingsTab === t.key ? 'page' : undefined}
+                className={clsx(
+                  'hidden rounded-xl px-3 py-2 text-left transition-colors lg:block',
+                  settingsTab === t.key ? 'bg-ink text-surface' : 'text-slate-600 hover:bg-slate-100 dark:hover:bg-white/5',
+                )}
+              >
+                <span className="block text-sm font-bold">{t.label}</span>
+                <span className={clsx('block text-xs', settingsTab === t.key ? 'text-surface/70' : 'text-slate-400')}>{t.hint}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="grid min-w-0 content-start gap-5">
+            {settingsTab === 'open' && (
+              <>
+                <RulesCard />
+                <AfterHoursCard />
+              </>
+            )}
+            {settingsTab === 'sound' && (
+              <>
+                <VolumeCard />
+                <NoiseCard />
+              </>
+            )}
+            {settingsTab === 'security' && (
+              <>
+                <UsbCard />
+                <CleanSessionsCard />
+              </>
+            )}
+            {settingsTab === 'faults' && (
+              <>
+                <FaultContactsCard />
+                <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />
+              </>
+            )}
+            {settingsTab === 'setup' && (
+              <>
+                <EnrollCard />
+                <Card className="p-5">
+                  <h2 className="text-base font-bold">Tahtaya kurulum</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">Paketi USB bellekle (çift dokunup Kur) ya da uçbirimde şu satırla kurun. Kilit ekranı hemen açılır; ekrandaki karekodu telefonda ortadaki Okut düğmesiyle okutup sınıfı ve katı seçin. Sonra BIOS ve açılış menüsü şifresi ile tahtanın kaynak kilidini kurun.</p>
+                  <div className="mt-3 flex items-start gap-2">
+                    <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-[11px] break-all dark:bg-white/5">{INSTALL}</code>
+                    <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Kurulum komutunu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL).then(() => toast.success('Kopyalandı'))} />
+                  </div>
+                  <p className="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-white/10">Tahtalar yeni sürümü kendileri alır: ders dışında, kilitliyken ya da 5 dakikadan uzun teneffüste. Kapalı tahta açılınca alır.</p>
+                </Card>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1075,3 +1121,12 @@ function BoardMenu({
     </>
   );
 }
+
+type BoardSettingsTab = 'open' | 'sound' | 'security' | 'faults' | 'setup';
+const BOARD_SETTINGS_TABS: { key: BoardSettingsTab; label: string; hint: string }[] = [
+  { key: 'open', label: 'Açma ve kilit', hint: 'Kim açar, ders sonrası' },
+  { key: 'sound', label: 'Ses ve gürültü', hint: 'Ses sınırı, gürültü uyarısı' },
+  { key: 'security', label: 'Güvenlik', hint: 'USB bellek, tarayıcı hesapları' },
+  { key: 'faults', label: 'Arıza ve nöbet', hint: 'Arıza sorumluları, nöbet yerleri' },
+  { key: 'setup', label: 'Kurulum', hint: 'Toplu kurulum, kurulum komutu' },
+];

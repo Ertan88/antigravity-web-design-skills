@@ -122,6 +122,8 @@ class Agent:
         # Tahtadan telefona dosya: açıldığı an (bu derste kaydedilenler), açan biliniyor mu (internetsiz kodda bilinmez)
         self.opened_at = None
         self.opened_known = False
+        # Tahtayı açanın izi (telefondan açılışta): "Telefona gönder" yalnızca o kişi tahtaya dosya gönderdiyse görünür
+        self.opened_who = None
         self.outbox_state = None  # {"total", "done", "error", "busy", "at"}
         self.qr = None
         self.stop = False
@@ -200,7 +202,7 @@ class Agent:
                 continue
             todo.append((fid, name, f))
             with self.lock:
-                self.pending[fid] = {"name": name, "by": f.get("by"), "size": f.get("size"), "got": 0, "waiting": False}
+                self.pending[fid] = {"name": name, "by": f.get("by"), "who": f.get("who"), "size": f.get("size"), "got": 0, "waiting": False}
         for fid, name, f in todo:
             try:
                 folder = os.path.join(FILES_DIR, fid)
@@ -220,7 +222,7 @@ class Agent:
                 os.replace(path + ".part", path)
                 self.request("POST", "/api/board/files/" + fid + "/received", {})
                 with self.lock:
-                    self.inbox.append({"id": fid, "name": name, "path": path, "by": f.get("by"), "size": f.get("size"), "day": time.strftime("%Y-%m-%d")})
+                    self.inbox.append({"id": fid, "name": name, "path": path, "by": f.get("by"), "who": f.get("who"), "size": f.get("size"), "day": time.strftime("%Y-%m-%d")})
                     self.save_inbox()
                     self.pending.pop(fid, None)
                 log("dosya geldi:", name)
@@ -232,6 +234,14 @@ class Agent:
                         self.pending[fid]["waiting"] = True
                 log("dosya alınamadı, yeniden denenecek:", name, e)
                 self.retry_files_later()
+
+    def opener_sent_file(self):
+        """Tahtayı açan öğretmen bugün telefondan bu tahtaya dosya gönderdi mi (inen ya da inmekte olan)"""
+        who = self.opened_who
+        if not who:
+            return False
+        with self.lock:
+            return any(f.get("who") == who for f in self.inbox) or any(p.get("who") == who for p in self.pending.values())
 
     def retry_files_later(self, delay=15):
         """Yarım kalan indirme: bağlantı gelince (ya da kısa süre sonra) yeniden denenir"""
@@ -464,6 +474,7 @@ class Agent:
                 with self.lock:
                     self.opened_at = self.now()
                     self.opened_known = bool(data.get("who"))
+                    self.opened_who = data.get("who") or None
                     self.outbox_state = None
             if not was_open and "who" in data:
                 self.after_unlock(data.get("who"))
@@ -781,6 +792,7 @@ class Agent:
         with self.lock:
             self.opened_at = now
             self.opened_known = False
+            self.opened_who = None
             self.outbox_state = None
         self.after_unlock(None)
         return {"ok": True}
@@ -902,6 +914,8 @@ class Agent:
     def ui_state(self):
         self.last_ui = time.time()
         now = self.now()
+        # Kilidin dışında hesaplanır (aynı kilidi ikinci kez almaz)
+        sent = self.opener_sent_file()
         with self.lock:
             if not self.state.get("token"):
                 code = (self.pairing or {}).get("code")
@@ -938,7 +952,7 @@ class Agent:
                 "volumeMax": int(plan.get("volumeMax") or 100),
                 "clean": self.clean_id,
                 # Tahtadan telefona dosya: tahta açıkken; açan biliniyorsa ve internet varsa gönderilir
-                "outbox": {"since": self.opened_at or now, "can": bool(self.opened_known and self.online), "state": self.outbox_state} if open_ else None,
+                "outbox": {"since": self.opened_at or now, "can": bool(self.opened_known and self.online and sent), "state": self.outbox_state} if open_ else None,
                 # Gürültü uyarısı: kilitliyken teneffüste, öğle arasında ve boş derste (hassasiyet ya da None)
                 "noise": planner.noise_watch(plan, now, offset_min) if not open_ and plan else None,
                 "version": VERSION,
