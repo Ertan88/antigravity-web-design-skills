@@ -22,6 +22,33 @@ function migrationsFolder(): string {
 }
 
 /**
+ * Supabase gibi barındırmalarda veritabanının yanında herkese açık bir REST adresi (Data API) bulunur ve
+ * `anon` / `authenticated` rolleriyle public şemadaki tablolara erişir. Uygulama bu adresi hiç kullanmaz
+ * (veritabanına doğrudan bağlanır), bu yüzden açılışta bu roller tablolardan tamamen çıkarılır ve
+ * uygulamanın sahibi olduğu tablolarda satır güvenliği (RLS) açılır. Tablonun sahibi RLS'ye takılmaz;
+ * sahibi olmadığımız tablolarda RLS açılmaz (uygulama kendini kilitlemesin). Bu roller yoksa hiçbir şey yapılmaz.
+ */
+export const HARDEN_PUBLIC_API_SQL = `
+DO $$
+DECLARE r record;
+DECLARE roles text;
+BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ') INTO roles FROM pg_roles WHERE rolname IN ('anon', 'authenticated');
+  IF roles IS NULL THEN RETURN; END IF;
+  FOR r IN SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'public' LOOP
+    IF r.tableowner = current_user THEN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.tablename);
+    END IF;
+  END LOOP;
+  EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %s', roles);
+  EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM %s', roles);
+  EXECUTE format('REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM %s', roles);
+  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM %s', roles);
+  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM %s', roles);
+  EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM %s', roles);
+END $$;`;
+
+/**
  * DATABASE_URL verilirse PostgreSQL'e bağlanır; verilmezse gömülü PGlite kullanılır
  * (kurulum gerektirmeyen gerçek Postgres). Açılışta göçler otomatik uygulanır.
  */
@@ -35,6 +62,11 @@ export async function openDatabase(opts: { databaseUrl?: string; pgliteDir?: str
     const pool = new pg.default.Pool({ connectionString: opts.databaseUrl, max: 10 });
     const db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: folder });
+    try {
+      await pool.query(HARDEN_PUBLIC_API_SQL);
+    } catch (e) {
+      console.error('Herkese açık veritabanı erişimi kapatılamadı:', e);
+    }
     return { db, driver: 'postgres', close: () => pool.end() };
   }
 
