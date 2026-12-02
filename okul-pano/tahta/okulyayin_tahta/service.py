@@ -187,6 +187,11 @@ class Agent:
             return
         todo = []
         known = {f.get("id") for f in self.inbox}
+        # Sunucuda artık olmayan (süresi dolmuş, silinmiş) yarım indirmeler kutudan kalkar
+        listed = {str(f.get("id", "")) for f in rows or []}
+        with self.lock:
+            for fid in [k for k in self.pending if k not in listed]:
+                self.pending.pop(fid, None)
         for f in rows or []:
             name = os.path.basename(str(f.get("name", ""))).strip()
             ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
@@ -195,7 +200,7 @@ class Agent:
                 continue
             todo.append((fid, name, f))
             with self.lock:
-                self.pending[fid] = {"name": name, "by": f.get("by"), "size": f.get("size"), "got": 0}
+                self.pending[fid] = {"name": name, "by": f.get("by"), "size": f.get("size"), "got": 0, "waiting": False}
         for fid, name, f in todo:
             try:
                 folder = os.path.join(FILES_DIR, fid)
@@ -203,7 +208,8 @@ class Agent:
                 os.chmod(folder, 0o755)
                 path = os.path.join(folder, name)
                 req = urllib.request.Request(self.server + "/api/board/files/" + fid, headers={"Authorization": "Bearer " + self.state["token"], "User-Agent": "okulyayin-tahta/" + VERSION})
-                with urllib.request.urlopen(req, timeout=300) as r, open(path + ".part", "wb") as out:
+                # Bağlantı koparsa 20 saniyede anlaşılır (beş dakika takılı kalmaz)
+                with urllib.request.urlopen(req, timeout=20) as r, open(path + ".part", "wb") as out:
                     while True:
                         chunk = r.read(256 * 1024)
                         if not chunk:
@@ -219,16 +225,34 @@ class Agent:
                     self.pending.pop(fid, None)
                 log("dosya geldi:", name)
             except Exception as e:
+                # Kutuda "bağlantı bekleniyor" olarak kalır; kısa süre sonra baştan yeniden denenir
                 with self.lock:
-                    self.pending.pop(fid, None)
-                log("dosya alınamadı:", name, e)
+                    if fid in self.pending:
+                        self.pending[fid]["got"] = 0
+                        self.pending[fid]["waiting"] = True
+                log("dosya alınamadı, yeniden denenecek:", name, e)
+                self.retry_files_later()
+
+    def retry_files_later(self, delay=15):
+        """Yarım kalan indirme: bağlantı gelince (ya da kısa süre sonra) yeniden denenir"""
+        if getattr(self, "files_retry", False):
+            return
+        self.files_retry = True
+
+        def run():
+            time.sleep(delay)
+            self.files_retry = False
+            if not self.stop and self.state.get("token"):
+                self.fetch_files()
+
+        threading.Thread(target=run, daemon=True).start()
 
     def file_rows(self):
         """Kutuda gösterilecekler: önce inenler, sonra inmekte olanlar (yüzdeyle)"""
         with self.lock:
             done = [{"id": f["id"], "name": f["name"], "path": f["path"], "by": f.get("by"), "size": f.get("size")} for f in self.inbox]
             busy = [
-                {"id": fid, "name": p["name"], "path": None, "by": p.get("by"), "size": p.get("size"), "percent": min(99, int(p["got"] * 100 / p["size"])) if p.get("size") else None}
+                {"id": fid, "name": p["name"], "path": None, "by": p.get("by"), "size": p.get("size"), "percent": min(99, int(p["got"] * 100 / p["size"])) if p.get("size") else None, "waiting": bool(p.get("waiting"))}
                 for fid, p in self.pending.items()
             ]
         return done + busy

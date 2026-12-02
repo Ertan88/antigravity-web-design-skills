@@ -583,7 +583,13 @@ export async function boardRoutes(app: FastifyInstance) {
     const school = req.ctx.school as typeof schools.$inferSelect;
     const areaRows = await db.selectDistinct({ area: duties.area }).from(duties).where(eq(duties.schoolId, school.id));
     const outdoor = new Set((school.settings?.boardOutdoorAreas ?? []).map((a) => normalizeName(a)));
-    const areas = [...new Set(areaRows.map((r) => r.area.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
+    // Aynı yer farklı yazılmış olabilir ("Bahçe" / "BAHÇE", fazladan boşluk): bir kez listelenir
+    const byKey = new Map<string, string>();
+    for (const r of areaRows) {
+      const name = r.area.trim().replace(/\s+/g, ' ');
+      if (name && !byKey.has(normalizeName(name))) byKey.set(normalizeName(name), name);
+    }
+    const areas = [...byKey.values()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
     const classes = await db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, school.id));
     const subjectRows = await db.selectDistinct({ subject: timetableEntries.subject, classGroupId: timetableEntries.classGroupId }).from(timetableEntries).where(eq(timetableEntries.schoolId, school.id));
     // Atölye formunda yalnızca seçilen sınıfların dersleri gösterilir
@@ -596,7 +602,8 @@ export async function boardRoutes(app: FastifyInstance) {
     return {
       areas,
       floors: areas.filter((a) => !outdoor.has(normalizeName(a))),
-      outdoorAreas: school.settings?.boardOutdoorAreas ?? [],
+      // Seçili olanlar listedeki yazımla döner (seçim düğmeleri doğru işaretlensin)
+      outdoorAreas: areas.filter((a) => outdoor.has(normalizeName(a))),
       classes: classes.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true })),
       subjects: [...new Set(subjectRows.map((r) => r.subject.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')),
       classSubjects,
@@ -728,7 +735,10 @@ export async function boardRoutes(app: FastifyInstance) {
     // "Bütün öğretmenler" (varsayılan) yalnızca karekodla: uzaktan açmada dersin öğretmeni, nöbetçi ve idare
     const anyTeacher = how === 'scan' && (school.settings?.boardOpeners ?? 'all') === 'all';
     const access = accessFor(day, b, actorOf(req), anyTeacher);
-    const online = boardHub.isOnline(b.id);
+    // İnternet kesildiğinde tahtanın bağlantısı sunucuda dakikalarca açık görünebilir: tahta son 90 saniyede durum
+    // bildirmediyse (dakikada bir bildirir) bağlı sayılmaz, telefona internetsiz kod verilir
+    const fresh = Boolean(b.lastSeenAt && now.getTime() - b.lastSeenAt.getTime() < 90_000);
+    const online = boardHub.isOnline(b.id) && fresh;
     if (!access.allowed) return { ok: false as const, board: b.name, phase: access.phase, reason: access.reason, nextOpen: access.nextOpen, online };
     const until = todayAt(now, school.timezone, access.until);
     const lessonEnd = periodNow(day)?.end ?? null;

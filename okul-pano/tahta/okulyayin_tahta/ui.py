@@ -615,7 +615,8 @@ class LockWindow(Gtk.Window):
             pulse = 0.55 + 0.45 * abs(math.sin(time.monotonic() * 2.2))
             text(cr, "İnternet bağlantısı yok", cxk + cw / 2, ty, 22 * s, color=RED, alpha=pulse, align="center", max_w=cw - 50 * s)
             text(cr, "Karekodu okutun, telefonda çıkan kodu girin.", cxk + cw / 2, ty + 30 * s, 16 * s, alpha=0.7, weight=Pango.Weight.NORMAL, align="center", max_w=cw - 50 * s, lines=2)
-            self.pulse_rect = (int(cxk), int(ty - 4), int(cw), int(32 * s))
+            # Yanıp sönen bölge yazının tamamını kapsar (ğ, y gibi alta sarkan harfler dahil)
+            self.pulse_rect = (int(cxk), int(ty - 6 * s), int(cw), int(44 * s))
             rrect(cr, kx, ky, kw, kh, 32 * s)
             cr.set_source_rgba(RED[0], RED[1], RED[2], 0.22)
             cr.fill()
@@ -851,10 +852,13 @@ class FileToast(Gtk.Window):
         self.set_type_hint(Gdk.WindowTypeHint.NOTIFICATION)
         mon = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
         geo = mon.get_geometry()
+        wa = mon.get_workarea()
         self.s = min(geo.width / 1920.0, geo.height / 1080.0)
         bw, bh = int(680 * self.s), int(270 * self.s)
         self.set_default_size(bw, bh)
-        self.move(geo.x + geo.width - bw - int(40 * self.s), geo.y + geo.height - bh - int(90 * self.s))
+        # Sağ alttaki "Telefona gönder" ve "Tahtayı kilitle" düğmelerinin üstünde (üst üste binmez)
+        above = int((_PillButton.H + 12 + 18) * self.s)
+        self.move(wa.x + wa.width - bw - int(16 * self.s), wa.y + wa.height - bh - above)
         self.area = Gtk.DrawingArea()
         self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.TOUCH_MASK)
         self.area.connect("draw", self.on_draw)
@@ -875,17 +879,31 @@ class FileToast(Gtk.Window):
         cr.set_source_rgb(*FILE_COLORS.get(ext, (0.4, 0.45, 0.55)))
         cr.fill()
         text(cr, ext.upper()[:4], 72 * s, 64 * s, 20 * s, align="center")
-        text(cr, f.get("name", ""), 140 * s, 36 * s, 26 * s, max_w=w - 170 * s)
+        text(cr, f.get("name", ""), 140 * s, 36 * s, 26 * s, max_w=w - 230 * s)
+        # Sağ üstte kapatma (×): "Sonra" ile aynı; dosya "Gelen dosyalar"da kalır
+        cx, cy, cr_ = w - 46 * s, 40 * s, 22 * s
+        cr.arc(cx, cy, cr_, 0, 2 * math.pi)
+        cr.set_source_rgba(1, 1, 1, 0.12)
+        cr.fill()
+        cr.set_source_rgb(*INK)
+        cr.set_line_width(3 * s)
+        cr.set_line_cap(1)
+        for dx, dy in ((1, 1), (1, -1)):
+            cr.move_to(cx - 8 * s * dx, cy - 8 * s * dy)
+            cr.line_to(cx + 8 * s * dx, cy + 8 * s * dy)
+        cr.stroke()
+        self.hits.append(((cx - 34 * s, 0, 80 * s, 80 * s), "later"))
         size = f.get("size") or 0
         info = " · ".join(x for x in [(f.get("by") or "") + (" gönderdi" if f.get("by") else ""), ("{} KB".format(max(1, round(size / 1e3))) if size < 1e6 else "{:.1f} MB".format(size / 1e6).replace(".", ",")) if size else ""] if x)
         more = len(self.app.files) - 1
         if more > 0:
             info += " · +{} dosya".format(more)
-        text(cr, info, 140 * s, 84 * s, 18 * s, alpha=0.7, weight=Pango.Weight.NORMAL, max_w=w - 170 * s)
+        text(cr, info, 140 * s, 84 * s, 18 * s, alpha=0.7, weight=Pango.Weight.NORMAL, max_w=w - 230 * s)
         if not f.get("path"):
             # İniyor: kutu hemen görünür, yüzde dolar; inince "Aç" gelir
             pct = f.get("percent")
-            text(cr, "İndiriliyor" + (" %{}".format(pct) if pct is not None else "…"), 30 * s, h - 30 * s - 72 * s, 20 * s, alpha=0.8)
+            label = "Bağlantı kesildi, yeniden deneniyor…" if f.get("waiting") else "İndiriliyor" + (" %{}".format(pct) if pct is not None else "…")
+            text(cr, label, 30 * s, h - 30 * s - 72 * s, 20 * s, alpha=0.8, color=GOLD if f.get("waiting") else INK)
             bx, by, bwid = 30 * s, h - 30 * s - 22 * s, w - 60 * s
             rrect(cr, bx, by, bwid, 10 * s, 5 * s)
             cr.set_source_rgba(1, 1, 1, 0.15)
@@ -1106,9 +1124,9 @@ class _PillButton(_TapWindow):
     def on_draw(self, widget, cr):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
         s = self.s
-        rrect(cr, 0, 0, w, h, h / 2)
+        # Bütün pencere düğme rengine boyanır; yuvarlak köşeyi pencere şekli keser (kenarda beyaz pay kalmaz)
         cr.set_source_rgb(*self.COLOR)
-        cr.fill()
+        cr.paint()
         pad = 6 * s
         d = h - 2 * pad
         cr.arc(pad + d / 2, h / 2, d / 2, 0, 2 * math.pi)
@@ -1567,6 +1585,10 @@ class App:
             self.notice = None
         # Gelen dosya: yalnızca tahta açıkken, sağ altta
         self.files = self.state.get("files") or [] if not locked else []
+        # Kapatılan (×) inmekte olan dosyanın kutusu yeniden açılmaz
+        hidden = getattr(self, "toast_hidden", None)
+        if hidden and self.files and self.files[0].get("id") == hidden and not self.files[0].get("path"):
+            self.files = []
         if self.files and self.toast is None:
             self.toast = FileToast(self)
             self.toast.file = self.files[0]
@@ -1774,6 +1796,13 @@ class App:
 
     def file_action(self, f, kind):
         """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""
+        if f and not f.get("path") and kind == "later":
+            # İnmekte olan dosyanın kutusu kapatılır; inince "Gelen dosyalar"a düşer
+            self.toast_hidden = f.get("id")
+            if self.toast is not None:
+                self.toast.destroy()
+                self.toast = None
+            return
         if not f or not f.get("path"):
             return
         dest = None
