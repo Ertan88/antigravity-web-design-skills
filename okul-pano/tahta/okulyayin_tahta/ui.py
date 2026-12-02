@@ -867,6 +867,22 @@ class FileToast(Gtk.Window):
         self.add(self.area)
         self.hits = []
 
+    def keep_above_buttons(self):
+        """Pencere yöneticisi kutuyu başka yere koysa da sağ alttaki düğmelerin gerçek yerine göre üstte tutar"""
+        tops, right = [], None
+        for b in (self.app.lock_button, self.app.out_button):
+            if b is not None and b.get_mapped():
+                bx, by = b.get_position()
+                tops.append(by)
+                right = max(right or 0, bx + b.get_size()[0])
+        if not tops or not self.get_mapped():
+            return
+        x, y = self.get_position()
+        w, h = self.get_size()
+        want = (max(0, right - w), max(0, min(tops) - h - int(18 * self.s)))
+        if (x, y) != want:
+            self.move(*want)
+
     def on_draw(self, widget, cr):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
         s = self.s
@@ -1612,6 +1628,8 @@ class App:
             self.warn.destroy()
             self.warn = None
         self.out_tick(locked)
+        if self.toast is not None:
+            self.toast.keep_above_buttons()
         # Tahta açıkken sağ altta "Kilitle"
         if not locked and self.lock_button is None:
             self.lock_button = LockButton(self)

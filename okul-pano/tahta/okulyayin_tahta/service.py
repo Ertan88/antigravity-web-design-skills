@@ -97,6 +97,8 @@ class Agent:
         # Sınav sayacı (zamanlar unix): yeniden başlatmada kaybolmasın diye diskte de tutulur
         self.exam = self.parse_exam(load_json(os.path.join(STATE_DIR, "exam.json"), None))
         self.inbox = load_json(os.path.join(STATE_DIR, "inbox.json"), [])  # indirilmiş, öğretmenin henüz görmediği dosyalar
+        # Bugün telefondan dosya gönderenler (gönderen izi -> gün): kutu kapatılsa da "Telefona gönder" görünür kalır
+        self.senders = {f.get("who"): f.get("day") for f in self.inbox if f.get("who")}
         self.files_lock = threading.Lock()
         self.files_again = False  # indirme sürerken yeni dosya haberi geldi
         self.pending = {}  # indirilmekte olanlar: id -> {"name", "by", "size", "got"}
@@ -226,6 +228,8 @@ class Agent:
                 self.request("POST", "/api/board/files/" + fid + "/received", {})
                 with self.lock:
                     self.inbox.append({"id": fid, "name": name, "path": path, "by": f.get("by"), "who": f.get("who"), "size": f.get("size"), "day": time.strftime("%Y-%m-%d")})
+                    if f.get("who"):
+                        self.senders[f.get("who")] = time.strftime("%Y-%m-%d")
                     self.save_inbox()
                     self.pending.pop(fid, None)
                 log("dosya geldi:", name)
@@ -244,7 +248,7 @@ class Agent:
         if not who:
             return False
         with self.lock:
-            return any(f.get("who") == who for f in self.inbox) or any(p.get("who") == who for p in self.pending.values())
+            return self.senders.get(who) == time.strftime("%Y-%m-%d") or any(p.get("who") == who for p in self.pending.values())
 
     def retry_files_later(self, delay=15):
         """Yarım kalan indirme: bağlantı gelince (ya da kısa süre sonra) yeniden denenir"""

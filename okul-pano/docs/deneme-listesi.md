@@ -5,7 +5,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 ## 3 Aralık 2026 (2 Aralık'ta yapılanlar)
 
-Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12.5.deb, TvPano-okulyayin-1.5.0.apk.
+Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12.6.deb, TvPano-okulyayin-1.5.0.apk.
 
 ### Mesleki eğitim formları
 - [ ] Aylık devam çizelgesi: İşletmede Devam'da işaretlenen devamsızlıklar (D, İ, R, H) aynı ayın çizelgesinde görünüyor
@@ -44,8 +44,8 @@ Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12
 - [ ] Tahtadan gelen dosyalar: tek tek silme (onay) ve "Tümünü sil" (basılı tutarak).
 - [ ] Sınav sayacı kartı: renk kartın tamamını kaplıyor, "Bitiş …" satırı okunuyor.
 
-### Akıllı tahta (0.12.5)
-- [ ] Panelde tahta 0.12.5'e geçmiş görünüyor.
+### Akıllı tahta (0.12.6)
+- [ ] Panelde tahta 0.12.6'e geçmiş görünüyor.
 - [ ] Telefondan dosya gönderilince kilit ekranında "İnternet bağlantısı yok" bir an çıkıp kaybolmuyor.
 - [ ] Teneffüste, öğle arasında ve ilk dersten önce öğretmen karekodla açıyor; tahta sıradaki ders bitince kilitleniyor.
 - [ ] İnternet kesikken karekod okutunca telefonda 6 haneli kod çıkıyor; kod tahtayı açıyor.
@@ -53,6 +53,6 @@ Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12
 - [ ] Kilit ekranında saatin altında tarih; "İnternet bağlantısı yok" yazısının tamamı (ğ, y dahil) yanıp sönüyor.
 - [ ] Sağ altta "Telefona gönder" ve "Tahtayı kilitle": köşeler yuvarlak, kenarda beyazlık yok.
 - [ ] "Telefona gönder" yalnızca tahtayı açan öğretmen telefondan tahtaya dosya gönderdiyse görünüyor.
-- [ ] Dosya geldi kutusu düğmelerin üstünde, sağ üstte × ile kapanıyor.
+- [ ] Dosya geldi kutusu düğmelerin üstünde, sağ üstte × ile kapanıyor; × ya da "Sonra" sonrası "Telefona gönder" görünür kalıyor.
 - [ ] Dosya inerken internet kesilince "Bağlantı kesildi, yeniden deneniyor…" yazıyor; bağlantı gelince iniyor.
 - [ ] Pardus menüsünde "Tahtayı kilitle" kısayolunda proje simgesi.
