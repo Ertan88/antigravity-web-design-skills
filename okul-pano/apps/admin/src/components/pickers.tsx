@@ -226,6 +226,39 @@ export function DateInput({
   );
 }
 
+/**
+ * Küçük "Geçmiş tarih" düğmesi: takvimi açar (`min`–`max` arası). Gözlemde geçmiş güne kayıt için.
+ */
+export function PastDateButton({ min, max, value, onPick, label = 'Geçmiş tarih' }: { min: string; max: string; value: string | null; onPick: (d: string) => void; label?: string }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-bold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-ink dark:ring-white/15 dark:hover:bg-white/5"
+      >
+        <CalendarDays className="size-4" /> {label}
+      </button>
+      <Popover anchor={ref.current} open={open} onClose={() => setOpen(false)} width={296}>
+        <Calendar
+          value={value}
+          min={min}
+          max={max}
+          onPick={(d) => {
+            onPick(d);
+            setOpen(false);
+          }}
+        />
+      </Popover>
+    </>
+  );
+}
+
 /* ---------------- Saat kadranı ---------------- */
 
 const SIZE = 232;

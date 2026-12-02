@@ -1,6 +1,6 @@
 import { DatePickSheet, dateOfIso, isoOfDate } from '../../src/datePick.tsx';
 import { errorText } from '@okulpano/shared';
-import { CONDUCT_GROUPS, conductEntryDays } from '@okulpano/shared/conduct';
+import { CONDUCT_GROUPS } from '@okulpano/shared/conduct';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -433,6 +433,7 @@ function EntrySheet({
             </View>
           </View>
         ))}
+        <PastNote day={day} />
         <TextInput
           value={note}
           onChangeText={setNote}
@@ -455,12 +456,20 @@ function EntrySheet({
   );
 }
 
-const dayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' });
+const longFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'UTC' });
 const dateFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const utc = (iso: string) => new Date(`${iso}T12:00:00Z`);
-const shortFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** "25 Kasım'a", "3 Eylül'e" (yönelme eki ayın son ünlüsüne göre) */
+const toDate = (iso: string) => {
+  const t = dateFmt.format(utc(iso));
+  const v = [...t].reverse().find((c) => 'aeıioöuü'.includes(c));
+  return `${t}'${v && 'eiöü'.includes(v) ? 'e' : 'a'}`;
+};
 
-/** Gözlem günü (geriye dönük giriş): son 4 iş günü ve Bugün; daha eskisi takvimden (bu dönem içinde) */
+/**
+ * Gözlem günü: kayıt bugüne yazılır. Geçmiş gün yalnızca sağdaki "Geçmiş tarih" ile takvimden seçilir (bu dönem, ileri
+ * günler kapalı); seçiliyken belirgin bant ve "Bugüne dön" görünür.
+ */
 function DayStrip({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
   const { school } = useAuth();
   const path = useSchoolPath('conduct');
@@ -468,40 +477,34 @@ function DayStrip({ value, onChange }: { value: string | null; onChange: (d: str
   const [cal, setCal] = useState(false);
   if (!range.data) return null;
   const today = range.data.today;
-  const recent = conductEntryDays(today, range.data.from).slice(0, 5).reverse();
-  const sel = value ?? today;
-  const older = !recent.includes(sel);
-  const chip = (key: string, top: string, bottom: string, on: boolean, press: () => void, label: string) => (
-    <Pressable
-      key={key}
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      accessibilityLabel={label}
-      onPress={press}
-      style={{ minWidth: 50, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 12, alignItems: 'center', backgroundColor: on ? colors.primary : colors.primarySoft }}
-    >
-      <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{top}</Text>
-      <Text style={{ fontSize: 10.5, fontWeight: '700', color: on ? colors.onPrimary : colors.faint }}>{bottom}</Text>
-    </Pressable>
-  );
+  const past = value && value !== today ? value : null;
   return (
     <View style={{ marginTop: 12 }}>
-      <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.faint, marginBottom: 6, letterSpacing: 0.3 }}>GÜN</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {recent.map((d) =>
-          chip(d, d === today ? 'Bugün' : dayFmt.format(utc(d)), String(utc(d).getUTCDate()), sel === d, () => onChange(d === today ? null : d), d === today ? 'Bugün' : dateFmt.format(utc(d))),
-        )}
-        {chip('cal', older ? shortFmt.format(utc(sel)) : 'Takvim', older ? dayFmt.format(utc(sel)) : 'daha eski', older, () => setCal(true), 'Takvimden gün seç')}
-      </View>
-      {value && value !== today && (
-        <View style={{ marginTop: 8, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: colors.warningSoft }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.warning }}>{dateFmt.format(utc(value))} tarihli kaydedilecek</Text>
+      {past ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: colors.warningSoft }}>
+          <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.warning }}>Geçmiş tarih: {longFmt.format(utc(past))}</Text>
+          <Pressable accessibilityRole="button" onPress={() => onChange(null)} hitSlop={8}>
+            <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.warning, textDecorationLine: 'underline' }}>Bugüne dön</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '600', color: colors.faint }}>Bugün · {longFmt.format(utc(today))}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Geçmiş tarih seç"
+            onPress={() => setCal(true)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.card }}
+          >
+            <Icon name="calendar-outline" size={15} color={colors.muted} />
+            <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.muted }}>Geçmiş tarih</Text>
+          </Pressable>
         </View>
       )}
       <DatePickSheet
         open={cal}
-        title="Gözlem günü"
-        value={dateOfIso(sel)}
+        title="Geçmiş tarih"
+        value={dateOfIso(past ?? today)}
         min={dateOfIso(range.data.from)}
         max={dateOfIso(today)}
         hint="Bu dönemin günleri seçilebilir; ileri günler kapalı."
@@ -514,6 +517,12 @@ function DayStrip({ value, onChange }: { value: string | null; onChange: (d: str
       />
     </View>
   );
+}
+
+/** Geçmiş gün seçiliyken kriterlerin altında: kaydın hangi güne yazılacağı */
+function PastNote({ day }: { day: string | null }) {
+  if (!day) return null;
+  return <Text style={{ marginTop: 10, fontSize: 12.5, fontWeight: '600', color: colors.faint }}>Kayıt {toDate(day)} yazılır.</Text>;
 }
 
 function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {

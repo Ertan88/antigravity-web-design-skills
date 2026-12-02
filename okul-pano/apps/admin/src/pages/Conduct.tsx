@@ -1,5 +1,5 @@
 import { Stepper } from '../components/numberControls.tsx';
-import { DateInput } from '../components/pickers.tsx';
+import { PastDateButton } from '../components/pickers.tsx';
 import { confirm } from '../components/confirm.tsx';
 import { classLabel } from '../lib/classLabel.ts';
 import { SettingsLink } from '../components/SettingsLink.tsx';
@@ -11,7 +11,6 @@ import {
   CONDUCT_TEACHER_CAP,
   SCHOOL_LEVELS,
   conductCriterionSchema,
-  conductEntryDays,
   type ConductBand,
   type ConductGroup,
   type ConductTerm,
@@ -133,46 +132,50 @@ function Avatar({ name, size = 'size-10' }: { name: string; size?: string }) {
   );
 }
 
-/* ---------- Gözlem günü (geriye dönük giriş, tasarım B) ---------- */
+/* ---------- Gözlem günü: kayıt bugüne yazılır; geçmiş gün yalnızca "Geçmiş tarih" ile seçilir ---------- */
 
-const dayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' });
+const longFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'UTC' });
 const dateFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const utc = (iso: string) => new Date(`${iso}T12:00:00Z`);
+/** "25 Kasım'a", "3 Eylül'e" (yönelme eki ayın son ünlüsüne göre) */
+const toDate = (iso: string) => {
+  const t = dateFmt.format(utc(iso));
+  const v = [...t].reverse().find((c) => 'aeıioöuü'.includes(c));
+  return `${t}'${v && 'eiöü'.includes(v) ? 'e' : 'a'}`;
+};
 
-/** Son 5 iş günü tek tıkla, daha eskisi takvimden (bu dönem içinde). `value` null ise bugün. */
+/**
+ * Bugün (varsayılan): üstte tarih ve sağda "Geçmiş tarih" düğmesi (bu dönemle sınırlı, ileri günler kapalı). Geçmiş gün
+ * seçiliyken belirgin bant ve "Bugüne dön". `value` null ise bugün.
+ */
 function DayStrip({ value, onChange }: { value: string | null; onChange: (d: string | null) => void }) {
   const path = useSchoolPath('conduct');
   const { schoolId } = useAuth();
   const range = useQuery({ queryKey: [schoolId, 'conduct', 'entry-range'], queryFn: () => api<{ today: string; from: string }>(`${path}/entry-range`), staleTime: 3600_000 });
   if (!range.data) return null;
   const today = range.data.today;
-  const recent = conductEntryDays(today, range.data.from).slice(0, 5).reverse();
-  const sel = value ?? today;
-  const older = !recent.includes(sel);
-  const chipCls = (on: boolean) => clsx('min-w-14 rounded-xl px-2.5 py-1.5 text-center text-xs font-extrabold transition', on ? 'bg-ink text-surface' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
-  return (
-    <div className="mb-4">
-      <div className="mb-1.5 text-[11px] font-extrabold tracking-wider text-slate-500">GÜN</div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {recent.map((d) => (
-          <button key={d} type="button" className={chipCls(sel === d)} onClick={() => onChange(d === today ? null : d)}>
-            {d === today ? 'Bugün' : dayFmt.format(utc(d))}
-            <span className="block text-[10px] font-bold opacity-70">{utc(d).getUTCDate()}</span>
-          </button>
-        ))}
-        <DateInput
-          aria-label="Takvimden gün seç"
-          value={older ? sel : ''}
-          min={range.data.from}
-          max={today}
-          placeholder="Daha eski: takvim"
-          onChange={(e) => onChange(e.target.value && e.target.value !== today ? e.target.value : null)}
-          className={clsx('h-11! w-48!', older && 'ring-2! ring-ink!')}
-        />
+  const past = value && value !== today ? value : null;
+  if (past)
+    return (
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm font-extrabold text-amber-800 dark:bg-[#3a2812] dark:text-[#f0a55a]">
+        <span>Geçmiş tarih: {longFmt.format(utc(past))}</span>
+        <button type="button" className="underline underline-offset-2" onClick={() => onChange(null)}>
+          Bugüne dön
+        </button>
       </div>
-      {value && value !== today && <div className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">{dateFmt.format(utc(value))} tarihli kaydedilecek</div>}
+    );
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <span className="text-xs font-semibold text-slate-500">Bugün · {longFmt.format(utc(today))}</span>
+      <PastDateButton min={range.data.from} max={today} value={null} onPick={(d) => onChange(d === today ? null : d)} />
     </div>
   );
+}
+
+/** Geçmiş gün seçiliyken kriterlerin altında: kaydın hangi güne yazılacağı */
+function PastNote({ day }: { day: string | null }) {
+  if (!day) return null;
+  return <p className="mt-3 text-xs font-semibold text-slate-500">Kayıt {toDate(day)} yazılır.</p>;
 }
 
 /* ---------- Öğrenci kartı (panel) ---------- */
@@ -253,6 +256,7 @@ function BulkGive({ names, studentIds, className, criteria, onClose, onDone }: {
       ) : (
         <p className="text-sm text-slate-500">Bu düzey için kriter yok (Gözlem Kriterleri).</p>
       )}
+      <PastNote day={day} />
       <div className="mt-4">
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={picked?.noteRequired ? 'Not (zorunlu)' : 'Not (isteğe bağlı)'} maxLength={200} />
         {picked?.noteRequired && !note.trim() && <div className="mt-2 text-xs font-semibold text-rose-600">"{picked.label}" için kısa bir not yazın.</div>}
@@ -421,6 +425,7 @@ function StudentCard({ studentId, month, criteria, onClose, readOnly }: { studen
               )}
             />
             {!criteria.length && <span className="text-sm text-slate-500">Bu düzey için kriter yok (Gözlem Kriterleri).</span>}
+            <PastNote day={day} />
             {picked && (
               <div className="mt-3 flex gap-2">
                 <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={picked.noteRequired ? 'Not (zorunlu)' : 'Not (isteğe bağlı)'} maxLength={200} />
