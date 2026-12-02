@@ -30,6 +30,11 @@ export interface DesignField {
   multiline?: boolean;
   /** 'image': fotoğraf (slaytta büyük simgenin yerine yuvarlak fotoğraf) */
   type?: 'text' | 'image';
+  /**
+   * Seçiciyle doldurulan alan (değer yine yazı olarak saklanır, slayt değişmez): 'date' takvim ("14 Kasım 2026 Cuma"),
+   * 'time' saat kadranı ("14:00"), 'timeNote' saat ve yanına not ("09:20 · 2. ders"), 'month' ay ve yıl ("Ekim 2026")
+   */
+  input?: 'date' | 'time' | 'timeNote' | 'month';
   max: number;
 }
 
@@ -57,8 +62,8 @@ export interface DesignTemplate {
   scope?: 'announcements' | 'achievements';
 }
 
-const DATE: DesignField = { key: 'date', label: 'Tarih', placeholder: '14 Kasım 2026 Cuma', icon: 'calendar', max: 40 };
-const TIME: DesignField = { key: 'time', label: 'Saat', placeholder: '14:00', icon: 'clock', max: 30 };
+const DATE: DesignField = { key: 'date', label: 'Tarih', placeholder: '14 Kasım 2026 Cuma', icon: 'calendar', max: 40, input: 'date' };
+const TIME: DesignField = { key: 'time', label: 'Saat', placeholder: '14:00', icon: 'clock', max: 30, input: 'time' };
 const PLACE: DesignField = { key: 'place', label: 'Yer', placeholder: 'Konferans salonu', icon: 'pin', max: 60 };
 const NOTE: DesignField = { key: 'note', label: 'Not (isteğe bağlı)', placeholder: '', multiline: true, max: 160 };
 
@@ -76,7 +81,7 @@ export const DESIGN_TEMPLATES: DesignTemplate[] = [
     layout: 'center',
     headline: { key: 'name', label: 'Öğrenci', placeholder: 'Elif Yılmaz', max: 60 },
     subline: { key: 'class', label: 'Sınıf', placeholder: '11-B', max: 30 },
-    info: [{ key: 'month', label: 'Ay', placeholder: 'Ekim 2026', icon: 'calendar', max: 30 }],
+    info: [{ key: 'month', label: 'Ay', placeholder: 'Ekim 2026', icon: 'calendar', max: 30, input: 'month' }],
     note: { ...{ key: 'note', label: 'Neden seçildi', placeholder: 'Derslerdeki başarısı, yardımseverliği ve örnek davranışlarıyla.', multiline: true, max: 160 } },
     photo: PHOTO,
   },
@@ -93,7 +98,7 @@ export const DESIGN_TEMPLATES: DesignTemplate[] = [
     subline: { key: 'achievement', label: 'Derece', placeholder: 'Türkiye Üçüncüsü', max: 50 },
     info: [
       { key: 'event', label: 'Yarışma', placeholder: 'FIRST LEGO League', icon: 'trophy', max: 70 },
-      { key: 'date', label: 'Tarih', placeholder: 'Ekim 2026', icon: 'calendar', max: 40 },
+      { key: 'date', label: 'Tarih', placeholder: 'Ekim 2026', icon: 'calendar', max: 40, input: 'month' },
     ],
     note: { key: 'note', label: 'Not (isteğe bağlı)', placeholder: 'Takımımızı ve danışman öğretmenlerini kutlarız.', multiline: true, max: 160 },
     photo: PHOTO,
@@ -119,7 +124,7 @@ export const DESIGN_TEMPLATES: DesignTemplate[] = [
     palette: 'emerald',
     layout: 'split',
     headline: { key: 'title', label: 'Gezi yeri', placeholder: 'Çanakkale Şehitliği Gezisi', max: 70 },
-    info: [DATE, { key: 'meet', label: 'Buluşma', placeholder: '07:30 · Okul önü', icon: 'clock', max: 50 }, { key: 'who', label: 'Katılım', placeholder: '9. sınıflar · Son kayıt 5 Kasım', icon: 'users', max: 60 }],
+    info: [DATE, { key: 'meet', label: 'Buluşma', placeholder: '07:30 · Okul önü', icon: 'clock', max: 50, input: 'timeNote' }, { key: 'who', label: 'Katılım', placeholder: '9. sınıflar · Son kayıt 5 Kasım', icon: 'users', max: 60 }],
     note: { ...NOTE, placeholder: 'Veli izin dilekçesi sınıf öğretmenine teslim edilmelidir.' },
   },
   {
@@ -156,7 +161,7 @@ export const DESIGN_TEMPLATES: DesignTemplate[] = [
     palette: 'slate',
     layout: 'split',
     headline: { key: 'title', label: 'Sınav', placeholder: 'Matematik Ortak Sınavı', max: 70 },
-    info: [DATE, { ...TIME, placeholder: '2. ders · 09:20' }, { ...PLACE, label: 'Salon', placeholder: 'Kendi sınıflarında' }],
+    info: [DATE, { ...TIME, placeholder: '09:20 · 2. ders', input: 'timeNote' }, { ...PLACE, label: 'Salon', placeholder: 'Kendi sınıflarında' }],
     note: { ...NOTE, placeholder: 'Kalem, silgi ve öğrenci kartınızı unutmayın.' },
   },
   {
@@ -229,3 +234,46 @@ export function achievementDesign(
         fields: { name: a.name + (a.className ? ` · ${a.className}` : ''), achievement: a.title, note: a.description ?? '', photo: a.photoUrl ?? '' },
       };
 }
+
+/* ---------- Seçicili alanlar: yazı ↔ seçici değeri ---------- */
+
+const TR_MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const TR_DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+
+/** "2026-11-14" → "14 Kasım 2026 Cumartesi" */
+export function designDateText(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${d} ${TR_MONTHS[m - 1]} ${y} ${TR_DAYS[wd]}`;
+}
+
+/** "14 Kasım 2026 Cuma" → "2026-11-14"; tanınmayan yazı (elle yazılmış eski değer) null */
+export function designDateIso(text: string): string | null {
+  const m = /^(\d{1,2}) (\S+) (\d{4})/.exec((text ?? '').trim());
+  const mi = m ? TR_MONTHS.findIndex((x) => x.toLocaleLowerCase('tr-TR') === m[2]!.toLocaleLowerCase('tr-TR')) : -1;
+  if (!m || mi < 0) return null;
+  return `${m[3]}-${String(mi + 1).padStart(2, '0')}-${String(Number(m[1])).padStart(2, '0')}`;
+}
+
+/** "2026-10" → "Ekim 2026" */
+export const designMonthText = (ym: string) => `${TR_MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+
+/** "Ekim 2026" → "2026-10"; tanınmazsa null */
+export function designMonthIso(text: string): string | null {
+  const m = /^(\S+) (\d{4})$/.exec((text ?? '').trim());
+  const mi = m ? TR_MONTHS.findIndex((x) => x.toLocaleLowerCase('tr-TR') === m[1]!.toLocaleLowerCase('tr-TR')) : -1;
+  return m && mi >= 0 ? `${m[2]}-${String(mi + 1).padStart(2, '0')}` : null;
+}
+
+/** "09:20 · 2. ders" → { time: "09:20", note: "2. ders" }; saat bulunmazsa time boş, yazı not olur */
+export function designTimeSplit(text: string): { time: string; note: string } {
+  const t = (text ?? '').trim();
+  const m = /(\d{1,2})[:.](\d{2})/.exec(t);
+  if (!m) return { time: '', note: t };
+  const time = `${m[1]!.padStart(2, '0')}:${m[2]}`;
+  const note = (t.slice(0, m.index) + t.slice(m.index + m[0].length)).replace(/^[\s·-]+|[\s·-]+$/g, '').trim();
+  return { time, note };
+}
+
+/** Saat ve not tek yazı: "09:20 · 2. ders" */
+export const designTimeJoin = (time: string, note: string) => [time, note.trim()].filter(Boolean).join(' · ');

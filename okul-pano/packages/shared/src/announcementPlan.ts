@@ -6,7 +6,7 @@
  * - Altta tek cümlelik açıklama; birbirini dışlayan seçimler (duyuru hiç görünmez) uyarılır.
  */
 
-export type UntilChoice = '1' | '3' | '7' | 'none' | 'date';
+export type UntilChoice = '1' | '7' | '14' | 'none' | 'date';
 
 export interface PlanSchedule {
   days: number[];
@@ -17,8 +17,8 @@ export interface PlanSchedule {
 
 export const UNTIL_PRESETS: { key: Exclude<UntilChoice, 'none' | 'date'>; label: string; days: number }[] = [
   { key: '1', label: 'Bugün', days: 1 },
-  { key: '3', label: '3 gün', days: 3 },
   { key: '7', label: '1 hafta', days: 7 },
+  { key: '14', label: '2 hafta', days: 14 },
 ];
 
 /** Yeni duyurunun varsayılanı: 1 hafta (süresiz unutulan duyurular panoda birikmesin) */
@@ -60,6 +60,22 @@ function untilText(end: Date): string {
   const last = new Date(end);
   last.setDate(last.getDate() - 1);
   return `${dayFmt.format(last)} gününün sonuna kadar`;
+}
+
+/**
+ * "Ne kadar süre?" sorusunun altındaki kısa özet: "Hemen başlar · 9 Aralık Çarşamba akşamı biter". Gece yarısı biten
+ * tarih bir önceki günün akşamı olarak okunur.
+ */
+export function planSpan(startsAt: Date | string | null, endsAt: Date | string | null, now: Date = new Date()): string {
+  const start = startsAt ? new Date(startsAt) : null;
+  const end = endsAt ? new Date(endsAt) : null;
+  const from = start && start.getTime() > now.getTime() ? `${dateTimeFmt.format(start)} başlar` : 'Hemen başlar';
+  if (!end) return `${from} · Bitiş yok`;
+  const midnight = end.getHours() === 0 && end.getMinutes() === 0;
+  if (!midnight) return `${from} · ${dateTimeFmt.format(end)} biter`;
+  const last = new Date(end);
+  last.setDate(last.getDate() - 1);
+  return `${from} · ${dayFmt.format(last)} akşamı biter`;
 }
 
 /**

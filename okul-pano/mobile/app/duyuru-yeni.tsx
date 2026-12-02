@@ -2,7 +2,18 @@ import { TimeField } from '../src/timePick.tsx';
 import { galleryPermission } from '../src/gallery.ts';
 import { errorText } from '@okulpano/shared';
 import { parseYouTubeUrl } from '@okulpano/shared/youtube';
-import { ANNOUNCEMENT_TEMPLATES, designFields, designTemplate, designTitle, type AnnouncementDesign } from '@okulpano/shared/designs';
+import {
+  ANNOUNCEMENT_TEMPLATES,
+  designDateIso,
+  designDateText,
+  designFields,
+  designTemplate,
+  designTimeJoin,
+  designTimeSplit,
+  designTitle,
+  type AnnouncementDesign,
+  type DesignField,
+} from '@okulpano/shared/designs';
 import { autoSlideSeconds } from '@okulpano/shared/slideDuration';
 import {
   DEFAULT_UNTIL,
@@ -11,6 +22,7 @@ import {
   PLAN_WEEKDAYS,
   planConflict,
   planSentence,
+  planSpan,
   presetEnd,
   UNTIL_PRESETS,
   untilChoiceOf,
@@ -28,7 +40,7 @@ import { useAnnouncementDrafts, useAnnouncements, useScreens, useSchoolInfo, typ
 import { AnnouncementPreview } from '../src/preview.tsx';
 import { Text } from '../src/text.tsx';
 import { colors } from '../src/theme.ts';
-import { DatePickSheet } from '../src/datePick.tsx';
+import { DateField, DatePickSheet } from '../src/datePick.tsx';
 import { openChoice } from '../src/confirm.tsx';
 import { Button, Card, Chip, Field, Icon, Screen, SectionTitle, T, UploadBar, type IconName } from '../src/ui.tsx';
 
@@ -124,6 +136,8 @@ export default function DuyuruYeni() {
   const [screenIds, setScreenIds] = useState<string[]>([]);
   // Nerede gösterilsin: panolar ve/veya akıllı tahtaların kilit ekranı (en az biri)
   const [onScreens, setOnScreens] = useState(true);
+  // "Seçtiğim panolar": belirli panolar seçili ya da (yalnızca tahtada gösterilen eski duyuru) hiçbir pano yok
+  const [pickingScreens, setPickingScreens] = useState(false);
   const [onBoards, setOnBoards] = useState(true);
   // Ne zamana kadar: varsayılan 1 hafta (web paneliyle aynı)
   const [until, setUntil] = useState<UntilChoice>(DEFAULT_UNTIL);
@@ -163,6 +177,7 @@ export default function DuyuruYeni() {
     setImageUrl(x.imageUrl ?? null);
     setYoutubeUrl(x.youtubeUrl ?? '');
     setScreenIds(x.screenIds ?? []);
+    setPickingScreens((x.screenIds ?? []).length > 0);
     const sch = x.schedule ?? EMPTY_SCHEDULE;
     setSchedule(sch);
     // Hazır süre taslağın açıldığı güne göre yeniden hesaplanır; elle tarih olduğu gibi kalır
@@ -195,6 +210,7 @@ export default function DuyuruYeni() {
     setYoutubeUrl(a.youtubeUrl ?? '');
     setScreenIds(a.screenIds ?? []);
     setOnScreens(a.showOnScreens ?? true);
+    setPickingScreens((a.screenIds ?? []).length > 0 || a.showOnScreens === false);
     setOnBoards(a.showOnBoards ?? true);
     setDuration(a.durationSec ?? null);
     // Yayın planı web panelinde ayarlanmış olabilir: hepsi olduğu gibi yüklenir (günler, saatler, başlangıç, bitiş)
@@ -589,7 +605,10 @@ export default function DuyuruYeni() {
           {kind === 'design' ? (
             designFields(t)
               .filter((f) => f.type !== 'image')
-              .map((f) => (
+              .map((f) =>
+                f.input && f.input !== 'month' ? (
+                  <PickerField key={`${t.id}-${f.key}`} f={f} value={fields[f.key] ?? ''} onChange={(v) => setFields((x) => ({ ...x, [f.key]: v }))} />
+                ) : (
                 <Field
                   key={`${t.id}-${f.key}`}
                   label={f.label}
@@ -599,7 +618,8 @@ export default function DuyuruYeni() {
                   maxLength={f.max}
                   multiline={f.multiline}
                 />
-              ))
+                ),
+              )
           ) : (
             <>
               {kind === 'image' && uploading && <UploadBar progress={progress} />}
@@ -644,28 +664,67 @@ export default function DuyuruYeni() {
 
       {step === 2 && (
         <>
-          {/* Tasarım A: üç kısa soru hazır seçeneklerle; seyrek ayarlar "Gelişmiş zamanlama"da; altta tek cümle */}
-          <SectionTitle>Nerede gösterilsin?</SectionTitle>
+          {/* Tasarım A: iki soru hazır seçeneklerle (Nerede? · Ne kadar süre?); seyrek ayarlar "gelişmiş"te; altta tek cümle */}
+          <SectionTitle>Nerede?</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip label="Panolar" icon={onScreens ? 'checkmark' : undefined} selected={onScreens} onPress={() => (onBoards || !onScreens) && setOnScreens(!onScreens)} />
-            <Chip label="Akıllı tahtalar" icon={onBoards ? 'checkmark' : undefined} selected={onBoards} onPress={() => (onScreens || !onBoards) && setOnBoards(!onBoards)} />
+            <Chip
+              label="Bütün panolar"
+              selected={!pickingScreens}
+              onPress={() => {
+                setPickingScreens(false);
+                setScreenIds([]);
+                setOnScreens(true);
+              }}
+            />
+            <Chip
+              label="Seçtiğim panolar"
+              selected={pickingScreens}
+              onPress={() => {
+                setPickingScreens(true);
+                setOnScreens(screenIds.length > 0);
+              }}
+            />
+          </View>
+          {pickingScreens && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {(screens.data ?? []).map((s) => {
+                const on = screenIds.includes(s.id);
+                return (
+                  <Chip
+                    key={s.id}
+                    label={s.name}
+                    icon={on ? 'checkmark' : undefined}
+                    selected={on}
+                    onPress={() => {
+                      const ids = on ? screenIds.filter((x) => x !== s.id) : [...screenIds, s.id];
+                      setScreenIds(ids);
+                      setOnScreens(ids.length > 0);
+                    }}
+                  />
+                );
+              })}
+            </View>
+          )}
+          {pickingScreens && !screenIds.length && (
+            <T size={12.5} color={colors.muted}>
+              Pano seçilmedi: duyuru yalnızca akıllı tahtalarda görünür.
+            </T>
+          )}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Chip label="Akıllı tahtalarda da" icon={onBoards ? 'checkmark' : undefined} selected={onBoards} onPress={() => setOnBoards(!onBoards)} />
           </View>
           {onBoards && (
             <T size={12.5} color={colors.muted}>
               Akıllı tahtaların kilit ekranında yalnızca başlık ve kısa metin görünür.
             </T>
           )}
-          {onScreens && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip label="Bütün panolar" selected={!screenIds.length} onPress={() => setScreenIds([])} />
-            {(screens.data ?? []).map((s) => {
-              const on = screenIds.includes(s.id);
-              return <Chip key={s.id} label={s.name} selected={on} onPress={() => setScreenIds(on ? screenIds.filter((x) => x !== s.id) : [...screenIds, s.id])} />;
-            })}
-          </View>
+          {!onScreens && !onBoards && (
+            <T size={12.5} weight="700" color={colors.danger}>
+              Duyuru hiçbir yerde görünmez: bir pano seçin ya da akıllı tahtaları açın.
+            </T>
           )}
 
-          <SectionTitle>Ne zamana kadar</SectionTitle>
+          <SectionTitle>Ne kadar süre?</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {UNTIL_PRESETS.map((p) => (
               <Chip
@@ -679,20 +738,23 @@ export default function DuyuruYeni() {
               />
             ))}
             <Chip
-              label="Süresiz"
+              icon="calendar-outline"
+              label={until === 'date' && endDate ? dayText(new Date(endDate.getTime() - 1)) : 'Tarihe kadar'}
+              selected={until === 'date'}
+              onPress={() => setPicking('end')}
+            />
+            <Chip
+              label="Bitiş yok"
               selected={until === 'none'}
               onPress={() => {
                 setUntil('none');
                 setEndDate(null);
               }}
             />
-            <Chip
-              icon="calendar-outline"
-              label={until === 'date' && endDate ? dayText(new Date(endDate.getTime() - 1)) : 'Tarih seç'}
-              selected={until === 'date'}
-              onPress={() => setPicking('end')}
-            />
           </View>
+          <T size={12.5} color={colors.muted}>
+            {planSpan(startDate, endDate)}
+          </T>
 
           {kind !== 'video' ? (
             <>
@@ -718,21 +780,12 @@ export default function DuyuruYeni() {
             </T>
           )}
 
-          <Card style={{ paddingVertical: 4, gap: 0 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: advanced }}
-              onPress={() => setAdvanced((x) => !x)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>Gelişmiş zamanlama</Text>
-                <Text style={{ fontSize: 12.5, color: colors.muted }}>Başlangıç, günler, saatler, yalnızca teneffüste</Text>
-              </View>
-              <Icon name={advanced ? 'chevron-down' : 'chevron-forward'} size={20} color={colors.faint} />
+          <View>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: advanced }} onPress={() => setAdvanced((x) => !x)} hitSlop={6} style={{ paddingVertical: 6 }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.info }}>{advanced ? '−' : '＋'} Başlangıç tarihi, gün ve saat sınırı (gelişmiş)</Text>
             </Pressable>
             {advanced && (
-              <View style={{ gap: 12, paddingBottom: 14, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 12 }}>
+              <Card style={{ gap: 12, marginTop: 6 }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Başlangıç</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   <Chip label="Hemen" selected={!startDate || startDate.getTime() <= Date.now()} onPress={() => setStartDate(null)} />
@@ -767,13 +820,9 @@ export default function DuyuruYeni() {
                   Hiçbiri seçili değilse her gün.
                 </T>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Günün saatleri</Text>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <TimeField label="Şu saatten" value={schedule.from} clearable placeholder="Gün başı" onChange={(v) => setSchedule({ ...schedule, from: v })} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <TimeField label="Şu saate kadar" value={schedule.to} clearable placeholder="Gün sonu" onChange={(v) => setSchedule({ ...schedule, to: v })} />
-                  </View>
+                <View style={{ gap: 10 }}>
+                  <TimeField label="Şu saatten" value={schedule.from} clearable placeholder="Gün başı" onChange={(v) => setSchedule({ ...schedule, from: v })} />
+                  <TimeField label="Şu saate kadar" value={schedule.to} clearable placeholder="Gün sonu" onChange={(v) => setSchedule({ ...schedule, to: v })} />
                 </View>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Zil durumu</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -787,9 +836,9 @@ export default function DuyuruYeni() {
                     <Chip key={value} label={label} selected={schedule.phase === value} onPress={() => setSchedule({ ...schedule, phase: value })} />
                   ))}
                 </View>
-              </View>
+              </Card>
             )}
-          </Card>
+          </View>
 
           <Card tone={planWarning ? 'warning' : undefined}>
             <T weight="700">{planWarning ?? planText}</T>
@@ -842,5 +891,35 @@ export default function DuyuruYeni() {
         </>
       )}
     </Screen>
+  );
+}
+
+/**
+ * Hazır şablonda seçicili alan: tarih takvimle, saat kadranla, gerekirse altında not; slayta yazı olarak gider. Elle
+ * yazılmış eski bir değer seçiciye çevrilemiyorsa yazı kutusu kalır.
+ */
+function PickerField({ f, value, onChange }: { f: DesignField; value: string; onChange: (v: string) => void }) {
+  if (f.input === 'date') {
+    const iso = designDateIso(value);
+    if (value && !iso) return <Field label={f.label} value={value} onChangeText={onChange} maxLength={f.max} />;
+    return <DateField label={f.label} value={iso} clearable placeholder={f.placeholder} onChange={(d) => onChange(d ? designDateText(d) : '')} />;
+  }
+  const { time, note } = designTimeSplit(value);
+  if (f.input === 'time') {
+    if (value && (!time || note)) return <Field label={f.label} value={value} onChangeText={onChange} maxLength={f.max} />;
+    return <TimeField label={f.label} value={time || null} clearable onChange={(v) => onChange(v ?? '')} />;
+  }
+  // Saat ve altında not (ör. "2. ders", "Okul önü")
+  return (
+    <View style={{ gap: 8 }}>
+      <TimeField label={f.label} value={time || null} clearable onChange={(v) => onChange(designTimeJoin(v ?? '', note))} />
+      <Field
+        label={`${f.label} notu (isteğe bağlı)`}
+        value={note}
+        placeholder={designTimeSplit(f.placeholder).note}
+        maxLength={Math.max(0, f.max - 8)}
+        onChangeText={(v) => onChange(designTimeJoin(time, v))}
+      />
+    </View>
   );
 }

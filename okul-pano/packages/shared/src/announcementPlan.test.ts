@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeTime, planConflict, planSentence, presetEnd, untilChoiceOf, endOfDay, hasAdvancedPlan } from './announcementPlan.ts';
+import { normalizeTime, planConflict, planSentence, planSpan, presetEnd, untilChoiceOf, endOfDay, hasAdvancedPlan } from './announcementPlan.ts';
 
 const any = { days: [], from: null, to: null, phase: 'any' as const };
 const now = new Date(2026, 10, 12, 10, 30); // 12 Kasım 2026 Perşembe 10.30
@@ -10,6 +10,9 @@ describe('yayın planı (Nerede ve ne zaman)', () => {
     expect(presetEnd(7, now)).toEqual(new Date(2026, 10, 19));
     expect(untilChoiceOf(new Date(2026, 10, 19), now)).toBe('7');
     expect(untilChoiceOf(null, now)).toBe('none');
+    expect(untilChoiceOf(new Date(2026, 10, 26), now)).toBe('14');
+    expect(planSpan(null, new Date(2026, 10, 19), now)).toBe('Hemen başlar · 18 Kasım Çarşamba akşamı biter');
+    expect(planSpan(null, null, now)).toBe('Hemen başlar · Bitiş yok');
     expect(untilChoiceOf(new Date(2026, 10, 25, 17, 0), now)).toBe('date');
     expect(endOfDay(new Date(2026, 10, 20, 15, 0))).toEqual(new Date(2026, 10, 21));
   });

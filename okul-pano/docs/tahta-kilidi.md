@@ -74,7 +74,7 @@ internet kesilse ya da tahta yeniden başlasa da sürer. Kayıtlarda başlatma v
 
 ## 5. Kilit ekranı (tasarım A)
 
-Okul adı; saat; teneffüs geri sayım halkası; sıradaki ders ve öğretmeni; kat nöbetçisi; sınıfın o günkü sınavı;
+Okul adı; saat ve altında tarih (ör. "2 Aralık 2026 Çarşamba"); teneffüs geri sayım halkası; sıradaki ders ve öğretmeni; kat nöbetçisi; sınıfın o günkü sınavı;
 "BUGÜNKÜ DERSLER" listesi (sınıf ve atölye tahtasında; uzun ders adı iki satıra iner); karekod ve yenilenme çubuğu;
 altta okulun duyuruları. Derslik ya da atölye adı ve kat karekod kartının altında yazar: başka bilgi yokken alanı
 dolduracak kadar büyük, internet yokken ya da dosya bekliyorken küçülür ama kesilmez. İnternet yokken kartta kırmızı,
@@ -84,6 +84,10 @@ kartı çıkar. Zilden 2 dakika önce açık tahtada uyarı bandı
 kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edilir.
 
 ## 6. Güncelleme
+
+- Paket proje simgesini kurar (Pardus menüsündeki "Tahtayı kilitle" kısayolu ve paket bilgisi). Paylaşım için sürüm
+  sayfasında `Etkilesimli-tahta-okulyayin-<sürüm>.deb` adlı kopya da bulunur; kurulum komutu ve tahtaların kendini
+  güncellemesi sabit adlı dosyayı kullanır.
 
 - Paket `.deb` olarak GitHub Actions'ta derlenir ve GPG ile imzalanır; imza anahtarı sunucuda değil, derleme hattının
   gizli değişkenindedir. Tahtada genel anahtar paketle gelir; imzası tutmayan paket kurulmaz (`gpgv`).

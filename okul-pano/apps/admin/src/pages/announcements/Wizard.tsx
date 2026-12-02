@@ -1,6 +1,6 @@
 import { Stepper as NumberStepper } from '../../components/numberControls.tsx';
-import { DateTimeInput, TimeInput } from '../../components/pickers.tsx';
-import { announcementSchema, autoSlideSeconds, designTemplate, hasAdvancedPlan, PLAN_WEEKDAYS, planConflict, planSentence, presetEnd, UNTIL_PRESETS, untilChoiceOf, type UntilChoice, designTitle, parseYouTubeUrl, youTubeThumbnail, type AnnouncementDesign } from '@okulpano/shared';
+import { DateInput, DateTimeInput, TimeInput } from '../../components/pickers.tsx';
+import { announcementSchema, autoSlideSeconds, designTemplate, endOfDay, hasAdvancedPlan, PLAN_WEEKDAYS, planConflict, planSentence, planSpan, presetEnd, UNTIL_PRESETS, untilChoiceOf, type UntilChoice, designTitle, parseYouTubeUrl, youTubeThumbnail, type AnnouncementDesign } from '@okulpano/shared';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import type { ModalApi } from '../../components/CrudPage.tsx';
@@ -346,6 +346,19 @@ const pill = (on: boolean) =>
     on ? 'bg-ink text-surface ring-ink' : 'bg-surface text-slate-700 ring-slate-300 hover:ring-slate-400',
   );
 
+const todayIso = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+};
+/** Gece yarısı biten bitişin son günü (datetime-local metninden): 10 Aralık 00.00 → 9 Aralık */
+const lastDayOf = (endsAt: string) => {
+  if (!endsAt) return '';
+  const d = new Date(endsAt);
+  if (Number.isNaN(d.getTime())) return '';
+  d.setMinutes(d.getMinutes() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 /**
  * "Nerede ve ne zaman" (tasarım A): üç kısa soru hazır seçeneklerle (Nerede · Ne zamana kadar · Ekranda kalma);
  * başlangıç, günler, saatler ve zil durumu "Gelişmiş zamanlama"nın altında. Altta ne olacağını anlatan tek cümle.
@@ -359,6 +372,8 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
   const endDate = v.endsAt ? new Date(v.endsAt) : null;
   const [until, setUntil] = useState<UntilChoice>(() => untilChoiceOf(endDate));
   const [advanced, setAdvanced] = useState(() => hasAdvancedPlan(v.startsAt || null, v.schedule));
+  // "Seçtiğim panolar": belirli panolar seçili ya da (yalnızca tahtada gösterilen eski duyuru) hiçbir pano yok
+  const [picking, setPicking] = useState(() => v.screenIds.length > 0 || !v.showOnScreens);
   // Cumartesi ve pazar varsayılan gizli (çoğu okulda ders yok); hafta sonu kursu olan okul "+ Hafta sonu" ile açar
   const [weekendOpen, setWeekendOpen] = useState(false);
   const [manualDuration, setManualDuration] = useState(() => Boolean(v.durationSec) && ![20, 30, 45, 60].includes(Number(v.durationSec)));
@@ -376,59 +391,76 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
   return (
     <div className="space-y-5">
       <div>
-        <div className="mb-2 text-sm font-extrabold text-ink">Nerede gösterilsin?</div>
+        <div className="mb-2 text-sm font-extrabold text-ink">Nerede?</div>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" className={pill(v.showOnScreens)} onClick={() => (v.showOnBoards || !v.showOnScreens) && set('showOnScreens', !v.showOnScreens)}>
-            {v.showOnScreens && <Check className="size-3.5" />}Panolar
+          <button type="button" className={pill(!picking)} onClick={() => (setPicking(false), set('screenIds', []), set('showOnScreens', true))}>
+            Bütün panolar
           </button>
-          <button type="button" className={pill(v.showOnBoards)} onClick={() => (v.showOnScreens || !v.showOnBoards) && set('showOnBoards', !v.showOnBoards)}>
-            {v.showOnBoards && <Check className="size-3.5" />}Akıllı tahtalar
+          <button type="button" className={pill(picking)} onClick={() => (setPicking(true), set('showOnScreens', v.screenIds.length > 0))}>
+            Seçtiğim panolar
+          </button>
+        </div>
+        {picking && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(screens.data ?? []).map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                className={pill(v.screenIds.includes(x.id))}
+                onClick={() => {
+                  const ids = toggle(v.screenIds, x.id);
+                  set('screenIds', ids);
+                  set('showOnScreens', ids.length > 0);
+                }}
+              >
+                {v.screenIds.includes(x.id) && <Check className="size-3.5" />}
+                {x.name}
+              </button>
+            ))}
+            {!v.screenIds.length && <p className="w-full text-xs text-slate-500">Pano seçilmedi: duyuru yalnızca akıllı tahtalarda görünür.</p>}
+          </div>
+        )}
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <button type="button" className={pill(v.showOnBoards)} onClick={() => set('showOnBoards', !v.showOnBoards)}>
+            {v.showOnBoards && <Check className="size-3.5" />}Akıllı tahtalarda da
           </button>
         </div>
         {v.showOnBoards && <p className="mt-1.5 text-xs text-slate-500">Akıllı tahtaların kilit ekranında yalnızca başlık ve kısa metin görünür.</p>}
         {errors.showOnScreens && <p className="mt-1.5 text-xs text-rose-600">{errors.showOnScreens}</p>}
       </div>
-      {v.showOnScreens && (screens.data?.length ?? 0) > 0 && (
-        <div>
-          <div className="mb-2 text-sm font-extrabold text-ink">Hangi panolarda</div>
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" className={pill(!v.screenIds.length)} onClick={() => set('screenIds', [])}>
-              {!v.screenIds.length && <Check className="size-3.5" />}Bütün panolar
-            </button>
-            {screens.data!.map((x) => (
-              <button key={x.id} type="button" className={pill(v.screenIds.includes(x.id))} onClick={() => set('screenIds', toggle(v.screenIds, x.id))}>
-                {v.screenIds.includes(x.id) && <Check className="size-3.5" />}
-                {x.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div>
-        <div className="mb-2 text-sm font-extrabold text-ink">Ne zamana kadar</div>
+        <div className="mb-2 text-sm font-extrabold text-ink">Ne kadar süre?</div>
         <div className="flex flex-wrap gap-1.5">
           {UNTIL_PRESETS.map((p) => (
             <button key={p.key} type="button" className={pill(until === p.key)} onClick={() => chooseUntil(p.key)}>
-              {until === p.key && <Check className="size-3.5" />}
               {p.label}
             </button>
           ))}
-          <button type="button" className={pill(until === 'none')} onClick={() => chooseUntil('none')}>
-            {until === 'none' && <Check className="size-3.5" />}Süresiz
-          </button>
           <button type="button" className={pill(until === 'date')} onClick={() => chooseUntil('date')}>
             <CalendarDays className="size-3.5" />
-            Tarih seç
+            Tarihe kadar
+          </button>
+          <button type="button" className={pill(until === 'none')} onClick={() => chooseUntil('none')}>
+            Bitiş yok
           </button>
         </div>
         {until === 'date' && (
           <div className="mt-3 max-w-72">
-            <Field label="Yayından kalkacağı an" error={errors.endsAt}>
-              {(id) => <DateTimeInput id={id} value={v.endsAt} onChange={(e) => set('endsAt', e.target.value)} invalid={Boolean(errors.endsAt)} />}
+            <Field label="Son gün" error={errors.endsAt}>
+              {(id) => (
+                <DateInput
+                  id={id}
+                  min={todayIso()}
+                  value={lastDayOf(v.endsAt)}
+                  onChange={(e) => e.target.value && set('endsAt', isoToLocalInput(endOfDay(new Date(`${e.target.value}T12:00:00`)).toISOString()))}
+                  invalid={Boolean(errors.endsAt)}
+                />
+              )}
             </Field>
           </div>
         )}
+        <p className="mt-2 text-xs font-semibold text-slate-500">{planSpan(v.startsAt || null, v.endsAt || null)}</p>
       </div>
 
       {v.kind !== 'video' ? (
@@ -469,16 +501,12 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
         <p className="text-sm font-semibold text-slate-500">Video duyurusu panoda video bitene kadar kalır.</p>
       )}
 
-      <div className="overflow-hidden rounded-2xl ring-1 ring-slate-200">
-        <button type="button" aria-expanded={advanced} onClick={() => setAdvanced((x) => !x)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
-          <span className="flex-1">
-            <span className="block text-sm font-extrabold text-ink">Gelişmiş zamanlama</span>
-            <span className="block text-xs font-semibold text-slate-500">Başlangıç tarihi, haftanın günleri, saat aralığı, yalnızca teneffüste</span>
-          </span>
-          <ChevronDown className={clsx('size-4 text-slate-400 transition-transform', !advanced && '-rotate-90')} />
+      <div>
+        <button type="button" aria-expanded={advanced} onClick={() => setAdvanced((x) => !x)} className="text-sm font-bold text-[#0e5e66] hover:underline dark:text-[#5cc2c9]">
+          {advanced ? '−' : '＋'} Başlangıç tarihi, gün ve saat sınırı (gelişmiş)
         </button>
         {advanced && (
-          <div className="space-y-4 border-t border-slate-100 px-4 py-4">
+          <div className="mt-3 space-y-4 rounded-2xl px-4 py-4 ring-1 ring-slate-200 dark:ring-white/10">
             <div className="max-w-72">
               <Field label="Yayın başlangıcı" help="Boşsa hemen">
                 {(id) => <DateTimeInput id={id} value={v.startsAt} onChange={(e) => set('startsAt', e.target.value)} />}
@@ -502,7 +530,7 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
                 </div>
               )}
             </Field>
-            <div className="grid max-w-md gap-4 sm:grid-cols-2">
+            <div className="grid max-w-72 gap-4">
               <Field label="Günün şu saatinden" error={errors.schedule}>
                 {(id) => <TimeInput id={id} value={s.from ?? ''} onChange={(e) => set('schedule', { ...s, from: e.target.value || null })} />}
               </Field>

@@ -215,7 +215,7 @@ export interface AnnouncementDraft {
     startsAt?: string;
     endsAt?: string;
     /** Ne zamana kadar seçimi (1, 3, 7 gün, süresiz ya da elle tarih); hazır süreler taslak açılınca yeniden hesaplanır */
-    until?: '1' | '3' | '7' | 'none' | 'date';
+    until?: '1' | '3' | '7' | '14' | 'none' | 'date';
     /** Panoda ekranda kalma süresi (sn); boşsa metne göre otomatik (web formunda metin olarak tutulur) */
     durationSec?: string;
   };
