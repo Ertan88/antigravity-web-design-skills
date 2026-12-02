@@ -891,7 +891,6 @@ class Agent:
                 "files": self.file_rows() if open_ else [],
                 "waiting": len(self.inbox) + len(self.pending),
                 "volumeMax": int(plan.get("volumeMax") or 100),
-                "weather": [str(x)[:120] for x in (plan.get("weatherAlerts") or [])][:4],
                 "clean": self.clean_id,
                 # Tahtadan telefona dosya: tahta açıkken; açan biliniyorsa ve internet varsa gönderilir
                 "outbox": {"since": self.opened_at or now, "can": bool(self.opened_known and self.online), "state": self.outbox_state} if open_ else None,

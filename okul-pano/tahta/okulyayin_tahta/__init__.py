@@ -1,3 +1,3 @@
 """Okul Yayın · Akıllı Tahta: Pardus ETAP tahtalar için kilit ve yönetim programı (docs/tahta-kilidi.md)."""
 
-VERSION = "0.11.2"
+VERSION = "0.12.0"

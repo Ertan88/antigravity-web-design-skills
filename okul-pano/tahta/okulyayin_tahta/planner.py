@@ -151,7 +151,7 @@ def lesson_details(info, board):
     return rows
 
 
-def workshop_today(plan, sec):
+def workshop_today(plan, sec, with_class=True):
     """Atölyenin günü (tasarım A): aynı sınıf ve dersin art arda saatleri tek satırda birleşir.
     Her satır: (saat aralığı, "11-B · Ders · Öğretmen", durum) durum: "past", "now" (sürüyor ya da sıradaki), "later"."""
     blocks = []
@@ -159,7 +159,7 @@ def workshop_today(plan, sec):
         info = lesson_info(plan, p.get("no"))
         if not info or not (info.get("subject") or info.get("className")):
             continue
-        key = (info.get("className"), info.get("subject"), tuple(info.get("teachers") or []))
+        key = (info.get("className") if with_class else None, info.get("subject"), tuple(info.get("teachers") or []))
         if blocks and blocks[-1]["key"] == key and blocks[-1]["last"] == p["no"] - 1:
             blocks[-1]["end"] = p["end"]
             blocks[-1]["last"] = p["no"]
@@ -232,21 +232,17 @@ def lock_view(plan, now_utc, offset_min):
     else:
         view["headline"] = "Bugün ders yok"
         view["subline"] = "Tahta kilitli"
-    # Atölye ve laboratuvarda nöbetçi yerine günün dersleri (tasarım A)
-    if board.get("kind") == "workshop" and not board.get("needsSetup"):
-        view["today"] = workshop_today(plan, sec)
-        view["todayTitle"] = board.get("roomTitle") or "BUGÜN BU ATÖLYEDE"
-    # Atölye ve laboratuvarda nöbetçi gösterilmez
+    # Altta günün dersleri: sınıfta ve atölyede aynı başlık (sınıf tahtasında sınıf adı her satırda yazmaz)
+    if not board.get("needsSetup"):
+        view["today"] = workshop_today(plan, sec, with_class=board.get("kind") == "workshop")
+        view["todayTitle"] = "BUGÜNKÜ DERSLER"
+    # Nöbetçi üstteki bilgi satırlarında (atölye ve laboratuvarda gösterilmez)
     duty = [] if board.get("kind") == "workshop" else (plan.get("duty") or [])
     anns = [a for a in (plan.get("announcements") or []) if a.get("title")]
     if anns:
-        # Duyuru alanı açılır; nöbetçi üst satıra taşınır (tasarım B)
         view["announcements"] = anns
-        if duty and duty[0].get("teacherName"):
-            view["details"] = view["details"] + [("Nöbetçi", duty[0]["teacherName"])]
-    elif duty:
-        d = duty[0]
-        view["duty"] = (d.get("area") or "Nöbetçi", d.get("teacherName") or "")
+    if duty and duty[0].get("teacherName"):
+        view["details"] = view["details"] + [("Nöbetçi", duty[0]["teacherName"])]
     return view
 
 

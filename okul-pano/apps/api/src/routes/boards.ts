@@ -9,7 +9,6 @@ import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 import { tell } from '../lib/push.ts';
-import { getWeather } from '../lib/weather.ts';
 import { boardUsageReport, recordBoardOpen } from '../lib/boardUsage.ts';
 import { exportFileName, newWorkbook, sendXlsx, styleHeader, toBuffer } from '../lib/excel.ts';
 
@@ -165,11 +164,6 @@ export async function boardRoutes(app: FastifyInstance) {
       noise: { on: school.settings?.boardNoise === true && !board.noiseOff, level: school.settings?.boardNoiseLevel ?? 'mid' },
       // Başka biri açınca (ve gün sonunda) tarayıcıdaki hesaplar kapatılır
       cleanSessions: school.settings?.boardCleanSessions ?? true,
-      // Hava uyarıları (panodaki gibi; okul kayan yazıda kapattıysa yok): kilit ekranının üstünde bant
-      weatherAlerts:
-        school.settings?.tickerWeatherAlerts !== false && school.latitude != null && school.longitude != null
-          ? ((await getWeather(school.latitude, school.longitude, school.timezone, school.city).catch(() => null))?.alerts ?? []).filter((a) => a.day === 'today' || a.day === 'tomorrow').map((a) => a.text)
-          : [],
       afterHours: { minutes: school.settings?.boardAfterHoursMin ?? 30, shutdown: school.settings?.boardAutoShutdown ?? true },
       update: { channel: board.channel, manifestUrl: `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${board.channel === 'beta' ? '-beta' : ''}/tahta.json` },
     };

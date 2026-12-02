@@ -104,6 +104,19 @@ def text(cr, s, x, y, size, color=INK, weight=Pango.Weight.BOLD, alpha=1.0, alig
     return w, h
 
 
+def measure_wrap(cr, s, size, max_w, weight=Pango.Weight.BOLD):
+    """Sözcükten kırılınca yükseklik, satır sayısı ve bir sözcüğün genişliğe sığmayıp sığmadığı"""
+    layout = PangoCairo.create_layout(cr)
+    desc = Pango.FontDescription.from_string("{} {}".format(FONT, max(1, int(size))))
+    desc.set_weight(weight)
+    layout.set_font_description(desc)
+    layout.set_text(s, -1)
+    layout.set_width(int(max_w * Pango.SCALE))
+    layout.set_wrap(Pango.WrapMode.WORD)
+    w, h = layout.get_pixel_size()
+    return h, layout.get_line_count(), w > max_w + 1
+
+
 def tr_upper(s):
     return (s or "").replace("i", "İ").replace("ı", "I").upper()
 
@@ -217,7 +230,7 @@ def cairo_radial(cr, w, h):
 
 def draw_header(cr, w, s, pad, v, logo):
     """Üst satır panodaki gibi: logo kutusu (96 px, köşeleri 22 px, okul renginde), büyük harfle okul adı ve türü.
-    Sağda saniyeli saat, altında derslik."""
+    Sağda saniyeli saat (derslik karekod kartının altında büyük yazılır)."""
     primary = hex_rgb(v.get("primary") or "#1f8bad")
     box = 96 * s
     bx, by = pad, pad - 8 * s
@@ -235,8 +248,6 @@ def draw_header(cr, w, s, pad, v, logo):
     text(cr, clock, w - pad - (sw + 6 * s if sec else 0), pad - 22 * s, 82 * s, align="right")
     if sec:
         text(cr, sec, w - pad, pad + 34 * s, 40 * s, alpha=0.6, align="right")
-    if v.get("place"):
-        text(cr, v["place"], w - pad, pad + 92 * s, 20 * s, alpha=0.65, weight=Pango.Weight.NORMAL, align="right", max_w=520 * s)
 
 
 def draw_brand(cr, cx, y, s):
@@ -348,8 +359,6 @@ class LockWindow(Gtk.Window):
                 self.draw_keypad(cr, w, h, s)
         if notice:
             draw_notice_band(cr, w, s, notice)
-        elif st.get("weather") and mode == "locked" and st.get("shutdownIn") is None:
-            draw_weather_band(cr, w, s, st["weather"])
         elif st.get("shutdownIn") is not None and mode == "locked":
             draw_notice_band(cr, w, s, {"text": "Dersler bitti. Tahta {} sonra kapanacak.".format(_mmss(st["shutdownIn"])), "sub": "Kullanmak için karekodu okutun; tahta açılınca kapanmaz."})
         if mode == "locked" and self.app.noise_until > time.monotonic():
@@ -511,42 +520,41 @@ class LockWindow(Gtk.Window):
                     cr.set_source_rgba(1, 1, 1, 1 if k == i else 0.3)
                     cr.fill()
         elif v.get("today") is not None:
-            # Atölye: bugün bu atölyede (tasarım A)
+            # Bugünkü dersler (sınıfta ve atölyede); uzun ders adı uygun yerden ikinci satıra geçer
             rows = v["today"]
             ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
             ah = max(200 * s, h - 60 * s - ay)
             glass(cr, ax, ay, aw, ah, 28 * s)
-            text(cr, v.get("todayTitle") or "BUGÜN BU ATÖLYEDE", ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
+            text(cr, v.get("todayTitle") or "BUGÜNKÜ DERSLER", ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
             if not rows:
                 text(cr, "Bugün ders yok", ax + 40 * s, ay + 76 * s, 26 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
-            # Sığmayan geçmiş satırlar düşer; sürüyor ya da sıradaki ders hep görünür
-            fit = max(1, int((ah - 90 * s) // (52 * s)))
-            start = 0
+            # Sürüyor ya da sıradaki ders hep görünür: sığmayan geçmiş satırlar düşer
             cur = next((i for i, r in enumerate(rows) if r[2] != "past"), len(rows))
-            if len(rows) > fit:
-                start = max(0, min(cur, len(rows) - fit))
+            heights = [max(52 * s, text(cr, r[1], -10000, -10000, 25 * s, max_w=aw - 290 * s, lines=2)[1] + 22 * s) for r in rows]
+            room_h = ah - 90 * s
+            start = 0
+            while start < cur and sum(heights[start:]) > room_h:
+                start += 1
             ry = ay + 76 * s
-            for k, (span, label, state) in enumerate(rows[start:start + fit]):
+            for k in range(start, len(rows)):
+                span, label, state = rows[k]
+                if ry + heights[k] - 22 * s > ay + ah - 14 * s:
+                    break
                 col = GOLD if state == "now" else INK
                 al = 0.45 if state == "past" else 1.0
                 text(cr, span, ax + 40 * s, ry + 3 * s, 20 * s, color=col, alpha=al * (0.9 if state != "now" else 1), weight=Pango.Weight.SEMIBOLD)
-                text(cr, label, ax + 250 * s, ry, 25 * s, color=col, alpha=al, weight=Pango.Weight.BOLD if state == "now" else Pango.Weight.NORMAL, max_w=aw - 290 * s)
-                if k < fit - 1 and start + k < len(rows) - 1:
+                text(cr, label, ax + 250 * s, ry, 25 * s, color=col, alpha=al, weight=Pango.Weight.BOLD if state == "now" else Pango.Weight.NORMAL, max_w=aw - 290 * s, lines=2)
+                if k < len(rows) - 1:
                     cr.set_source_rgba(1, 1, 1, 0.08)
-                    cr.rectangle(ax + 40 * s, ry + 44 * s, aw - 80 * s, 1.5 * s)
+                    cr.rectangle(ax + 40 * s, ry + heights[k] - 8 * s, aw - 80 * s, 1.5 * s)
                     cr.fill()
-                ry += 52 * s
-        elif duty:
-            dy = content_top + 30 * s
-            glass(cr, pad, dy, 900 * s, 140 * s, 24 * s)
-            text(cr, tr_upper("Nöbetçi · {}".format(duty[0])), pad + 32 * s, dy + 25 * s, 22 * s, alpha=0.6)
-            text(cr, duty[1], pad + 32 * s, dy + 60 * s, 38 * s)
+                ry += heights[k]
         # Sağ: karekod kartı (karekod, yenilenme çubuğu, "İnternet yoksa kod girin")
         cw = 520 * s
         cxk, cyk = w - pad - cw, 220 * s
         ch = h - 60 * s - cyk
         glass(cr, cxk, cyk, cw, ch, 32 * s)
-        qsize = min(420 * s, ch - 260 * s)
+        qsize = min(380 * s, ch - 420 * s)
         qx, qy = cxk + (cw - qsize) / 2, cyk + 40 * s
         rrect(cr, qx - 20 * s, qy - 20 * s, qsize + 40 * s, qsize + 40 * s, 24 * s)
         cr.set_source_rgb(1, 1, 1)
@@ -564,29 +572,69 @@ class LockWindow(Gtk.Window):
         rrect(cr, bx, by, max(8 * s, bw * min(1.0, left / 30.0)), 8 * s, 4 * s)
         cr.set_source_rgb(*GREEN)
         cr.fill()
-        # Kilitliyken gelen dosyalar: karekod kartında rozet (tasarım C); tahta açılınca sağ altta kutuda bekler
-        waiting = st.get("waiting") or 0
-        if waiting and st.get("online"):
-            label = "{} dosya bekliyor".format(waiting)
-            lw, _ = text(cr, label, -10000, -10000, 20 * s)
-            pw2 = lw + 64 * s
-            px, py = cxk + (cw - pw2) / 2, by + 34 * s
-            rrect(cr, px, py, pw2, 48 * s, 24 * s)
-            cr.set_source_rgba(GREEN[0], GREEN[1], GREEN[2], 0.18)
-            cr.fill()
-            draw_clip(cr, px + 22 * s, py + 14 * s, 20 * s, GREEN)
-            text(cr, label, px + 50 * s, py + 11 * s, 20 * s, color=GREEN)
-            text(cr, "Tahta açılınca sağ altta", cxk + cw / 2, py + 60 * s, 16 * s, alpha=0.65, weight=Pango.Weight.NORMAL, align="center")
-        # Kod ile giriş yalnızca tahtanın interneti yokken (internet varken karekod yeter; öğrenci tuşlarla oynayamaz)
+        # Kartın altı: bu tahtanın yeri. İnternet uyarısı ya da gelen dosya yokken boş alanı dolduracak kadar büyük;
+        # varken küçülür. Uzun ad (ör. atölye) kesilmez: sığana kadar küçülür, en çok üç satıra geçer.
+        area_top = by + 30 * s
+        area_bottom = cyk + ch - 30 * s
+        offline = not st.get("online")
+        waiting = (st.get("waiting") or 0) if not offline else 0
+        extra = 172 * s if offline else (96 * s if waiting else 0)
+        place = [p for p in (v.get("place") or "").split(" · ") if p]
+        if place:
+            big = tr_upper(place[0])
+            sub = tr_upper(" · ".join(place[1:])) if len(place) > 1 else ""
+            room_h = area_bottom - area_top - extra
+            maxw = cw - 60 * s
+            size, bh, n = 16 * s, 0, 1
+            for px in range(int((72 if not extra else 44) * s), int(16 * s) - 1, -2):
+                sub_h = px * 0.62 + 10 * s if sub else 0
+                mh, mn, wide = measure_wrap(cr, big, px, maxw, Pango.Weight.HEAVY)
+                if not wide and mn <= 3 and mh + sub_h <= room_h:
+                    size, bh, n = px, mh, mn
+                    break
+            else:
+                bh, n, _ = measure_wrap(cr, big, size, maxw, Pango.Weight.HEAVY)
+            sub_size = max(16 * s, size * 0.5)
+            block = bh + (sub_size * 1.4 + 6 * s if sub else 0)
+            # Bilgi yokken ortada, varken en altta
+            by0 = (area_top + (area_bottom - area_top - block) / 2) if not extra else area_bottom - block
+            text(cr, big, cxk + cw / 2, by0, size, align="center", max_w=maxw, lines=max(1, n), weight=Pango.Weight.HEAVY)
+            if sub:
+                text(cr, sub, cxk + cw / 2, by0 + bh + 6 * s, sub_size, alpha=0.7, align="center", max_w=maxw, spacing=1.5 * s)
+            area_bottom = by0 - 18 * s
+        self.pulse_rect = None
         if not st.get("online"):
-            kx, kw, kh = cxk + 50 * s, cw - 100 * s, 72 * s
-            ky = cyk + ch - kh - 32 * s
-            text(cr, "İnternet bağlantısı yok. Karekodu okutun, telefonda çıkan kodu girin.", cxk + cw / 2, ky - 78 * s, 16 * s, color=GOLD, align="center", max_w=cw - 50 * s, lines=3)
-            rrect(cr, kx, ky, kw, kh, 36 * s)
-            cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.22)
+            # İnternet yok: kırmızı, yavaşça yanıp söner; kod ile giriş düğmesi
+            kx, kw, kh = cxk + 50 * s, cw - 100 * s, 64 * s
+            ky = area_bottom - kh
+            ty = ky - 78 * s
+            pulse = 0.55 + 0.45 * abs(math.sin(time.monotonic() * 2.2))
+            text(cr, "İnternet bağlantısı yok", cxk + cw / 2, ty, 22 * s, color=RED, alpha=pulse, align="center", max_w=cw - 50 * s)
+            text(cr, "Karekodu okutun, telefonda çıkan kodu girin.", cxk + cw / 2, ty + 30 * s, 16 * s, alpha=0.7, weight=Pango.Weight.NORMAL, align="center", max_w=cw - 50 * s, lines=2)
+            self.pulse_rect = (int(cxk), int(ty - 4), int(cw), int(32 * s))
+            rrect(cr, kx, ky, kw, kh, 32 * s)
+            cr.set_source_rgba(RED[0], RED[1], RED[2], 0.22)
             cr.fill()
-            text(cr, "Kod ile giriniz", kx + kw / 2, ky + 22 * s, 20 * s, color=GOLD, align="center", max_w=kw - 20 * s)
+            text(cr, "Kod ile giriniz", kx + kw / 2, ky + 18 * s, 20 * s, color=RED, align="center", max_w=kw - 20 * s)
             self.hits.append(((kx, ky, kw, kh), ("keypad", None)))
+        else:
+            # Kilitliyken gelen dosyalar: kart (tahta açılınca sağ altta açılır)
+            if waiting:
+                fx, fw, fh = cxk + 40 * s, cw - 80 * s, 76 * s
+                fy = area_bottom - fh
+                rrect(cr, fx, fy, fw, fh, 20 * s)
+                cr.set_source_rgba(GREEN[0], GREEN[1], GREEN[2], 0.14)
+                cr.fill_preserve()
+                cr.set_source_rgba(GREEN[0], GREEN[1], GREEN[2], 0.45)
+                cr.set_line_width(2 * s)
+                cr.stroke()
+                cr.new_path()
+                cr.arc(fx + 40 * s, fy + fh / 2, 22 * s, 0, 2 * math.pi)
+                cr.set_source_rgba(GREEN[0], GREEN[1], GREEN[2], 0.25)
+                cr.fill()
+                draw_clip(cr, fx + 30 * s, fy + fh / 2 - 10 * s, 20 * s, GREEN)
+                text(cr, "{} dosya geldi".format(waiting), fx + 76 * s, fy + 12 * s, 22 * s, color=GREEN, max_w=fw - 90 * s)
+                text(cr, "Tahta açılınca sağ altta açılır", fx + 76 * s, fy + 42 * s, 16 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=fw - 90 * s)
         # Alttaki sabit açıklama yok: ekranın tamamı bilgiye ayrılır
 
     def draw_keypad(self, cr, w, h, s):
@@ -672,18 +720,6 @@ def draw_clip(cr, x, y, size, color):
     cr.arc(x + r, y + r, r, math.pi, 0)
     cr.line_to(x + 2 * r, y + size * 0.62)
     cr.stroke()
-
-
-def draw_weather_band(cr, w, s, alerts):
-    """Hava uyarısı: kilit ekranının en üstünde ince turuncu şerit (birden çoksa 6 sn'de bir değişir)"""
-    i = int(time.time() // 6) % len(alerts)
-    h = 46 * s
-    cr.rectangle(0, 0, w, h)
-    cr.set_source_rgb(0.71, 0.33, 0.04)
-    cr.fill()
-    label = "Hava uyarısı" + (" {}/{}".format(i + 1, len(alerts)) if len(alerts) > 1 else "")
-    lw, _ = text(cr, label, 24 * s, 11 * s, 20 * s, color=(1, 0.93, 0.8))
-    text(cr, alerts[i], 24 * s + lw + 18 * s, 10 * s, 21 * s, max_w=w - lw - 70 * s)
 
 
 def draw_notice_band(cr, w, s, n):
@@ -1541,9 +1577,10 @@ class App:
                         w.area.queue_draw()
                 return True
         for w in self.windows:
-            r = getattr(w, "bar_rect", None)
-            if r and w.get_visible() and w.primary:
-                w.area.queue_draw_area(*r)
+            for name in ("bar_rect", "pulse_rect"):
+                r = getattr(w, name, None)
+                if r and w.get_visible() and w.primary:
+                    w.area.queue_draw_area(*r)
         return True
 
     def board_action(self, kind):

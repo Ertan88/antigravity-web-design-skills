@@ -62,9 +62,12 @@ class PlannerTest(unittest.TestCase):
         self.assertEqual(v["ring_label"], "TENEFFÜS")
         self.assertEqual(v["ring"][0], "15:00")
         self.assertEqual(v["headline"], "Sıradaki: 3. ders · 10:30")
-        self.assertEqual(v["details"], [("Sınıf", "10-A"), ("Ders", "Fizik"), ("Öğretmen", "Cem Kaya"), ("Nöbetçi", "Burak Demir")] if v.get("announcements") else [("Sınıf", "10-A"), ("Ders", "Fizik"), ("Öğretmen", "Cem Kaya")])
+        # Nöbetçi her zaman üstteki bilgi satırlarında; altta bugünkü dersler (sınıf adı satırlarda yazmaz)
+        self.assertEqual(v["details"], [("Sınıf", "10-A"), ("Ders", "Fizik"), ("Öğretmen", "Cem Kaya"), ("Nöbetçi", "Burak Demir")])
+        self.assertEqual(v["todayTitle"], "BUGÜNKÜ DERSLER")
+        self.assertEqual(v["today"][0], ("09:30–10:10", "Matematik · Ayşe Yılmaz", "past"))
+        self.assertEqual(v["today"][1], ("10:30–11:10", "Fizik · Cem Kaya", "now"))
         self.assertEqual(v["place"], "10-A dersliği · 1. Kat")
-        self.assertEqual(v["duty"], ("1. Kat", "Burak Demir"))
 
     def test_offline_unlock_rules(self):
         self.assertEqual(planner.offline_unlock_until("lesson", PLAN, at("09:45"), 180), at("10:10"))

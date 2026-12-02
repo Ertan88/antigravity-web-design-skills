@@ -74,8 +74,12 @@ internet kesilse ya da tahta yeniden başlasa da sürer. Kayıtlarda başlatma v
 
 ## 5. Kilit ekranı (tasarım A)
 
-Okul adı, derslik ve kat; saat; teneffüs geri sayım halkası; sıradaki ders ve öğretmeni; kat nöbetçisi; sınıfın o
-günkü sınavı; karekod ve yenilenme çubuğu; altta okulun duyuruları. Zilden 2 dakika önce açık tahtada uyarı bandı
+Okul adı; saat; teneffüs geri sayım halkası; sıradaki ders ve öğretmeni; kat nöbetçisi; sınıfın o günkü sınavı;
+"BUGÜNKÜ DERSLER" listesi (sınıf ve atölye tahtasında; uzun ders adı iki satıra iner); karekod ve yenilenme çubuğu;
+altta okulun duyuruları. Derslik ya da atölye adı ve kat karekod kartının altında yazar: başka bilgi yokken alanı
+dolduracak kadar büyük, internet yokken ya da dosya bekliyorken küçülür ama kesilmez. İnternet yokken kartta kırmızı,
+yanıp sönen "İnternet bağlantısı yok" yazısı ve "Kod ile giriniz" düğmesi; telefondan dosya gelince "n dosya geldi"
+kartı çıkar. Zilden 2 dakika önce açık tahtada uyarı bandı
 çıkar; öğretmen telefondan 5 dakika uzatabilir (dersin bitişinden en çok 10 dakika sonrasına kadar). Açık dosyalar
 kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edilir.
 
@@ -97,7 +101,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - **Kurcalama bildirimi:** art arda yanlış kod, kaldırma koduyla silme ve kilit ekranının kapatılması idareye bildirilir
   (tahta başına saatte bir). Kilit ekranı çalışmıyor ve kilitlenmedi durumları da bildirilir.
 
-## 6c. USB, sesli duyuru, gürültü uyarısı, arıza bildirimi, tarayıcı hesapları, hava uyarısı
+## 6c. USB, sesli duyuru, gürültü uyarısı, arıza bildirimi, tarayıcı hesapları
 
 - **USB bellek** (Ayarlar): "Kilitliyken kapalı" (varsayılan), "Her zaman açık", "Her zaman kapalı". Yalnızca depolama
   sürücüleri (usb-storage, uas) kapatılır; fare, klavye ve dokunmatik etkilenmez.
@@ -124,8 +128,6 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   sonra sunucudan silinir. Kilitlenmeye 2 dakika kala bu derste kaydedilen dosya varsa tahta kendisi sorar (bir kez).
   İnternetsiz kodla açılan tahtada kimin açtığı bilinmediği için gönderilemez. Hizmet yalnızca kullanıcı klasöründeki,
   gizli klasörde olmayan, izinli türdeki ve en çok 50 MB olan dosyaları gönderir.
-- **Hava uyarısı:** panodaki hava uyarısı ayarı açıksa ve okulun konumu girilmişse kilit ekranının üstünde turuncu
-  bantta gösterilir.
 
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
@@ -140,7 +142,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 2. Okul entegrasyonu: duyuru (kilit ekranı, ders üstünde bant, tam ekran anons), dosya gönderme, acil durum, sınav
    modu, ses üst sınırı, kurcalama bildirimi, kat planı, kullanım raporu.
 3. Ek: sağlık durumu, USB'yi kapatma, sesli duyuru (ses kaydı), gürültü uyarısı, arıza bildirimi, tarayıcı hesaplarının
-   kapatılması, tahtadan telefona dosya, hava uyarısı (yapıldı). Öğretmen araçları (sayaç, kronometre) dikkat dağıttığı için yapılmadı. Metni
+   kapatılması, tahtadan telefona dosya (yapıldı). Kilit ekranındaki hava uyarısı bandı kaldırıldı. Öğretmen araçları (sayaç, kronometre) dikkat dağıttığı için yapılmadı. Metni
    sentetik sesle okuma kaldırıldı. Telefon ekranını yansıtma ve telefonu
    kumanda yapma denendi, kaldırıldı. Sabah kendiliğinden açma yapılmayacak (okul kararı: tahtayı nöbetçi ya da
    öğretmen açar); ders bitince kendiliğinden kapanma vardır.

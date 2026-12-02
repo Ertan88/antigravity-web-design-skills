@@ -56,5 +56,7 @@ denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 - [ ] Sağ alttaki "Kilitle" düğmesi çalışıyor.
 - [ ] Dersler bittikten sonra öğretmen açabiliyor; ayarlanan dakika sonra kilitleniyor.
 - [ ] Son dersten sonra kullanılmayan tahta geri sayımla kendiliğinden kapanıyor.
-- [ ] Hava uyarısı varsa kilit ekranının üstünde turuncu bantta görünüyor.
+- [ ] Kilit ekranında "BUGÜNKÜ DERSLER" listesi ve karekod kartının altındaki derslik / atölye adı tam görünüyor.
+- [ ] İnternet kesilince kartta kırmızı "İnternet bağlantısı yok" yazısı ve "Kod ile giriniz" düğmesi çıkıyor.
+- [ ] Tahta açıkken kapatılıp yeniden açılınca kilitli açılıyor; panelde "Kilitlenmedi" görünmüyor.
 - [ ] Panelde tahta durumları (kapalı, bağlantı yok, kilit ekranı çalışmıyor, kilitlenmedi) doğru görünüyor.
