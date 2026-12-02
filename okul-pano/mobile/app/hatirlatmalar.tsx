@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../src/auth.tsx';
-import { Platform, Pressable, Switch, View } from 'react-native';
+import { AppState, Platform, Pressable, Switch, View } from 'react-native';
 import { deviceToken, isMuted, mutePush, PUSH_TEXT, pushStatus, registerForPush, setMuted, type PushState } from '../src/push.ts';
 import { deviceAccount } from '../src/api.ts';
 import { AccountKind } from '../src/accountsSheet.tsx';
 import { useReminderSettings, type ReminderSettings } from '../src/reminders.ts';
+import { DutyAlarm } from '../modules/duty-alarm/index.ts';
 import { Text } from '../src/text.tsx';
 import { colors, tiles, type TileTone } from '../src/theme.ts';
 import { Badge, Button, Card, Icon, Label, ListRow, Loading, Screen, switchColors, T, type IconName } from '../src/ui.tsx';
@@ -88,6 +89,20 @@ export default function Hatirlatmalar() {
   useEffect(() => {
     void pushStatus().then(setPush).catch(() => undefined);
   }, []);
+  // Tam ekran alarm izinleri (Android 12+: kesin alarm, 14+: tam ekran bildirim); ayarlardan dönünce yeniden bakılır
+  const [alarmPerm, setAlarmPerm] = useState<{ exact: boolean; full: boolean } | null>(null);
+  const readAlarmPerm = () => {
+    try {
+      if (DutyAlarm) setAlarmPerm({ exact: DutyAlarm.canExact(), full: DutyAlarm.canFullScreen() });
+    } catch {
+      setAlarmPerm(null);
+    }
+  };
+  useEffect(() => {
+    readAlarmPerm();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && readAlarmPerm());
+    return () => sub.remove();
+  }, []);
   if (!s) {
     return (
       <Screen back title="Bildirim ayarları">
@@ -96,6 +111,12 @@ export default function Hatirlatmalar() {
     );
   }
   const set = <K extends Key>(key: K, patch: Partial<ReminderSettings[K]>) => save({ ...s, [key]: { ...s[key], ...patch } });
+  const setAlarm = async (v: boolean) => {
+    set('morning', { alarm: v });
+    if (!v || !DutyAlarm) return;
+    if (!DutyAlarm.canExact()) DutyAlarm.openExactSettings();
+    else if (!DutyAlarm.canFullScreen()) DutyAlarm.openFullScreenSettings();
+  };
 
   return (
     <Screen back title="Bildirim ayarları">
@@ -189,6 +210,24 @@ export default function Hatirlatmalar() {
                       </Pressable>
                     );
                   })}
+                </View>
+              )}
+              {on && r.key === 'morning' && DutyAlarm && (
+                <View style={{ paddingLeft: 54, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }}>Alarm gibi çalsın</Text>
+                      <Text style={{ fontSize: 12, color: colors.faint, lineHeight: 16 }}>Kilit ekranında tam ekran açılır, sessizde de 1 dakika çalar</Text>
+                    </View>
+                    <Switch accessibilityLabel="Alarm gibi çalsın" value={s.morning.alarm} onValueChange={(v) => void setAlarm(v)} {...switchColors()} />
+                  </View>
+                  {s.morning.alarm && alarmPerm && (!alarmPerm.exact || !alarmPerm.full) && (
+                    <Pressable accessibilityRole="button" onPress={() => (alarmPerm.exact ? DutyAlarm!.openFullScreenSettings() : DutyAlarm!.openExactSettings())}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.warning, lineHeight: 17 }}>
+                        {alarmPerm.exact ? 'Tam ekran için izin verin: "Tam ekran bildirimler" › Okul Yayın' : 'Saatinde çalması için izin verin: "Alarmlar ve hatırlatıcılar" › Okul Yayın'}
+                      </Text>
+                    </Pressable>
+                  )}
                 </View>
               )}
             </View>

@@ -1,0 +1,86 @@
+package expo.modules.dutyalarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
+
+/** Alarm bildirimi: tam ekran açılır, alarm sesiyle (sessiz modda da) 1 dakika çalar; sonra sessiz bildirim kalır */
+object AlarmNotifier {
+  private const val RING_CHANNEL = "okul-yayin-alarm"
+  private const val QUIET_CHANNEL = "okul-yayin-alarm-sessiz"
+
+  fun notificationId(id: String) = ("alarm$id").hashCode()
+
+  private fun nm(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+  private fun icon(c: Context): Int {
+    val res = c.resources.getIdentifier("notification_icon", "drawable", c.packageName)
+    return if (res != 0) res else c.applicationInfo.icon
+  }
+
+  private fun channels(c: Context) {
+    if (Build.VERSION.SDK_INT < 26) return
+    val ring = NotificationChannel(RING_CHANNEL, "Nöbet alarmı", NotificationManager.IMPORTANCE_HIGH).apply {
+      description = "Nöbet sabahı tam ekran alarm"
+      setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+      enableVibration(true)
+      vibrationPattern = longArrayOf(0, 600, 400, 600, 400)
+      setBypassDnd(true)
+      lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+    }
+    val quiet = NotificationChannel(QUIET_CHANNEL, "Nöbet alarmı (çaldıktan sonra)", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) }
+    nm(c).createNotificationChannel(ring)
+    nm(c).createNotificationChannel(quiet)
+  }
+
+  fun canSnooze(a: Alarm): Boolean = a.until <= 0 || System.currentTimeMillis() + AlarmScheduler.SNOOZE_MS < a.until
+
+  fun ring(c: Context, a: Alarm) {
+    channels(c)
+    val title = listOf(a.headline, a.place).filter { it.isNotBlank() }.joinToString(" · ")
+    val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, RING_CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(c))
+      .setSmallIcon(icon(c))
+      .setContentTitle(title)
+      .setContentText(a.note)
+      .setCategory(Notification.CATEGORY_ALARM)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .setOngoing(true)
+      .setAutoCancel(false)
+      .setContentIntent(AlarmScheduler.activity(c, a.id))
+      .setFullScreenIntent(AlarmScheduler.activity(c, a.id), true)
+      .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Kapat", AlarmScheduler.broadcast(c, AlarmScheduler.ACTION_DISMISS, a.id)).build())
+    if (canSnooze(a)) b.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "10 dk sonra yeniden", AlarmScheduler.broadcast(c, AlarmScheduler.ACTION_SNOOZE, a.id)).build())
+    if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(AlarmScheduler.RING_MS)
+    if (Build.VERSION.SDK_INT < 26) {
+      @Suppress("DEPRECATION")
+      b.setPriority(Notification.PRIORITY_MAX).setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+    }
+    val n = b.build()
+    n.flags = n.flags or Notification.FLAG_INSISTENT
+    nm(c).notify(notificationId(a.id), n)
+    AlarmStore.setRinging(c, a.id, true)
+    AlarmScheduler.later(c, AlarmScheduler.ACTION_TIMEOUT, a.id, AlarmScheduler.RING_MS)
+  }
+
+  /** Susturur; quiet: kapatılmadan süre dolduysa sessiz bildirim kalır */
+  fun stop(c: Context, a: Alarm?, id: String, quiet: Boolean) {
+    nm(c).cancel(notificationId(id))
+    val wasRinging = AlarmStore.isRinging(c, id)
+    AlarmStore.setRinging(c, id, false)
+    if (!quiet) (c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).cancel(AlarmScheduler.broadcast(c, AlarmScheduler.ACTION_TIMEOUT, id))
+    if (!quiet || a == null || !wasRinging) return
+    channels(c)
+    val title = listOf(a.headline, a.place).filter { it.isNotBlank() }.joinToString(" · ")
+    val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, QUIET_CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(c))
+      .setSmallIcon(icon(c))
+      .setContentTitle(title)
+      .setContentText(a.note)
+      .setAutoCancel(true)
+      .setContentIntent(c.packageManager.getLaunchIntentForPackage(c.packageName)?.let { android.app.PendingIntent.getActivity(c, 7, it, android.app.PendingIntent.FLAG_IMMUTABLE) })
+    nm(c).notify(notificationId(id) + 1, b.build())
+  }
+}

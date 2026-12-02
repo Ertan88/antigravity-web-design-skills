@@ -6,6 +6,7 @@ import { ackExamReminders, scheduleReminders } from './push.ts';
 import type { MeToday, MyDuties } from './data.ts';
 import { dayBellPeriods } from './day.ts';
 import { storage } from './storage.ts';
+import { DutyAlarm, type DutyAlarmItem } from '../modules/duty-alarm/index.ts';
 
 /*
  * Nöbet hatırlatmaları: telefonun kendisinde kurulan bildirimler (sunucu ve internet gerekmez). Ayarlar telefonda
@@ -17,7 +18,7 @@ export interface ReminderSettings {
   /** Nöbetten önceki akşam */
   evening: { on: boolean; time: '19:00' | '20:00' | '21:00' };
   /** Nöbet sabahı, ilk dersten kaç dakika önce */
-  morning: { on: boolean; before: 30 | 15 | 0 };
+  morning: { on: boolean; before: 30 | 15 | 0; alarm: boolean };
   /** Nöbet günü her teneffüs başında */
   breaks: { on: boolean };
   /** Taşımalı görev: öğle arası ve servis (son ders) saatinden 10 dk önce */
@@ -28,7 +29,7 @@ export interface ReminderSettings {
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
   evening: { on: true, time: '20:00' },
-  morning: { on: true, before: 15 },
+  morning: { on: true, before: 15, alarm: false },
   breaks: { on: false },
   transport: { on: true },
   logbook: { on: false },
@@ -82,6 +83,8 @@ export interface Reminder {
   title: string;
   body: string;
   url: string;
+  /** Nöbet sabahı tam ekran alarm olarak çalacaksa (yalnızca Android) */
+  alarm?: { headline: string; place: string; note: string; until: Date };
 }
 
 const addMin = (hm: string, n: number) => {
@@ -131,6 +134,9 @@ export function buildReminders(me: MeToday, duties: MyDuties, s: ReminderSetting
         title: `Bugün nöbetçisiniz · ${area}`,
         body: `İlk ders ${first.start}${partners.length ? `. Birlikte: ${partners.join(', ')}` : ''}`,
         url: '/nobet',
+        ...(s.morning.alarm
+          ? { alarm: { headline: 'Bugün nöbetçisiniz', place: area, note: `İlk ders ${first.start.replace(':', '.')}${partners.length ? ` · Birlikte: ${partners.join(', ')}` : ''}`, until: at(d.date, first.start) } }
+          : {}),
       });
     if (s.breaks.on && mine.length)
       periods.slice(0, -1).forEach((p, i) => {
@@ -158,7 +164,17 @@ export function useDutyReminders(enabled: boolean) {
   const [settings] = useReminderSettings();
   useEffect(() => {
     if (!enabled || !me.data?.teacher || !duties.data || !settings) return;
-    void scheduleReminders(buildReminders(me.data, duties.data, settings)).catch(() => undefined);
+    const all = buildReminders(me.data, duties.data, settings);
+    // Alarm seçiliyse ve telefon destekliyorsa nöbet sabahı tam ekran alarm olarak kurulur (bildirim olarak ayrıca gelmez)
+    const alarms: DutyAlarmItem[] = DutyAlarm
+      ? all.flatMap((r) => (r.alarm ? [{ id: `nobet-${r.at.getTime()}`, at: r.at.getTime(), headline: r.alarm.headline, place: r.alarm.place, note: r.alarm.note, until: r.alarm.until.getTime() }] : []))
+      : [];
+    try {
+      DutyAlarm?.schedule(alarms);
+    } catch {
+      /* eski uygulama sürümü */
+    }
+    void scheduleReminders(DutyAlarm ? all.filter((r) => !r.alarm) : all).catch(() => undefined);
   }, [enabled, me.data, duties.data, settings]);
 }
 

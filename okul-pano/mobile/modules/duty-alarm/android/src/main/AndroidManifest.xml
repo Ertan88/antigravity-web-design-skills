@@ -1,0 +1,29 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Nöbet sabahı alarmı: kilit ekranında tam ekran açılır, telefon yeniden başlayınca yeniden kurulur -->
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <application>
+    <activity
+      android:name="expo.modules.dutyalarm.AlarmActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:launchMode="singleInstance"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true"
+      android:taskAffinity="expo.modules.dutyalarm"
+      android:theme="@android:style/Theme.Material.NoActionBar" />
+    <receiver
+      android:name="expo.modules.dutyalarm.AlarmReceiver"
+      android:exported="false" />
+    <receiver
+      android:name="expo.modules.dutyalarm.AlarmBootReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>
