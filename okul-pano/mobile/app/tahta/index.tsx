@@ -50,9 +50,9 @@ function Cell({ n, label, bg, fg }: { n: number; label: string; bg: string; fg: 
 }
 
 export default function Tahtalar() {
-  const { role: who } = useAuth();
-  // Tahta listesi yalnızca idarede; öğretmen kendi açtığı tahtaya Bugün'deki "ET Tahta" düğmesinden ulaşır
-  if (who !== 'owner' && who !== 'admin') return <Redirect href="/tahta/benim" />;
+  const { role: who, school } = useAuth();
+  // Tahta listesi idarede ve tahta sorumlularında; öğretmen kendi açtığı tahtaya Bugün'deki "ET Tahta" düğmesinden ulaşır
+  if (who !== 'owner' && who !== 'admin' && !school?.boardManager) return <Redirect href="/tahta/benim" />;
   return <TahtaListesi />;
 }
 
@@ -60,6 +60,8 @@ function TahtaListesi() {
   const q = useBoards({ refetchInterval: 20_000 });
   const { school, role, can } = useAuth();
   const admin = role === 'owner' || role === 'admin';
+  // Tahta yönetimi (uzaktan aç, kaldır): idare ve tahta sorumluları
+  const manager = admin || Boolean(school?.boardManager);
   const canNotice = admin || can('announcements.manage');
   const { anons } = useLocalSearchParams<{ anons?: string }>();
   const [notice, setNotice] = useState(anons === '1');
@@ -257,7 +259,7 @@ function TahtaListesi() {
               </T>
               <BoardAdmin
                 board={open}
-                admin={admin}
+                admin={manager}
                 onRemoved={() => {
                   setOpen(null);
                   void refresh();

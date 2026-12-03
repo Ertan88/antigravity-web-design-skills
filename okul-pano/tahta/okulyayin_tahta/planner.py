@@ -291,12 +291,15 @@ UPDATE_BREAK_MIN_SEC = 5 * 60
 
 
 def update_allowed(st, is_open, busy):
-    """Güncelleme kurulabilir mi: tahta kilitli, sınav ve acil durum yok; ders dışında ya da teneffüste
-    (öğle arası dahil) en az 5 dakika kalmışsa. Kurulum yarım dakika kadar sürer."""
-    if is_open or busy or st["kind"] == "lesson":
+    """Güncelleme kurulabilir mi: tahta kilitli, sınav ve acil durum yok. Kurulum yarım dakika kadar sürer ve o sırada
+    kilit ekranı yeniden başlar; kilitli tahtada (boş derste de) kimseyi engellemez. Yalnızca öğretmenin tahtayı açacağı
+    anlar atlanır: teneffüsün son 5 dakikası ve dersin ilk 5 dakikası."""
+    if is_open or busy:
         return False
     if st["kind"] in ("after", "off", "before"):
         return True
+    if st["kind"] == "lesson":
+        return st.get("total", 0) - st.get("remaining", 0) >= UPDATE_BREAK_MIN_SEC
     return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= UPDATE_BREAK_MIN_SEC
 
 

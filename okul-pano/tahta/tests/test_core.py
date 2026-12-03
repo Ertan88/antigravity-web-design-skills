@@ -108,7 +108,9 @@ class PlannerTest(unittest.TestCase):
         self.assertTrue(planner.update_allowed(st("09:12"), False, False))  # teneffüs, 18 dk kaldı
         self.assertFalse(planner.update_allowed(st("09:27"), False, False))  # teneffüs, 3 dk kaldı
         self.assertTrue(planner.update_allowed(st("11:20"), False, False))  # öğle arası
-        self.assertFalse(planner.update_allowed(st("09:45"), False, False))  # ders
+        self.assertTrue(planner.update_allowed(st("09:45"), False, False))  # kilitli tahta, ders başlayalı 5 dk'dan çok
+        self.assertFalse(planner.update_allowed(st("09:31"), False, False))  # dersin ilk 5 dakikası (öğretmen açacak)
+        self.assertFalse(planner.update_allowed(st("09:45"), True, False))  # derste açık tahta
         self.assertFalse(planner.update_allowed(st("13:00"), True, False))  # açık tahta
         self.assertFalse(planner.update_allowed(st("13:00"), False, True))  # sınav ya da acil durum
 

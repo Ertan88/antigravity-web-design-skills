@@ -3,12 +3,13 @@ import { BOARD_FAULT_LABELS, errorText, type BoardFaultKind, type SchoolSettings
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
-import { FileSpreadsheet, Tool, X } from '../components/icons.tsx';
+import { FileSpreadsheet, Search, Tool, X } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Button, Card, EmptyState, IconButton, Segmented, Select, Spinner, Toggle } from '../components/ui.tsx';
+import { Button, Card, EmptyState, IconButton, Input, Modal, Segmented, Select, Spinner, Toggle } from '../components/ui.tsx';
 import { api, downloadFile } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useSchool, useSchoolPath, type School } from '../lib/data.ts';
+import { SettingsLink } from '../components/SettingsLink.tsx';
 
 /*
  * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı ve gürültü uyarısı (Ayarlar), kullanım raporu (Rapor sekmesi) ve kat planı
@@ -201,53 +202,142 @@ interface MemberRow {
   permissions: string[];
 }
 
-/** Ayarlar: arıza bildirimini alan tahta sorumluları (seçilmezse idare) */
+/** Akıllı Tahtalar › Ayarlar › Arıza ve nöbet: sorumlular yalnızca gösterilir; seçimi Genel Ayarlar'da yapılır */
 export function FaultContactsCard() {
   const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId, can } = useAuth();
+  const members = useQuery({ queryKey: [schoolId, 'members'], queryFn: () => api<MemberRow[]>(`${path}/members`) });
+  const ids = school.data?.settings.boardFaultContacts ?? [];
+  const nameOf = new Map((members.data ?? []).map((m) => [m.userId, m.fullName]));
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Tahta sorumluları</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Tahta arızaları sorumlulara gider. Sorumlu seçilmezse müdür ve müdür yardımcılarına gider. Sorumlular Genel Ayarlar › Görev dağılımı sekmesinde seçilir.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        {ids.length === 0 && <span className="text-sm text-slate-500">Sorumlu seçilmemiş.</span>}
+        {ids.map((id) => (
+          <span key={id} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+            {nameOf.get(id) ?? '…'}
+          </span>
+        ))}
+      </div>
+      {can('settings.manage') && <SettingsLink tab="gorev" label="Sorumluları seç" className="mt-3" />}
+    </Card>
+  );
+}
+
+/** Genel Ayarlar › Görev dağılımı › Görevlendirmeler: akıllı tahta sorumluları (en çok 20).
+ *  Sorumlu tahtaları tam yönetir: arıza bildirimini alır, bütün tahtaları görür, uzaktan açar ve kilitler, tahta ayarlarını değiştirir. */
+export function BoardManagersRow() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const [open, setOpen] = useState(false);
+  const members = useQuery({ queryKey: [schoolId, 'members'], queryFn: () => api<MemberRow[]>(`${path}/members`) });
+  const ids = school.data?.settings.boardFaultContacts ?? [];
+  const nameOf = new Map((members.data ?? []).map((m) => [m.userId, m.fullName]));
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="font-semibold text-ink">Akıllı tahta sorumluları</div>
+        <p className="text-sm text-slate-500">Tahta arızalarını alır, bütün tahtaları görür, uzaktan açıp kilitler ve tahta ayarlarını değiştirir. Seçilmezse arızalar müdür ve müdür yardımcılarına gider.</p>
+        {ids.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {ids.map((id) => (
+              <span key={id} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                {nameOf.get(id) ?? '…'}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <Button size="sm" variant="secondary" disabled={!school.data} onClick={() => setOpen(true)}>
+        Düzenle
+      </Button>
+      {open && <BoardManagersDialog members={members.data ?? []} current={ids} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function BoardManagersDialog({ members, current, onClose }: { members: MemberRow[]; current: string[]; onClose: () => void }) {
   const path = useSchoolPath();
   const { schoolId } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
-  const members = useQuery({ queryKey: [schoolId, 'members'], queryFn: () => api<MemberRow[]>(`${path}/members`) });
-  const ids = school.data?.settings.boardFaultContacts ?? [];
-  const nameOf = new Map((members.data ?? []).map((m) => [m.userId, m.fullName]));
-  const save = async (next: string[], undo?: string[]) => {
+  const [picked, setPicked] = useState<string[]>(current);
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const needle = q.trim().toLocaleLowerCase('tr-TR');
+  const sorted = [...members].sort((a, b) => a.fullName.localeCompare(b.fullName, 'tr'));
+  const match = (m: MemberRow) => !needle || m.fullName.toLocaleLowerCase('tr-TR').includes(needle);
+  const admins = sorted.filter((m) => (m.role === 'owner' || m.role === 'admin') && match(m));
+  const teachers = sorted.filter((m) => m.role !== 'owner' && m.role !== 'admin' && match(m));
+  const full = picked.length >= 20;
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const save = async () => {
+    setBusy(true);
     try {
-      const data = await api<School>(path, { method: 'PATCH', body: { settings: { boardFaultContacts: next } satisfies Partial<SchoolSettings> } });
+      const data = await api<School>(path, { method: 'PATCH', body: { settings: { boardFaultContacts: picked } satisfies Partial<SchoolSettings> } });
       qc.setQueryData([schoolId, 'school'], data);
-      if (undo) toast.success('Kaldırıldı', { label: 'Geri al', onClick: () => void save(undo) });
-      else toast.success('Kaydedildi');
+      toast.success('Tahta sorumluları kaydedildi');
+      onClose();
     } catch (e) {
       toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
     }
   };
-  // Yalnızca Akıllı Tahtalar sayfasını açabilenler (arızayı orada giderildi olarak işaretler)
-  const rest = (members.data ?? []).filter((m) => !ids.includes(m.userId) && (m.role === 'owner' || m.role === 'admin' || m.permissions?.includes('screens.manage'))).sort((a, b) => a.fullName.localeCompare(b.fullName, 'tr'));
+  const group = (title: string, list: MemberRow[]) => (
+    <section>
+      <h3 className="mb-1 text-xs font-bold tracking-wide text-slate-500 uppercase">{title}</h3>
+      {list.length === 0 ? (
+        <p className="px-2 py-2 text-sm text-slate-400">{needle ? 'Aramaya uyan kişi yok.' : 'Kimse yok.'}</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200 dark:divide-white/10 dark:ring-white/10">
+          {list.map((m) => {
+            const on = picked.includes(m.userId);
+            return (
+              <li key={m.userId}>
+                <label className={clsx('flex cursor-pointer items-center gap-3 px-3 py-2 text-sm', !on && full && 'cursor-not-allowed opacity-50')}>
+                  <input type="checkbox" className="size-4 accent-brand-600" checked={on} disabled={!on && full} onChange={() => toggle(m.userId)} />
+                  <span className="min-w-0 flex-1 truncate font-semibold">{m.fullName}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
   return (
-    <Card className="p-5">
-      <h2 className="text-base font-bold">Arıza bildirimi</h2>
-      <p className="mt-0.5 text-xs text-slate-500">Öğretmenin telefondan bildirdiği tahta arızaları tahta sorumlularına gider. Sorumlu seçilmezse müdür ve müdür yardımcılarına gider. Listede yalnızca “Ekranlar” yetkisi olanlar çıkar. Bilişim öğretmenini seçmek için önce Kişiler ve Yetkiler sayfasından bu yetkiyi verin.</p>
-      <div className="mt-3 space-y-2">
-        {ids.map((id) => (
-          <div key={id} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
-            <span className="min-w-0 flex-1 truncate text-sm font-bold">{nameOf.get(id) ?? '…'}</span>
-            <IconButton tone="delete" label="Sorumluluktan çıkar" onClick={() => void save(ids.filter((x) => x !== id), ids)}>
-              <X className="size-4" />
-            </IconButton>
-          </div>
-        ))}
-        {ids.length < 20 && (
-          <Select aria-label="Tahta sorumlusu ekle" value="" disabled={!school.data || !members.data} onChange={(e) => e.target.value && void save([...ids, e.target.value])}>
-            <option value="">{ids.length ? 'Başka sorumlu ekle' : 'Tahta sorumlusu seç'}</option>
-            {rest.map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {m.fullName}
-              </option>
-            ))}
-          </Select>
-        )}
+    <Modal
+      open
+      onClose={onClose}
+      size="lg"
+      title="Akıllı tahta sorumluları"
+      description="İdarecilerden ve öğretmenlerden istediğiniz kadar kişi seçebilirsiniz (en çok 20). Seçilen kişi tahtaları tam yönetir; okulun diğer ayarlarını değiştiremez."
+      footer={
+        <>
+          <span className="mr-auto text-sm text-slate-500">{picked.length} kişi seçili</span>
+          <Button variant="secondary" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <Button loading={busy} onClick={() => void save()}>
+            Kaydet
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad ara" aria-label="Kişi ara" className="pl-9" />
+        </div>
+        {group('İdareciler', admins)}
+        {group('Öğretmenler', teachers)}
       </div>
-    </Card>
+    </Modal>
   );
 }
 

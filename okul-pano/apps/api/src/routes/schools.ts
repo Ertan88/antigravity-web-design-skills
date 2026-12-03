@@ -49,7 +49,17 @@ export async function schoolRoutes(app: FastifyInstance) {
 
   app.get('/api/schools/:schoolId', member, async (req) => publicSchool(req.ctx.school, secrets(req)));
 
-  app.patch('/api/schools/:schoolId', { preHandler: [app.authenticate, schoolGuard('settings.manage')] }, async (req) => {
+  app.patch('/api/schools/:schoolId', member, async (req) => {
+    // Okul ayarları "Okul ayarları" yetkisiyle değişir. Tahta sorumluları yalnızca akıllı tahta ayarlarını (board…)
+    // değiştirir; tahta sorumlularını (boardFaultContacts) ve okulun diğer ayarlarını değiştiremez.
+    if (!req.ctx.permissions.includes('settings.manage')) {
+      const raw = (req.body ?? {}) as { settings?: object };
+      const keys = Object.keys(raw);
+      const setKeys = Object.keys(raw.settings ?? {});
+      const boardOnly =
+        req.ctx.boardManager && keys.length === 1 && keys[0] === 'settings' && setKeys.length > 0 && setKeys.every((k) => k.startsWith('board') && k !== 'boardFaultContacts' && k !== 'boardStyle');
+      if (!boardOnly) throw forbidden();
+    }
     const body = parse(updateSchoolSchema, req.body);
     const { settings, ...profile } = body;
     // Yalnızca gönderilen ayarlar değişir: şemadaki varsayılanlar gönderilmeyen ayarları (okul türü, kayan yazı

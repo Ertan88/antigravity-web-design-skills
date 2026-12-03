@@ -95,7 +95,7 @@ export const NAV: NavGroup[] = [
       { to: '/haftanin-kitabi', label: 'Haftanın Kitabı', icon: Library, permission: 'highlights.manage' },
       { to: '/basliklar', label: 'Başlıklar', icon: Type, permission: 'labels.manage' },
       { to: '/ekranlar', label: 'Panolar', icon: MonitorSmartphone, permission: 'screens.manage' },
-      { to: '/akilli-tahtalar', label: 'Akıllı Tahtalar', icon: Presentation, permission: 'screens.manage' },
+      { to: '/akilli-tahtalar', label: 'Akıllı Tahtalar', icon: Presentation, when: (s, who) => who.can('screens.manage') || Boolean(who.userId && s?.boardFaultContacts?.includes(who.userId)) },
     ],
   },
   {

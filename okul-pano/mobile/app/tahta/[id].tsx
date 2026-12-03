@@ -57,6 +57,8 @@ export default function TahtaKontrol() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { school, role } = useAuth();
   const admin = role === 'owner' || role === 'admin';
+  // Uzaktan açma ve kaldırma: idare ve tahta sorumluları
+  const manager = admin || Boolean(school?.boardManager);
   const outbox = useOutbox();
   // Anons ve tahta listesi yalnızca idarede
   const q = useBoards({ refetchInterval: 15_000 });
@@ -176,7 +178,7 @@ export default function TahtaKontrol() {
           <Button icon="qr-code-outline" onPress={() => router.push('/tahta/okut')}>
             Karekodu okut
           </Button>
-          {admin && (
+          {manager && (
             <Button variant="secondary" icon="lock-open-outline" loading={busy === 'unlock'} disabled={Boolean(busy)} onPress={() => void run('unlock')}>
               Uzaktan aç
             </Button>
@@ -196,7 +198,7 @@ export default function TahtaKontrol() {
       <Button variant="secondary" icon="tool" onPress={() => router.push(`/tahta/ariza?id=${b.id}`)}>
         Arıza bildir
       </Button>
-      <BoardAdmin board={b} admin={admin} onRemoved={() => router.replace('/tahta')} />
+      <BoardAdmin board={b} admin={manager} onRemoved={() => router.replace('/tahta')} />
     </Screen>
   );
 }

@@ -29,6 +29,8 @@ export interface SchoolAccess {
   vocational?: boolean;
   /** Üyelik yok, okulun (müdürün) verdiği süreli destek erişimi (platform yöneticisi) */
   support?: boolean;
+  /** Akıllı tahtaları yönetir: idare, "Ekranlar" yetkisi ya da tahta sorumlusu (panelde Genel Ayarlar'da seçilir) */
+  boardManager?: boolean;
 }
 
 export interface Me {

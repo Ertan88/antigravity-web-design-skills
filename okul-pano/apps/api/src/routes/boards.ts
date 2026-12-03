@@ -50,6 +50,32 @@ const statusSchema = z.object({
     .optional(),
 });
 
+/** "0.12.8" < "0.12.10": sürümler sayı sayı karşılaştırılır */
+export function versionLess(a: string, b: string): boolean {
+  const pa = a.split('-')[0]!.split('.').map((x) => Number(x) || 0);
+  const pb = b.split('-')[0]!.split('.').map((x) => Number(x) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
+  }
+  return false;
+}
+
+/** Kanalın yayımlanmış son sürümü (tahta.json), 10 dakika önbellekte; okunamazsa null */
+const latestCache = new Map<string, { version: string | null; at: number }>();
+async function latestRelease(url: string): Promise<string | null> {
+  const hit = latestCache.get(url);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.version;
+  let version: string | null = hit?.version ?? null;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(3000), headers: { 'user-agent': 'okulyayin-api' } });
+    if (r.ok) version = String(((await r.json()) as { version?: unknown }).version ?? '') || version;
+  } catch {
+    /* ağ yoksa eldeki bilinen sürüm kalır */
+  }
+  latestCache.set(url, { version, at: Date.now() });
+  return version;
+}
+
 const boardInvalid = (message: string) => new HttpError(401, message, 'device_invalid');
 
 /** Kilit ekranında dönen duyurular: yayında, onaylı ve "Akıllı tahtalar" seçilmiş duyurular (en çok 5) */
@@ -71,6 +97,7 @@ export async function boardRoutes(app: FastifyInstance) {
   /** Sesli anons kayıtları (bellekte, 10 dk) */
   const voiceClips = new Map<string, { data: Buffer; ext: string; boards: Set<string>; expires: number }>();
 
+  const manifestUrl = (channel: string) => `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${channel === 'beta' ? '-beta' : ''}/tahta.json`;
   const secretOf = (b: Board) => (b.secret ? decryptSecret(b.secret, env.JWT_SECRET) : null);
   /** Şimdiki zaman; yalnızca testlerde "x-test-now" başlığıyla sabitlenir */
   const nowFor = (req: FastifyRequest) => {
@@ -165,7 +192,7 @@ export async function boardRoutes(app: FastifyInstance) {
       // Başka biri açınca (ve gün sonunda) tarayıcıdaki hesaplar kapatılır
       cleanSessions: school.settings?.boardCleanSessions ?? true,
       afterHours: { minutes: school.settings?.boardAfterHoursMin ?? 30, shutdown: school.settings?.boardAutoShutdown ?? true },
-      update: { channel: board.channel, manifestUrl: `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${board.channel === 'beta' ? '-beta' : ''}/tahta.json` },
+      update: { channel: board.channel, manifestUrl: manifestUrl(board.channel) },
     };
   });
 
@@ -378,11 +405,16 @@ export async function boardRoutes(app: FastifyInstance) {
 
   const base = '/api/schools/:schoolId/boards';
   const member = { preHandler: [app.authenticate, schoolGuard()] };
-  const manage = { preHandler: [app.authenticate, schoolGuard('screens.manage')] };
+  // Tahta yönetimi: idare, "Ekranlar" yetkisi ve tahta sorumluları (Genel Ayarlar › Görevlendirmeler)
+  const boardManagerGuard = async (req: FastifyRequest) => {
+    if (!req.ctx.boardManager) throw forbidden('Akıllı tahtaları idare ve tahta sorumluları yönetir.');
+  };
+  const manage = { preHandler: [app.authenticate, schoolGuard(), boardManagerGuard] };
+  const boardAdmin = (req: FastifyRequest) => isAdmin(req) || req.ctx.boardManager;
 
   /** İdare: müdür ve müdür yardımcısı (destek erişimiyle giren platform yöneticisi değil) */
   const isAdmin = (req: FastifyRequest) => !req.ctx.isSupport && (req.ctx.role === 'owner' || req.ctx.role === 'admin');
-  const actorOf = (req: FastifyRequest) => ({ admin: isAdmin(req), teacherId: req.ctx.teacherId ?? null });
+  const actorOf = (req: FastifyRequest) => ({ admin: boardAdmin(req), teacherId: req.ctx.teacherId ?? null });
 
   async function loadBoard(req: FastifyRequest, id?: string) {
     const boardId = id ?? (req.params as { id: string }).id;
@@ -403,7 +435,17 @@ export async function boardRoutes(app: FastifyInstance) {
     const now = nowFor(req);
     // Ders saatleri okulun genel ziliyle (kapalı tahta ders dışında sorun sayılmaz)
     const hours = rows.length ? inSchoolHours(await boardDay(db, req.ctx.school as typeof schools.$inferSelect, { ...rows[0]!, classGroupId: null, floor: null, kind: 'class' }, now)) : false;
-    const showWho = isAdmin(req) || req.ctx.permissions.includes('screens.manage');
+    const showWho = req.ctx.boardManager;
+    // Son sürüm: yayım bildirimi (testte ağa çıkılmaz) ya da tahtaların son denetimde bildirdiği en yeni sürüm
+    const latest = new Map<string, string | null>();
+    for (const ch of new Set(rows.map((r) => r.channel))) {
+      let v = env.NODE_ENV === 'test' ? null : await latestRelease(manifestUrl(ch));
+      for (const r of rows) {
+        const seen = ((r.health as { update?: { latest?: unknown } } | null)?.update?.latest ?? null) as string | null;
+        if (r.channel === ch && typeof seen === 'string' && (!v || versionLess(v, seen))) v = seen;
+      }
+      latest.set(ch, v);
+    }
     const openerIds = [...new Set(rows.map((r) => r.unlockedBy).filter((x): x is string => Boolean(x)))];
     const openers = new Map<string, string>();
     for (const id of openerIds) {
@@ -428,6 +470,8 @@ export async function boardRoutes(app: FastifyInstance) {
       condition: boardCondition({ online: boardHub.isOnline(b.id), health: (b.health ?? null) as Record<string, unknown> | null, unlockedUntil: b.unlockedUntil, examActive: Boolean(activeExam(b, now)) }, now, hours),
       lastSeenAt: b.lastSeenAt,
       agentVersion: b.agentVersion,
+      /** Kanalın son sürümü (bilinmiyorsa null): panelde "Güncel" ya da "Açılınca güncellenecek" hapı */
+      latestVersion: latest.get(b.channel) ?? null,
       health: showWho ? (b.health ?? null) : null,
       // Kapalı (çevrimdışı) tahta açık görünmez: tahta yeniden açılınca kilitli başlar
       unlocked: b.unlockedUntil && b.unlockedUntil > now && boardHub.isOnline(b.id) ? { until: b.unlockedUntil, by: showWho && b.unlockedBy ? (openers.get(b.unlockedBy) ?? null) : null } : null,
@@ -455,7 +499,7 @@ export async function boardRoutes(app: FastifyInstance) {
       .select({ id: boardOutbox.id, boardName: boards.name, name: boardOutbox.name, size: boardOutbox.size, contentType: boardOutbox.contentType, createdAt: boardOutbox.createdAt, expiresAt: boardOutbox.expiresAt })
       .from(boardOutbox)
       .innerJoin(boards, eq(boards.id, boardOutbox.boardId))
-      .where(and(eq(boardOutbox.schoolId, req.ctx.schoolId), eq(boardOutbox.userId, req.ctx.userId), gt(boardOutbox.expiresAt, new Date())))
+      .where(and(eq(boardOutbox.schoolId, req.ctx.schoolId), eq(boardOutbox.userId, req.ctx.userId), gt(boardOutbox.expiresAt, nowFor(req))))
       .orderBy(desc(boardOutbox.createdAt));
     return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), expiresAt: r.expiresAt.toISOString() }));
   });
@@ -465,7 +509,7 @@ export async function boardRoutes(app: FastifyInstance) {
     const [row] = await db
       .select({ name: boardOutbox.name, contentType: boardOutbox.contentType, data: boardOutbox.data })
       .from(boardOutbox)
-      .where(and(eq(boardOutbox.id, fileId), eq(boardOutbox.schoolId, req.ctx.schoolId), eq(boardOutbox.userId, req.ctx.userId), gt(boardOutbox.expiresAt, new Date())));
+      .where(and(eq(boardOutbox.id, fileId), eq(boardOutbox.schoolId, req.ctx.schoolId), eq(boardOutbox.userId, req.ctx.userId), gt(boardOutbox.expiresAt, nowFor(req))));
     if (!row) throw notFound('Dosya bulunamadı ya da süresi doldu.');
     reply.header('Content-Type', row.contentType).header('Cache-Control', 'no-store').header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(row.name)}`);
     return reply.send(Buffer.from(row.data));
@@ -496,7 +540,7 @@ export async function boardRoutes(app: FastifyInstance) {
     return { contacts, admins };
   }
   async function canSeeFaults(req: FastifyRequest) {
-    if (isAdmin(req) || req.ctx.permissions.includes('screens.manage')) return true;
+    if (req.ctx.boardManager) return true;
     return (await faultPeople(req)).contacts.includes(req.ctx.userId);
   }
 
@@ -609,15 +653,15 @@ export async function boardRoutes(app: FastifyInstance) {
       classes: classes.sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true })),
       subjects: [...new Set(subjectRows.map((r) => r.subject.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')),
       classSubjects,
-      canManage: isAdmin(req) || req.ctx.permissions.includes('screens.manage'),
-      canEditRoom: isAdmin(req) || req.ctx.permissions.includes('screens.manage') || (await isVocationalTeacher(req)),
+      canManage: req.ctx.boardManager,
+      canEditRoom: req.ctx.boardManager || (await isVocationalTeacher(req)),
     };
   });
 
   /** Atölye tahtasının sınıfları ve dersleri: idare ve meslek öğretmenleri */
   app.put(`${base}/:id/room`, member, async (req) => {
     const b = await loadBoard(req);
-    if (!(isAdmin(req) || req.ctx.permissions.includes('screens.manage') || (await isVocationalTeacher(req)))) throw forbidden('Atölye ayarını idare ve meslek öğretmenleri değiştirir.');
+    if (!(req.ctx.boardManager || (await isVocationalTeacher(req)))) throw forbidden('Atölye ayarını idare ve meslek öğretmenleri değiştirir.');
     if (b.kind !== 'workshop') throw badRequest('Bu bir sınıf tahtası; atölye ayarı yok.');
     const body = parse(z.object({ roomClassIds: z.array(z.uuid()).max(60), roomSubjects: z.array(z.string().trim().min(1).max(80)).max(60) }), req.body);
     const [updated] = await db.update(boards).set({ roomClassIds: body.roomClassIds, roomSubjects: body.roomSubjects }).where(eq(boards.id, b.id)).returning();
@@ -658,7 +702,7 @@ export async function boardRoutes(app: FastifyInstance) {
 
   /** Uzaktan kaldır: tahta açıksa hemen, kapalıysa açılınca kaldırır (idare) */
   app.post(`${base}/:id/remove`, member, async (req) => {
-    if (!isAdmin(req)) throw forbidden('Programı tahtadan idare kaldırır.');
+    if (!boardAdmin(req)) throw forbidden('Programı tahtadan idare ve tahta sorumluları kaldırır.');
     const b = await loadBoard(req);
     await db.update(boards).set({ removeRequestedAt: new Date() }).where(eq(boards.id, b.id));
     boardHub.send(b.id, { type: 'remove' });
@@ -668,7 +712,7 @@ export async function boardRoutes(app: FastifyInstance) {
 
   /** Kaldırma kodu: internet yoksa tahtadaki "kod gir" alanına yazılır (idare; 30 sn) */
   app.post(`${base}/:id/remove-code`, member, async (req) => {
-    if (!isAdmin(req)) throw forbidden('Kaldırma kodunu idare alır.');
+    if (!boardAdmin(req)) throw forbidden('Kaldırma kodunu idare ve tahta sorumluları alır.');
     const b = await loadBoard(req);
     const secret = secretOf(b);
     if (!secret) throw badRequest('Tahta eşleşmemiş.');
@@ -769,7 +813,7 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!(await useNonce(db, qr.nonce, qr.exp, nowFor(req)))) throw badRequest('Bu karekod zaten kullanıldı. Tahtadaki yeni karekodu okutun.');
     // Kurulum anahtarıyla bağlanmış, adı verilmemiş tahta: idare okutunca kurulum formu açılır
     if (b.needsSetup) {
-      if (isAdmin(req) || req.ctx.permissions.includes('screens.manage')) return reply.send({ setup: true, boardId: b.id, board: b.name });
+      if (req.ctx.boardManager) return reply.send({ setup: true, boardId: b.id, board: b.name });
       return reply.send({ ok: false, boardId: b.id, board: b.name, phase: 'setup', reason: 'Bu tahta henüz kurulmadı; idare okutarak sınıfını ve katını seçer.', nextOpen: null, online: boardHub.isOnline(b.id) });
     }
     // Kural gereği açılmadıysa da 200: sonuçta neden ve ne zaman açılabileceği yazar (ok: false)
@@ -785,7 +829,7 @@ export async function boardRoutes(app: FastifyInstance) {
 
   /** Kilitle: idare, bugünün nöbetçisi, o an açabilen kişi */
   async function canLock(req: FastifyRequest, b: Board) {
-    if (isAdmin(req)) return true;
+    if (boardAdmin(req)) return true;
     // Tahtayı açan kişi kendi açtığını kilitler
     if (b.unlockedBy && b.unlockedBy === req.ctx.userId) return true;
     const school = req.ctx.school as typeof schools.$inferSelect;
@@ -857,7 +901,7 @@ export async function boardRoutes(app: FastifyInstance) {
     const { floor, kind } = parse(z.object({ floor: z.string().trim().max(40).nullable().optional(), kind: z.enum(['class', 'workshop']).nullable().optional() }), req.body ?? {});
     const rows = await db.select().from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
     const target = rows.filter((b) => (!floor || b.floor === floor) && (!kind || b.kind === kind));
-    if (!isAdmin(req)) {
+    if (!boardAdmin(req)) {
       if (!target.length || !(await canLock(req, target[0]!))) throw forbidden('Tahtaları kilitleme yetkiniz yok.');
     }
     for (const b of target) {
@@ -875,7 +919,7 @@ export async function boardRoutes(app: FastifyInstance) {
     const now = nowFor(req);
     if (!b.unlockedUntil || b.unlockedUntil <= now || !b.lessonEnd) throw badRequest('Tahta açık değil.');
     const day = await boardDay(db, school, b, now);
-    const allowed = isAdmin(req) || accessFor(day, b, actorOf(req)).allowed || (req.ctx.teacherId && b.unlockedBy === req.ctx.userId);
+    const allowed = boardAdmin(req) || accessFor(day, b, actorOf(req)).allowed || (req.ctx.teacherId && b.unlockedBy === req.ctx.userId);
     if (!allowed) throw forbidden('Bu tahtanın süresini uzatma yetkiniz yok.');
     const cur = zonedParts(b.unlockedUntil, school.timezone);
     const hhmm = `${String(cur.hour).padStart(2, '0')}:${String(cur.minute).padStart(2, '0')}`;
@@ -1111,7 +1155,7 @@ export async function boardRoutes(app: FastifyInstance) {
 
   /** Kayıtlar: idare (30 gün) */
   app.get(`${base}/events`, member, async (req) => {
-    if (!isAdmin(req)) throw forbidden('Tahta kayıtlarını idare görür.');
+    if (!boardAdmin(req)) throw forbidden('Tahta kayıtlarını idare ve tahta sorumluları görür.');
     await purge();
     const { boardId } = req.query as { boardId?: string };
     const rows = await db

@@ -435,6 +435,12 @@ export async function authRoutes(app: FastifyInstance) {
         isActive: r.school.isActive,
         role: r.role,
         permissions: effectivePermissions(r.role, r.permissions),
+        /** Akıllı tahtaları yönetir: idare, "Ekranlar" yetkisi ya da tahta sorumlusu (Genel Ayarlar › Görevlendirmeler) */
+        boardManager:
+          r.role === 'owner' ||
+          r.role === 'admin' ||
+          effectivePermissions(r.role, r.permissions).includes('screens.manage') ||
+          (!('support' in r) && (((r.school.settings ?? {}) as { boardFaultContacts?: string[] }).boardFaultContacts ?? []).includes(profile.id)),
         teacherId: r.teacherId,
         /** Öğretmen kadrosundaki ünvan (Müdür Yardımcısı, Uzman Öğretmen…); kayıt yoksa ya da ünvan girilmemişse null */
         teacherTitle: r.teacherId ? (info.get(r.teacherId)?.title ?? null) : null,

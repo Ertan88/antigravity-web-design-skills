@@ -50,6 +50,8 @@ export interface SchoolCtx {
   isSupport: boolean;
   /** Kullanıcı bu okulda bir öğretmen kaydına bağlıysa */
   teacherId: string | null;
+  /** Akıllı tahtaları yönetir: idare, "Ekranlar" yetkisi ya da Genel Ayarlar › Görevlendirmeler'de tahta sorumlusu */
+  boardManager: boolean;
 }
 
 declare module 'fastify' {
@@ -124,7 +126,9 @@ export function schoolGuard(permission?: Permission) {
     }
     const perms = effectivePermissions(role, granted);
     if (permission && !perms.includes(permission)) throw forbidden();
-    req.ctx = { schoolId, school, role, permissions: perms, granted, userId: user.sub, isSuperAdmin: user.sa, isSupport, teacherId };
+    const boardContacts = ((school.settings ?? {}) as { boardFaultContacts?: string[] }).boardFaultContacts ?? [];
+    const boardManager = role === 'owner' || role === 'admin' || perms.includes('screens.manage') || (!isSupport && boardContacts.includes(user.sub));
+    req.ctx = { schoolId, school, role, permissions: perms, granted, userId: user.sub, isSuperAdmin: user.sa, isSupport, teacherId, boardManager };
   };
 }
 

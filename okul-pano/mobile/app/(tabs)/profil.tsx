@@ -254,8 +254,8 @@ export default function Menu() {
         : { title: 'Duyurular', subtitle: 'Panoda yayındaki duyurular', icon: 'megaphone-outline', to: '/duyurular' },
       ...content,
     ]);
-    // Akıllı tahta yönetimi yalnızca idarede; öğretmen ortadaki Okut ve Bugün'deki "Tahta" düğmesini kullanır
-    if ((boards.data?.length ?? 0) > 0 && managerial)
+    // Akıllı tahta yönetimi idarede ve tahta sorumlularında; öğretmen ortadaki Okut ve Bugün'deki "Tahta" düğmesini kullanır
+    if ((boards.data?.length ?? 0) > 0 && (managerial || school?.boardManager))
       add('Akıllı tahta', [
         { title: 'Tahtalar', subtitle: 'Kat kat açık ve kilitli tahtalar', icon: 'tv-outline', to: '/tahta' },
       ]);

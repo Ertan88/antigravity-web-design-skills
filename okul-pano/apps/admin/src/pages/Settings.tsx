@@ -22,6 +22,7 @@ import { ConductDataSettings } from './Conduct.tsx';
 import { AreasDialog } from './Internship.tsx';
 import { InternshipSettingsDialog } from './InternshipSettings.tsx';
 import { OwnersDialog } from './Issues.tsx';
+import { BoardManagersRow } from './BoardsExtra.tsx';
 import { TitleRoleDialog } from './users/dialogs.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -320,7 +321,7 @@ function SchoolTypeField({ id, value, derived, onChange }: { id: string; value: 
 /** Genel Ayarlar kategorileri (sırasıyla); `keywords` "Ayar ara" kutusunda aranır */
 const TABS: { key: SettingsTab; label: string; hint: string; keywords: string }[] = [
   { key: 'okul', label: 'Okul', hint: 'Ad, logo, konum, KVKK', keywords: 'okul adı türü kurum kodu logo il ilçe konum hava durumu kvkk aydınlatma örnek veri' },
-  { key: 'gorev', label: 'Görev dağılımı', hint: 'Bildirim, sorun sorumluları', keywords: 'görev dağılımı bildirim onay izin nöbet sorun sorumlu rol görev rol eşleştirme' },
+  { key: 'gorev', label: 'Görev dağılımı', hint: 'Bildirim, sorumlular, görevlendirme', keywords: 'görev dağılımı bildirim onay izin nöbet sorun sorumlu rol görev rol eşleştirme görevlendirme akıllı tahta sorumlusu arıza' },
   { key: 'moduller', label: 'Modüller', hint: 'Duyuru onayı, staj, taşımalı', keywords: 'modül duyuru onayı mesleki eğitim işletme staj taşımalı eğitim servis' },
   { key: 'takvim', label: 'Takvim ve zil', hint: 'MEB takvimi, arife, öğle arası', keywords: 'takvim meb tatil arife yarım gün son zil öğle arası teneffüs zil' },
   { key: 'ogrenci', label: 'Öğrenci takibi', hint: 'Saklama süresi, uyarı', keywords: 'öğrenci gözlem saklama süresi kvkk rehberlik uyarı eksi' },
@@ -543,6 +544,10 @@ export function Settings() {
                     Düzenle
                   </Button>
                 </SettingRow>
+              </Card>
+              <Card className="grid gap-3 p-6 sm:p-8">
+                <h2 className="font-semibold">Görevlendirmeler</h2>
+                <BoardManagersRow />
               </Card>
             </>
           )}

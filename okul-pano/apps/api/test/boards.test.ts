@@ -248,6 +248,42 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardFaultContacts: [] } }), 200);
   });
 
+  it('tahta sorumlusu: tahtaları yönetir, tahta ayarlarını değiştirir; okulun diğer ayarlarını ve sorumluları değiştiremez', async () => {
+    const members = (await owner.get(path('members'))).json() as { email: string; userId: string }[];
+    const cem = members.find((m) => m.email === 'cem@tahta.test')!.userId;
+    const patch = (who: string, payload: object) =>
+      t.app.inject({ method: 'PATCH', url: `/api/schools/${schoolId}`, headers: { authorization: `Bearer ${tokens[who]}` }, payload });
+    // Sorumlu değilken: kayıtlar, rapor ve tahta ayarı yok
+    expect((await as('Cem', 'GET', path('boards/events'), LESSON)).statusCode).toBe(403);
+    expect((await as('Cem', 'GET', path('boards/report'), LESSON)).statusCode).toBe(403);
+    expect((await patch('Cem', { settings: { boardUsb: 'always' } })).statusCode).toBe(403);
+    // Birden çok sorumlu: öğretmen ve idare birlikte
+    const owners = members.filter((m) => m.email === 'mudur@tahta.test').map((m) => m.userId);
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardFaultContacts: [cem, ...owners] } }), 200);
+    expectStatus(await as('Cem', 'GET', path('boards/events'), LESSON), 200);
+    // Panel ve telefon menüsü /api/me'deki işarete bakar
+    const meCem = (await t.app.inject({ method: 'GET', url: '/api/me', headers: { authorization: `Bearer ${tokens.Cem}` } })).json() as { schools: { id: string; boardManager: boolean }[] };
+    expect(meCem.schools.find((x) => x.id === schoolId)?.boardManager).toBe(true);
+    // Sürüm hapı için kanalın son sürümü listede (testte ağa çıkılmaz; bilinmiyorsa null)
+    const list = (await as('Cem', 'GET', path('boards'), LESSON)).json() as { latestVersion: string | null }[];
+    expect(list.every((x) => 'latestVersion' in x)).toBe(true);
+    // 1. derste (sonraki sınamalar 2. derste açılır)
+    const FIRST = '2026-12-02T08:45:00+03:00';
+    expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/unlock`), FIRST), 200);
+    expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/lock`), FIRST), 200);
+    expect((await as('Cem', 'GET', path('boards/report'), LESSON)).statusCode).toBe(200);
+    expectStatus(await patch('Cem', { settings: { boardUsb: 'always', boardVolumeMax: 60 } }), 200);
+    // Okulun diğer ayarları, pano görünümü ve sorumlu listesi idarede kalır
+    expect((await patch('Cem', { settings: { theme: 'light' } })).statusCode).toBe(403);
+    expect((await patch('Cem', { settings: { boardStyle: 'vivid' } })).statusCode).toBe(403);
+    expect((await patch('Cem', { settings: { boardFaultContacts: [cem] } })).statusCode).toBe(403);
+    expect((await patch('Cem', { name: 'Başka Okul' })).statusCode).toBe(403);
+    // Ayşe sorumlu değil: tahta ayarını değiştiremez
+    expect((await patch('Ayşe', { settings: { boardUsb: 'off' } })).statusCode).toBe(403);
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardFaultContacts: [], boardUsb: 'locked', boardVolumeMax: 100 } }), 200);
+    expect((await as('Cem', 'GET', path('boards/events'), LESSON)).statusCode).toBe(403);
+  });
+
   it('tahtadan telefona dosya: yalnızca açan öğretmene gider; kilitliyken gönderilemez', async () => {
     const send = (name: string) => {
       const m = multipartBody('file', name, Buffer.from('ders-notu'), 'application/pdf');

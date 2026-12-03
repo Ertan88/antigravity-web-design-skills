@@ -58,6 +58,13 @@ const InternshipForms = page(() => import('./pages/InternshipForms.tsx'), 'Inter
  * dönem göstergesini kullanır; öğretmen kadrosu (yalnızca ad, branş, görev), ders programı ve duyuruları salt okur.
  * Sayfa yetkisi olmayanda düzenleme düğmelerini kendisi gizler.
  */
+/** Akıllı tahtalar: idare, "Ekranlar" yetkisi ya da tahta sorumlusu */
+function BoardGuard({ children }: { children: ReactNode }) {
+  const { school } = useAuth();
+  if (school?.boardManager) return <>{children}</>;
+  return <Guard permission="screens.manage">{children}</Guard>;
+}
+
 function Guard({ permission, teacher, children }: { permission: Permission | Permission[]; teacher?: boolean; children: ReactNode }) {
   const { can, school } = useAuth();
   if (!(teacher && school?.teacherId) && !(Array.isArray(permission) ? permission.some((p) => can(p)) : can(permission))) {
@@ -158,7 +165,7 @@ export function App() {
         {/* Sınıflar artık ders programı sayfasında */}
         <Route path="siniflar" element={<Navigate to="/ders-programi" replace />} />
         <Route path="ekranlar" element={needsSchool(<Guard permission="screens.manage"><Screens /></Guard>)} />
-        <Route path="akilli-tahtalar" element={needsSchool(<Guard permission="screens.manage"><BoardsPage /></Guard>)} />
+        <Route path="akilli-tahtalar" element={needsSchool(<BoardGuard><BoardsPage /></BoardGuard>)} />
         <Route path="kullanicilar" element={needsSchool(<Guard permission={['users.manage', 'accounts.enroll', 'roles.assign']}><Users /></Guard>)} />
         {/* Genel Ayarlar sekmeleri yetkiye göre açılır (ayar yetkisi; Mesleki eğitim sekmesi koordinatör müdür yardımcısına da) */}
         <Route path="ayarlar" element={needsSchool(<Settings />)} />

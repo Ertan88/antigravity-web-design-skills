@@ -38,6 +38,8 @@ interface Board {
   planPos?: { row: 'top' | 'bottom'; order: number } | null;
   lastSeenAt: string | null;
   agentVersion: string | null;
+  /** Kanalın son sürümü (bilinmiyorsa null) */
+  latestVersion?: string | null;
   health: Record<string, unknown> | null;
   unlocked: { until: string; by: string | null } | null;
   exam: { title: string | null; until: string; by: string | null } | null;
@@ -97,10 +99,32 @@ function updateText(b: Board): string | null {
   const v = b.agentVersion ? `sürüm ${b.agentVersion}` : '';
   if (u.state === 'latest') return `${v} · güncel`;
   if (u.state === 'installing') return `güncelleniyor${u.latest ? ` → ${u.latest}` : ''}`;
-  if (u.state === 'waiting') return `${v} · ders bitince güncellenecek`;
+  if (u.state === 'waiting') return `${v} · kilitlenince güncellenecek`;
   if (u.state === 'failed') return `${v} · güncelleme olmadı`;
   return v || null;
 }
+
+const versionLess = (a: string, b: string) => {
+  const pa = a.split('.').map((x) => Number(x) || 0);
+  const pb = b.split('.').map((x) => Number(x) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
+  return false;
+};
+
+/** Kartta sürüm hapı: kapalı ve eski sürümdeki tahta kırmızı, son sürümdeki yeşil (cam görünümü, iki temada) */
+function versionPill(b: Board): { label: string; tone: 'red' | 'green' } | null {
+  if (!b.paired || !b.agentVersion || !b.latestVersion) return null;
+  const old = versionLess(b.agentVersion, b.latestVersion);
+  if (!old) return { label: `Güncel · ${b.agentVersion}`, tone: 'green' };
+  if (!b.online) return { label: 'Açılınca güncellenecek', tone: 'red' };
+  return null;
+}
+
+const GLASS = 'inline-flex max-w-full items-center rounded-2xl leading-tight bg-linear-to-b px-2.5 py-0.5 text-[11px] font-extrabold ring-1 backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_3px_rgb(0_0_0/0.4)]';
+const GLASS_TONE = {
+  red: 'from-red-500/25 to-red-500/10 text-red-700 ring-red-500/35',
+  green: 'from-emerald-500/25 to-emerald-500/10 text-emerald-700 ring-emerald-500/35',
+};
 
 function status(b: Board): { label: string; cls: string } {
   // Panelin renk tokenları koyu temada kendiliğinden ters döner (index.css); ayrıca dark: rengi verilmez
@@ -602,8 +626,10 @@ export function BoardsPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const isAdmin = school?.role === 'owner' || school?.role === 'admin';
+  // Tahta yönetimi: idare, "Ekranlar" yetkisi ve tahta sorumluları (Genel Ayarlar › Görev dağılımı › Görevlendirmeler)
+  const manager = isAdmin || can('screens.manage') || Boolean(school?.boardManager);
   const boards = useQuery({ queryKey: [schoolId, 'boards'], queryFn: () => api<Board[]>(path), refetchInterval: 20_000 });
-  const events = useQuery({ queryKey: [schoolId, 'boards', 'events'], queryFn: () => api<BoardEvent[]>(`${path}/events`), enabled: isAdmin });
+  const events = useQuery({ queryKey: [schoolId, 'boards', 'events'], queryFn: () => api<BoardEvent[]>(`${path}/events`), enabled: manager });
   const classes = useList<ClassGroup>('classes');
   const [floor, setFloor] = useState('');
   const [adding, setAdding] = useState(false);
@@ -638,7 +664,7 @@ export function BoardsPage() {
   }, [all, floors, room.many]);
   const shown = groups.filter((x) => !floor || x.key === floor);
   // Arızalar: idare, tahta yönetimi ve okulun seçtiği tahta sorumluları görür
-  const canFaults = isAdmin || can('screens.manage') || Boolean(me && schoolInfo.data?.settings.boardFaultContacts?.includes(me.user.id));
+  const canFaults = manager || Boolean(me && schoolInfo.data?.settings.boardFaultContacts?.includes(me.user.id));
   const openFaultCount = all.reduce((n, b) => n + (b.openFaults?.length ?? 0), 0);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('sekme') === 'arizalar' ? 'faults' : 'boards'));
   const [view, setView] = useState<'boxes' | 'plan'>('boxes');
@@ -652,7 +678,15 @@ export function BoardsPage() {
           <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
           <div className="mt-0.5 text-xs font-bold">{st.label}</div>
           <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
-          {updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>}
+          {versionPill(b) ? (
+            <div className="mt-1.5">
+              <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone])}>
+                {versionPill(b)!.label}
+              </span>
+            </div>
+          ) : (
+            updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>
+          )}
           {Boolean(b.openFaults?.length) && (
             <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-extrabold text-red-700">
               <span className="truncate">Arıza: {b.openFaults!.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ')}</span>
@@ -666,7 +700,7 @@ export function BoardsPage() {
                 <Lock className="size-3.5" /> Kilitle
               </button>
             ) : (
-              isAdmin && (
+              manager && (
                 <button type="button" onClick={() => void act(b, 'unlock')} className={cardBtn}>
                   <LockOpen className="size-3.5" /> Uzaktan aç
                 </button>
@@ -674,7 +708,7 @@ export function BoardsPage() {
             )}
             <BoardMenu
               board={b}
-              isAdmin={isAdmin}
+              isAdmin={manager}
               onSettings={() => openEdit(b)}
               onUpdate={() => void update(b)}
               onReset={() => void act(b, 'reset')}
@@ -799,15 +833,15 @@ export function BoardsPage() {
     <div>
       <PageHeader title="Akıllı tahtalar" description="Tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmen, katın nöbetçisi ve idare telefonla karekodu okutarak açar." />
 
-      {(isAdmin || canFaults) && (
+      {(manager || canFaults) && (
         <div className="mb-5 inline-flex flex-wrap gap-1 rounded-full bg-slate-200/70 p-1" role="tablist" aria-label="Bölüm">
           {(
             [
               ['boards', 'Tahtalar', true],
               ['faults', 'Arızalar', canFaults],
-              ['events', 'Kayıtlar', isAdmin],
-              ['report', 'Rapor', isAdmin],
-              ['settings', 'Ayarlar', isAdmin],
+              ['events', 'Kayıtlar', manager],
+              ['report', 'Rapor', manager],
+              ['settings', 'Ayarlar', manager],
             ] as const
           )
             .filter(([, , show]) => show)
@@ -897,7 +931,7 @@ export function BoardsPage() {
                   {floor ? 'Bunları kilitle' : 'Hepsini kilitle'}
                 </Button>
               )}
-              {isAdmin && all.length > 0 && (
+              {manager && all.length > 0 && (
                 <Button variant="secondary" className="justify-start" icon={<RefreshCw className="size-4" />} onClick={() => void update(null)}>
                   Hepsini güncelle
                 </Button>
@@ -910,9 +944,9 @@ export function BoardsPage() {
         </div>
       )}
 
-      {tab === 'report' && isAdmin && <UsageReport />}
+      {tab === 'report' && manager && <UsageReport />}
 
-      {tab === 'events' && isAdmin && (
+      {tab === 'events' && manager && (
         <Card className="p-5">
           <h2 className="text-base font-bold">Son kayıtlar</h2>
           <p className="mt-0.5 text-xs text-slate-500">Tahtayı kim, ne zaman açtı ya da kilitledi. Yalnızca idare görür; 30 gün sonra silinir.</p>
@@ -933,7 +967,7 @@ export function BoardsPage() {
         </Card>
       )}
 
-      {tab === 'settings' && isAdmin && (
+      {tab === 'settings' && manager && (
         // Düzen (A): solda başlıklar, sağda seçili bölüm (Genel Ayarlar sayfasıyla aynı); telefonda açılır seçim
         <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
           <nav aria-label="Tahta ayar bölümleri" className="grid content-start gap-1 lg:sticky lg:top-20">
@@ -997,7 +1031,7 @@ export function BoardsPage() {
                     <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-[11px] break-all dark:bg-white/5">{INSTALL}</code>
                     <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Kurulum komutunu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL).then(() => toast.success('Kopyalandı'))} />
                   </div>
-                  <p className="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-white/10">Tahtalar yeni sürümü kendileri alır: ders dışında, kilitliyken ya da 5 dakikadan uzun teneffüste. Kapalı tahta açılınca alır.</p>
+                  <p className="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-white/10">Tahtalar yeni sürümü kilitliyken kendileri alır; ders saatinde de alır. Kurulum yarım dakika sürer. Açık tahta, sınav ve acil durum beklenir; dersin ilk ve teneffüsün son 5 dakikasında da kurulmaz. Kapalı tahta açılınca alır.</p>
                 </Card>
               </>
             )}
@@ -1063,7 +1097,7 @@ export function BoardsPage() {
 }
 
 const cardBtn =
-  'inline-flex h-8 items-center gap-1.5 rounded-full bg-white/85 px-3 text-xs font-extrabold text-slate-800 ring-1 ring-black/10 transition hover:bg-white dark:bg-white/10 dark:text-slate-100 dark:ring-white/15 dark:hover:bg-white/15';
+  'inline-flex h-8 items-center gap-1.5 rounded-full bg-white/85 px-3 text-xs font-extrabold text-slate-800 ring-1 ring-black/10 transition hover:bg-white dark:bg-white/10 dark:ring-white/15 dark:hover:bg-white/15';
 
 /** Tahta kartındaki "⋯" menüsü: seyrek ve riskli işlemler (riskliler kırmızı, en altta) */
 function BoardMenu({

@@ -5,7 +5,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 ## 3 Aralık 2026 (2 Aralık'ta yapılanlar)
 
-Kurulum dosyaları: Mobil-okulyayin-1.41.4.apk, Etkilesimli-tahta-okulyayin-0.12.7.deb, TvPano-okulyayin-1.5.0.apk.
+Kurulum dosyaları: Mobil-okulyayin-1.41.5.apk, Etkilesimli-tahta-okulyayin-0.12.8.deb, TvPano-okulyayin-1.5.0.apk.
 
 ### Mesleki eğitim formları
 - [ ] Aylık devam çizelgesi: İşletmede Devam'da işaretlenen devamsızlıklar (D, İ, R, H) aynı ayın çizelgesinde görünüyor
@@ -44,6 +44,22 @@ Kurulum dosyaları: Mobil-okulyayin-1.41.4.apk, Etkilesimli-tahta-okulyayin-0.12
 - [ ] Sesli anons: mikrofon izni soruluyor; kayıt yapılıyor.
 - [ ] Tahtadan gelen dosyalar: tek tek silme (onay) ve "Tümünü sil" (basılı tutarak).
 - [ ] Sınav sayacı kartı: renk kartın tamamını kaplıyor, "Bitiş …" satırı okunuyor.
+
+### Tahta sorumluları
+- [ ] Genel Ayarlar › Görev dağılımı › Görevlendirmeler › "Akıllı tahta sorumluları" › Düzenle: İdareciler ve Öğretmenler
+      bölümleri, arama, işaretleyerek birden çok kişi, tek "Kaydet".
+- [ ] Sorumlu seçilen öğretmenin panel menüsünde "Akıllı Tahtalar" çıkıyor; bütün tahtaları görüyor, uzaktan açıp kilitliyor,
+      Arızalar, Kayıtlar, Rapor ve Ayarlar sekmelerini kullanıyor.
+- [ ] Sorumlu öğretmen okulun diğer ayarlarını ve sorumlu listesini değiştiremiyor; Anons ve Dosya gönder düğmeleri idarede kalıyor.
+- [ ] Telefonda sorumlu öğretmenin Profil menüsünde "Tahtalar" var; uzaktan açabiliyor. Telefonda sorumlu atama yok.
+- [ ] Akıllı tahtalar › Ayarlar › Arıza ve nöbet: sorumlular adlarıyla görünüyor, "Sorumluları seç" Genel Ayarlar'a götürüyor.
+
+### Akıllı tahta (0.12.8)
+- [ ] Panelde tahta 0.12.8'e geçmiş görünüyor.
+- [ ] Kartlarda sürüm hapı: son sürümdeki tahtada yeşil "Güncel · 0.12.8"; kapalı ve eski sürümdeki tahtada kırmızı
+      "Açılınca güncellenecek" (açık ve koyu temada).
+- [ ] Kilitli tahta ders saatinde de güncelleniyor (dersin ilk 5 dakikası hariç); açık tahta kilitlenince 1 dakika içinde güncelleniyor.
+- [ ] Koyu temada kartlardaki "Uzaktan aç" ve "Kilitle" yazıları okunuyor.
 
 ### Akıllı tahta (0.12.7)
 - [ ] Panelde tahta 0.12.7'e geçmiş görünüyor.

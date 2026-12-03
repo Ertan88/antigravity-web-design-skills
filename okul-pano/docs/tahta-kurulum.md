@@ -113,9 +113,11 @@ Terminal gerekmez:
 
 ## 5. Güncelleme
 
-Program kendini günceller: açılıştan 2 dakika sonra ve 10 dakikada bir yeni sürüme bakar; tahta kilitliyken ders
-dışında, öğle arasında ya da 5 dakikadan uzun teneffüste kurar (ders, sınav ve acil durumda kurmaz). Kapalı tahta
-açılınca yeni sürümü alır. Panelde "Şimdi güncelle" tek tahtayı ya da bütün tahtaları hemen denetletir. Paket imzalıdır; imzası tutmayan güncelleme kurulmaz.
+Program kendini günceller: açılıştan 2 dakika sonra ve 10 dakikada bir yeni sürüme bakar. Tahta kilitliyken kurar;
+ders saatinde de kurar (kurulum yarım dakika sürer, o sırada yalnızca kilit ekranı yeniden başlar). Açık tahtada, sınavda
+ve acil durumda kurmaz; öğretmenin tahtayı açacağı anlarda da (dersin ilk 5 dakikası, teneffüsün son 5 dakikası) bekler.
+Kapalı tahta açılınca yeni sürümü alır. Panelde "Şimdi güncelle" tek tahtayı ya da bütün tahtaları hemen denetletir;
+tahta o sırada açıksa kilitlendikten sonraki 1 dakika içinde kurar. Paket imzalıdır; imzası tutmayan güncelleme kurulmaz.
 Yeni sürüm üst üste açılamazsa önceki sürüme döner. Panelde her tahtanın sürümü görünür; bir tahtayı **deneme
 kanalına** alarak yeni sürümü önce orada deneyebilirsiniz.
 

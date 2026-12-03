@@ -664,7 +664,7 @@ class Agent:
             return
         sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
-        # Ders saatinde, açık tahtada, sınavda ve acil durumda kurulmaz; teneffüste yalnızca 5 dakikadan çok kalmışsa
+        # Açık tahtada, sınavda ve acil durumda kurulmaz; dersin ilk ve teneffüsün son 5 dakikasında da beklenir
         stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         if not planner.update_allowed(st, self.is_open(), self.in_exam() or bool(plan.get("emergency"))):
             # Panelden "Şimdi güncelle" denince neden beklediği görünsün
@@ -682,11 +682,12 @@ class Agent:
             self.post_status()
 
     def update_loop(self):
-        # Açılıştan 2 dakika sonra, sonra 10 dakikada bir (kapalıyken yayımlanan sürüm açılınca alınır)
+        # Açılıştan 2 dakika sonra, sonra 10 dakikada bir (kapalıyken yayımlanan sürüm açılınca alınır). Panelden
+        # "Şimdi güncelle" denmiş ve tahta açık olduğu için bekliyorsa dakikada bir bakılır: kilitlenince hemen kurulur.
         time.sleep(120)
         while not self.stop:
-            self.check_update()
-            time.sleep(600)
+            self.check_update(force=(self.update_state or {}).get("state") == "waiting")
+            time.sleep(60 if (self.update_state or {}).get("state") == "waiting" else 600)
 
     # ---------- Kilit ----------
 
