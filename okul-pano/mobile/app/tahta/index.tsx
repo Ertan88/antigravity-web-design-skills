@@ -25,7 +25,7 @@ const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit'
 
 type Tone = { bg: string; fg: string; dot: string; label: string };
 
-/** Durum rengi: açık yeşil, sınav sarı, sorunlu turuncu, kilitli sade */
+/** Durum rengi: açık yeşil, sınav sarı, sorunlu kırmızı, kilitli ve çevrimdışı sade */
 function toneOf(b: BoardRow): Tone {
   if (b.removeRequested) return { bg: tiles.peach.bg, fg: tiles.peach.fg, dot: '#ea580c', label: 'Kaldırılıyor' };
   if (b.needsSetup) return { bg: tiles.peach.bg, fg: tiles.peach.fg, dot: '#ea580c', label: 'Kurulum bekliyor' };
@@ -33,8 +33,8 @@ function toneOf(b: BoardRow): Tone {
   if (b.condition === 'unlocked') return { bg: colors.dangerSoft, fg: colors.danger, dot: '#dc2626', label: 'Kilitlenmedi' };
   if (b.exam) return { bg: tiles.sun.bg, fg: tiles.sun.fg, dot: '#ca8a04', label: `Sınav · ${hhmm(b.exam.until)}` };
   if (b.unlocked) return { bg: tiles.mint.bg, fg: tiles.mint.fg, dot: '#16a34a', label: `Açık · ${hhmm(b.unlocked.until)}` };
-  if (b.condition === 'offline') return { bg: tiles.peach.bg, fg: tiles.peach.fg, dot: '#ea580c', label: 'Bağlantı yok · ders saatinde' };
-  if (!b.online) return { bg: tiles.paper.chip, fg: colors.faint, dot: '#cbd5e1', label: 'Kapalı' };
+  // Kapalı ya da internetsiz tahta sorun sayılmaz (ders saatinde de): çevrimdışı
+  if (!b.online) return { bg: tiles.paper.chip, fg: colors.faint, dot: '#cbd5e1', label: 'Çevrimdışı' };
   return { bg: tiles.paper.chip, fg: colors.muted, dot: '#94a3b8', label: 'Kilitli' };
 }
 
@@ -81,10 +81,10 @@ function TahtaListesi() {
   // Süzgeç: kat adı ya da WORKSHOP (atölye ve laboratuvarlar)
   const rows = all.filter((b) => (floor === WORKSHOP ? b.kind === 'workshop' : !floor || b.floor === floor));
   const count = {
-    locked: rows.filter((b) => b.online && !b.exam && !b.unlocked).length,
-    off: rows.filter((b) => b.condition === 'off').length,
+    // Sınavdaki tahta kilitlidir
+    locked: rows.filter((b) => b.online && !b.unlocked).length,
     open: rows.filter((b) => !b.exam && b.unlocked).length,
-    exam: rows.filter((b) => b.exam).length,
+    offline: rows.filter((b) => !b.online).length,
     trouble: rows.filter(isTrouble).length,
   };
   const refresh = () => qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
@@ -152,8 +152,7 @@ function TahtaListesi() {
           <Card style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 22 }}>
             <Cell n={count.locked} label="kilitli" bg={tiles.paper.chip} fg={tiles.paper.fg} />
             <Cell n={count.open} label="açık" bg={tiles.mint.bg} fg={tiles.mint.fg} />
-            {count.exam > 0 && <Cell n={count.exam} label="sınavda" bg={tiles.sun.bg} fg={tiles.sun.fg} />}
-            {count.off > 0 && <Cell n={count.off} label="kapalı" bg={tiles.paper.chip} fg={colors.faint} />}
+            <Cell n={count.offline} label="çevrimdışı" bg={tiles.paper.chip} fg={colors.faint} />
             <Cell n={count.trouble} label="sorunlu" bg={count.trouble ? colors.dangerSoft : tiles.peach.bg} fg={count.trouble ? colors.danger : tiles.peach.fg} />
           </Card>
           {(floors.length > 0 || hasWorkshop) && (

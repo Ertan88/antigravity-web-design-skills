@@ -18,13 +18,13 @@ import { Button, Card, Chip, Field, Icon, Loading, T } from './ui.tsx';
  * Akıllı tahta (mobil): tahta listesi, açma sonucu ve açık tahtanın denetimleri (docs/tahta-kilidi.md).
  */
 
-/** Tahtanın gerçek durumu: off kapalı (ders dışında, sorun değil), offline ders saatinde bağlantı yok,
+/** Tahtanın gerçek durumu: off ders dışında kapalı, offline ders saatinde bağlantı yok (ikisi de çevrimdışı, sorun değil),
  * ui kilit ekranı çalışmıyor, unlocked süresi bittiği hâlde kilitlenmedi */
 export type BoardCondition = 'ok' | 'off' | 'offline' | 'ui' | 'unlocked';
 
 /** Sorunlu sayılan durumlar (liste, Merkez kartı) */
 export const isTrouble = (b: { condition?: BoardCondition; needsSetup?: boolean; removeRequested?: boolean }) =>
-  b.condition === 'offline' || b.condition === 'ui' || b.condition === 'unlocked' || Boolean(b.needsSetup) || Boolean(b.removeRequested);
+  b.condition === 'ui' || b.condition === 'unlocked' || Boolean(b.needsSetup) || Boolean(b.removeRequested);
 
 export interface BoardRow {
   id: string;

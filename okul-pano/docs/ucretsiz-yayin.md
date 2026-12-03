@@ -1,6 +1,6 @@
-# Okul Pano'yu ücretsiz yayına alma (Render + Neon)
+# Okul Pano'yu ücretsiz yayına alma (Render + Neon ya da Supabase)
 
-Kredi kartı gerekmez; iki hesabı da GitHub ile açarsınız. Sonunda şu adresler çalışır
+Kredi kartı gerekmez; hesapları GitHub ile açarsınız. Sonunda şu adresler çalışır
 (`okul-pano` kısmı Render'ın verdiği ada göre değişebilir):
 
 | Ne | Adres |
@@ -17,6 +17,30 @@ Kredi kartı gerekmez; iki hesabı da GitHub ile açarsınız. Sonunda şu adres
 3. Proje açılınca **Connect** düğmesi › bağlantı adresini kopyalayın. `postgresql://...neon.tech/neondb?sslmode=require...`
    ile başlayan satırın tamamı. Bu adresi kimseyle paylaşmayın.
 
+### 1b. Ya da veritabanı: Supabase (ücretsiz PostgreSQL)
+
+Neon yerine Supabase de kullanılabilir. Uygulama Supabase'in yalnızca PostgreSQL veritabanını kullanır; Supabase'in
+giriş (Auth), depolama (Storage) ve hazır REST adresi (Data API) kullanılmaz.
+
+1. [supabase.com](https://supabase.com) › **Start your project** › GitHub ile giriş.
+2. **New project**: ad `okul-yayin`, güçlü bir veritabanı şifresi (bir yere not edin), bölge **Central EU (Frankfurt)**.
+3. Proje açılınca üstteki **Connect** düğmesi › **Connection string** › **Session pooler** satırını kopyalayın
+   (`postgresql://postgres.xxxx:[YOUR-PASSWORD]@aws-0-eu-central-1.pooler.supabase.com:5432/postgres`).
+   `[YOUR-PASSWORD]` yerine 2. adımdaki şifreyi yazın. Render'da `DATABASE_URL` olarak bu adres girilir.
+   - **Transaction pooler** (6543 portu) seçilmez: uygulama sürekli açık bağlantı ve göç (migration) kullanır.
+   - **Direct connection** IPv6 ister; Render'da çalışmayabilir.
+4. **Herkese açık REST adresini kapatın (zorunlu):** **Project Settings › Data API** › Data API'yi kapatın
+   (seçenek yoksa **Exposed schemas** listesinden `public`'i çıkarın). Kapatılmazsa Supabase "Table publicly
+   accessible" ve "Sensitive data publicly accessible" uyarısı gönderir: tablolar, herkese açık `anon` anahtarıyla
+   okunabilir hâle gelir.
+   - Uygulama da her açılışta bu rollerin (`anon`, `authenticated`) yetkilerini kaldırır ve tablolarda satır
+     güvenliğini (RLS) açar; panel ayarı ikinci kattır, ikisi birlikte kullanılır.
+   - Data API kapatıldıktan sonra **Logs** sayfasında `schema "pg_pgrst_no_exposed_schemas" does not exist` (3F000)
+     satırları görünür. Bu bir hata değildir: Supabase'in REST hizmeti açık şema kalmadığını bildirir.
+     Uygulamayı etkilemez.
+5. **Advisors › Security Advisor** sayfasında "RLS disabled" uyarısı kalmamalıdır (sunucu yeni sürümle
+   açıldıktan sonra **Rerun linter**).
+
 ## 2. Uygulama: Render (ücretsiz web sunucusu)
 
 1. [render.com](https://render.com) › **Get Started** › GitHub ile giriş; GitHub'da Render'a
@@ -24,7 +48,7 @@ Kredi kartı gerekmez; iki hesabı da GitHub ile açarsınız. Sonunda şu adres
 2. Panelde **New** › **Blueprint** › depoyu seçin. Dal (branch) olarak `claude/okul-dijital-pano-4oao0y`
    seçin (kod ana dala alınmışsa `main`).
 3. Render depodaki `render.yaml` dosyasını okur ve üç bilgi sorar:
-   - `DATABASE_URL`: 1. adımda kopyaladığınız Neon adresi
+   - `DATABASE_URL`: 1. adımda kopyaladığınız Neon adresi (ya da 1b'deki Supabase adresi)
    - `SEED_SUPERADMIN_EMAIL`: kendi e-postanız (platform yöneticisi olacaksınız)
    - `SEED_SUPERADMIN_PASSWORD`: güçlü bir şifre (en az 12 karakter)
 4. **Apply**. İlk derleme 10-15 dakika sürer (Logs sekmesinden izlenir). Logda
@@ -82,7 +106,8 @@ okul müdürüne, müdür yardımcılarına ve "Panolar" görevi verilenlere tel
 (kesinti başına bir kez); pano geri gelince "yeniden bağlandı" bildirimi gelir. Akşam, hafta sonu ve tatilde
 bildirim gitmez. Sabah açılmayan pano için "bugün henüz bağlanmadı" yazar.
 - **Aylık süre:** ücretsiz planda ayda 750 saat çalışma hakkı vardır; tek sunucu için bütün ay yeter.
-- **Veritabanı:** Neon ücretsiz planı 0,5 GB. Görseller de veritabanında durduğu için duyuru görsellerini
+- **Veritabanı:** Neon ve Supabase ücretsiz planları 0,5 GB. Supabase ücretsiz projeyi bir hafta hiç kullanılmazsa
+  duraklatır (panoların sürekli bağlantısı varken olmaz; uzun tatilde panelden **Restore** ile açılır). Görseller de veritabanında durduğu için duyuru görsellerini
   makul boyutta tutun (panel 10 MB'a kadar kabul eder; 1-2 MB yeterlidir).
 - **Telefon bildirimleri:** Expo hesabı bağlanana kadar uzaktan bildirim gitmez (bkz. `mobile/README.md`).
 

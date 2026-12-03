@@ -5,7 +5,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 ## 3 Aralık 2026 (2 Aralık'ta yapılanlar)
 
-Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12.6.deb, TvPano-okulyayin-1.5.0.apk.
+Kurulum dosyaları: Mobil-okulyayin-1.41.3.apk, Etkilesimli-tahta-okulyayin-0.12.6.deb, TvPano-okulyayin-1.5.0.apk.
 
 ### Mesleki eğitim formları
 - [ ] Aylık devam çizelgesi: İşletmede Devam'da işaretlenen devamsızlıklar (D, İ, R, H) aynı ayın çizelgesinde görünüyor
@@ -36,6 +36,7 @@ Kurulum dosyaları: Mobil-okulyayin-1.41.2.apk, Etkilesimli-tahta-okulyayin-0.12
 - [ ] Platforma yaz: öğretmen yazabiliyor, yalnızca kendi taleplerini görüyor, "Şikâyet" türü, günde en çok 5 talep.
 - [ ] İşletmeler › Öğrenciler: öğrenci penceresinde bilgiler etiketli satırlarda.
 - [ ] Kayan yazı: başlangıç ve bitiş alt alta.
+- [ ] Akıllı tahtalar: ders saatinde kapalı tahta "Çevrimdışı" görünüyor, sorunlu sayılmıyor; üstteki kartlar kilitli, açık, çevrimdışı, sorunlu (web ve mobil).
 - [ ] Akıllı tahtalar: kartta "Kilitle" / "Uzaktan aç" ve "⋯" menüsü; karta tıklayınca ayarlar.
 - [ ] Akıllı tahtalar › Ayarlar: solda başlıklar, sağda tek bölüm; bina dışındaki nöbet yerleri çift görünmüyor.
 

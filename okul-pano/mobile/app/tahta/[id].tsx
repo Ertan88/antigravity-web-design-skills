@@ -126,7 +126,7 @@ export default function TahtaKontrol() {
           caption="dk sonra kilitlenir"
         />
       ) : (
-        <BigCard tone="paper" kicker={b.condition === 'ui' ? 'KİLİT EKRANI ÇALIŞMIYOR' : b.condition === 'offline' ? 'BAĞLANTI YOK · DERS SAATİNDE' : b.online ? 'TAHTA KİLİTLİ' : 'TAHTA KAPALI'} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
+        <BigCard tone="paper" kicker={b.condition === 'ui' ? 'KİLİT EKRANI ÇALIŞMIYOR' : b.online ? 'TAHTA KİLİTLİ' : 'TAHTA ÇEVRİMDIŞI'} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
       )}
 
       {result && !result.ok && (

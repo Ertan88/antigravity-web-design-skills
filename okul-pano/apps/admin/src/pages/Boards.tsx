@@ -111,8 +111,8 @@ function status(b: Board): { label: string; cls: string } {
   if (b.condition === 'unlocked') return { label: 'Kilitlenmedi', cls: 'bg-red-50 text-red-800 ring-1 ring-red-200' };
   if (b.exam) return { label: `Sınav · ${hhmm(b.exam.until)}'e kadar`, cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
   if (b.unlocked) return { label: `Açık · ${hhmm(b.unlocked.until)}'e kadar`, cls: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' };
-  if (b.condition === 'offline') return { label: 'Bağlantı yok · ders saatinde', cls: 'bg-orange-50 text-orange-900 ring-1 ring-orange-200' };
-  if (!b.online) return { label: b.lastSeenAt ? `Kapalı · ${timeAgo(b.lastSeenAt)}` : 'Kapalı', cls: 'bg-slate-50 text-slate-500 ring-1 ring-slate-200 dark:ring-white/10' };
+  // Kapalı ya da internetsiz tahta sorun sayılmaz (ders saatinde de): çevrimdışı
+  if (!b.online) return { label: b.lastSeenAt ? `Çevrimdışı · ${timeAgo(b.lastSeenAt)}` : 'Çevrimdışı', cls: 'bg-slate-50 text-slate-500 ring-1 ring-slate-200 dark:ring-white/10' };
   return { label: 'Kilitli', cls: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:ring-white/10' };
 }
 
@@ -620,11 +620,11 @@ export function BoardsPage() {
   const nameOf = new Map(all.map((b) => [b.id, b.name]));
   const refresh = () => qc.invalidateQueries({ queryKey: [schoolId, 'boards'] });
   const counts = {
-    locked: all.filter((b) => b.paired && b.online && !b.exam && !b.unlocked).length,
-    off: all.filter((b) => b.condition === 'off').length,
+    // Sınavdaki tahta kilitlidir
+    locked: all.filter((b) => b.paired && b.online && !b.unlocked).length,
     open: all.filter((b) => !b.exam && b.unlocked).length,
-    exam: all.filter((b) => b.exam).length,
-    trouble: all.filter((b) => b.condition === 'offline' || b.condition === 'ui' || b.condition === 'unlocked' || b.needsSetup || b.removeRequested).length,
+    offline: all.filter((b) => b.paired && !b.online).length,
+    trouble: all.filter((b) => b.condition === 'ui' || b.condition === 'unlocked' || b.needsSetup || b.removeRequested).length,
   };
   // Kat kat gruplar: sınıf tahtaları katına göre, atölye ve laboratuvarlar ayrı grupta
   const groups = useMemo(() => {
@@ -833,11 +833,10 @@ export function BoardsPage() {
               </Card>
             ) : (
               <>
-                <div className={clsx('grid grid-cols-2 gap-3', counts.off ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <Stat n={counts.locked} label="kilitli" cls="bg-slate-100 text-slate-800" />
                   <Stat n={counts.open} label="açık" cls="bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200" />
-                  <Stat n={counts.exam} label="sınavda" cls="bg-amber-50 text-amber-900 ring-1 ring-amber-200" />
-                  {counts.off > 0 && <Stat n={counts.off} label="kapalı" cls="bg-slate-50 text-slate-500 ring-1 ring-slate-200 dark:ring-white/10" />}
+                  <Stat n={counts.offline} label="çevrimdışı" cls="bg-slate-50 text-slate-500 ring-1 ring-slate-200 dark:ring-white/10" />
                   <Stat n={counts.trouble} label="sorunlu" cls={counts.trouble ? 'bg-red-50 text-red-800 ring-1 ring-red-200' : 'bg-orange-50 text-orange-900 ring-1 ring-orange-200'} />
                 </div>
                 {groups.filter((g) => g.key).length > 1 && (
