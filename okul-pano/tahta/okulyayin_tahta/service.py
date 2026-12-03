@@ -446,6 +446,7 @@ class Agent:
                 time.sleep(10)
                 continue
             threading.Thread(target=self.fetch_files, daemon=True).start()
+            threading.Thread(target=self.ensure_audio, daemon=True).start()
             try:
                 url = self.server + "/api/board/stream?token=" + self.state["token"]
                 req = urllib.request.Request(url, headers={"Accept": "text/event-stream", "User-Agent": "okulyayin-tahta/" + VERSION})
@@ -469,6 +470,18 @@ class Agent:
             self.set_online(False)
             # Kısa kopmada hemen yeniden bağlanır (uyarı payı içinde kalır)
             time.sleep(2)
+
+    def ensure_audio(self):
+        """Sesli anons için eksik ses paketleri internet gelince kurulur (günde en çok bir kez denenir)"""
+        if time.time() - getattr(self, "audio_tried", 0) < 86400 or not shutil.which("apt-get"):
+            return
+        self.audio_tried = time.time()
+        try:
+            if updater.audio_missing():
+                log("ses paketleri eksik, kuruluyor")
+                updater.install_audio()
+        except Exception as e:
+            log("ses paketleri kurulamadı:", e)
 
     def set_online(self, value):
         if value:

@@ -53,6 +53,28 @@ def install(deb):
     subprocess.run(cmd, check=True)
 
 
+AUDIO_PACKAGES = ["gstreamer1.0-tools", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"]
+
+
+def audio_missing():
+    """Sesli anonsu (telefon kaydı, AAC) çalmak için eksik GStreamer parçaları var mı"""
+    if not shutil.which("gst-play-1.0") or not shutil.which("gst-inspect-1.0"):
+        return True
+    for el in ("avdec_aac", "faad"):
+        if subprocess.run(["gst-inspect-1.0", el], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            return False
+    return True
+
+
+def install_audio():
+    """Paket internetsiz kurulabilsin diye ses paketleri zorunlu değildir; internet gelince Pardus deposundan bir kez
+    kurulur (hizmetin dışında, arka planda)."""
+    cmd = ["sh", "-c", "apt-get -qq update; DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install " + " ".join(AUDIO_PACKAGES)]
+    if shutil.which("systemd-run"):
+        cmd = ["systemd-run", "--unit=okulyayin-tahta-ses", "--collect", "--quiet"] + cmd
+    subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def check_and_install(manifest_url, current, state_dir, log):
     with urllib.request.urlopen(urllib.request.Request(manifest_url, headers={"User-Agent": "okulyayin-tahta"}), timeout=30) as r:
         m = json.loads(r.read().decode("utf-8"))

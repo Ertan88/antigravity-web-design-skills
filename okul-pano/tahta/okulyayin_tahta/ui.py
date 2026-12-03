@@ -1273,16 +1273,52 @@ class OutPanel(_TapWindow):
                 self.hits.append(((28 * s, by, sw, 62 * s), "out-send"))
 
 
+def _gst_can_decode(path):
+    """GStreamer bu kaydı çözebilir mi (telefon kaydı çoğunlukla AAC / m4a: gstreamer1.0-libav gerekir)"""
+    if not shutil.which("gst-inspect-1.0"):
+        return False
+    ext = path.rsplit(".", 1)[-1].lower()
+    need = ["avdec_aac", "faad"] if ext in ("m4a", "mp4", "aac", "3gp") else ["opusdec", "vorbisdec", "avdec_opus"] if ext in ("webm", "ogg") else ["mpg123audiodec", "avdec_mp3"] if ext == "mp3" else ["wavparse"]
+    for el in need:
+        try:
+            if subprocess.run(["gst-inspect-1.0", el], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode == 0:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return False
+
+
 def play_notice(n):
-    """Anons sesi: telefondan gönderilen kayıt bir kez çalınır (GStreamer)"""
-    try:
-        if n.get("voice") and os.path.exists(n["voice"]):
-            player = shutil.which("gst-play-1.0") or shutil.which("ffplay") or shutil.which("mpv")
-            if player:
-                args = [player, "--no-interactive", n["voice"]] if player.endswith("gst-play-1.0") else [player, "-nodisp", "-autoexit", n["voice"]] if player.endswith("ffplay") else [player, "--no-video", n["voice"]]
-                subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    except OSError:
-        pass
+    """Anons sesi: telefondan gönderilen kayıt bir kez çalınır. Kaydı çözebilen ilk oynatıcı kullanılır
+    (GStreamer, ffplay, mpv, VLC, mplayer); hiçbiri yoksa nedeni günlüğe yazılır."""
+    path = n.get("voice")
+    if not path or not os.path.exists(path):
+        return
+
+    def run():
+        players = []
+        if shutil.which("gst-play-1.0") and _gst_can_decode(path):
+            players.append(["gst-play-1.0", "--no-interactive", path])
+        if shutil.which("ffplay"):
+            players.append(["ffplay", "-nodisp", "-autoexit", "-loglevel", "error", path])
+        if shutil.which("mpv"):
+            players.append(["mpv", "--no-video", "--really-quiet", path])
+        if shutil.which("cvlc"):
+            players.append(["cvlc", "--play-and-exit", "--quiet", path])
+        if shutil.which("mplayer"):
+            players.append(["mplayer", "-really-quiet", "-novideo", path])
+        for args in players:
+            try:
+                r = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
+                if r.returncode == 0:
+                    return
+                print("anons sesi çalınamadı:", args[0], "çıkış", r.returncode, file=sys.stderr)
+            except (OSError, subprocess.SubprocessError) as e:
+                print("anons sesi çalınamadı:", args[0], e, file=sys.stderr)
+        if not players:
+            print("anons sesi çalınamadı: kaydı çözebilen oynatıcı yok (gstreamer1.0-libav gerekir)", file=sys.stderr)
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def enforce_volume(limit):

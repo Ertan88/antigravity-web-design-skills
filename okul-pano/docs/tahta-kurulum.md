@@ -23,6 +23,19 @@ Tahtada yönetici hesabıyla (ETAP'ta genellikle `etapadmin`) oturum açın. İk
 Yeniden başlatmak gerekmez: kilit ekranı birkaç saniye içinde açılır ve ekranda büyük bir **bağlama karekodu** çıkar.
 (Konsola geçişi kapatan ayar tahta ilk kez yeniden başladığında devreye girer.)
 
+**İnternetsiz tahta:** Paket internet olmadan da kurulur (USB bellekle). Ancak tahta okula bağlanmak için **bir kez**
+internete çıkmalıdır. Bağlama karekodu sunucudan gelir; internet yokken ekranda "Sunucuya bağlanılıyor…" yazar ve
+tahta kilitli kalır. Kurulumu yapan kişi telefonunda **İnternet paylaşımı (hotspot)** açar, tahtayı bu ağa bağlar,
+karekodu okutup sınıfı seçer; sonra internet kapatılabilir.
+
+Bağlandıktan sonra internetsiz çalışır:
+- Öğretmen karekodu okutunca telefonda 6 haneli kod çıkar, tahtadaki **İnternet yoksa: kod gir** ile açılır
+  (telefonun interneti olmalıdır).
+- Ders bitince kilitlenme, **Tahtayı kilitle** düğmesi ve teneffüs kuralı tahtanın son aldığı zil saatleriyle çalışır.
+- Ders programı, duyurular, zil değişikliği, tatil ve uzaktan aç/kilitle yalnızca internet varken güncellenir.
+- Sesli anons için gereken ses paketleri (GStreamer) paketle birlikte zorunlu kurulmaz; tahta internete çıkınca
+  Pardus deposundan kendiliğinden bir kez kurulur.
+
 ## 2. Tahtayı okula bağlayın
 
 **Telefonla (önerilen):** Okul Yayın uygulamasında alt menünün ortasındaki karekod düğmesine dokunun, tahtadaki
@@ -110,6 +123,7 @@ kanalına** alarak yeni sürümü önce orada deneyebilirsiniz.
 
 | Belirti | Bakılacak yer |
 |---|---|
+| Sesli anons duyulmuyor | Tahtanın sesi açık mı; ses paketleri: `sudo apt install gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-libav` (internet gerekir) |
 | Eşleştirme kodu çıkmıyor | İnternet bağlantısı; `systemctl status okulyayin-tahta`; sunucu adresi `/etc/okulyayin-tahta/config.json` |
 | Kilit ekranı görünmüyor | `journalctl -u okulyayin-tahta -n 50`; oturumda `/usr/bin/okulyayin-tahta-kilit` çalışıyor mu |
 | Tahta yeniden eşleşmek istiyor | Panelde anahtar yenilenmiş ya da tahta silinmiş olabilir; panelden yeniden ekleyin |
