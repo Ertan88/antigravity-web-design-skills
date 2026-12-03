@@ -12,9 +12,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.lang.ref.WeakReference
@@ -22,7 +23,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Tam ekran alarm (tasarım B): saat, tarih, nöbet yeri; "10 dk sonra yeniden" ve "Kapat" */
+/** Tam ekran alarm (tasarım C): başlık, büyük saat, tarih, sarı kutuda nöbet yeri; ortada "10 dk ertele", altta kaydırarak kapat */
 class AlarmActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
   private var alarmId: String? = null
@@ -57,6 +58,11 @@ class AlarmActivity : Activity() {
 
   private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+  private fun send(action: String, id: String) {
+    sendBroadcast(Intent(this, AlarmReceiver::class.java).setAction(action).putExtra(AlarmScheduler.EXTRA_ID, id).setPackage(packageName))
+    finish()
+  }
+
   private fun show(intent: Intent?) {
     val id = intent?.getStringExtra(AlarmScheduler.EXTRA_ID) ?: return finish()
     alarmId = id
@@ -65,8 +71,8 @@ class AlarmActivity : Activity() {
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
-      setBackgroundColor(Color.parseColor("#101820"))
-      setPadding(dp(28), dp(72), dp(28), dp(32))
+      background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#0E5E66"), Color.parseColor("#0B3A44"), Color.parseColor("#101820")))
+      setPadding(dp(24), dp(64), dp(24), dp(28))
     }
     fun label(text: String, size: Float, color: Int, bold: Boolean = false, top: Int = 0) = TextView(this).apply {
       this.text = text
@@ -76,39 +82,49 @@ class AlarmActivity : Activity() {
       if (bold) typeface = Typeface.DEFAULT_BOLD
       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
     }
-    root.addView(label(SimpleDateFormat("HH:mm", tr).format(Date()), 64f, Color.WHITE, bold = true))
-    root.addView(label(SimpleDateFormat("EEEE, d MMMM", tr).format(Date()), 18f, Color.parseColor("#B4BEC8"), top = 6))
-    val card = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_HORIZONTAL
-      setPadding(dp(20), dp(22), dp(20), dp(22))
-      background = GradientDrawable().apply { setColor(Color.parseColor("#0E5E66")); cornerRadius = dp(24).toFloat() }
-      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(40) }
+    root.addView(label(a?.headline?.takeIf { it.isNotBlank() } ?: "Alarm", 19f, Color.parseColor("#DCEBEB"), bold = true))
+    root.addView(label(SimpleDateFormat("HH:mm", tr).format(Date()), 84f, Color.WHITE, top = 2).apply { typeface = Typeface.create("sans-serif-light", Typeface.NORMAL) })
+    root.addView(label(SimpleDateFormat("EEEE, d MMMM", tr).format(Date()), 17f, Color.parseColor("#B4BEC8")))
+    // Nöbet yeri sarı kutuda; kişisel alarmda bu alan alarmın saatidir, büyük saatle tekrar olmasın diye gösterilmez
+    val place = a?.place?.trim().orEmpty()
+    if (place.isNotEmpty() && !Regex("^\\d{1,2}[.:]\\d{2}$").matches(place)) {
+      root.addView(TextView(this).apply {
+        text = place
+        textSize = 22f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.parseColor("#101820"))
+        gravity = Gravity.CENTER
+        setPadding(dp(18), dp(10), dp(18), dp(10))
+        background = GradientDrawable().apply { setColor(Color.parseColor("#FDE047")); cornerRadius = dp(16).toFloat() }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(28) }
+      })
     }
-    card.addView(label(a?.headline ?: "Nöbet", 22f, Color.WHITE, bold = true))
-    if (!a?.place.isNullOrBlank()) card.addView(label(a!!.place, 30f, Color.parseColor("#FDE047"), bold = true, top = 6))
-    if (!a?.note.isNullOrBlank()) card.addView(label(a!!.note, 16f, Color.parseColor("#DCEBEB"), top = 6))
-    root.addView(card)
+    if (!a?.note.isNullOrBlank()) root.addView(label(a!!.note, 15f, Color.parseColor("#CFE3E3"), top = 12))
     root.addView(LinearLayout(this).apply { layoutParams = LinearLayout.LayoutParams(1, 0, 1f) })
-    fun button(text: String, filled: Boolean, action: String) = Button(this).apply {
-      this.text = text
-      isAllCaps = false
-      textSize = if (filled) 20f else 17f
-      typeface = Typeface.DEFAULT_BOLD
-      setTextColor(if (filled) Color.parseColor("#101820") else Color.WHITE)
-      background = GradientDrawable().apply {
-        cornerRadius = dp(32).toFloat()
-        if (filled) setColor(Color.WHITE) else { setColor(Color.TRANSPARENT); setStroke(dp(2), Color.parseColor("#78828C")) }
-      }
-      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (filled) 64 else 56)).apply { topMargin = dp(12) }
-      setOnClickListener {
-        sendBroadcast(Intent(this@AlarmActivity, AlarmReceiver::class.java).setAction(action).putExtra(AlarmScheduler.EXTRA_ID, id).setPackage(packageName))
-        finish()
-      }
+    // Ertele: ortada büyük yuvarlak düğme
+    if (a != null && AlarmNotifier.canSnooze(a)) {
+      root.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+          shape = GradientDrawable.OVAL
+          setColor(Color.parseColor("#1FFFFFFF"))
+          setStroke(dp(2), Color.parseColor("#40FFFFFF"))
+        }
+        layoutParams = LinearLayout.LayoutParams(dp(128), dp(128))
+        isClickable = true
+        isFocusable = true
+        contentDescription = "10 dakika sonra yeniden çal"
+        addView(label("10", 32f, Color.WHITE, bold = true))
+        addView(label("dk ertele", 15f, Color.WHITE, bold = true))
+        setOnClickListener { send(AlarmScheduler.ACTION_SNOOZE, id) }
+      })
     }
-    if (a != null && AlarmNotifier.canSnooze(a)) root.addView(button("10 dk sonra yeniden", false, AlarmScheduler.ACTION_SNOOZE))
-    root.addView(button("Kapat", true, AlarmScheduler.ACTION_DISMISS))
-    root.addView(label(a?.footer?.takeIf { it.isNotBlank() } ?: "Okul Yayın", 13f, Color.parseColor("#78828C"), top = 16))
+    // Kapat: kaydırarak (cepte ya da uykuda yanlışlıkla kapanmasın)
+    root.addView(SlideToDismiss(this) { send(AlarmScheduler.ACTION_DISMISS, id) }.apply {
+      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)).apply { topMargin = dp(24) }
+    })
+    root.addView(label(a?.footer?.takeIf { it.isNotBlank() } ?: "Okul Yayın", 13f, Color.parseColor("#8A949E"), top = 14))
     setContentView(root)
   }
 
@@ -124,5 +140,85 @@ class AlarmActivity : Activity() {
     fun close() {
       current?.get()?.let { it.runOnUiThread { it.finish() } }
     }
+  }
+}
+
+/** "Kapatmak için kaydırın": yuvarlak düğme sağa sürüklenince alarm kapanır; bırakılınca geri döner.
+ *  Ekran okuyucuda (TalkBack) çift dokunma kapatır. */
+class SlideToDismiss(private val activity: Activity, private val onDone: () -> Unit) : FrameLayout(activity) {
+  private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+  private val gap = dp(6)
+  private val knob = TextView(activity).apply {
+    text = "›"
+    textSize = 26f
+    typeface = Typeface.DEFAULT_BOLD
+    setTextColor(Color.parseColor("#101820"))
+    gravity = Gravity.CENTER
+    includeFontPadding = false
+    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
+    layoutParams = LayoutParams(dp(52), dp(52), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = gap }
+  }
+  private val hint = TextView(activity).apply {
+    text = "Kapatmak için kaydırın"
+    textSize = 16f
+    setTextColor(Color.parseColor("#E5E7EB"))
+    gravity = Gravity.CENTER
+    setPadding(dp(56), 0, dp(8), 0)
+    layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+  }
+  private var dragging = false
+  private var downX = 0f
+  private var done = false
+
+  init {
+    background = GradientDrawable().apply {
+      cornerRadius = dp(32).toFloat()
+      setColor(Color.parseColor("#1AFFFFFF"))
+      setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+    }
+    addView(hint)
+    addView(knob)
+    contentDescription = "Alarmı kapat"
+    isClickable = true
+    isFocusable = true
+  }
+
+  private fun maxShift(): Float = (width - knob.width - gap * 2).toFloat().coerceAtLeast(1f)
+
+  override fun onTouchEvent(e: MotionEvent): Boolean {
+    if (done) return true
+    when (e.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        // Yalnızca düğmeden tutunca sürüklenir
+        dragging = e.x <= knob.x + knob.width + dp(12)
+        downX = e.x
+        return dragging
+      }
+      MotionEvent.ACTION_MOVE -> if (dragging) {
+        val t = (e.x - downX).coerceIn(0f, maxShift())
+        knob.translationX = t
+        hint.alpha = 1f - t / maxShift()
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+        dragging = false
+        if (e.actionMasked == MotionEvent.ACTION_UP && knob.translationX >= maxShift() * 0.85f) {
+          done = true
+          knob.animate().translationX(maxShift()).setDuration(80).withEndAction { onDone() }.start()
+        } else {
+          knob.animate().translationX(0f).setDuration(180).start()
+          hint.animate().alpha(1f).setDuration(180).start()
+        }
+      }
+    }
+    return true
+  }
+
+  override fun performClick(): Boolean {
+    super.performClick()
+    if (!done) {
+      done = true
+      onDone()
+    }
+    return true
   }
 }
