@@ -7,7 +7,8 @@ import { loadAccounts, saveAccounts, switchAllowed, upsert, type SavedAccount } 
 import { api, deviceAccount, login, loginMfa, loginOther, logout, session } from './api.ts';
 import { clearSaved, restoreQueries, startSaving } from './persist.ts';
 import { deviceToken, isMuted, registerForPush, setMuted, setPushUser, unregisterPush } from './push.ts';
-import { storage } from './storage.ts';
+import { setStorageUser, storage } from './storage.ts';
+import { forgetUserAlarms } from './alarms.ts';
 
 export interface SchoolAccess {
   id: string;
@@ -116,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const applyMe = useCallback((data: Me, preferred: string | null) => {
     setPushUser(data.user.id);
+    setStorageUser(data.user.id);
     setMe(data);
     const pick =
       data.schools.find((s) => s.id === preferred) ?? data.schools.find((s) => s.id === data.lastSchoolId) ?? data.schools[0] ?? null;
@@ -154,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session.onSignedOut(() => {
       void clearSaved();
       setMe(null);
+      setStorageUser(null);
       setStatus('signedOut');
     });
     void (async () => {
@@ -227,12 +230,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signOut: async () => {
         const id = me?.user.id;
+        if (id) await forgetUserAlarms(id);
         await unregisterPush().catch(() => undefined);
         await clearSaved();
         await logout();
         if (id) await updateAccounts((list) => list.filter((a) => !(a.userId === id && a.server === session.server)));
         qc.clear();
         setMe(null);
+        setStorageUser(null);
         setStatus('signedOut');
       },
       accounts,
@@ -287,6 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await session.setTokens(null, null);
         qc.clear();
         setMe(null);
+        setStorageUser(null);
         setStatus('signedOut');
       },
       rememberAccount: async (email, password) => {
@@ -308,6 +314,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       forgetAccount: async (userId) => {
         const a = accounts.find((x) => x.userId === userId);
         if (!a || a.userId === me?.user.id) return;
+        await forgetUserAlarms(a.userId);
         const token = await deviceToken();
         if (a.refresh && token) await deviceAccount(a.server, a.refresh, 'unlink', token).catch(() => undefined);
         await setMuted(a.userId, false);

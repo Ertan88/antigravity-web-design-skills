@@ -5,7 +5,7 @@ import { useExamSchedule, useMeToday, useMyDuties } from './data.ts';
 import { ackExamReminders, scheduleReminders } from './push.ts';
 import type { MeToday, MyDuties } from './data.ts';
 import { dayBellPeriods } from './day.ts';
-import { storage } from './storage.ts';
+import { onStorageUserChange, userStorage } from './storage.ts';
 import { DutyAlarm, type DutyAlarmItem } from '../modules/duty-alarm/index.ts';
 import { setAlarmGroup } from './alarms.ts';
 
@@ -41,7 +41,7 @@ const listeners = new Set<(s: ReminderSettings) => void>();
 
 export async function loadReminders(): Promise<ReminderSettings> {
   try {
-    const raw = await storage.get(KEY);
+    const raw = await userStorage.get(KEY);
     if (!raw) return DEFAULT_REMINDERS;
     const saved = JSON.parse(raw) as Partial<ReminderSettings>;
     return {
@@ -57,7 +57,7 @@ export async function loadReminders(): Promise<ReminderSettings> {
 }
 
 export async function saveReminders(s: ReminderSettings) {
-  await storage.set(KEY, JSON.stringify(s));
+  await userStorage.set(KEY, JSON.stringify(s));
   listeners.forEach((l) => l(s));
 }
 
@@ -67,7 +67,15 @@ export function useReminderSettings(): [ReminderSettings | null, (s: ReminderSet
   useEffect(() => {
     void loadReminders().then(setS);
     listeners.add(setS);
-    return () => void listeners.delete(setS);
+    // Hesap değişince o hesabın ayarları okunur
+    const off = onStorageUserChange(() => {
+      setS(null);
+      void loadReminders().then(setS);
+    });
+    return () => {
+      listeners.delete(setS);
+      off();
+    };
   }, []);
   return [s, (next) => void saveReminders(next)];
 }

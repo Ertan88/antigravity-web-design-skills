@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { DutyAlarm, type DutyAlarmItem } from '../modules/duty-alarm/index.ts';
 import { useUpcomingHolidays } from './data.ts';
-import { scheduleReminders } from './push.ts';
-import { storage } from './storage.ts';
+import { cancelUserReminders, scheduleReminders } from './push.ts';
+import { currentStorageUser, forgetUserData, hasStorageUser, onStorageUserChange, storage, userStorage } from './storage.ts';
 
 /*
  * Alarmlarım: kişinin kendi kurduğu alarmlar (saat, ad, tekrar). "Okul günleri" hafta sonu, tatil ve ara tatilde
@@ -40,9 +40,11 @@ const KEY = 'okulpano.myAlarms';
 const GROUPS_KEY = 'okulpano.alarmGroups';
 const listeners = new Set<(a: MyAlarm[]) => void>();
 
-export async function loadAlarms(): Promise<MyAlarm[]> {
+/** Etkin hesabın alarmları; hesap belli değilse null (o arada telefondaki alarmlar silinmesin) */
+export async function loadAlarms(): Promise<MyAlarm[] | null> {
+  if (!hasStorageUser()) return null;
   try {
-    const raw = await storage.get(KEY);
+    const raw = await userStorage.get(KEY);
     return raw ? (JSON.parse(raw) as MyAlarm[]) : [];
   } catch {
     return [];
@@ -50,7 +52,7 @@ export async function loadAlarms(): Promise<MyAlarm[]> {
 }
 
 export async function saveAlarms(list: MyAlarm[]) {
-  await storage.set(KEY, JSON.stringify(list));
+  await userStorage.set(KEY, JSON.stringify(list));
   listeners.forEach((l) => l(list));
 }
 
@@ -59,7 +61,15 @@ export function useMyAlarms(): [MyAlarm[] | null, (list: MyAlarm[]) => void] {
   useEffect(() => {
     void loadAlarms().then(setList);
     listeners.add(setList);
-    return () => void listeners.delete(setList);
+    // Hesap değişince o hesabın alarmları okunur
+    const off = onStorageUserChange(() => {
+      setList(null);
+      void loadAlarms().then(setList);
+    });
+    return () => {
+      listeners.delete(setList);
+      off();
+    };
   }, []);
   return [list, (next) => void saveAlarms(next)];
 }
@@ -117,25 +127,50 @@ export function nextDateFor(time: string, now = new Date()): string {
   return localIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 }
 
+async function readGroups(): Promise<Record<string, DutyAlarmItem[]>> {
+  try {
+    return JSON.parse((await storage.get(GROUPS_KEY)) ?? '{}') as Record<string, DutyAlarmItem[]>;
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Tam ekran alarm modülüne gruplar birlikte verilir (nöbet sabahı ve kişinin alarmları birbirini silmez). Gruplar
- * telefonda saklanır: biri internetsiz kurulamasa bile diğerinin kurulumu onu silmez.
+ * hesap hesap ve telefonda saklanır: başka hesaba geçince önceki hesabın alarmları çalmaya devam eder (bildirimleri
+ * gibi) ama yeni hesabın listesinde görünmez; biri internetsiz kurulamasa bile diğerinin kurulumu onu silmez.
  */
 export async function setAlarmGroup(group: 'nobet' | 'ozel', items: DutyAlarmItem[]) {
-  if (!DutyAlarm) return;
-  let groups: Record<string, DutyAlarmItem[]> = {};
-  try {
-    groups = JSON.parse((await storage.get(GROUPS_KEY)) ?? '{}') as Record<string, DutyAlarmItem[]>;
-  } catch {
-    groups = {};
-  }
-  groups[group] = items;
+  const user = currentStorageUser();
+  if (!DutyAlarm || !user) return;
+  const groups = await readGroups();
+  // Eski sürümün hesapsız grupları: yerlerine hesabın grubu kurulur
+  delete groups.nobet;
+  delete groups.ozel;
+  groups[`${group}:${user}`] = items;
   await storage.set(GROUPS_KEY, JSON.stringify(groups));
   try {
     DutyAlarm.schedule(Object.values(groups).flat());
   } catch {
     /* eski uygulama sürümü */
   }
+}
+
+/** Hesaptan çıkılınca ya da hesap telefondan kaldırılınca: o hesabın alarmları, hatırlatmaları ve kayıtları silinir */
+export async function forgetUserAlarms(userId: string) {
+  if (DutyAlarm) {
+    const groups = await readGroups();
+    delete groups[`nobet:${userId}`];
+    delete groups[`ozel:${userId}`];
+    await storage.set(GROUPS_KEY, JSON.stringify(groups)).catch(() => undefined);
+    try {
+      DutyAlarm.schedule(Object.values(groups).flat());
+    } catch {
+      /* eski uygulama sürümü */
+    }
+  }
+  await cancelUserReminders(userId).catch(() => undefined);
+  await forgetUserData(userId).catch(() => undefined);
 }
 
 /** Uygulama açıkken alarmlar ve okul takvimi değişince kurulur (14 gün ilerisi) */

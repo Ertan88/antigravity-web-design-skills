@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useInbox, useInboxActions, type InboxItem } from './data.ts';
 import { inboxRoute } from './inboxRoutes.ts';
 import { Text } from './text.tsx';
-import { storage } from './storage.ts';
+import { userStorage } from './storage.ts';
 import { colors, radius } from './theme.ts';
 import { useThemeMode } from './themeMode.tsx';
 import { Icon, type IconName } from './ui.tsx';
@@ -77,8 +77,8 @@ export function InAppNotices() {
     if (!seen.current) {
       seen.current = new Set(items.map((i) => i.id));
       const newest = items.reduce((m, i) => (i.at > m ? i.at : m), '');
-      void storage.get(LAST_SEEN_KEY).then((last) => {
-        if (newest) void storage.set(LAST_SEEN_KEY, newest);
+      void userStorage.get(LAST_SEEN_KEY).then((last) => {
+        if (newest) void userStorage.set(LAST_SEEN_KEY, newest);
         if (!last || pathname.startsWith('/bildirimler')) return;
         const away = items.filter((i) => i.at > last && !i.readAt && !i.resolvedAt);
         const emergency = away.find((i) => i.kind === 'emergency');
@@ -88,7 +88,7 @@ export function InAppNotices() {
       return;
     }
     const latest = items.reduce((m, i) => (i.at > m ? i.at : m), '');
-    if (latest) void storage.set(LAST_SEEN_KEY, latest);
+    if (latest) void userStorage.set(LAST_SEEN_KEY, latest);
     const fresh = items.filter((i) => !seen.current!.has(i.id) && !i.readAt && !i.resolvedAt);
     for (const i of items) seen.current.add(i.id);
     if (!fresh.length || pathname.startsWith('/bildirimler')) return;

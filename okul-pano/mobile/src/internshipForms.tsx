@@ -9,7 +9,7 @@ import { useSchoolQuery } from './data.ts';
 import { Sheet, SheetScroll } from './sheet.tsx';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
-import { storage } from './storage.ts';
+import { userStorage } from './storage.ts';
 import { Button, Chip, Icon, Loading, Segmented, T, ToggleRow } from './ui.tsx';
 
 /*
@@ -149,7 +149,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
   const formCount = type === 'attendance' ? chosen.reduce((n, b) => n + Math.max(1, Math.ceil(b.students / perForm)), 0) : chosen.length;
   const [prefs, setPrefsState] = useState<FormPrefs>(DEFAULT_PREFS);
   useEffect(() => {
-    void storage
+    void userStorage
       .get(PREFS_KEY)
       .then((raw) => raw && setPrefsState({ ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<FormPrefs>) }))
       .catch(() => undefined);
@@ -157,7 +157,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
   const setPrefs = (p: Partial<FormPrefs>) =>
     setPrefsState((old) => {
       const next = { ...old, ...p };
-      void storage.set(PREFS_KEY, JSON.stringify(next)).catch(() => undefined);
+      void userStorage.set(PREFS_KEY, JSON.stringify(next)).catch(() => undefined);
       return next;
     });
   const topics = settings?.topics ?? [];

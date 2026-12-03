@@ -3,7 +3,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from './api.ts';
-import { storage } from './storage.ts';
+import { currentStorageUser, storage } from './storage.ts';
 
 const MUTED_BASE = 'okulpano.pushMuted';
 /** Telefonun bildirim anahtarı (telefona ait; birden fazla hesap aynı anahtarla bağlanır) */
@@ -153,18 +153,35 @@ export async function scheduleReminders(items: { at: Date; title: string; body: 
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return false;
   await ensureChannel();
+  // Hatırlatmalar hesap hesap kurulur: başka hesaba geçince önceki hesabınkiler silinmez, yenisininkiler eklenir
+  const user = currentStorageUser();
+  if (!user) return false;
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
-    scheduled.filter((n) => (n.content.data as { kind?: string } | undefined)?.kind === kind).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+    scheduled
+      .filter((n) => {
+        const d = n.content.data as { kind?: string; user?: string } | undefined;
+        return d?.kind === kind && (!d.user || d.user === user);
+      })
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
   for (const item of items) {
     if (item.at.getTime() <= Date.now()) continue;
     await Notifications.scheduleNotificationAsync({
-      content: { title: item.title, body: item.body, sound: SOUND, data: { kind, url: item.url } },
+      content: { title: item.title, body: item.body, sound: SOUND, data: { kind, url: item.url, user } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.at, channelId: CHANNEL_ID },
     });
   }
   return true;
+}
+
+/** Hesabın telefonda kurulu hatırlatmaları (çıkışta ya da hesap kaldırılınca) */
+export async function cancelUserReminders(userId: string) {
+  if (Platform.OS === 'web') return;
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled.filter((n) => (n.content.data as { user?: string } | undefined)?.user === userId).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
 }
 
 /**

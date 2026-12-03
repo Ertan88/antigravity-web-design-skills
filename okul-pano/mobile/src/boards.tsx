@@ -9,7 +9,7 @@ import { FilePanel } from './boardFiles.tsx';
 import { BoardHero } from './boardHero.tsx';
 import { useSchoolQuery } from './data.ts';
 import { rememberBoard } from './lastBoard.ts';
-import { storage } from './storage.ts';
+import { userStorage } from './storage.ts';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
 import { Button, Card, Chip, Field, Icon, Loading, T } from './ui.tsx';
@@ -135,8 +135,8 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
   const [note, setNote] = useState(EXAM_NOTE);
   const [endNote, setEndNote] = useState(EXAM_END_NOTE);
   useEffect(() => {
-    void storage.get(NOTE_KEY).then((v) => v && setNote(v));
-    void storage.get(END_NOTE_KEY).then((v) => v && setEndNote(v));
+    void userStorage.get(NOTE_KEY).then((v) => v && setNote(v));
+    void userStorage.get(END_NOTE_KEY).then((v) => v && setEndNote(v));
   }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -201,8 +201,8 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
     const n = note.trim() || EXAM_NOTE;
     const e = endNote.trim() || EXAM_END_NOTE;
     // Öğretmenin kendi yazısı bir sonraki sınavda da gelsin; varsayılana dönerse kayıt silinir
-    void storage.set(NOTE_KEY, n === EXAM_NOTE ? null : n);
-    void storage.set(END_NOTE_KEY, e === EXAM_END_NOTE ? null : e);
+    void userStorage.set(NOTE_KEY, n === EXAM_NOTE ? null : n);
+    void userStorage.set(END_NOTE_KEY, e === EXAM_END_NOTE ? null : e);
     void call('start', path, {
       ...(minutes === 'bell' ? { toBell: true } : { minutes: minutes === 'other' ? otherMin : minutes }),
       title: chosenTitle,

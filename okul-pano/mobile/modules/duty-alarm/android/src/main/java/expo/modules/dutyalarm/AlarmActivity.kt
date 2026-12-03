@@ -128,10 +128,13 @@ class AlarmActivity : Activity() {
     setContentView(root)
   }
 
-  @Deprecated("Geri tuşu alarmı kapatır")
+  /** Geri tuşu kapatmaz (cepte yanlışlıkla basılabilir): 10 dakika erteler. Ertelenemiyorsa (nöbet yaklaştı) hiçbir şey
+   *  yapmaz; alarm kaydırarak kapatılır. */
+  @Deprecated("Geri tuşu alarmı erteler")
   override fun onBackPressed() {
-    alarmId?.let { sendBroadcast(Intent(this, AlarmReceiver::class.java).setAction(AlarmScheduler.ACTION_DISMISS).putExtra(AlarmScheduler.EXTRA_ID, it).setPackage(packageName)) }
-    finish()
+    val id = alarmId ?: return
+    val a = AlarmStore.find(this, id)
+    if (a != null && AlarmNotifier.canSnooze(a)) send(AlarmScheduler.ACTION_SNOOZE, id)
   }
 
   companion object {
