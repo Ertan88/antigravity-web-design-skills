@@ -84,7 +84,7 @@ function TahtaListesi() {
     // Sınavdaki tahta kilitlidir
     locked: rows.filter((b) => b.online && !b.unlocked).length,
     open: rows.filter((b) => !b.exam && b.unlocked).length,
-    offline: rows.filter((b) => !b.online).length,
+    offline: rows.filter((b) => b.paired && !b.online).length,
     trouble: rows.filter(isTrouble).length,
   };
   const refresh = () => qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });

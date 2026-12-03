@@ -6,7 +6,7 @@ import { dark, tiles } from './theme.ts';
 
 /**
  * İdarenin Merkez'indeki ET Tahta kartı (tasarım A): büyük sayıyla kilitli tahta, altında renkli haplar (açık, sınavda,
- * kilitli, sorunlu). Dokununca tahta listesi açılır. Okulda tahta yoksa görünmez.
+ * kilitli, çevrimdışı, sorunlu). Dokununca tahta listesi açılır. Okulda tahta yoksa görünmez.
  */
 export function BoardSummaryCard() {
   const q = useBoards({ refetchInterval: 30_000 });
@@ -15,13 +15,14 @@ export function BoardSummaryCard() {
   const exam = all.filter((b) => b.exam).length;
   const open = all.filter((b) => !b.exam && b.unlocked).length;
   const trouble = all.filter(isTrouble).length;
-  const off = all.filter((b) => b.condition === 'off').length;
+  // Kapalı ya da internetsiz tahta (ders saatinde de) çevrimdışıdır; sorunlu sayılmaz
+  const offline = all.filter((b) => b.paired && !b.online).length;
   const locked = all.filter((b) => b.online && !b.exam && !b.unlocked).length;
   const pills: { label: string; bg: string; fg: string }[] = [
     open ? { label: `${open} açık`, bg: dark ? '#166534' : '#86efac', fg: tiles.mint.fg } : null,
     exam ? { label: `${exam} sınavda`, bg: tiles.sun.bg, fg: tiles.sun.fg } : null,
     { label: `${locked} kilitli`, bg: tiles.paper.bg, fg: tiles.paper.fg },
-    off ? { label: `${off} kapalı`, bg: tiles.paper.chip, fg: tiles.paper.sub } : null,
+    offline ? { label: `${offline} çevrimdışı`, bg: tiles.paper.chip, fg: tiles.paper.sub } : null,
     trouble ? { label: `${trouble} sorunlu`, bg: dark ? '#7f1d1d' : '#fecaca', fg: dark ? '#fecaca' : '#991b1b' } : null,
   ].filter((x): x is { label: string; bg: string; fg: string } => Boolean(x));
   return (

@@ -3,7 +3,7 @@
     "name": "Okul Yayın",
     "slug": "okul-pano",
     "scheme": "okulpano",
-    "version": "1.41.3",
+    "version": "1.41.4",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#f7f6f3",
@@ -34,7 +34,7 @@
         "WRITE_CALENDAR",
         "RECORD_AUDIO"
       ],
-      "versionCode": 1213,
+      "versionCode": 1214,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0E5E66"

@@ -5,7 +5,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 ## 3 Aralık 2026 (2 Aralık'ta yapılanlar)
 
-Kurulum dosyaları: Mobil-okulyayin-1.41.3.apk, Etkilesimli-tahta-okulyayin-0.12.7.deb, TvPano-okulyayin-1.5.0.apk.
+Kurulum dosyaları: Mobil-okulyayin-1.41.4.apk, Etkilesimli-tahta-okulyayin-0.12.7.deb, TvPano-okulyayin-1.5.0.apk.
 
 ### Mesleki eğitim formları
 - [ ] Aylık devam çizelgesi: İşletmede Devam'da işaretlenen devamsızlıklar (D, İ, R, H) aynı ayın çizelgesinde görünüyor
