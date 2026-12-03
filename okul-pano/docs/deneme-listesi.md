@@ -5,7 +5,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 ## 3 Aralık 2026 (2 Aralık'ta yapılanlar)
 
-Kurulum dosyaları: Mobil-okulyayin-1.41.7.apk, Etkilesimli-tahta-okulyayin-0.12.8.deb, TvPano-okulyayin-1.5.0.apk.
+Kurulum dosyaları: Mobil-okulyayin-1.41.8.apk, Etkilesimli-tahta-okulyayin-0.12.8.deb, TvPano-okulyayin-1.5.0.apk.
 
 ### Mesleki eğitim formları
 - [ ] Aylık devam çizelgesi: İşletmede Devam'da işaretlenen devamsızlıklar (D, İ, R, H) aynı ayın çizelgesinde görünüyor
@@ -41,6 +41,8 @@ Kurulum dosyaları: Mobil-okulyayin-1.41.7.apk, Etkilesimli-tahta-okulyayin-0.12
 - [ ] Akıllı tahtalar › Ayarlar: solda başlıklar, sağda tek bölüm; bina dışındaki nöbet yerleri çift görünmüyor.
 
 ### Mobil uygulama
+- [ ] Açılış: ekran çerçevesi çizilerek belirir, oynat simgesi ve sarı nokta çıkar, noktadan yayın dalgaları yayılır;
+      çubukta ışık akar. "Animasyonları kaldır" açıkken her şey hareketsiz. Açılış belirgin biçimde yavaşlamıyor.
 - [ ] Alarm ekranı (C): üstte alarmın adı, büyük saat ve tarih; kendi alarmında saat bir kez yazıyor; nöbet alarmında
       nöbet yeri sarı kutuda. Ortadaki "10 dk ertele" erteliyor; alarm yalnızca düğme sağa kaydırılınca kapanıyor,
       yarıda bırakılınca düğme geri dönüyor. Geri tuşu kapatmıyor, 10 dakika erteliyor.

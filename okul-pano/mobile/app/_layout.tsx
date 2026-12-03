@@ -12,7 +12,7 @@ import {
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { InAppNotices } from '../src/inAppNotice.tsx';
 import { Text } from '../src/text.tsx';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
@@ -22,10 +22,11 @@ import { SwitchingOverlay } from '../src/accountsSheet.tsx';
 import { restored } from '../src/persist.ts';
 import { registerForPush } from '../src/push.ts';
 import { colors } from '../src/theme.ts';
+import { BrandSplash, SPLASH_INTRO_MS } from '../src/BrandSplash.tsx';
 import { ThemeProvider, useThemeMode } from '../src/themeMode.tsx';
 
-/** Açılış ekranı en az bu kadar görünür (logo bir an görünsün); ilerleme çubuğu bu sürede dolar */
-const SPLASH_MIN_MS = 300;
+/** Açılış ekranı en az bu kadar görünür: ekran çerçevesi çizilip logo tamamlanır (src/BrandSplash.tsx) */
+const SPLASH_MIN_MS = SPLASH_INTRO_MS;
 /** İlk ekranın verisi bundan uzun sürerse açılış ekranı yine kapanır */
 const SPLASH_MAX_MS = 2500;
 
@@ -34,59 +35,6 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // Sistem ekranı solarak kapanmaz: logosu ortada, marka ekranınınki yukarıda olduğundan solarken ikinci, soluk bir logo
 // görünüyordu. Marka ekranı aynı renkte olduğu için anında geçiş fark edilmez.
 SplashScreen.setOptions({ fade: false, duration: 0 });
-
-/**
- * Açılış ekranı: marka renginde logo, yazı logosu, slogan ve ilerleme çubuğu. Sistemin açılış ekranından
- * sonra görünür; arkada ilk ekran verisini yüklerken çubuk dolar, bitince ekran yumuşakça kaybolur.
- */
-function BrandSplash({ finishing, onHidden }: { finishing: boolean; onHidden: () => void }) {
-  const fill = useRef(new Animated.Value(0)).current;
-  const opacity = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    Animated.timing(fill, { toValue: 0.9, duration: SPLASH_MIN_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-  }, [fill]);
-  useEffect(() => {
-    if (!finishing) return;
-    Animated.sequence([
-      Animated.timing(fill, { toValue: 1, duration: 120, useNativeDriver: false }),
-      Animated.timing(opacity, { toValue: 0, duration: 180, useNativeDriver: false }),
-    ]).start(() => onHidden());
-  }, [finishing, fill, opacity, onHidden]);
-  return (
-    <Animated.View
-      style={[StyleSheet.absoluteFill, { opacity, backgroundColor: '#0E5E66', alignItems: 'center', justifyContent: 'center', padding: 32 }]}
-    >
-      <StatusBar style="light" />
-      <Image source={require('../assets/splash-icon.png')} style={{ width: 150, height: 150 }} accessibilityIgnoresInvertColors />
-      {/* Satır yüksekliği "y" harflerinin alt uzantısına yer bırakır (dar satırda Android harfin altını keser) */}
-      <Text style={{ marginTop: 14, fontSize: 44, lineHeight: 62, paddingBottom: 2, fontWeight: '800', letterSpacing: -1.6, color: '#FFFFFF', includeFontPadding: false }}>
-        okul<Text style={{ color: '#F5B83D' }}>yayın</Text>
-      </Text>
-      <Text
-        style={{ marginTop: 8, alignSelf: 'stretch', fontSize: 17, fontWeight: '600', color: '#FFFFFF', opacity: 0.9, textAlign: 'center' }}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
-        Okulunuzun Her Anı, Tek Ekranda
-      </Text>
-      <Text style={{ marginTop: 28, fontSize: 14, color: '#FFFFFF', opacity: 0.75 }}>Yükleniyor…</Text>
-      <View
-        accessibilityRole="progressbar"
-        accessibilityLabel="Yükleniyor"
-        style={{ marginTop: 10, width: 220, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' }}
-      >
-        <Animated.View
-          style={{
-            height: '100%',
-            borderRadius: 3,
-            backgroundColor: '#F5B83D',
-            width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-          }}
-        />
-      </View>
-    </Animated.View>
-  );
-}
 
 /** Oturum yoksa giriş ekranına, varsa uygulamaya yönlendirir; telefon bildirimlerini kaydeder */
 function Gate({ fontsReady }: { fontsReady: boolean }) {
