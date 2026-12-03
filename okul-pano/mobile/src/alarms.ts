@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { DutyAlarm, type DutyAlarmItem } from '../modules/duty-alarm/index.ts';
 import { useUpcomingHolidays } from './data.ts';
 import { cancelUserReminders, scheduleReminders } from './push.ts';
@@ -171,6 +171,33 @@ export async function forgetUserAlarms(userId: string) {
   }
   await cancelUserReminders(userId).catch(() => undefined);
   await forgetUserData(userId).catch(() => undefined);
+}
+
+/**
+ * Tam ekran alarm izinleri: Android 12+ "Alarmlar ve hatırlatıcılar" (saatinde çalsın), 14+ "Tam ekran bildirimler"
+ * (ekran kapalıyken alarm ekranı açılsın). İzin yoksa alarm çalar ama ekran açılmaz. Ayarlardan dönünce yeniden bakılır.
+ */
+export function useAlarmPermission() {
+  const read = () => {
+    try {
+      return DutyAlarm ? { exact: DutyAlarm.canExact(), full: DutyAlarm.canFullScreen() } : null;
+    } catch {
+      return null;
+    }
+  };
+  const [perm, setPerm] = useState(read);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setPerm(read()));
+    return () => sub.remove();
+  }, []);
+  const missing = Boolean(perm && (!perm.exact || !perm.full));
+  /** Eksik olan ilk iznin ayar sayfasını açar */
+  const fix = () => {
+    if (!DutyAlarm || !perm) return;
+    if (!perm.exact) DutyAlarm.openExactSettings();
+    else if (!perm.full) DutyAlarm.openFullScreenSettings();
+  };
+  return { perm, missing, fix };
 }
 
 /** Uygulama açıkken alarmlar ve okul takvimi değişince kurulur (14 gün ilerisi) */

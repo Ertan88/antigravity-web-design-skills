@@ -64,6 +64,15 @@ object AlarmNotifier {
     nm(c).notify(notificationId(a.id), n)
     AlarmStore.setRinging(c, a.id, true)
     AlarmScheduler.later(c, AlarmScheduler.ACTION_TIMEOUT, a.id, AlarmScheduler.RING_MS)
+    // Ekran kapalıysa alarm ekranı ayrıca doğrudan açılmaya çalışılır (bazı telefonlar tam ekran bildirimi yalnızca
+    // bildirim olarak gösterir). Sistem izin vermezse sessizce geçer; tam ekran izni asıl yoldur.
+    val pm = c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+    if (!pm.isInteractive) {
+      try {
+        AlarmScheduler.activity(c, a.id).send()
+      } catch (_: Exception) {
+      }
+    }
   }
 
   /** Susturur; quiet: kapatılmadan süre dolduysa sessiz bildirim kalır */

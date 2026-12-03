@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, Switch, TextInput, View } from 'react-native';
 import { DutyAlarm } from '../modules/duty-alarm/index.ts';
-import { DAY_SHORT, isPast, nextDateFor, REPEAT_LABELS, repeatText, useMyAlarms, type AlarmRepeat, type MyAlarm } from '../src/alarms.ts';
+import { DAY_SHORT, isPast, nextDateFor, REPEAT_LABELS, repeatText, useAlarmPermission, useMyAlarms, type AlarmRepeat, type MyAlarm } from '../src/alarms.ts';
 import { DateField } from '../src/datePick.tsx';
 import { Sheet, SheetScroll } from '../src/sheet.tsx';
 import { Text } from '../src/text.tsx';
@@ -16,6 +16,7 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 export default function Alarmlar() {
   const [list, save] = useMyAlarms();
   const [edit, setEdit] = useState<MyAlarm | null>(null);
+  const alarmPerm = useAlarmPermission();
   if (!list) {
     return (
       <Screen back title="Alarmlarım">
@@ -28,6 +29,24 @@ export default function Alarmlar() {
   const add = () => setEdit({ id: newId(), time: '07:00', label: '', repeat: 'school', days: [1, 2, 3, 4, 5], date: null, on: true });
   return (
     <Screen back title="Alarmlarım">
+      {alarmPerm.missing && (
+        <Pressable accessibilityRole="button" onPress={alarmPerm.fix}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.warningSoft, borderColor: colors.warningBorder }}>
+            <Icon name="warning-outline" size={22} color={colors.warning} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.ink }}>
+                {alarmPerm.perm?.exact ? 'Ekran kapalıyken alarm açılmıyor' : 'Alarm saatinde çalmayabilir'}
+              </Text>
+              <T size={12.5} color={colors.muted} style={{ lineHeight: 17 }}>
+                {alarmPerm.perm?.exact
+                  ? 'İzin verin: açılan sayfada "Tam ekran bildirimler" › Okul Yayın'
+                  : 'İzin verin: açılan sayfada "Alarmlar ve hatırlatıcılar" › Okul Yayın'}
+              </T>
+            </View>
+            <Icon name="chevron-forward" size={18} color={colors.muted} />
+          </Card>
+        </Pressable>
+      )}
       {sorted.length === 0 && (
         <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 26 }}>
           <Icon name="alarm" size={28} color={colors.muted} />
@@ -78,6 +97,8 @@ export default function Alarmlar() {
         onSave={(a) => {
           put(a);
           setEdit(null);
+          // İzin eksikse alarm kurulurken ayar sayfası açılır (yoksa ekran kapalıyken alarm ekranı açılmaz)
+          if (alarmPerm.missing) alarmPerm.fix();
         }}
         onDelete={async (a) => {
           if (!(await confirm('Alarmı sil', `${a.time}${a.label ? ` · ${a.label}` : ''} alarmı silinsin mi?`, 'Sil'))) return;
