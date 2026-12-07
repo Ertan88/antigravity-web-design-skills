@@ -3,6 +3,16 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 7 Aralık 2026 (tahta: "Tahta açık" kartı A)
+
+Kurulum dosyası: Etkilesimli-tahta-okulyayin-0.14.0.deb (sunucu da güncellendi).
+
+- [ ] Tahta açılınca sağ altta koyu "Tahta açık" kartı çıkıyor; başlıkta açanın adı ve kalan dakika yazıyor.
+- [ ] "+2 dk" uzatılabiliyorsa basılıyor, uzatılamıyorsa soluk. "Kilitle" tahtayı kilitliyor.
+- [ ] Bu derste dosya kaydedip telefondan da dosya gönderilince "Telefona" kutucuğu çıkıyor; dokununca dosya listesi kartın üstünde açılıyor.
+- [ ] Kart başlığından parmakla tutulup sürükleniyor; ekranın dışına çıkmıyor; tahta yeniden açılınca aynı yerde duruyor.
+- [ ] Gelen dosya kutusu kartın üstünde çıkıyor, kartı kapatmıyor.
+
 ## Okulda denerken: TV (TCL) kiosk kapanması
 
 İnternet gidince TV ana ekrana dönüyor, pano kendiliğinden geri gelmiyor. Çözüm seçilmeden önce TV'de gizli menüye

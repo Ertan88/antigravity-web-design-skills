@@ -818,7 +818,9 @@ export async function boardRoutes(app: FastifyInstance) {
     const lessonEnd = periodNow(day)?.end ?? null;
     await db.update(boards).set({ unlockedUntil: until, unlockedBy: req.ctx.userId, lessonEnd }).where(eq(boards.id, b.id));
     await recordBoardOpen(db, b, (req.ctx.school as typeof schools.$inferSelect).timezone, now).catch(() => undefined);
-    boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: null, lessonEnd, admin: access.as === 'admin', who: sha256(`${b.id}:${req.ctx.userId}`).slice(0, 16) });
+    // Açanın adı tahtadaki "Tahta açık" kartında görünür (sınıfta zaten bulunan öğretmen ya da idareci)
+    const [opener] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
+    boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: opener?.fullName ?? null, lessonEnd, admin: access.as === 'admin', who: sha256(`${b.id}:${req.ctx.userId}`).slice(0, 16) });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'unlock', via: access.as, note: how === 'remote' ? 'uzaktan' : how === 'bio' ? 'parmak izi' : null });
     await purge();
     // Tahta çevrimdışıysa: internetsiz kod (yetki az önce denetlendi)

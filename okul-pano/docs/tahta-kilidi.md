@@ -156,6 +156,17 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   yazar. Okul Ayarlar › Açma ve kilit'ten kapatabilir. Not: parmak izi telefonun sahibini doğrular, öğretmenin sınıfta
   olduğunu doğrulamaz; karekod bunu sağlar. Bu yüzden yalnızca kendi dersiyle sınırlıdır.
 
+## 6e. "Tahta açık" kartı (tasarım A)
+
+- Tahta açıkken sağ altta koyu bir kart durur (eski "Telefona gönder" ve "Tahtayı kilitle" hapları yerine). Başlıkta
+  "Tahta açık", açan öğretmenin adı ve kilitlenmeye kalan dakika yazar; yer yetmezse ad kısalır, süre hep görünür.
+  İnternetsiz kodla açılınca ad bilinmez, "32 dk kaldı" yazar.
+- Kutucuklar: "+2 dk" (uzatılabiliyorsa; değilse soluk ve basılamaz), "Telefona" (yalnızca bu derste kaydedilen
+  dosya varken) ve "Kilitle".
+- Kart başlığından tutulup sürüklenir; ekranın dışına çıkmaz. Yeri tahtada saklanır, ekran çözünürlüğü değişirse
+  sağ alta döner. "Telefona gönder" kutusu ve gelen dosya kutusu kartın üstünde açılır.
+- Açanın adı sunucudan açma komutuyla gelir (yalnızca o anki açılış; uzatmada değişmez).
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

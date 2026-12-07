@@ -878,8 +878,8 @@ class FileToast(Gtk.Window):
         self.s = min(geo.width / 1920.0, geo.height / 1080.0)
         bw, bh = int(680 * self.s), int(270 * self.s)
         self.set_default_size(bw, bh)
-        # Sağ alttaki "Telefona gönder" ve "Tahtayı kilitle" düğmelerinin üstünde (üst üste binmez)
-        above = int((_PillButton.H + 12 + 18) * self.s)
+        # Sağ alttaki "Tahta açık" kartının üstünde (üst üste binmez; kart taşındıysa keep_above_buttons yerine koyar)
+        above = int((OpenCard.H + 12 + 18) * self.s)
         self.move(wa.x + wa.width - bw - int(16 * self.s), wa.y + wa.height - bh - above)
         self.area = Gtk.DrawingArea()
         self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.TOUCH_MASK)
@@ -892,7 +892,7 @@ class FileToast(Gtk.Window):
     def keep_above_buttons(self):
         """Pencere yöneticisi kutuyu başka yere koysa da sağ alttaki düğmelerin gerçek yerine göre üstte tutar"""
         tops, right = [], None
-        for b in (self.app.lock_button, self.app.out_button):
+        for b in (self.app.open_card,):
             if b is not None and b.get_mapped():
                 bx, by = b.get_position()
                 tops.append(by)
@@ -1092,20 +1092,6 @@ def measure(label, size, weight=Pango.Weight.HEAVY):
     return layout.get_pixel_size()[0]
 
 
-def pill_shape(win, w, h):
-    """Pencerenin köşelerini gerçekten yuvarlatır (X şekil uzantısı; birleştirici olmayan tahtada da çalışır)"""
-    try:
-        r = h / 2.0
-        region = cairo.Region()
-        for y in range(h):
-            dy = abs(y + 0.5 - r)
-            dx = r - math.sqrt(max(0.0, r * r - dy * dy))
-            region.union(cairo.RectangleInt(int(math.floor(dx)), y, max(0, w - 2 * int(math.floor(dx))), 1))
-        win.shape_combine_region(region)
-    except Exception:
-        pass
-
-
 def draw_phone_icon(cr, x, y, size, color):
     """Telefona gönder: telefon ve içine giren ok"""
     cr.new_path()
@@ -1130,83 +1116,187 @@ def draw_phone_icon(cr, x, y, size, color):
     cr.stroke()
 
 
-class _PillButton(_TapWindow):
-    """Tahta açıkken sağ altta yuvarlak, renkli düğme (tasarım A): solda beyaz daire içinde simge, yanında adı"""
-
-    LABEL = ""
-    COLOR = (0, 0, 0)
-    KIND = ""
-    H = 62
-    FONT_SIZE = 22
-
-    @classmethod
-    def size_for(cls, s):
-        return int(cls.H * s + 16 * s + measure(cls.LABEL, cls.FONT_SIZE * s) + 26 * s), int(cls.H * s)
-
-    def size(self):
-        return self.size_for(self.s)
-
-    def place(self, right):
-        """`right`: düğmenin sağ kenarı (ekran koordinatı)"""
-        bw, bh = self.size()
-        self.set_default_size(bw, bh)
-        self.set_size_request(bw, bh)
-        wa = self.work
-        self.move(int(right - bw), wa.y + wa.height - bh - int(12 * self.s))
-        self.connect("realize", lambda *_: pill_shape(self, bw, bh))
-        return bw
-
-    def icon(self, cr, x, y, size):
+def round_shape(win, w, h, r):
+    """Pencerenin köşelerini `r` yarıçapla yuvarlatır (X şekil uzantısı; birleştirici olmayan tahtada da çalışır)"""
+    try:
+        region = cairo.Region()
+        for y in range(h):
+            dy = max(0.0, r - (y + 0.5)) if y < r else max(0.0, (y + 0.5) - (h - r))
+            dx = r - math.sqrt(max(0.0, r * r - dy * dy)) if dy else 0.0
+            region.union(cairo.RectangleInt(int(math.floor(dx)), y, max(0, w - 2 * int(math.floor(dx))), 1))
+        win.shape_combine_region(region)
+    except Exception:
         pass
+
+
+def draw_clock_plus_icon(cr, x, y, size, color):
+    """Süre uzatma: saat ve sağ üstte ileri ok"""
+    cr.new_path()
+    cr.set_source_rgb(*color)
+    cr.set_line_width(max(1.5, size * 0.1))
+    cr.set_line_cap(1)
+    cr.set_line_join(1)
+    cx, cy, r = x + size * 0.5, y + size * 0.54, size * 0.38
+    cr.arc(cx, cy, r, -math.pi * 0.25, math.pi * 1.5)
+    cr.stroke()
+    cr.move_to(cx, cy - r * 0.55)
+    cr.line_to(cx, cy)
+    cr.line_to(cx + r * 0.45, cy + r * 0.35)
+    cr.stroke()
+    # Ok ucu (halkanın açık ucunda)
+    tx, ty = cx + r * math.cos(-math.pi * 0.25), cy + r * math.sin(-math.pi * 0.25)
+    cr.move_to(tx - size * 0.2, ty - size * 0.02)
+    cr.line_to(tx, ty)
+    cr.line_to(tx + size * 0.02, ty - size * 0.2)
+    cr.stroke()
+
+
+CARD_POS = os.path.expanduser("~/.config/okulyayin-tahta/kart.json")
+CARD_BG = (0.067, 0.094, 0.153)
+CARD_BLUE = (0.15, 0.39, 0.92)
+CARD_RED = (0.86, 0.15, 0.15)
+
+
+class OpenCard(_TapWindow):
+    """Tahta açıkken sağ altta "Tahta açık" kartı (tasarım A): başlıkta açan ve kalan süre; altında "+2 dk",
+    "Telefona" (bu derste kaydedilen dosya varken) ve "Kilitle" kutucukları. Başlıktan tutup sürüklenir; yeri
+    hatırlanır, ekranın dışına çıkmaz."""
+
+    W, H, HEAD = 460, 178, 50
+
+    def __init__(self, app):
+        super().__init__(app)
+        s = self.s
+        self.bw, self.bh = int(self.W * s), int(self.H * s)
+        self.set_default_size(self.bw, self.bh)
+        self.set_size_request(self.bw, self.bh)
+        self.connect("realize", lambda *_: round_shape(self, self.bw, self.bh, int(20 * s)))
+        self.drag = None
+        self.area.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
+        self.area.connect("button-press-event", lambda w, e: self.drag_start(e))
+        self.area.connect("motion-notify-event", lambda w, e: self.drag_move(e) if self.drag else None)
+        self.area.connect("button-release-event", lambda w, e: self.drag_end())
+        self.area.connect("touch-event", self.on_touch)
+        x, y = self.saved_pos()
+        self.move(x, y)
+
+    def default_pos(self):
+        wa = self.work
+        return wa.x + wa.width - self.bw - int(16 * self.s), wa.y + wa.height - self.bh - int(12 * self.s)
+
+    def clamp(self, x, y):
+        wa = self.work
+        return max(wa.x, min(int(x), wa.x + wa.width - self.bw)), max(wa.y, min(int(y), wa.y + wa.height - self.bh))
+
+    def saved_pos(self):
+        pos = getattr(self.app, "card_pos", None)
+        if pos is None:
+            try:
+                with open(CARD_POS) as f:
+                    d = json.load(f)
+                # Ekran çözünürlüğü değiştiyse eski yer kullanılmaz
+                if d.get("screen") == [self.geo.width, self.geo.height]:
+                    pos = (d["x"], d["y"])
+            except (OSError, ValueError, KeyError, TypeError):
+                pos = None
+        return self.clamp(*pos) if pos else self.default_pos()
+
+    def save_pos(self, x, y):
+        self.app.card_pos = (x, y)
+        try:
+            os.makedirs(os.path.dirname(CARD_POS), exist_ok=True)
+            with open(CARD_POS, "w") as f:
+                json.dump({"x": x, "y": y, "screen": [self.geo.width, self.geo.height]}, f)
+        except OSError:
+            pass
+
+    def press(self, x, y):
+        # Başlık sürükleme yeridir; kutucuklar dokununca çalışır
+        if y < self.HEAD * self.s:
+            return False
+        return super().press(x, y)
+
+    def drag_start(self, e):
+        if e.y < self.HEAD * self.s:
+            x, y = self.get_position()
+            self.drag = (e.x_root, e.y_root, x, y)
+
+    def drag_move(self, e):
+        rx, ry, x, y = self.drag
+        self.move(*self.clamp(x + e.x_root - rx, y + e.y_root - ry))
+
+    def drag_end(self):
+        if self.drag:
+            self.drag = None
+            self.save_pos(*self.clamp(*self.get_position()))
+            if self.app.toast is not None:
+                self.app.toast.keep_above_buttons()
+
+    def on_touch(self, w, e):
+        if e.type == Gdk.EventType.TOUCH_BEGIN:
+            self.drag_start(e)
+        elif e.type == Gdk.EventType.TOUCH_UPDATE and self.drag:
+            self.drag_move(e)
+        elif e.type in (Gdk.EventType.TOUCH_END, Gdk.EventType.TOUCH_CANCEL):
+            self.drag_end()
 
     def on_draw(self, widget, cr):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
         s = self.s
-        # Bütün pencere düğme rengine boyanır; yuvarlak köşeyi pencere şekli keser (kenarda beyaz pay kalmaz)
-        cr.set_source_rgb(*self.COLOR)
+        st = self.app.state or {}
+        self.hits = []
+        cr.set_source_rgb(*CARD_BG)
         cr.paint()
-        pad = 6 * s
-        d = h - 2 * pad
-        cr.arc(pad + d / 2, h / 2, d / 2, 0, 2 * math.pi)
-        cr.set_source_rgba(1, 1, 1, 0.18)
-        cr.fill()
-        isz = d * 0.56
-        self.icon(cr, pad + (d - isz) / 2, (h - isz) / 2, isz)
-        text(cr, self.LABEL, pad + d + 12 * s, (h - self.FONT_SIZE * s * 1.36) / 2, self.FONT_SIZE * s, color=(1, 1, 1), weight=Pango.Weight.HEAVY)
-        self.hits = [((0, 0, w, h), self.KIND)]
-
-
-class LockButton(_PillButton):
-    """Sağ altta kırmızı "Tahtayı kilitle": tek dokunuşla kilitler"""
-
-    LABEL = "Tahtayı kilitle"
-    COLOR = (0.776, 0.157, 0.157)
-    KIND = "lock-now"
-
-    def __init__(self, app):
-        super().__init__(app)
-        wa = self.work
-        self.width = self.place(wa.x + wa.width - int(16 * self.s))
-
-    def icon(self, cr, x, y, size):
-        draw_lock_icon(cr, x, y, size, (1, 1, 1))
-
-
-class OutButton(_PillButton):
-    """"Tahtayı kilitle"nin solunda "Telefona gönder": bu derste kaydedilen dosyalar öğretmenin telefonuna"""
-
-    LABEL = "Telefona gönder"
-    COLOR = TEAL
-    KIND = "out-open"
-
-    def __init__(self, app):
-        super().__init__(app)
-        wa = self.work
-        lock_w = LockButton.size_for(self.s)[0]
-        self.place(wa.x + wa.width - int(16 * self.s) - lock_w - int(12 * self.s))
-
-    def icon(self, cr, x, y, size):
-        draw_phone_icon(cr, x, y, size, (1, 1, 1))
+        rrect(cr, 0.75, 0.75, w - 1.5, h - 1.5, 20 * s)
+        cr.set_source_rgba(1, 1, 1, 0.14)
+        cr.set_line_width(1.5)
+        cr.stroke()
+        pad = 14 * s
+        # Tutamak (altı nokta) ve başlık
+        cr.set_source_rgba(1, 1, 1, 0.45)
+        for i in range(3):
+            for j in range(2):
+                cr.arc(pad + 4 * s + j * 7 * s, 18 * s + i * 7 * s, 1.8 * s, 0, 2 * math.pi)
+                cr.fill()
+        tw, _ = text(cr, "Tahta açık", pad + 20 * s, 12 * s, 21 * s, weight=Pango.Weight.HEAVY)
+        left = int(st.get("openLeft") or 0)
+        mins = max(1, (left + 59) // 60)
+        by = st.get("openedBy")
+        # Kalan süre her zaman görünür; yer yetmezse yalnızca ad kısalır
+        tail = " · {} dk".format(mins) if by else "{} dk kaldı".format(mins)
+        tail_w = measure(tail, 15 * s, Pango.Weight.NORMAL)
+        text(cr, tail, w - pad - tail_w, 16 * s, 15 * s, alpha=0.72, weight=Pango.Weight.NORMAL)
+        if by:
+            info_x = pad + 20 * s + tw + 14 * s
+            room = w - pad - tail_w - info_x
+            name = "{} açtı".format(by)
+            nw = min(room, measure(name, 15 * s, Pango.Weight.NORMAL) + 2)
+            text(cr, name, w - pad - tail_w - nw, 16 * s, 15 * s, alpha=0.72, weight=Pango.Weight.NORMAL, max_w=nw)
+        # Kutucuklar
+        tiles = [("+2 dk", "extend", CARD_BLUE, draw_clock_plus_icon, bool(st.get("canExtend")))]
+        if ((st.get("outbox") or {}).get("can")):
+            tiles.append(("Telefona", "out-open", TEAL, draw_phone_icon, True))
+        tiles.append(("Kilitle", "lock-now", CARD_RED, draw_lock_icon, True))
+        gap = 10 * s
+        ty, th = self.HEAD * s, h - self.HEAD * s - pad
+        tw_ = (w - 2 * pad - gap * (len(tiles) - 1)) / len(tiles)
+        for i, (label, kind, color, icon, on) in enumerate(tiles):
+            tx = pad + i * (tw_ + gap)
+            rrect(cr, tx, ty, tw_, th, 14 * s)
+            cr.set_source_rgba(1, 1, 1, 0.07)
+            cr.fill()
+            a = 1.0 if on else 0.38
+            isz = 48 * s
+            rrect(cr, tx + (tw_ - isz) / 2, ty + 12 * s, isz, isz, 12 * s)
+            cr.set_source_rgba(color[0], color[1], color[2], a)
+            cr.fill()
+            cr.push_group()
+            icon(cr, tx + (tw_ - 26 * s) / 2, ty + 12 * s + 11 * s, 26 * s, (1, 1, 1))
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(a)
+            text(cr, label, tx + tw_ / 2, ty + 68 * s, 17 * s, align="center", weight=Pango.Weight.HEAVY, alpha=a)
+            if on:
+                self.hits.append(((tx, ty, tw_, th), kind))
 
 
 class OutPanel(_TapWindow):
@@ -1229,8 +1319,16 @@ class OutPanel(_TapWindow):
             # Üstteki uyarı hapının altında, ortada
             self.move(self.geo.x + (self.geo.width - bw) // 2, self.geo.y + int(120 * s))
         else:
+            # "Tahta açık" kartının üstünde (kart taşındıysa onun yerine göre)
             wa = self.work
-            self.move(wa.x + wa.width - bw - int(16 * s), wa.y + wa.height - bh - int(84 * s))
+            card = app.open_card
+            if card is not None and card.get_mapped():
+                cx, cy = card.get_position()
+                x = max(wa.x, min(cx + card.bw - bw, wa.x + wa.width - bw))
+                y = cy - bh - int(12 * s) if cy - bh - int(12 * s) >= wa.y else cy + card.bh + int(12 * s)
+                self.move(int(x), int(max(wa.y, min(y, wa.y + wa.height - bh))))
+            else:
+                self.move(wa.x + wa.width - bw - int(16 * s), wa.y + wa.height - bh - int(84 * s))
 
     def on_draw(self, widget, cr):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
@@ -1549,7 +1647,8 @@ class App:
         self.message = ""
         self.windows = []
         self.warn = None
-        self.lock_button = None
+        self.open_card = None
+        self.card_pos = None
         self.notice = None
         self.toast = None
         self.files = []
@@ -1561,7 +1660,6 @@ class App:
         self.opening_until = 0.0
         self.opening_view = None
         self.opening_logo = None
-        self.out_button = None
         self.out_panel = None
         self.out_offered = None
         self.noise = NoiseMonitor()
@@ -1696,13 +1794,15 @@ class App:
         self.out_tick(locked)
         if self.toast is not None:
             self.toast.keep_above_buttons()
-        # Tahta açıkken sağ altta "Kilitle"
-        if not locked and self.lock_button is None:
-            self.lock_button = LockButton(self)
-            self.lock_button.show_all()
-        elif locked and self.lock_button is not None:
-            self.lock_button.destroy()
-            self.lock_button = None
+        # Tahta açıkken sağ altta "Tahta açık" kartı
+        if not locked and self.open_card is None:
+            self.open_card = OpenCard(self)
+            self.open_card.show_all()
+        elif locked and self.open_card is not None:
+            self.open_card.destroy()
+            self.open_card = None
+        elif self.open_card is not None:
+            self.open_card.area.queue_draw()
         self.redraw()
         return True
 
@@ -1862,12 +1962,6 @@ class App:
     def out_tick(self, locked):
         ob = (self.state or {}).get("outbox") if not locked else None
         can = bool(ob and ob.get("can"))
-        if can and self.out_button is None:
-            self.out_button = OutButton(self)
-            self.out_button.show_all()
-        elif not can and self.out_button is not None:
-            self.out_button.destroy()
-            self.out_button = None
         if not can:
             self.close_out_panel()
             return

@@ -127,6 +127,7 @@ class Agent:
         # Tahtadan telefona dosya: açıldığı an (bu derste kaydedilenler), açan biliniyor mu (internetsiz kodda bilinmez)
         self.opened_at = None
         self.opened_known = False
+        self.opened_by = None  # açan öğretmenin adı ("Tahta açık" kartında)
         # Tahtayı açanın izi (telefondan açılışta): "Telefona gönder" yalnızca o kişi tahtaya dosya gönderdiyse görünür
         self.opened_who = None
         self.outbox_state = None  # {"total", "done", "error", "busy", "at"}
@@ -533,6 +534,7 @@ class Agent:
                     self.opened_at = self.now()
                     self.opened_known = bool(data.get("who"))
                     self.opened_who = data.get("who") or None
+                    self.opened_by = str(data["by"])[:80] if data.get("by") else None
                     self.outbox_state = None
             if not was_open and "who" in data:
                 self.after_unlock(data.get("who"))
@@ -869,6 +871,7 @@ class Agent:
             self.opened_at = now
             self.opened_known = False
             self.opened_who = None
+            self.opened_by = None
             self.outbox_state = None
         self.after_unlock(None)
         return {"ok": True}
@@ -1017,6 +1020,9 @@ class Agent:
                 "qr": self.qr[0],
                 "qrLeft": max(0, int(self.qr[1] - now)),
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
+                # "Tahta açık" kartı: kilitlenmeye kalan süre ve açanın adı
+                "openLeft": max(0, int(self.unlocked_until - now)) if open_ else None,
+                "openedBy": self.opened_by if open_ else None,
                 "canExtend": bool(open_ and planner.extend_target(self.unlocked_until, self.lesson_end, now, offset_min)),
                 "afterHours": bool(open_ and not self.lesson_end),
                 "shutdownIn": max(0, int(self.shutdown_at - now)) if self.shutdown_at and not open_ else None,
