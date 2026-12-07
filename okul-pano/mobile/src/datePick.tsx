@@ -24,6 +24,7 @@ export function DatePickSheet({
   hint,
   onPick,
   onClose,
+  pickLabel,
 }: {
   open: boolean;
   title: string;
@@ -34,8 +35,11 @@ export function DatePickSheet({
   hint?: string;
   onPick: (day: Date) => void;
   onClose: () => void;
+  /** Verilirse gün önce işaretlenir, bu düğmeyle seçilir (Vazgeç ile yan yana); hafta sonu kırmızı yazılır */
+  pickLabel?: string;
 }) {
   const today = startOfDay(new Date());
+  const [chosen, setChosen] = useState<Date | null>(value);
   const [month, setMonth] = useState(() => {
     const base = value ?? today;
     return new Date(base.getFullYear(), base.getMonth(), 1);
@@ -48,6 +52,7 @@ export function DatePickSheet({
   const ceil = max ? startOfDay(max) : null;
   useEffect(() => {
     if (open) {
+      setChosen(value);
       const base = value ?? today;
       setMonth(new Date(base.getFullYear(), base.getMonth(), 1));
     }
@@ -58,7 +63,7 @@ export function DatePickSheet({
   return (
     <Sheet open={open} onClose={onClose}>
       <View style={{ gap: 12 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{title}</Text>
+        {title ? <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{title}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Önceki ay" onPress={() => shift(-1)} hitSlop={10} style={{ padding: 6 }}>
             <Icon name="chevron-back" size={22} />
@@ -79,7 +84,9 @@ export function DatePickSheet({
           {cells.map((d, i) => {
             if (!d) return <View key={`e${i}`} style={{ width: `${100 / 7}%`, height: 44 }} />;
             const disabled = (floor ? d < floor : false) || (ceil ? d > ceil : false);
-            const selected = value ? sameDay(d, value) : false;
+            const mark = pickLabel ? chosen : value;
+            const selected = mark ? sameDay(d, mark) : false;
+            const weekend = Boolean(pickLabel) && (d.getDay() === 0 || d.getDay() === 6);
             const isToday = sameDay(d, today);
             return (
               <View key={d.toISOString()} style={{ width: `${100 / 7}%`, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -88,7 +95,7 @@ export function DatePickSheet({
                   accessibilityState={{ selected, disabled }}
                   accessibilityLabel={d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}
                   disabled={disabled}
-                  onPress={() => onPick(d)}
+                  onPress={() => (pickLabel ? setChosen(d) : onPick(d))}
                   style={{
                     width: 40,
                     height: 40,
@@ -100,16 +107,27 @@ export function DatePickSheet({
                     borderColor: colors.borderStrong,
                   }}
                 >
-                  <Text style={{ ...centeredText(15), fontWeight: selected ? '800' : '600', color: selected ? colors.onPrimary : disabled ? colors.subtle : colors.ink, opacity: disabled ? 0.5 : 1 }}>{d.getDate()}</Text>
+                  <Text style={{ ...centeredText(15), fontWeight: selected ? '800' : '600', color: selected ? colors.onPrimary : disabled ? colors.subtle : weekend ? colors.danger : colors.ink, opacity: disabled ? 0.5 : 1 }}>{d.getDate()}</Text>
                 </Pressable>
               </View>
             );
           })}
         </View>
         {hint ? <Text style={{ fontSize: 12, color: colors.faint }}>{hint}</Text> : null}
-        <Button variant="secondary" onPress={onClose}>
-          Vazgeç
-        </Button>
+        {pickLabel ? (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button variant="secondary" style={{ flex: 1 }} onPress={onClose}>
+              Vazgeç
+            </Button>
+            <Button style={{ flex: 1 }} disabled={!chosen} onPress={() => chosen && onPick(chosen)}>
+              {pickLabel}
+            </Button>
+          </View>
+        ) : (
+          <Button variant="secondary" onPress={onClose}>
+            Vazgeç
+          </Button>
+        )}
       </View>
     </Sheet>
   );

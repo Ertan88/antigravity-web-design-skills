@@ -168,8 +168,11 @@ export function Screen({
   tone = 'default',
   scroll = true,
   onBack,
+  backIcon = 'chevron-back',
   fab,
 }: {
+  /** Geri düğmesinin simgesi (ör. seçim modunda kapatma için 'close') */
+  backIcon?: IconName;
   /** Sağ alttaki ekle düğmesi (AddFab); son kartlar düğmenin altında kalmasın diye alta boşluk bırakılır */
   fab?: ReactNode;
   title?: string;
@@ -264,8 +267,8 @@ export function Screen({
       {(title || back) && (
         <View style={styles.header}>
           {back && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Geri" onPress={() => (onBack ? onBack() : router.canGoBack() ? router.back() : router.replace('/'))} style={styles.iconButton}>
-              <Icon name="chevron-back" size={22} />
+            <Pressable accessibilityRole="button" accessibilityLabel={backIcon === 'close' ? 'Kapat' : 'Geri'} onPress={() => (onBack ? onBack() : router.canGoBack() ? router.back() : router.replace('/'))} style={styles.iconButton}>
+              <Icon name={backIcon} size={22} />
             </Pressable>
           )}
           <View style={{ flex: 1, minWidth: 0, paddingLeft: back ? 0 : space.xs }}>

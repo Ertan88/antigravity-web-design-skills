@@ -3,6 +3,21 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 7 Aralık 2026 (Alarmlarım yeni tasarım: B, 3B, alarm ekle A)
+
+Kurulum dosyası: Mobil-okulyayin-1.44.0.apk.
+
+- [ ] Eski sürümde kurulan alarmlar güncellemeden sonra listede duruyor ve aynı saatte çalıyor ("Okul günleri" olanlar "Hafta içi · tatilde çalmaz").
+- [ ] Üstteki kartta en yakın açık alarmın adı, kalan süre (halkada ve yazıyla) ve günü yazıyor; bütün alarmlar kapalıyken "Tüm alarmlar kapalı" yazıyor.
+- [ ] Sağ üstteki + ile alarm ekleniyor; saat ve dakika kaydırılarak seçiliyor, altında "Yarın · 13 sa 53 dk sonra" gibi kalan süre yazıyor.
+- [ ] Hiçbir gün işaretli gelmiyor; gün seçilmezse "Bir kez · Yarın" yazıyor ve alarm bir kez çalıyor. Cmt ve Paz kırmızı.
+- [ ] Takvim simgesinden özel gün seçilince gün kutuları boşalıyor, simge doluyor; alarm yalnızca o gün çalıyor.
+- [ ] Bir alarma basılı tutunca seçim açılıyor; birkaç alarm seçip "Grupla" ile ad verilerek grup kuruluyor.
+- [ ] Grup kartında ad, gün, "5/6 açık" ve saat hapları var; zile dokununca gruptaki bütün alarmlar birlikte kapanıyor ve açılıyor.
+- [ ] Grup kartına dokununca grup sayfası açılıyor; üstteki günler bütün alarmlara uygulanıyor; kalemle grubun adı değişiyor.
+- [ ] "Grubu dağıt" alarmları tek tek bırakıyor; "Grubu sil" basılı tutunca grup ve alarmları siliniyor.
+- [ ] Açık ve koyu temada bütün alarm sayfaları okunaklı.
+
 ## 7 Aralık 2026 (akıllı tahta: 1B, 2A, 3B, 4B)
 
 Kurulum dosyaları: Mobil-okulyayin-1.43.0.apk, Etkilesimli-tahta-okulyayin-0.13.0.deb (sunucu da güncellendi).

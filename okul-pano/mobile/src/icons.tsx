@@ -53,6 +53,8 @@ import IconArrowRight from '@tabler/icons-react-native/IconArrowRight';
 import IconArrowsExchange from '@tabler/icons-react-native/IconArrowsExchange';
 import IconBell from '@tabler/icons-react-native/IconBell';
 import IconBellFilled from '@tabler/icons-react-native/IconBellFilled';
+import IconBellOff from '@tabler/icons-react-native/IconBellOff';
+import IconSquare from '@tabler/icons-react-native/IconSquare';
 import IconBook from '@tabler/icons-react-native/IconBook';
 import IconBroadcast from '@tabler/icons-react-native/IconBroadcast';
 import IconBuilding from '@tabler/icons-react-native/IconBuilding';
@@ -224,6 +226,8 @@ export const ICONS = {
   'megaphone-outline': IconSpeakerphone,
   'moon-outline': IconMoon,
   'notifications': IconBellFilled,
+  'notifications-off-outline': IconBellOff,
+  'square-outline': IconSquare,
   'notifications-outline': IconBell,
   'open': IconExternalLink,
   'partly-sunny': IconSun,

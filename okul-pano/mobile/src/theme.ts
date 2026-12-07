@@ -22,6 +22,10 @@ const LIGHT = {
   primarySoft: '#f0ede8',
   primaryDark: '#0c0a09',
   brand: '#0E5E66',
+  /** Marka renginin yumuşak zemini (ör. açık alarm hapları) */
+  brandSoft: '#dcefef',
+  /** Marka renginin üstündeki yazı ve simge */
+  onBrand: '#ffffff',
   info: '#0369a1',
   infoSoft: '#e0f2fe',
   warning: '#c2410c',
@@ -63,6 +67,8 @@ const DARK: Palette = {
   primarySoft: '#2a2723',
   primaryDark: '#ffffff',
   brand: '#5fb3bb',
+  brandSoft: '#163a3e',
+  onBrand: '#0f0e0d',
   info: '#7dd3fc',
   infoSoft: '#0d2b3e',
   warning: '#fb923c',
