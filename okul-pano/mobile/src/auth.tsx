@@ -9,6 +9,7 @@ import { clearSaved, restoreQueries, startSaving } from './persist.ts';
 import { deviceToken, isMuted, registerForPush, setMuted, setPushUser, unregisterPush } from './push.ts';
 import { setStorageUser, storage } from './storage.ts';
 import { forgetUserAlarms } from './alarms.ts';
+import { clearHomeWidgets } from './widget.ts';
 
 export interface SchoolAccess {
   id: string;
@@ -231,6 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         const id = me?.user.id;
         if (id) await forgetUserAlarms(id);
+        await clearHomeWidgets();
         await unregisterPush().catch(() => undefined);
         await clearSaved();
         await logout();

@@ -1088,6 +1088,30 @@ export const pushTokens = pgTable(
   (t) => [index('push_tokens_user_idx').on(t.userId), uniqueIndex('push_tokens_token_user_uq').on(t.token, t.userId)],
 );
 
+/**
+ * Telefonun ana ekranındaki "Okul durumu" widget'ının anahtarı: yalnızca o okulun sayı özetini okur (ad göstermez).
+ * Oturuma bağlıdır; oturum kapanınca ya da silinince anahtar da silinir. Anahtarın kendisi saklanmaz, özeti saklanır.
+ */
+export const widgetTokens = pgTable(
+  'widget_tokens',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id, { onDelete: 'cascade' }),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('widget_tokens_session_idx').on(t.sessionId)],
+);
+
 /** Ekranda gösterilen 6 haneli kodla cihaz eşleştirme (TV'lerde klavye gerekmez). */
 /**
  * Akıllı tahta (Pardus ETAP) kilidi: docs/tahta-kilidi.md. Panolardan ayrıdır (pano sayısına girmez).

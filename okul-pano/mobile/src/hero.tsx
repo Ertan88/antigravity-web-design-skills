@@ -1,3 +1,4 @@
+import { atClock } from '@okulpano/shared/time';
 import type { Period } from '@okulpano/shared';
 import { shortTitle } from '@okulpano/shared';
 import { isLessonFree } from '@okulpano/shared/academicCalendar';
@@ -214,7 +215,7 @@ export function HeroLesson({ data }: { data: MeToday }) {
       ring: { left: bell.remainingSec / Math.max(1, bell.totalSec), ...leftText(left) },
       kicker: `Şu an · ${bell.period.no}. ders · ${bell.period.start} – ${bell.period.end}`,
       title: hasLessons ? 'Boş saatiniz' : 'Ders saati',
-      sub: bell.next ? `Teneffüs ${bell.period.end}'de` : `Dersler ${bell.period.end}'de biter`,
+      sub: bell.next ? `Teneffüs ${atClock(bell.period.end)}` : `Dersler ${atClock(bell.period.end)} biter`,
     };
   } else if (bell.kind === 'break') {
     const left = Math.ceil(bell.remainingSec / 60);
@@ -222,7 +223,7 @@ export function HeroLesson({ data }: { data: MeToday }) {
       ring: { left: bell.remainingSec / Math.max(1, bell.totalSec), ...leftText(left) },
       kicker: `Şu an · ${bell.prev.end} – ${bell.next.start}`,
       title: bell.isLunch ? 'Öğle arası' : 'Teneffüs',
-      sub: `${bell.next.no}. ders ${bell.next.start}'de başlar`,
+      sub: `${bell.next.no}. ders ${atClock(bell.next.start)} başlar`,
     };
   } else if (bell.kind === 'before' && bell.remainingSec <= 3 * 3600) {
     main = { icon: 'time-outline', kicker: 'Derslerden önce', title: `İlk ders ${bell.next.start}`, sub: null };

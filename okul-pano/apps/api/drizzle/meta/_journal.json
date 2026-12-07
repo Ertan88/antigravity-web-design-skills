@@ -505,6 +505,13 @@
       "when": 1798080000000,
       "tag": "0071_push_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798166400000,
+      "tag": "0072_widget_tokens",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,22 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 7 Aralık 2026 (ana ekran widget'ları ve kısayollar)
+
+Kurulum dosyası: Mobil-okulyayin-1.47.0.apk (sunucu da güncellendi). Yalnızca Android.
+
+- [ ] Ana ekranda boş yere basılı tutup Widget'lar › Okul Yayın: "Bugünkü derslerim", "Tahtayı aç", "Okul durumu" listede.
+- [ ] Bugünkü derslerim (öğretmen): ders sırasında "Şu an · N. ders", saat aralığı, sınıf ve ders, "Bitiş 11:00"; altında sıradaki dersler.
+- [ ] Teneffüste "Sıradaki · N. ders"; ders bitince widget kendiliğinden değişiyor (uygulama kapalıyken de).
+- [ ] Nöbet günü turuncu "Nöbet: yer" satırı var; günün son dersinden sonra "Dersleriniz bitti" ve yarının ilk dersi.
+- [ ] Widget küçültülünce alt satırlar gizleniyor; dokununca "Programım" açılıyor.
+- [ ] Tahtayı aç: dokununca karekod ekranı açılıyor.
+- [ ] Okul durumu (müdür, müdür yardımcısı): uygulama bir kez açılınca 4 sayı (İzinli, Boş ders, Boş nöbet, Kapalı pano) ve güncelleme saati görünüyor; kişi adı yok.
+- [ ] Okul durumu öğretmen hesabında "Okul müdürü ya da müdür yardımcısı hesabıyla uygulamayı açın." yazıyor.
+- [ ] Çıkış yapınca iki widget da boşalıyor.
+- [ ] Uygulama simgesine basılı tutunca kısayollar: öğretmende Karekodu okut, İzin bildir, Sorun bildir; idarecide Karekodu okut, Duyuru ekle, Sorun bildir.
+- [ ] Koyu temada widget'lar koyu zeminli ve okunuyor.
+
 ## 7 Aralık 2026 (ana sayfalar: tasarım B)
 
 Kurulum dosyası: Mobil-okulyayin-1.46.0.apk.

@@ -1,3 +1,4 @@
+import { atClock } from '@okulpano/shared/time';
 import type { Period, Shift } from '@okulpano/shared/bell';
 import { router } from 'expo-router';
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -145,7 +146,7 @@ export function LiveLesson({ data, link }: { data: MeToday; link?: boolean }) {
         tone="sun"
         kicker={bell.isLunch ? 'ŞU AN · ÖĞLE ARASI' : 'ŞU AN · TENEFFÜS'}
         title={bell.isLunch ? 'Öğle arası' : 'Teneffüs'}
-        subtitle={`${bell.next.no}. ders ${bell.next.start}'de başlar`}
+        subtitle={`${bell.next.no}. ders ${atClock(bell.next.start)} başlar`}
         left={Math.ceil(bell.remainingSec / 60)}
         caption="dk sonra ders"
         from={bell.prev.end}
@@ -160,7 +161,7 @@ export function LiveLesson({ data, link }: { data: MeToday; link?: boolean }) {
         tone="sky"
         kicker="DERSLERDEN ÖNCE"
         title={greeting(new Date().getHours())}
-        subtitle={`İlk ders ${bell.next.start}'de başlar`}
+        subtitle={`İlk ders ${atClock(bell.next.start)} başlar`}
       />
     );
   }

@@ -1,3 +1,4 @@
+import { atClock } from '@okulpano/shared/time';
 import { lunchIndex, type Period } from '@okulpano/shared/bell';
 import { useEffect, useState } from 'react';
 import { examReminderText, examRoles } from '@okulpano/shared/examCore';
@@ -150,13 +151,13 @@ export function buildReminders(me: MeToday, duties: MyDuties, s: ReminderSetting
     if (s.breaks.on && mine.length)
       periods.slice(0, -1).forEach((p, i) => {
         const next = periods[i + 1]!;
-        out.push({ at: at(d.date, p.end), title: `Teneffüs · nöbet yeriniz ${area}`, body: `${next.start}'de ${next.no}. ders başlar`, url: '/nobet' });
+        out.push({ at: at(d.date, p.end), title: `Teneffüs · nöbet yeriniz ${area}`, body: `${atClock(next.start)} ${next.no}. ders başlar`, url: '/nobet' });
       });
     if (s.transport.on && transport) {
       // Öğle arası: günün en uzun arası (panodaki hesapla aynı)
       const lunchAt = lunchIndex(periods, me.lunchThresholdMin);
       if (lunchAt > 0) out.push({ at: at(d.date, addMin(periods[lunchAt - 1]!.end, -10)), title: 'Öğle nöbeti 10 dk sonra', body: 'Taşımalı öğrencilerin öğle yemeği', url: '/nobet' });
-      out.push({ at: at(d.date, addMin(last.end, -10)), title: 'Servis nöbeti 10 dk sonra', body: `Son ders ${last.end}'de biter · taşımalı öğrencilerin uğurlanması`, url: '/nobet' });
+      out.push({ at: at(d.date, addMin(last.end, -10)), title: 'Servis nöbeti 10 dk sonra', body: `Son ders ${atClock(last.end)} biter · taşımalı öğrencilerin uğurlanması`, url: '/nobet' });
     }
     if (s.logbook.on && mine.length) out.push({ at: at(d.date, addMin(last.end, 5)), title: 'Nöbet defteri', body: 'Nöbet defterini imzalamayı unutmayın', url: '/nobet' });
   }

@@ -1,3 +1,4 @@
+import { atClock } from '@okulpano/shared/time';
 import { errorText } from '@okulpano/shared';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -104,7 +105,7 @@ export default function TahtaKontrol() {
           kicker={b.lessonEnd ? 'TAHTA AÇIK · ZİLE KADAR' : 'TAHTA AÇIK'}
           badge="Açık"
           title={b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}
-          subtitle={`${hhmm(b.unlocked.until)}'de kilitlenir${b.unlocked.by ? ` · ${b.unlocked.by} açtı` : ''}`}
+          subtitle={`${atClock(hhmm(b.unlocked.until))} kilitlenir${b.unlocked.by ? ` · ${b.unlocked.by} açtı` : ''}`}
           left={left}
           caption="dk sonra kilitlenir"
         />

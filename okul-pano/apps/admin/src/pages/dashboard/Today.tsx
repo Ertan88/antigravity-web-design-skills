@@ -11,6 +11,7 @@ import {
   zonedParts,
   type BellStatus,
   type DisplayState,
+  atClock,
 } from '@okulpano/shared';
 import { useQuery } from '@tanstack/react-query';
 import { BellRing, Cake, GraduationCap, MonitorSmartphone, ShieldCheck, UserMinus, type LucideIcon } from '../../components/icons.tsx';
@@ -58,11 +59,11 @@ function bellText(b: BellStatus): { title: string; detail: string } {
     case 'lesson':
       return { title: `${periodLabel(b.period)} sürüyor`, detail: `Bitmesine ${min(b.remainingSec)} · ${b.period.start} – ${b.period.end}` };
     case 'break':
-      return { title: b.isLunch ? 'Öğle arası' : 'Teneffüs', detail: `${periodLabel(b.next)} ${b.next.start}'de · ${min(b.remainingSec)} kaldı` };
+      return { title: b.isLunch ? 'Öğle arası' : 'Teneffüs', detail: `${periodLabel(b.next)} ${atClock(b.next.start)} · ${min(b.remainingSec)} kaldı` };
     case 'before':
       return { title: 'Dersler henüz başlamadı', detail: `İlk ders ${b.next.start}` };
     case 'after':
-      return { title: 'Dersler bitti', detail: `Son ders ${b.last.end}'de bitti` };
+      return { title: 'Dersler bitti', detail: `Son ders ${atClock(b.last.end)} bitti` };
     default:
       return { title: 'Bugün ders yok', detail: 'Zil çizelgesi bu güne ait değil' };
   }

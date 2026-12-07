@@ -1,3 +1,4 @@
+import { atClock } from '@okulpano/shared/time';
 import { lunchBeforeNo, type Period } from '@okulpano/shared/bell';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -127,7 +128,7 @@ export function ProgramimScreen({ back }: { back?: boolean }) {
         </Text>
         {first && lastSlot && (
           <T size={12.5} color={colors.faint} weight="600">
-            {isToday && pastItems.length ? `${lastSlot.end}'de biter` : `${count} ders · ${first.start} – ${lastSlot.end}`}
+            {isToday && pastItems.length ? `${atClock(lastSlot.end)} biter` : `${count} ders · ${first.start} – ${lastSlot.end}`}
           </T>
         )}
       </View>

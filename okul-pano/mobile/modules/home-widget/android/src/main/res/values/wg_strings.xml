@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="wg_lessons_name">Bugünkü derslerim</string>
+  <string name="wg_lessons_desc">Şu anki ve sıradaki dersiniz, bugünkü nöbetiniz</string>
+  <string name="wg_board_name">Tahtayı aç</string>
+  <string name="wg_board_desc">Tek dokunuşla karekod ekranı</string>
+  <string name="wg_status_name">Okul durumu</string>
+  <string name="wg_status_desc">İzinli öğretmen, boş ders, boş nöbet yeri ve kapalı pano sayıları</string>
+</resources>

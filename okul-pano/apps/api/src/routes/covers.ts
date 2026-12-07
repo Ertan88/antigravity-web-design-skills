@@ -70,7 +70,7 @@ export async function teacherCovers(db: DB, schoolId: string, teacherId: string,
 }
 
 /** Bir günün boş dersleri: onaylı izindeki öğretmenlerin o günkü dersleri (işletmede mesleki eğitim dersi hariç) */
-async function coverDay(deps: AppDeps, school: School, date: string, today = date) {
+export async function coverDay(deps: AppDeps, school: School, date: string, today = date) {
   const { db } = deps;
   const ctx = await loadExamContext(db, school, date, date);
   const weekday = weekdayOf(date);

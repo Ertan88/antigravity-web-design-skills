@@ -141,3 +141,18 @@ export function zonedToEpoch(isoDate: string, secondsOfDay: number, timeZone: st
   }
   return guess;
 }
+
+const ONES_DE = ['da', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'] as const;
+const TENS_DE = ['da', 'da', 'de', 'da', 'ta', 'de'] as const;
+
+/**
+ * Saate okunuşuna göre bulunma eki ekler (TDK): "11:10'da", "13:05'te", "08:40'ta", "10:00'da", "12:00'de".
+ * Dakika sıfırsa saat, değilse dakika okunur; ek son okunan sözcüğe göre seçilir (sıfır, bir … dokuz, on … elli).
+ */
+export function atClock(hm: string): string {
+  const h = Number(hm.slice(0, 2));
+  const m = Number(hm.slice(3, 5));
+  const n = m === 0 ? h : m;
+  const suffix = n === 0 ? 'da' : n % 10 ? ONES_DE[n % 10]! : TENS_DE[Math.floor(n / 10) % 10]!;
+  return `${hm}'${suffix}`;
+}

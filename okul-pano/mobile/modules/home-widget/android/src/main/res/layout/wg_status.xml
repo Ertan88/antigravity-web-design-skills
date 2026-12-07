@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Okul durumu: dört sayı (ad yok); altında güncelleme saati -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:background="@drawable/wg_card" android:padding="14dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <TextView android:id="@+id/kicker" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/when" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" />
+  </LinearLayout>
+  <TextView android:id="@+id/alert" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/wg_danger" android:visibility="gone" />
+  <TextView android:id="@+id/message" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/wg_ink" android:visibility="gone" />
+  <LinearLayout android:id="@+id/cells" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/wg_cell" android:paddingTop="7dp" android:paddingBottom="7dp">
+      <TextView android:id="@+id/n_absent" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/wg_ink" />
+      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="İzinli" android:textSize="10.5sp" android:textColor="@color/wg_muted" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/wg_cell" android:paddingTop="7dp" android:paddingBottom="7dp">
+      <TextView android:id="@+id/n_lessons" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/wg_ink" />
+      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Boş ders" android:textSize="10.5sp" android:textColor="@color/wg_muted" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/wg_cell" android:paddingTop="7dp" android:paddingBottom="7dp">
+      <TextView android:id="@+id/n_duties" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/wg_ink" />
+      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Boş nöbet" android:textSize="10.5sp" android:textColor="@color/wg_muted" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="0dp" android:orientation="vertical" android:gravity="center" android:background="@drawable/wg_cell" android:paddingTop="7dp" android:paddingBottom="7dp">
+      <TextView android:id="@+id/n_screens" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/wg_ink" />
+      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Kapalı pano" android:textSize="10.5sp" android:textColor="@color/wg_muted" android:maxLines="1" />
+    </LinearLayout>
+  </LinearLayout>
+  <TextView android:id="@+id/updated" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textSize="10.5sp" android:textColor="@color/wg_muted" android:maxLines="1" />
+</LinearLayout>

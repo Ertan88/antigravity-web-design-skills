@@ -1,4 +1,4 @@
-import { computeBellStatus, halfDayPeriods, isLessonFree, lunchIndex, parseClock, periodLabel, pickSchedule, sortPeriods, WEEKDAY_NAMES, WEEKDAY_SHORT, zonedParts, type Period } from '@okulpano/shared';
+import { computeBellStatus, halfDayPeriods, isLessonFree, lunchIndex, parseClock, periodLabel, pickSchedule, sortPeriods, WEEKDAY_NAMES, WEEKDAY_SHORT, atClock, zonedParts, type Period } from '@okulpano/shared';
 import clsx from 'clsx';
 import { BellRing, CalendarOff, Clock, Coffee, CopyPlus, Pencil, Sunrise, Sunset, Utensils } from '../../components/icons.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -440,7 +440,7 @@ export function ScheduleView({
             <>
               <div className="mt-2 text-2xl font-bold">{periodLabel(status.period)}</div>
               <div className="mt-1 text-4xl font-extrabold tabular-nums">{duration(status.remainingSec)}</div>
-              <div className="text-sm text-white/80">kaldı · {status.period.end}'de zil</div>
+              <div className="text-sm text-white/80">kaldı · {atClock(status.period.end)} zil</div>
             </>
           )}
           {status?.kind === 'break' && (
@@ -453,7 +453,7 @@ export function ScheduleView({
           {status?.kind === 'before' && (
             <>
               <div className="mt-2 text-2xl font-bold">Dersler başlamadı</div>
-              <div className="text-sm text-white/80">İlk ders {status.next.start}'de · {duration(status.remainingSec)} sonra</div>
+              <div className="text-sm text-white/80">İlk ders {atClock(status.next.start)} · {duration(status.remainingSec)} sonra</div>
             </>
           )}
           {status?.kind === 'after' && (

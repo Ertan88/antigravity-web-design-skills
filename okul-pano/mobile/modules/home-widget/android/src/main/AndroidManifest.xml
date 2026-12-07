@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Ana ekran widget'ları: Bugünkü derslerim, Tahtayı aç, Okul durumu -->
+  <application>
+    <receiver android:name="expo.modules.homewidget.LessonsWidget" android:exported="true" android:label="@string/wg_lessons_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/wg_lessons_info" />
+    </receiver>
+    <receiver android:name="expo.modules.homewidget.BoardWidget" android:exported="true" android:label="@string/wg_board_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/wg_board_info" />
+    </receiver>
+    <receiver android:name="expo.modules.homewidget.StatusWidget" android:exported="true" android:label="@string/wg_status_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/wg_status_info" />
+    </receiver>
+  </application>
+</manifest>

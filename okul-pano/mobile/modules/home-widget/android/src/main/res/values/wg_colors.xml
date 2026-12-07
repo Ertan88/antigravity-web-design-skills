@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="wg_bg">#F2FFFFFF</color>
+  <color name="wg_ink">#1C1917</color>
+  <color name="wg_muted">#57534E</color>
+  <color name="wg_line">#14000000</color>
+  <color name="wg_cell">#0F1C1917</color>
+  <color name="wg_warn">#C2410C</color>
+  <color name="wg_danger">#BE123C</color>
+  <color name="wg_brand">#0E5E66</color>
+  <color name="wg_on_brand">#FFFFFF</color>
+</resources>

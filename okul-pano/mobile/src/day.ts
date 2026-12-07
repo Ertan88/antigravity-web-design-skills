@@ -1,7 +1,7 @@
 import { classDisplayName, mainClassProgram, parseClassName } from '@okulpano/shared';
 import { computeBellStatus, periodLabel, type BellStatus, type Period, type Shift } from '@okulpano/shared/bell';
 import { addIsoDays, classBell, dayBells, isoWeekday, schoolDay, type SchoolCalendar } from '@okulpano/shared/schoolDay';
-import { zonedParts, type ZonedParts } from '@okulpano/shared/time';
+import { zonedParts, type ZonedParts, atClock } from '@okulpano/shared/time';
 import type { MeToday } from './data.ts';
 
 export const WEEKDAY_SHORT = ['', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] as const;
@@ -135,7 +135,7 @@ export function bellHeadline(b: BellStatus): { title: string; caption: string; r
     case 'before':
       return { title: 'Günaydın', caption: 'derslerin başlamasına', remaining: b.remainingSec, progress: null, next: `İlk ders ${b.next.start}` };
     case 'after':
-      return { title: 'Dersler bitti', caption: `Son ders ${b.last.end}'de bitti`, remaining: null, progress: null, next: null };
+      return { title: 'Dersler bitti', caption: `Son ders ${atClock(b.last.end)} bitti`, remaining: null, progress: null, next: null };
     default:
       return { title: 'Bugün ders yok', caption: 'İyi dinlenmeler', remaining: null, progress: null, next: null };
   }
