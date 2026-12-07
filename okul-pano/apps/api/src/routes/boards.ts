@@ -1,13 +1,14 @@
 import { BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
+import { announcements, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, lessonCovers, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
 import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
+import { parseUploadUrl } from '../lib/storage.ts';
 import { tell } from '../lib/push.ts';
 import { boardUsageReport, recordBoardOpen } from '../lib/boardUsage.ts';
 import { exportFileName, newWorkbook, sendXlsx, styleHeader, toBuffer } from '../lib/excel.ts';
@@ -193,6 +194,8 @@ export async function boardRoutes(app: FastifyInstance) {
       cleanSessions: school.settings?.boardCleanSessions ?? true,
       afterHours: { minutes: school.settings?.boardAfterHoursMin ?? 30, shutdown: school.settings?.boardAutoShutdown ?? true },
       update: { channel: board.channel, manifestUrl: manifestUrl(board.channel) },
+      // Kilit ekranı arka planı: hazır tema ya da okulun görseli (yalnızca bu okulun yüklediği görsel)
+      lockBg: lockBackground(school),
     };
   });
 
@@ -452,6 +455,21 @@ export async function boardRoutes(app: FastifyInstance) {
       const [u] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, id));
       if (u) openers.set(id, u.fullName);
     }
+    // Bugün açılanlar (tasarım 2A): kartta açan, saat ve nasıl açıldığı; kilitliyse son açan. Yalnızca yönetene
+    const opens = new Map<string, { by: string | null; at: Date; how: 'scan' | 'remote' | 'bio' | 'code' }>();
+    if (showWho && rows.length) {
+      const dayStart = todayAt(now, req.ctx.school.timezone, '00:00');
+      const ev = await db
+        .select({ boardId: boardEvents.boardId, action: boardEvents.action, note: boardEvents.note, at: boardEvents.createdAt, by: users.fullName })
+        .from(boardEvents)
+        .leftJoin(users, eq(users.id, boardEvents.userId))
+        .where(and(eq(boardEvents.schoolId, req.ctx.schoolId), inArray(boardEvents.action, ['unlock', 'offline-unlock']), gte(boardEvents.createdAt, dayStart)))
+        .orderBy(asc(boardEvents.createdAt));
+      for (const e of ev) {
+        const how = e.action === 'offline-unlock' ? 'code' : e.note === 'uzaktan' ? 'remote' : e.note === 'parmak izi' ? 'bio' : 'scan';
+        opens.set(e.boardId, { by: e.by ?? null, at: e.at, how });
+      }
+    }
     return rows.map((b) => ({
       id: b.id,
       name: b.name,
@@ -475,6 +493,8 @@ export async function boardRoutes(app: FastifyInstance) {
       health: showWho ? (b.health ?? null) : null,
       // Kapalı (çevrimdışı) tahta açık görünmez: tahta yeniden açılınca kilitli başlar
       unlocked: b.unlockedUntil && b.unlockedUntil > now && boardHub.isOnline(b.id) ? { until: b.unlockedUntil, by: showWho && b.unlockedBy ? (openers.get(b.unlockedBy) ?? null) : null } : null,
+      /** Bugün son açılış (yönetene): açan, saat ve yol (karekod, uzaktan, parmak izi, internetsiz kod) */
+      lastOpen: showWho ? (opens.get(b.id) ?? null) : undefined,
       exam: activeExam(b, now),
       // Öğretmenin kendi açtığı (ya da sınavını başlattığı) tahta: Bugün'deki "Tahta" düğmesi doğrudan buna gider
       mine: Boolean((b.unlockedBy === req.ctx.userId && b.unlockedUntil && b.unlockedUntil > now) || (b.exam?.byUserId === req.ctx.userId && activeExam(b, now))),
@@ -774,13 +794,21 @@ export async function boardRoutes(app: FastifyInstance) {
   });
 
   /** Açma: kural (ders / görevlendirme / nöbet / idare); tahtaya canlı komut */
-  async function unlock(req: FastifyRequest, b: Board, how: 'scan' | 'remote') {
+  async function unlock(req: FastifyRequest, b: Board, how: 'scan' | 'remote' | 'bio') {
     const school = req.ctx.school as typeof schools.$inferSelect;
     const now = nowFor(req);
     const day = await boardDay(db, school, b, now);
     // "Bütün öğretmenler" (varsayılan) yalnızca karekodla: uzaktan açmada dersin öğretmeni, nöbetçi ve idare
     const anyTeacher = how === 'scan' && (school.settings?.boardOpeners ?? 'all') === 'all';
-    const access = accessFor(day, b, actorOf(req), anyTeacher);
+    let access = accessFor(day, b, actorOf(req), anyTeacher);
+    // Parmak iziyle (karekodsuz): yalnızca o saatte o sınıfta dersi olan ya da o derse görevlendirilen öğretmen
+    if (how === 'bio') {
+      if (school.settings?.boardBioUnlock === false) throw forbidden('Okulunuzda parmak iziyle açma kapalı. Tahtadaki karekodu okutun.');
+      const own = accessFor(day, b, { admin: false, teacherId: req.ctx.teacherId ?? null }, false);
+      if (!own.allowed || (own.as !== 'lesson' && own.as !== 'cover'))
+        access = { allowed: false, phase: own.phase, reason: 'Parmak iziyle yalnızca şu an dersiniz olan sınıfın tahtası açılır. Tahtadaki karekodu okutun.', nextOpen: null };
+      else access = own;
+    }
     // İnternet kesildiğinde tahtanın bağlantısı sunucuda dakikalarca açık görünebilir: tahta son 90 saniyede durum
     // bildirmediyse (dakikada bir bildirir) bağlı sayılmaz, telefona internetsiz kod verilir
     const fresh = Boolean(b.lastSeenAt && now.getTime() - b.lastSeenAt.getTime() < 90_000);
@@ -791,7 +819,7 @@ export async function boardRoutes(app: FastifyInstance) {
     await db.update(boards).set({ unlockedUntil: until, unlockedBy: req.ctx.userId, lessonEnd }).where(eq(boards.id, b.id));
     await recordBoardOpen(db, b, (req.ctx.school as typeof schools.$inferSelect).timezone, now).catch(() => undefined);
     boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: null, lessonEnd, admin: access.as === 'admin', who: sha256(`${b.id}:${req.ctx.userId}`).slice(0, 16) });
-    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'unlock', via: access.as, note: how === 'remote' ? 'uzaktan' : null });
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'unlock', via: access.as, note: how === 'remote' ? 'uzaktan' : how === 'bio' ? 'parmak izi' : null });
     await purge();
     // Tahta çevrimdışıysa: internetsiz kod (yetki az önce denetlendi)
     const secret = secretOf(b);
@@ -823,8 +851,44 @@ export async function boardRoutes(app: FastifyInstance) {
 
   app.post(`${base}/:id/unlock`, member, async (req, reply) => {
     const b = await loadBoard(req);
-    const r = await unlock(req, b, 'remote');
+    const { bio } = parse(z.object({ bio: z.boolean().optional() }), req.body ?? {});
+    const r = await unlock(req, b, bio ? 'bio' : 'remote');
     return reply.send({ ...r, boardId: b.id });
+  });
+
+  /**
+   * Öğretmenin şu anki dersinin tahtası (parmak iziyle açma, tasarım 4B): o saatte o sınıfta dersi olan ya da o derse
+   * görevlendirilen öğretmen. Okul kapattıysa ya da şu an dersi yoksa board: null.
+   */
+  app.get(`${base}/my-lesson`, member, async (req) => {
+    const school = req.ctx.school as typeof schools.$inferSelect;
+    const t = req.ctx.teacherId;
+    if (!t || school.settings?.boardBioUnlock === false) return { board: null };
+    const now = nowFor(req);
+    const z0 = zonedParts(now, school.timezone);
+    // Aday sınıflar: bugün dersi ya da görevlendirmesi olanlar (her tahta için gün hesabı yapılmasın)
+    const lessonClasses = await db
+      .selectDistinct({ id: timetableEntries.classGroupId })
+      .from(timetableEntries)
+      .where(and(eq(timetableEntries.schoolId, school.id), eq(timetableEntries.teacherId, t), eq(timetableEntries.weekday, z0.weekday)));
+    const coverClasses = await db
+      .selectDistinct({ id: lessonCovers.classGroupId })
+      .from(lessonCovers)
+      .where(and(eq(lessonCovers.schoolId, school.id), eq(lessonCovers.teacherId, t), eq(lessonCovers.date, z0.isoDate)));
+    const ids = new Set([...lessonClasses, ...coverClasses].map((r) => r.id).filter((x): x is string => Boolean(x)));
+    if (!ids.size) return { board: null };
+    const rows = await db.select().from(boards).where(eq(boards.schoolId, school.id));
+    const cands = rows.filter((b) => b.tokenHash && !b.needsSetup && (b.kind === 'workshop' ? (b.roomClassIds ?? []).some((c) => ids.has(c)) : b.classGroupId && ids.has(b.classGroupId)));
+    for (const b of cands) {
+      const day = await boardDay(db, school, b, now);
+      const a = accessFor(day, b, { admin: false, teacherId: t }, false);
+      if (a.allowed && (a.as === 'lesson' || a.as === 'cover')) {
+        const names = await classNames(db, b.classGroupId ? [b.classGroupId] : []);
+        const open = Boolean(b.unlockedUntil && b.unlockedUntil > now);
+        return { board: { id: b.id, name: b.name, className: b.classGroupId ? (names.get(b.classGroupId) ?? null) : null, kind: b.kind, periodNo: a.periodNo, until: a.until, open } };
+      }
+    }
+    return { board: null };
   });
 
   /** Kilitle: idare, bugünün nöbetçisi, o an açabilen kişi */
@@ -1070,6 +1134,25 @@ export async function boardRoutes(app: FastifyInstance) {
     return storeFile(req, [b.id]);
   });
 
+  /**
+   * Bağlantı gönderme (tasarım 1B): açık tahtada tarayıcıda açılır. Dosya göndermeyle aynı yetki; yalnızca http ve
+   * https adresleri (dosya ve program adresleri açılmaz). Tahta kapalıysa ya da kilitliyse gönderilmez.
+   */
+  app.post(`${base}/:id/link`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const b = await loadBoard(req);
+    if (!(await canStartExam(req, b))) throw forbidden('Bağlantıyı tahtayı açan öğretmen, dersin öğretmeni, nöbetçi ya da idare gönderir.');
+    const { url } = parse(z.object({ url: z.string().trim().min(4).max(1000) }), req.body);
+    const href = boardLink(url);
+    if (!href) throw badRequest('Geçerli bir site adresi yazın (ör. eba.gov.tr).');
+    const now = nowFor(req);
+    if (!b.unlockedUntil || b.unlockedUntil <= now) throw new HttpError(409, 'Tahta açık değil. Önce tahtayı açın.');
+    if (!boardHub.isOnline(b.id)) throw new HttpError(409, 'Tahta şu an internete bağlı değil.');
+    const [u] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
+    boardHub.send(b.id, { type: 'link', id: randomUUID(), url: href, by: u?.fullName ?? null });
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'link', note: new URL(href).host.slice(0, 120) });
+    return { ok: true, url: href };
+  });
+
   /** İdare: bütün okula ya da bir kata (kapalı tahtalar açılınca alır) */
   app.post(`${base}/files`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
     if (!isAdmin(req)) throw forbidden('Birden çok tahtaya dosyayı idare gönderir.');
@@ -1173,4 +1256,29 @@ export async function boardRoutes(app: FastifyInstance) {
       .limit(300);
     return rows;
   });
+}
+
+/** Tahtada açılacak adres: şemasız yazılana https eklenir; yalnızca http ve https, kullanıcı adı ve şifresiz */
+export function boardLink(raw: string): string | null {
+  const t = raw.trim();
+  const withScheme = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(t) ? t : `https://${t}`;
+  let u: URL;
+  try {
+    u = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  if (u.username || u.password || !u.hostname.includes('.')) return null;
+  return u.toString();
+}
+
+/** Kilit ekranı arka planı (tasarım 3B): tema; görsel seçiliyse ve okulun kendi yüklemesiyse görsel ve koyulaştırma */
+export function lockBackground(school: typeof schools.$inferSelect) {
+  const st = school.settings ?? {};
+  const theme = st.boardLockTheme ?? 'teal';
+  const img = st.boardLockImageUrl ?? null;
+  const own = img ? parseUploadUrl(img)?.schoolId === school.id : false;
+  if (theme === 'image' && own) return { theme, imageUrl: img, dim: st.boardLockDim ?? 3 };
+  return { theme: theme === 'image' ? 'teal' : theme, imageUrl: null, dim: st.boardLockDim ?? 3 };
 }

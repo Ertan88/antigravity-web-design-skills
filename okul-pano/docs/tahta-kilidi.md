@@ -134,6 +134,28 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   İnternetsiz kodla açılan tahtada kimin açtığı bilinmediği için gönderilemez. Hizmet yalnızca kullanıcı klasöründeki,
   gizli klasörde olmayan, izinli türdeki ve en çok 50 MB olan dosyaları gönderir.
 
+## 6d. Bağlantı gönderme, açanı görme, kilit ekranı arka planı, parmak iziyle açma
+
+- **Bağlantı gönderme (tasarım 1B):** Tahta kontrolündeki "Gönder" kutucuğu Dosya ve Bağlantı bölümlerine ayrılır.
+  Bağlantı yalnızca açık tahtaya gider ve tahtanın varsayılan tarayıcısında bir kez açılır. Dosya göndermeyle aynı
+  yetki geçerlidir (tahtayı açan, dersin öğretmeni, nöbetçi, idare). Yalnızca `http` ve `https` adresleri kabul edilir;
+  şemasız yazılana `https://` eklenir, kullanıcı adı ve şifre içeren adres reddedilir. Tahta adresi ikinci kez denetler
+  ve bir dakika içinde açılmayan bağlantıyı düşürür. Kayıtlara yalnızca sitenin adı yazılır (ör. eba.gov.tr). Son
+  gönderilen 6 adres telefonda hesaba özel saklanır.
+- **Açanı görme (tasarım 2A):** Panel kartında açık tahtada "Ayşe YILMAZ açtı" ve altında saat ile yöntem
+  (karekodla, uzaktan, parmak iziyle, internetsiz kodla) yazar. Kilitli tahtada bugünkü son açan ya da "Bugün
+  açılmadı" yazar. Bu bilgi yalnızca tahtaları yönetenlere (idare, tahta sorumlusu) gider.
+- **Kilit ekranı arka planı (tasarım 3B):** Panelde Ayarlar › Kilit ekranı. 5 hazır renk (Gece varsayılandır) ya da
+  okulun yüklediği yatay görsel ve 4 seviyeli koyulaştırma. Görsel yalnızca okulun kendi yüklemesiyse kullanılır;
+  tahta bir kez indirir, değişince yeniler, inene kadar varsayılan renk görünür. Sınav, acil durum ve kurulum ekranları
+  değişmez. Görselde öğrenci yüzü ve adı olmaması panelde uyarılır (KVKK).
+- **Parmak iziyle açma (tasarım 4B):** Telefonda Tahtam ekranında, şu an dersi olan (ya da derse görevlendirilen)
+  öğretmene kendi sınıfının tahtası kilitliyse "Parmak iziyle aç" çıkar. Telefon parmak izi ya da yüz tanımayla
+  doğrular (cihaz şifresine düşülmez), sunucu yetkiyi yeniden denetler: yalnızca o saatte o sınıfta dersi olan
+  öğretmen. Nöbetçi, idare ve başka öğretmen bu yolla açamaz; teneffüste karekod gerekir. Kayıtlarda "parmak izi"
+  yazar. Okul Ayarlar › Açma ve kilit'ten kapatabilir. Not: parmak izi telefonun sahibini doğrular, öğretmenin sınıfta
+  olduğunu doğrulamaz; karekod bunu sağlar. Bu yüzden yalnızca kendi dersiyle sınırlıdır.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

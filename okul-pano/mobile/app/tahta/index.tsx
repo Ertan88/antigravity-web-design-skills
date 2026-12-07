@@ -9,6 +9,7 @@ import { useSchoolInfo } from '../../src/data.ts';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { FilePanel } from '../../src/boardFiles.tsx';
+import { SendPanel } from '../../src/boardLink.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { ExamPanel, isTrouble, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
@@ -215,7 +216,7 @@ function TahtaListesi() {
       {open && (
         <Sheet open onClose={() => setOpen(null)}>
           {fileFor ? (
-            <FilePanel boardId={open.id} boardName={open.name} onClose={() => setFileFor(false)} />
+            <SendPanel boardId={open.id} boardName={open.name} onClose={() => setFileFor(false)} />
           ) : exam ? (
             <ExamPanel boardId={open.id} boardName={open.name} onClose={() => setExam(false)} />
           ) : result ? (
@@ -243,7 +244,7 @@ function TahtaListesi() {
                     Kilitle
                   </Button>
                   <Button variant="secondary" icon="paperclip" onPress={() => setFileFor(true)}>
-                    Dosya gönder
+                    Gönder
                   </Button>
                   <Button variant="secondary" icon="hourglass-outline" onPress={() => setExam(true)}>
                     Sınav sayacı

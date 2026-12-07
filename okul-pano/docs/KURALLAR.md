@@ -235,6 +235,8 @@ Silme, değiştirme ve geri dönüşü olmayan işlemler tek tıkla, fark edilme
 - Tam zamanlı alarm: Google Play `USE_EXACT_ALARM` iznini yalnızca alarm ve takvim uygulamalarına verir. Play'e
   çıkılacaksa bu izin kaldırılır, yalnızca `SCHEDULE_EXACT_ALARM` (kullanıcı onayıyla) kalır.
 - Uygulama düz HTTP trafiğine izin vermez; yalnızca HTTPS kullanılır (bkz. bulgular).
+- `USE_BIOMETRIC` (ve eski Android için `USE_FINGERPRINT`) yalnızca tahtayı kendi dersinde parmak iziyle açmak için
+  vardır (1.43.0). Parmak izi verisi telefondan çıkmaz; uygulama yalnızca "doğrulandı / doğrulanmadı" sonucunu alır.
 - Yedekleme: oturum anahtarı SecureStore'da olduğundan Android yedeğine düşmez; yeni hassas veri de SecureStore'a
   yazılır.
 
@@ -331,6 +333,7 @@ Zayıf TV işlemcilerinde edinilen dersler:
 | 11 | Yüksek | TV ve telefon APK'ları herkesin bildiği geliştirme anahtarıyla imzalanıyordu | **Kapatıldı (17 Kasım 2026).** Kalıcı anahtar "İmza anahtarı oluştur" iş akışıyla oluşturuldu (RSA 4096, PKCS12); 8 gizli değer GitHub Secrets'ta, yedek kullanıcıda. Telefon ve TV APK'ları bu anahtarla imzalanıyor. Anahtar kaybolursa uygulamalar güncellenemez; iş akışı var olan anahtarın üzerine yazmaz. |
 | 12 | Bilgi | TV uygulaması kullanıcı sertifikalarına güvenir | Bilinçli tercih: okul ağlarının (MEB FATİH ve özel okul güvenlik duvarları) denetim sertifikası için gerekli. Sertifika yüklemek TV'ye fiziksel erişim ve ayarlar gerektirir. |
 | 13 | Yüksek (yalnızca geliştirme araçları) | `picomatch` ReDoS (GHSA-fc5q-39xc-vjpf, 17 Kasım 2026) | **Kapatıldı (18 Kasım 2026).** Uyarı güncellendi; kökte ve mobilde `npm audit` yeniden 0 açık gösteriyor (kurulu sürüm 4.0.7, paket değişikliği gerekmedi). |
+| 14 | Düşük–orta | `minimatch` önbellek anahtarı (GHSA-3924-r96c-gp9w) ve `glob` ≤14.0.5 (`ignore` atlanması, GHSA-c6wh-w8c3-cv3g) | **Kapatıldı (7 Aralık 2026), iki projede de `npm audit` 0.** Kök `overrides`: `@fastify/static`, `archiver-utils` ve `rimraf` altındaki glob 14.0.6, minimatch 11.0.10. Eski paketler (archiver-utils, rimraf 2) glob 14'ün `sync` ve `hasMagic` işlevleriyle çalışır; ZIP yedeği ve Excel testleri geçti. Mobil: `@expo/fingerprint` için minimatch 11.0.10. İki haftadan yeni olup kural gereği alınan: minimatch 11.0.10 (30 Kasım). |
 
 İyi durumda olanlar: scrypt ile şifre saklama, dönen yenileme anahtarı, SecureStore, `zod` doğrulaması, okul ayrımı
 denetimleri, yüklemelerde içerik türü denetimi, gizli anahtarın üretimde zorunlu tutulması, KVKK saklama süresi

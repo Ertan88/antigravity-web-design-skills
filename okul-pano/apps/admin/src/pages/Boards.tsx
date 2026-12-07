@@ -1,5 +1,5 @@
-import { CleanSessionsCard, FaultContactsCard, FaultList, FloorPlan, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
-import { BOARD_FAULT_LABELS, errorText, sharedRoomLabels, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
+import { BioUnlockCard, CleanSessionsCard, FaultContactsCard, LockLookCard, FaultList, FloorPlan, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
+import { BOARD_FAULT_LABELS, errorText, formalName, sharedRoomLabels, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -42,6 +42,8 @@ interface Board {
   latestVersion?: string | null;
   health: Record<string, unknown> | null;
   unlocked: { until: string; by: string | null } | null;
+  /** Bugünkü son açılış (yalnızca yönetene): kim, ne zaman, nasıl */
+  lastOpen?: { by: string | null; at: string; how: 'scan' | 'remote' | 'bio' | 'code' } | null;
   exam: { title: string | null; until: string; by: string | null } | null;
   kind: 'class' | 'workshop';
   roomClassIds: string[];
@@ -91,6 +93,28 @@ const ACTION: Record<string, string> = {
 const VIA: Record<string, string> = { lesson: 'dersin öğretmeni', cover: 'görevlendirilen', duty: 'nöbetçi', admin: 'idare', shared: 'ortak derslik', teacher: 'öğretmen, karekodla' };
 
 const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+
+/** Saatin bulunma eki ("09:52'de", "10:30'da", "08:40'ta"): dakika sıfırsa saate göre */
+function atTime(iso: string): string {
+  const t = hhmm(iso);
+  const [h, m] = t.split(':').map(Number) as [number, number];
+  const n = m || h;
+  const last = n % 10;
+  const word = last ? ['', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'][last]! : (['da', 'da', 'de', 'da', 'ta', 'de'][Math.floor(n / 10) % 6] ?? 'da');
+  return `${t}'${word}`;
+}
+
+const OPEN_HOW: Record<NonNullable<Board['lastOpen']>['how'], string> = { scan: 'karekodla', remote: 'uzaktan', bio: 'parmak iziyle', code: 'internetsiz kodla' };
+
+/** Kartta açan (tasarım 2A): açıkken "Ayşe YILMAZ açtı" ve saat, kilitliyken bugünkü son açan */
+function openerLines(b: Board): { main: string | null; sub: string | null } {
+  const o = b.lastOpen;
+  if (b.unlocked && o) return { main: o.by ? `${formalName(o.by)} açtı` : 'İnternetsiz kodla açıldı', sub: o.by ? `${atTime(o.at)}, ${OPEN_HOW[o.how]}` : atTime(o.at) };
+  if (b.unlocked || b.exam) return { main: null, sub: b.unlocked?.by ?? b.exam?.by ?? null };
+  if (!b.paired || b.needsSetup || b.lastOpen === undefined) return { main: null, sub: null };
+  if (!o) return { main: null, sub: 'Bugün açılmadı' };
+  return { main: null, sub: `Son açan: ${o.by ? formalName(o.by) : 'internetsiz kod'} (${hhmm(o.at)})` };
+}
 
 /** Son güncelleme denetiminin sonucu (tahta bildirir): panelde "Hepsini güncelle" sonrası ne olduğu görünsün */
 function updateText(b: Board): string | null {
@@ -677,7 +701,8 @@ export function BoardsPage() {
         <button type="button" onClick={() => openEdit(b)} className="min-w-0 rounded-t-2xl p-4 pb-2 text-left hover:brightness-95">
           <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
           <div className="mt-0.5 text-xs font-bold">{st.label}</div>
-          <div className="mt-1 truncate text-[11px] opacity-70">{[b.unlocked?.by ?? b.exam?.by ?? null, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
+          {openerLines(b).main && <div className="mt-1 truncate text-xs font-extrabold">{openerLines(b).main}</div>}
+          <div className={clsx('truncate text-[11px] opacity-70', openerLines(b).main ? 'mt-0.5' : 'mt-1')}>{[openerLines(b).sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
           {versionPill(b) ? (
             <div className="mt-1.5">
               <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone])}>
@@ -1000,9 +1025,11 @@ export function BoardsPage() {
             {settingsTab === 'open' && (
               <>
                 <RulesCard />
+                <BioUnlockCard />
                 <AfterHoursCard />
               </>
             )}
+            {settingsTab === 'look' && <LockLookCard />}
             {settingsTab === 'sound' && (
               <>
                 <VolumeCard />
@@ -1155,9 +1182,10 @@ function BoardMenu({
   );
 }
 
-type BoardSettingsTab = 'open' | 'sound' | 'security' | 'faults' | 'setup';
+type BoardSettingsTab = 'open' | 'look' | 'sound' | 'security' | 'faults' | 'setup';
 const BOARD_SETTINGS_TABS: { key: BoardSettingsTab; label: string; hint: string }[] = [
-  { key: 'open', label: 'Açma ve kilit', hint: 'Kim açar, ders sonrası' },
+  { key: 'open', label: 'Açma ve kilit', hint: 'Kim açar, parmak izi, ders sonrası' },
+  { key: 'look', label: 'Kilit ekranı', hint: 'Arka plan rengi ya da görseli' },
   { key: 'sound', label: 'Ses ve gürültü', hint: 'Ses sınırı, gürültü uyarısı' },
   { key: 'security', label: 'Güvenlik', hint: 'USB bellek, tarayıcı hesapları' },
   { key: 'faults', label: 'Arıza ve nöbet', hint: 'Arıza sorumluları, nöbet yerleri' },

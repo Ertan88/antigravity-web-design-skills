@@ -5,6 +5,7 @@ Tahta, sunucudan aldığı günün planına (zil, dersler, nöbetçi, kilit duru
 kuralı); internet yoksa tahta ders kodunu yalnızca ders saatinde, idare kodunu her zaman kabul eder.
 """
 
+import re
 import time
 
 LUNCH_MIN = 30
@@ -391,6 +392,41 @@ def session_end_of_day(sess, enabled, kind, is_open):
     if enabled and sess.get("dirty") and not is_open and kind in ("after", "off"):
         return {"who": None, "dirty": False}, True
     return sess, False
+
+
+# Kilit ekranı arka planı (panelde seçilir): üç duraklı radyal geçiş renkleri; "teal" eski varsayılan görünümdür
+LOCK_THEMES = {
+    "teal": ((0.075, 0.25, 0.42), (0.043, 0.10, 0.18), (0.03, 0.067, 0.114)),
+    "purple": ((0.30, 0.14, 0.44), (0.13, 0.06, 0.21), (0.07, 0.04, 0.12)),
+    "blue": ((0.10, 0.30, 0.66), (0.05, 0.12, 0.28), (0.03, 0.06, 0.15)),
+    "brown": ((0.42, 0.24, 0.11), (0.18, 0.10, 0.05), (0.09, 0.05, 0.03)),
+    "gray": ((0.27, 0.30, 0.34), (0.11, 0.12, 0.14), (0.06, 0.07, 0.08)),
+}
+# Görsel üstündeki koyulaştırma (1 az … 4 çok): yazılar her görselde okunsun
+LOCK_DIM = {1: 0.30, 2: 0.45, 3: 0.60, 4: 0.75}
+
+
+def lock_bg(bg):
+    """Planın lockBg alanı: bilinmeyen tema teal, koyulaştırma 1-4"""
+    bg = bg or {}
+    theme = bg.get("theme") if bg.get("theme") in LOCK_THEMES or bg.get("theme") == "image" else "teal"
+    try:
+        dim = min(4, max(1, int(bg.get("dim") or 3)))
+    except (TypeError, ValueError):
+        dim = 3
+    url = bg.get("imageUrl") if theme == "image" and isinstance(bg.get("imageUrl"), str) else None
+    if theme == "image" and not url:
+        theme = "teal"
+    return {"theme": theme, "imageUrl": url, "dim": dim}
+
+
+def safe_link(url):
+    """Telefondan gelen site adresi: yalnızca http ve https, boşluksuz ve kısa (dosya ve program adresleri açılmaz)"""
+    if not isinstance(url, str) or len(url) > 1000 or not re.match(r"^https?://[^\s/@]+\.[^\s/@]+", url):
+        return None
+    if any(c in url for c in "\n\r\t \"'`<>\\"):
+        return None
+    return url
 
 
 def now():

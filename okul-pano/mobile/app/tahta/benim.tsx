@@ -1,33 +1,103 @@
+import { errorText } from '@okulpano/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { Redirect, router } from 'expo-router';
-import { View } from 'react-native';
-import { useBoards } from '../../src/boards.tsx';
+import { useState } from 'react';
+import { Platform, View } from 'react-native';
+import { api } from '../../src/api.ts';
+import { useAuth, useSchoolPath } from '../../src/auth.tsx';
+import { useBoards, type UnlockResult } from '../../src/boards.tsx';
+import { classLabel } from '../../src/day.ts';
+import { setLastResult } from '../../src/lastBoard.ts';
+import { useSchoolQuery } from '../../src/data.ts';
 import { Text } from '../../src/text.tsx';
 import { colors } from '../../src/theme.ts';
 import { Button, Card, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 
+type MyLesson = { board: { id: string; name: string; className: string | null; kind: 'class' | 'workshop'; periodNo: number | null; until: string; open: boolean } | null };
+
 /**
  * Hızlı işlemlerdeki "ET Tahta": öğretmenin açtığı tahta varsa onun kontrolü (sınav sayacı, dosya, uzat, kilitle);
- * yoksa önce kısa bir açıklama ve "Karekodu okut" düğmesi.
+ * yoksa önce kısa bir açıklama ve "Karekodu okut" düğmesi. Şu an kendi dersi olan sınıfın tahtası kilitliyse
+ * (tasarım 4B) üstte "Parmak iziyle aç": karekod okutmadan, telefonun parmak izi ya da yüz tanımasıyla.
  */
 export default function TahtaBenim() {
   const q = useBoards();
+  const my = useSchoolQuery<MyLesson>('boards/my-lesson');
+  const base = useSchoolPath('boards');
+  const { school } = useAuth();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (q.isLoading) return <Screen back title="ET Tahta">{<Loading />}</Screen>;
   const mine = q.data?.find((b) => b.mine);
   if (mine) return <Redirect href={`/tahta/${mine.id}`} />;
+  // Telefonun web sürümünde parmak izi yok
+  const lesson = Platform.OS !== 'web' && my.data?.board && !my.data.board.open ? my.data.board : null;
+  const title = lesson ? (lesson.kind === 'workshop' ? lesson.name : lesson.className ? classLabel(lesson.className) : lesson.name) : '';
+
+  const bio = async () => {
+    if (!lesson) return;
+    setError(null);
+    try {
+      if (!(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync()))
+        return setError('Telefonunuzda parmak izi ya da yüz tanıma kurulu değil. Tahtadaki karekodu okutun.');
+      const auth = await LocalAuthentication.authenticateAsync({ promptMessage: `${title} tahtasını aç`, cancelLabel: 'Vazgeç', disableDeviceFallback: true });
+      if (!auth.success) return;
+      setBusy(true);
+      const r = await api<UnlockResult>(`${base}/${lesson.id}/unlock`, { method: 'POST', body: { bio: true } });
+      await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
+      if (!r.ok) return setError(r.reason);
+      setLastResult(r);
+      router.replace(`/tahta/${lesson.id}`);
+    } catch (e) {
+      setError(errorText(e, 'Açılmadı'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Screen back title="ET Tahta">
-      <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
-        <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="qr-code-outline" size={30} />
-        </View>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>Henüz açtığınız tahta yok</Text>
-        <T size={13.5} color={colors.muted} style={{ textAlign: 'center' }}>
-          Sınıftaki tahtanın kilit ekranındaki karekodu okutun. Tahta açılınca sınav sayacı, dosya gönderme, süre uzatma ve kilitleme buradan yapılır.
+      {lesson ? (
+        <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="finger-print" size={30} />
+          </View>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{`${title} tahtası kilitli`}</Text>
+          <T size={13.5} color={colors.muted} style={{ textAlign: 'center' }}>
+            {`${lesson.periodNo ? `${lesson.periodNo}. dersiniz. ` : ''}Tahtayı parmak izinizle açabilirsiniz.`}
+          </T>
+        </Card>
+      ) : (
+        <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
+          <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="qr-code-outline" size={30} />
+          </View>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>Henüz açtığınız tahta yok</Text>
+          <T size={13.5} color={colors.muted} style={{ textAlign: 'center' }}>
+            Sınıftaki tahtanın kilit ekranındaki karekodu okutun. Tahta açılınca sınav sayacı, dosya gönderme, süre uzatma ve kilitleme buradan yapılır.
+          </T>
+        </Card>
+      )}
+      {error && (
+        <T size={13} color={colors.danger}>
+          {error}
         </T>
-      </Card>
-      <Button icon="qr-code-outline" onPress={() => router.push('/tahta/okut')}>
+      )}
+      {lesson && (
+        <Button icon="finger-print" loading={busy} onPress={() => void bio()}>
+          Parmak iziyle aç
+        </Button>
+      )}
+      <Button variant={lesson ? 'secondary' : 'primary'} icon="qr-code-outline" onPress={() => router.push('/tahta/okut')}>
         Karekodu okut
       </Button>
+      {lesson && (
+        <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
+          Parmak iziyle açma yalnızca kendi dersinizin tahtasında çalışır.
+        </T>
+      )}
     </Screen>
   );
 }

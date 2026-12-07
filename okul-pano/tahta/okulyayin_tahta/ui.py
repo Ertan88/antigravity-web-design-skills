@@ -328,10 +328,9 @@ class LockWindow(Gtk.Window):
         s = min(w / 1920.0, h / 1080.0)
         self.hits = []
         st = self.app.state or {}
-        g = cairo_gradient(cr, w, h)
-        cr.set_source(g)
-        cr.paint()
         mode = st.get("mode")
+        # Okulun seçtiği arka plan yalnızca kilit ekranında; sınav, acil durum ve bağlama ekranı her zaman aynı
+        paint_background(cr, w, h, st.get("lockBg") if mode == "locked" else None)
         if self.app.opening_until and self.primary:
             p = 1.0 - max(0.0, self.app.opening_until - time.monotonic()) / OPENING_SEC
             draw_opening(cr, w, h, s, self.app.opening_view or {}, self.app.opening_logo, p)
@@ -701,14 +700,37 @@ class LockWindow(Gtk.Window):
                 return
 
 
-def cairo_gradient(cr, w, h):
-    import cairo
+_bg_cache = {}
 
+
+def paint_background(cr, w, h, bg):
+    """Kilit ekranı arka planı (panelde seçilir): okulun görseli ekranı kaplar ve koyulaştırılır; yoksa tema rengi"""
+    bg = bg or {}
+    img = bg.get("image")
+    if img:
+        try:
+            key = (img, os.path.getmtime(img), int(w), int(h))
+            pix = _bg_cache.get(key)
+            if pix is None:
+                _, pw, ph = GdkPixbuf.Pixbuf.get_file_info(img)
+                k = max(w / float(pw), h / float(ph))
+                pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(img, max(1, int(pw * k + 1)), max(1, int(ph * k + 1)), False)
+                _bg_cache.clear()
+                _bg_cache[key] = pix
+            Gdk.cairo_set_source_pixbuf(cr, pix, (w - pix.get_width()) / 2.0, (h - pix.get_height()) / 2.0)
+            cr.paint()
+            cr.set_source_rgba(0, 0, 0, planner.LOCK_DIM.get(bg.get("dim"), 0.6))
+            cr.paint()
+            return
+        except Exception:
+            pass
+    a, b, c = planner.LOCK_THEMES.get(bg.get("theme")) or planner.LOCK_THEMES["teal"]
     g = cairo.RadialGradient(w * 0.1, 0, 0, w * 0.1, 0, max(w, h) * 1.2)
-    g.add_color_stop_rgb(0, 0.075, 0.25, 0.42)
-    g.add_color_stop_rgb(0.45, 0.043, 0.10, 0.18)
-    g.add_color_stop_rgb(1, 0.03, 0.067, 0.114)
-    return g
+    g.add_color_stop_rgb(0, *a)
+    g.add_color_stop_rgb(0.45, *b)
+    g.add_color_stop_rgb(1, *c)
+    cr.set_source(g)
+    cr.paint()
 
 
 _qr_cache = {}
@@ -1656,6 +1678,14 @@ class App:
             self.toast = None
         elif self.toast is not None:
             self.toast.file = self.files[0]
+        # Telefondan gelen site: tahta açıkken bir kez tarayıcıda açılır (yalnızca http ve https)
+        link = self.state.get("link") if not locked else None
+        if link and link.get("id") and link.get("id") != getattr(self, "link_opened", None):
+            self.link_opened = link["id"]
+            url = planner.safe_link(link.get("url"))
+            if url and shutil.which("xdg-open"):
+                subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            self.client.call({"op": "link-ack", "id": link["id"]})
         warn = self.state.get("warn") if not locked else None
         if warn and self.warn is None:
             self.warn = WarnWindow(self, below_notice=self.notice is not None and not self.notice.full)

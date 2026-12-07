@@ -29,6 +29,7 @@ export type BoardMessage =
   | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null; voice?: string }
   /** Tahtaya dosya gönderildi: tahta bekleyen dosyaları indirir */
   | { type: 'file' }
+  | { type: 'link'; id: string; url: string; by: string | null }
   /** Programı tahtadan kaldır */
   | { type: 'remove' };
 

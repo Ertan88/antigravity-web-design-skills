@@ -57,7 +57,7 @@ export function onStorageUserChange(l: () => void): () => void {
 }
 
 /** Hesaba ait bütün kayıtlar: hesaptan çıkınca ya da hesap telefondan kaldırılınca silinir */
-export const USER_KEYS = ['okulpano.myAlarms', 'okulpano.dutyReminders', 'okulpano.inboxLastSeen', 'okulpano.examNote', 'okulpano.examEndNote', 'okulpano.internshipFormPrefs'];
+export const USER_KEYS = ['okulpano.myAlarms', 'okulpano.dutyReminders', 'okulpano.inboxLastSeen', 'okulpano.examNote', 'okulpano.examEndNote', 'okulpano.internshipFormPrefs', 'okulpano.boardLinks'];
 
 export async function forgetUserData(userId: string) {
   await Promise.all(USER_KEYS.map((k) => storage.set(`${k}.u.${userId}`, null).catch(() => undefined)));

@@ -5,7 +5,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioRecorder } from 'expo-audio';
 import { api, uploadFile } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
-import { FilePanel } from './boardFiles.tsx';
+import { SendPanel } from './boardLink.tsx';
 import { BoardHero } from './boardHero.tsx';
 import { useSchoolQuery } from './data.ts';
 import { rememberBoard } from './lastBoard.ts';
@@ -308,7 +308,7 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
     );
   }
   if (exam) return <ExamPanel boardId={result.boardId} boardName={result.board} onClose={() => setExam(false)} />;
-  if (files) return <FilePanel boardId={result.boardId} boardName={result.board} onClose={() => setFiles(false)} />;
+  if (files) return <SendPanel boardId={result.boardId} boardName={result.board} onClose={() => setFiles(false)} />;
   return (
     <Card style={{ gap: 12, paddingVertical: 20 }}>
       <View style={{ alignItems: 'center', gap: 6 }}>
@@ -348,7 +348,7 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
         </Button>
       </View>
       <Button variant="secondary" icon="paperclip" onPress={() => setFiles(true)}>
-        Dosya gönder
+        Gönder
       </Button>
       <Button variant="secondary" icon="hourglass-outline" onPress={() => setExam(true)}>
         Sınav sayacı

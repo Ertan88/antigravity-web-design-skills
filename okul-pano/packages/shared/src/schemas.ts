@@ -176,6 +176,13 @@ export const schoolSettingsSchema = z.object({
   lunchThresholdMin: z.number().int().min(10).max(180).default(30),
   /** Akıllı tahta: ders saatinde kim açar. 'all': karekodu okutan her öğretmen; 'lesson': yalnızca dersin öğretmeni */
   boardOpeners: z.enum(['all', 'lesson']).default('all'),
+  /** Akıllı tahta: öğretmen kendi dersinin tahtasını karekodsuz, parmak izi ya da yüz tanımayla telefondan açar */
+  boardBioUnlock: z.boolean().default(true),
+  /** Akıllı tahta kilit ekranının arka planı: hazır tema ya da okulun yüklediği görsel (image) */
+  boardLockTheme: z.enum(['teal', 'purple', 'blue', 'brown', 'gray', 'image']).default('teal'),
+  /** Kilit ekranı görseli (/uploads/...); yazılar okunsun diye koyulaştırılır (1 az, 4 çok) */
+  boardLockImageUrl: z.string().max(300).nullable().default(null),
+  boardLockDim: z.number().int().min(1).max(4).default(3),
   /** Akıllı tahta: dersler bittikten sonra açılan tahta bu kadar dakika sonra kilitlenir */
   boardAfterHoursMin: z.number().int().min(10).max(240).default(30),
   /** Akıllı tahta: son dersten bu süre sonra kilitli ve kullanılmayan tahta kendini kapatır */

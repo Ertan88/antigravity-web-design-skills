@@ -1,6 +1,7 @@
 import { runBoardUsage } from '../src/lib/boardUsage.ts';
-import { boardCondition } from '../src/lib/boards.ts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { boardCondition, boardHub } from '../src/lib/boards.ts';
+import { boardLink } from '../src/routes/boards.ts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { offlineCode, signQr } from '../src/lib/boards.ts';
 import { client, createTestApp, expectStatus, login, multipartBody, SUPER, type TestCtx } from './helpers.ts';
 
@@ -457,6 +458,64 @@ describe('akıllı tahta', () => {
     const plan = (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}` } })).json();
     expect(plan.announcements.map((a: { title: string }) => a.title)).not.toContain('Yalnızca panoda');
     expect(plan.school).toMatchObject({ name: expect.any(String), logoUrl: null });
+  });
+
+  it('parmak iziyle açma: yalnızca o saatte dersi olan öğretmen; okul kapatırsa açılmaz; son açan kartta görünür', async () => {
+    expect((await as('Ayşe', 'GET', path('boards/my-lesson'), LESSON)).json().board).toMatchObject({ id: boardId, periodNo: 2, open: false });
+    expect((await as('Burak', 'GET', path('boards/my-lesson'), LESSON)).json().board).toBeNull();
+    expect((await as('Ayşe', 'GET', path('boards/my-lesson'), BREAK)).json().board).toBeNull();
+    expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), LESSON, { bio: true })).json()).toMatchObject({ ok: false, reason: expect.stringMatching(/Parmak iziyle/) });
+    expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { bio: true })).json()).toMatchObject({ ok: true, as: 'lesson' });
+    const card = (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === boardId);
+    expect(card.lastOpen).toMatchObject({ by: 'Ayşe Yılmaz', how: 'bio' });
+    const ev = (await owner.get(path('boards/events'))).json() as { action: string; note: string | null }[];
+    expect(ev.some((e) => e.action === 'unlock' && e.note === 'parmak izi')).toBe(true);
+    // Öğretmen son açanı görmez
+    expect((await as('Ayşe', 'GET', path('boards'), LESSON)).json().find((b: { id: string }) => b.id === boardId).lastOpen ?? null).toBeNull();
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardBioUnlock: false } }), 200);
+    expect((await as('Ayşe', 'GET', path('boards/my-lesson'), LESSON)).json().board).toBeNull();
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { bio: true }), 403);
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardBioUnlock: true } }), 200);
+  });
+
+  it('bağlantı gönderme: yalnızca http ve https; kilitli ya da internetsiz tahtaya gitmez; açık tahtaya gider', async () => {
+    expect(boardLink('eba.gov.tr')).toBe('https://eba.gov.tr/');
+    expect(boardLink('http://ornek.edu.tr/ders?id=3')).toBe('http://ornek.edu.tr/ders?id=3');
+    expect(boardLink('ornek.edu.tr:8080/a')).toBe('https://ornek.edu.tr:8080/a');
+    for (const bad of ['javascript:alert(1)', 'file:///etc/passwd', 'ftp://ornek.com', 'https://kullanici:sifre@ornek.com', 'localhost', 'smb://x.y']) expect(boardLink(bad)).toBeNull();
+    const send = (who: string, url: string) => as(who, 'POST', path(`boards/${boardId}/link`), LESSON, { url });
+    expectStatus(await send('Cem', 'eba.gov.tr'), 403);
+    expectStatus(await send('Ayşe', 'javascript:alert(1)'), 400);
+    expect((await send('Ayşe', 'eba.gov.tr')).statusCode).toBe(409);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    expect((await send('Ayşe', 'eba.gov.tr')).json().message).toMatch(/internete bağlı değil/);
+    const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
+    const sent = vi.spyOn(boardHub, 'send');
+    try {
+      expect((await send('Ayşe', 'eba.gov.tr')).json()).toMatchObject({ ok: true, url: 'https://eba.gov.tr/' });
+      expect(sent).toHaveBeenCalledWith(boardId, expect.objectContaining({ type: 'link', url: 'https://eba.gov.tr/', by: 'Ayşe Yılmaz' }));
+    } finally {
+      online.mockRestore();
+      sent.mockRestore();
+    }
+    const ev = (await owner.get(path('boards/events'))).json() as { action: string; note: string | null }[];
+    expect(ev.find((e) => e.action === 'link')).toMatchObject({ note: 'eba.gov.tr' });
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+  });
+
+  it('kilit ekranı arka planı: tema ya da okulun kendi görseli; başka okulun görseli kullanılmaz', async () => {
+    const plan = async () => (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}` } })).json().lockBg;
+    expect(await plan()).toEqual({ theme: 'teal', imageUrl: null, dim: 3 });
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardLockTheme: 'purple' } }), 200);
+    expect(await plan()).toMatchObject({ theme: 'purple', imageUrl: null });
+    const other = `/uploads/00000000-0000-4000-8000-000000000000/11111111-1111-4111-8111-111111111111.jpg`;
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardLockTheme: 'image', boardLockImageUrl: other, boardLockDim: 2 } }), 200);
+    expect(await plan()).toMatchObject({ theme: 'teal', imageUrl: null });
+    const own = `/uploads/${schoolId}/11111111-1111-4111-8111-111111111111.jpg`;
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardLockImageUrl: own } }), 200);
+    expect(await plan()).toEqual({ theme: 'image', imageUrl: own, dim: 2 });
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardLockTheme: 'teal', boardLockImageUrl: null, boardLockDim: 3 } }), 200);
   });
 
   it('anahtar yenilenince tahta eski anahtarla bağlanamaz', async () => {

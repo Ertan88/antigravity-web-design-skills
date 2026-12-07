@@ -130,6 +130,8 @@ class Agent:
         # Tahtayı açanın izi (telefondan açılışta): "Telefona gönder" yalnızca o kişi tahtaya dosya gönderdiyse görünür
         self.opened_who = None
         self.outbox_state = None  # {"total", "done", "error", "busy", "at"}
+        # Telefondan gelen site adresi (tahta açıkken tarayıcıda açılır): {"id", "url", "by", "until"}
+        self.link = None
         self.qr = None
         self.stop = False
 
@@ -386,14 +388,22 @@ class Agent:
             threading.Thread(target=lambda: self.request("POST", "/api/board/lock", {}), daemon=True).start()
         self.set_exam(plan.get("exam"))
         threading.Thread(target=self.fetch_logo, args=((plan.get("school") or {}).get("logoUrl"),), daemon=True).start()
+        threading.Thread(target=self.fetch_lock_image, args=(planner.lock_bg(plan.get("lockBg"))["imageUrl"],), daemon=True).start()
         if plan.get("remove"):
             threading.Thread(target=self.uninstall, args=("panelden",), daemon=True).start()
         return True
 
     def fetch_logo(self, url):
         """Okulun panoya yüklediği logo: kilit ekranının sol üstünde (yoksa okul simgesi)"""
-        path = os.path.join(LOGO_DIR, "logo")
-        mark = os.path.join(LOGO_DIR, "kaynak")
+        self.fetch_image(url, "logo", "kaynak", 5)
+
+    def fetch_lock_image(self, url):
+        """Kilit ekranı arka plan görseli (okulun yüklediği): bir kez iner, değişince yenilenir"""
+        self.fetch_image(url, "kilit", "kilit-kaynak", 11)
+
+    def fetch_image(self, url, name, mark_name, max_mb):
+        path = os.path.join(LOGO_DIR, name)
+        mark = os.path.join(LOGO_DIR, mark_name)
         try:
             os.makedirs(LOGO_DIR, exist_ok=True)
             os.chmod(LOGO_DIR, 0o755)
@@ -411,7 +421,7 @@ class Agent:
                 pass
             req = urllib.request.Request(full, headers={"User-Agent": "okulyayin-tahta/" + VERSION})
             with urllib.request.urlopen(req, timeout=30) as r:
-                data = r.read(5 * 1024 * 1024)
+                data = r.read(max_mb * 1024 * 1024)
             with open(path + ".part", "wb") as out:
                 out.write(data)
             os.chmod(path + ".part", 0o644)
@@ -419,7 +429,7 @@ class Agent:
             with open(mark, "w", encoding="utf-8") as f:
                 f.write(full)
         except Exception as e:
-            log("logo alınamadı:", e)
+            log(name, "alınamadı:", e)
 
     def uninstall(self, why):
         """Programı tahtadan kaldırır: önce sunucuya bildirir (internet varsa), sonra paketi siler"""
@@ -530,6 +540,7 @@ class Agent:
         elif event == "lock":
             with self.lock:
                 self.unlocked_until = None
+                self.link = None
             if data and data.get("reason") == "key":
                 self.forget_key("panelden yenilendi")
             log("kilitlendi")
@@ -540,12 +551,39 @@ class Agent:
             threading.Thread(target=self.uninstall, args=("panelden",), daemon=True).start()
         elif event == "file":
             threading.Thread(target=self.fetch_files, daemon=True).start()
+        elif event == "link":
+            self.set_link(data or {})
         elif event == "exam":
             self.set_exam((data or {}).get("exam"))
         elif event == "plan":
             threading.Thread(target=self.fetch_plan, daemon=True).start()
         elif event == "update":
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
+
+    def set_link(self, data):
+        """Telefondan gelen site: yalnızca tahta açıkken ve http/https ise; bir dakika içinde açılmazsa düşer"""
+        url = planner.safe_link(data.get("url"))
+        now = self.now()
+        with self.lock:
+            if not url or not planner.is_unlocked(self.unlocked_until, now):
+                log("bağlantı alınmadı:", "tahta kilitli" if url else "geçersiz adres")
+                return
+            self.link = {"id": str(data.get("id", ""))[:40], "url": url, "by": (str(data["by"])[:80] if data.get("by") else None), "until": now + 60}
+        log("bağlantı geldi")
+
+    def lock_bg_view(self, plan):
+        """Kilit ekranı arka planı: görsel henüz inmediyse tema rengi (teal)"""
+        bg = planner.lock_bg(plan.get("lockBg"))
+        img = os.path.join(LOGO_DIR, "kilit")
+        if bg["theme"] == "image":
+            return {"theme": "image", "image": img, "dim": bg["dim"]} if os.path.exists(img) else {"theme": "teal", "image": None, "dim": bg["dim"]}
+        return {"theme": bg["theme"], "image": None, "dim": bg["dim"]}
+
+    def ack_link(self, lid):
+        with self.lock:
+            if self.link and self.link["id"] == lid:
+                self.link = None
+        return {"ok": True}
 
     # ---------- Durum ve güncelleme ----------
 
@@ -984,6 +1022,9 @@ class Agent:
                 "shutdownIn": max(0, int(self.shutdown_at - now)) if self.shutdown_at and not open_ else None,
                 "notice": notice,
                 "logo": os.path.join(LOGO_DIR, "logo") if os.path.exists(os.path.join(LOGO_DIR, "logo")) else None,
+                "lockBg": self.lock_bg_view(plan),
+                # Telefondan gelen site: yalnızca tahta açıkken
+                "link": {"id": self.link["id"], "url": self.link["url"], "by": self.link["by"]} if open_ and self.link and now < self.link["until"] else None,
                 # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın); kilitliyken yalnızca sayısı
                 "files": self.file_rows() if open_ else [],
                 "waiting": len(self.inbox) + len(self.pending),
@@ -1039,6 +1080,8 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.ui_state()
             elif op == "file-ack":
                 out = agent.ack_file(str(msg.get("id", ""))[:40])
+            elif op == "link-ack":
+                out = agent.ack_link(str(msg.get("id", ""))[:40])
             elif op == "code":
                 out = agent.try_code(str(msg.get("code", ""))[:12])
             elif op == "lock-now":

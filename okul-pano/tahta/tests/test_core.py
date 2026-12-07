@@ -282,6 +282,19 @@ class OutboxTest(unittest.TestCase):
         names = [f["name"] for f in outbox.recent_files(self.home, self.since)]
         self.assertEqual(names, ["Ders notu.pdf", "Deney.xlsx"])  # eski dosya, betik ve gizli klasör yok
 
+    def test_safe_link_only_http(self):
+        self.assertEqual(planner.safe_link("https://eba.gov.tr/"), "https://eba.gov.tr/")
+        self.assertEqual(planner.safe_link("http://ornek.edu.tr/a?b=1"), "http://ornek.edu.tr/a?b=1")
+        for bad in ["javascript:alert(1)", "file:///etc/passwd", "https://u:p@a.b/", "https://a b.c", "smb://x.y/z", None, "https://" + "a" * 1000 + ".com"]:
+            self.assertIsNone(planner.safe_link(bad))
+
+    def test_lock_bg(self):
+        self.assertEqual(planner.lock_bg(None), {"theme": "teal", "imageUrl": None, "dim": 3})
+        self.assertEqual(planner.lock_bg({"theme": "purple", "dim": 9})["dim"], 4)
+        self.assertEqual(planner.lock_bg({"theme": "image", "imageUrl": None})["theme"], "teal")
+        self.assertEqual(planner.lock_bg({"theme": "image", "imageUrl": "/uploads/a/b.jpg", "dim": 1}), {"theme": "image", "imageUrl": "/uploads/a/b.jpg", "dim": 1})
+        self.assertEqual(planner.lock_bg({"theme": "kirmizi"})["theme"], "teal")
+
     def test_allowed_path(self):
         ok = os.path.join(self.home, "Masaüstü", "Ders notu.pdf")
         self.assertEqual(outbox.allowed_path(ok, self.root), os.path.realpath(ok))

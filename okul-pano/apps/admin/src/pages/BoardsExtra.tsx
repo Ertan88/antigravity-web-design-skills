@@ -10,6 +10,7 @@ import { api, downloadFile } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useSchool, useSchoolPath, type School } from '../lib/data.ts';
 import { SettingsLink } from '../components/SettingsLink.tsx';
+import { ImageUpload } from '../components/ImageUpload.tsx';
 
 /*
  * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı ve gürültü uyarısı (Ayarlar), kullanım raporu (Rapor sekmesi) ve kat planı
@@ -373,6 +374,159 @@ export function CleanSessionsCard() {
           label="Başka öğretmen açınca hesapları kapat"
           description="Tahtayı önceki öğretmenden başka biri açınca ve gün sonunda tarayıcıdaki hesaplar (EBA, e-posta vb.), kayıtlı şifreler ve geçmiş silinir. Aynı öğretmen sonraki derste açarsa hiçbir şey silinmez. Yer imleri kalır."
         />
+      </div>
+    </Card>
+  );
+}
+
+/** Okul ayarını kaydeder (tahta ayar kartları) */
+function useSaveSettings() {
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const save = async (settings: Partial<SchoolSettings>) => {
+    setBusy(true);
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings } });
+      qc.setQueryData([schoolId, 'school'], data);
+      toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, save };
+}
+
+/* ---------------- Parmak iziyle açma (tasarım 4B) ---------------- */
+
+export function BioUnlockCard() {
+  const school = useSchool();
+  const { busy, save } = useSaveSettings();
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Parmak iziyle açma</h2>
+      <div className="mt-3">
+        <Toggle
+          checked={school.data?.settings.boardBioUnlock ?? true}
+          disabled={busy || !school.data}
+          onChange={(v) => void save({ boardBioUnlock: v })}
+          label="Öğretmen kendi dersinde parmak iziyle açsın"
+          description="Öğretmen, şu an dersi olan (ya da derse görevlendirildiği) sınıfın tahtasını telefonda Tahtam ekranından parmak izi ya da yüz tanımayla açar; karekod okutmaz. Başka sınıfın tahtası ve teneffüs için karekod gerekir. Kayıtlarda “parmak izi” yazar."
+        />
+      </div>
+    </Card>
+  );
+}
+
+/* ---------------- Kilit ekranı arka planı (tasarım 3B) ---------------- */
+
+type LockTheme = SchoolSettings['boardLockTheme'];
+
+/** Tahtadaki renklerle aynı (tahta/planner.py LOCK_THEMES) */
+const LOCK_THEMES: { key: Exclude<LockTheme, 'image'>; label: string; css: string }[] = [
+  { key: 'teal', label: 'Gece', css: 'radial-gradient(circle at 10% 0%, rgb(19 64 107), rgb(11 26 46) 45%, rgb(8 17 29))' },
+  { key: 'purple', label: 'Mor', css: 'radial-gradient(circle at 10% 0%, rgb(77 36 112), rgb(33 15 54) 45%, rgb(18 10 31))' },
+  { key: 'blue', label: 'Mavi', css: 'radial-gradient(circle at 10% 0%, rgb(26 77 168), rgb(13 31 71) 45%, rgb(8 15 38))' },
+  { key: 'brown', label: 'Kahve', css: 'radial-gradient(circle at 10% 0%, rgb(107 61 28), rgb(46 26 13) 45%, rgb(23 13 8))' },
+  { key: 'gray', label: 'Gri', css: 'radial-gradient(circle at 10% 0%, rgb(69 77 87), rgb(28 31 36) 45%, rgb(15 18 20))' },
+];
+const LOCK_DIM: Record<number, number> = { 1: 0.3, 2: 0.45, 3: 0.6, 4: 0.75 };
+
+export function LockLookCard() {
+  const school = useSchool();
+  const { busy, save } = useSaveSettings();
+  const st = school.data?.settings;
+  const img = st?.boardLockImageUrl ?? null;
+  const theme: LockTheme = st?.boardLockTheme === 'image' && !img ? 'teal' : (st?.boardLockTheme ?? 'teal');
+  const dim = st?.boardLockDim ?? 3;
+  const [picking, setPicking] = useState(false);
+  const imageMode = theme === 'image' || picking;
+  const bg = theme === 'image' && img ? `url("${img}") center / cover` : (LOCK_THEMES.find((x) => x.key === theme) ?? LOCK_THEMES[0]!).css;
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Kilit ekranı arka planı</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Bütün tahtaların kilit ekranında görünür. Sınav, acil durum ve kurulum ekranları değişmez.</p>
+      <div className="mt-3 grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <div>
+          <div className="flex flex-wrap gap-2">
+            {LOCK_THEMES.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                disabled={busy || !school.data}
+                onClick={() => {
+                  setPicking(false);
+                  void save({ boardLockTheme: t.key });
+                }}
+                aria-pressed={theme === t.key && !picking}
+                className={clsx('flex w-16 flex-col items-center gap-1 rounded-xl p-1 text-[11px] font-semibold', theme === t.key && !picking ? 'ring-2 ring-brand-500' : 'ring-1 ring-slate-200 hover:ring-slate-300 dark:ring-white/10')}
+              >
+                <span className="block h-9 w-full rounded-lg" style={{ background: t.css }} />
+                {t.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={busy || !school.data}
+              onClick={() => (img ? void save({ boardLockTheme: 'image' }) : setPicking(true))}
+              aria-pressed={imageMode}
+              className={clsx('flex w-16 flex-col items-center gap-1 rounded-xl p-1 text-[11px] font-semibold', imageMode ? 'ring-2 ring-brand-500' : 'ring-1 ring-slate-200 hover:ring-slate-300 dark:ring-white/10')}
+            >
+              <span className="grid h-9 w-full place-items-center rounded-lg bg-slate-100 text-slate-500 dark:bg-white/10" style={img ? { background: `url("${img}") center / cover` } : undefined}>
+                {img ? '' : '+'}
+              </span>
+              Görsel
+            </button>
+          </div>
+          {imageMode && (
+            <div className="mt-4 grid gap-3">
+              <ImageUpload
+                value={img}
+                onChange={(url) => void save(url ? { boardLockTheme: 'image', boardLockImageUrl: url } : { boardLockTheme: 'teal', boardLockImageUrl: null })}
+                hint="Yatay, en az 1920 × 1080 · PNG, JPG veya WEBP · en fazla 10 MB"
+              />
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">
+                Görselde öğrenci yüzü ya da adı olmasın (KVKK). Okulun binası, bahçesi ya da logosu uygundur.
+              </p>
+              <div>
+                <div className="text-xs font-semibold text-slate-600">Koyulaştırma</div>
+                <p className="text-xs text-slate-500">Saat ve yazılar her görselde okunsun diye görsel koyulaştırılır.</p>
+                <div className="mt-2 flex gap-1.5" role="radiogroup" aria-label="Koyulaştırma">
+                  {[1, 2, 3, 4].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={dim === n}
+                      aria-label={['Az', 'Orta', 'Çok', 'En çok'][n - 1]}
+                      disabled={busy || !school.data}
+                      onClick={() => void save({ boardLockDim: n })}
+                      className={clsx('flex gap-0.5 rounded-lg px-2.5 py-2', dim === n ? 'bg-ink text-surface' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10')}
+                    >
+                      {[1, 2, 3, 4].map((d) => (
+                        <span key={d} className={clsx('size-1.5 rounded-full bg-current', d > n && 'opacity-25')} />
+                      ))}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        <div>
+          <div className="text-xs font-semibold text-slate-600">Önizleme</div>
+          <div className="relative mt-1.5 aspect-video overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-white/10" style={{ background: bg }}>
+            {theme === 'image' && img && <span className="absolute inset-0" style={{ background: `rgb(0 0 0 / ${LOCK_DIM[dim] ?? 0.6})` }} />}
+            <span className="absolute top-2 left-2.5 text-[9px] font-extrabold tracking-wide text-white/90">OKUL ADI</span>
+            <span className="absolute top-1.5 right-2.5 text-sm font-extrabold text-white">10:24</span>
+            <span className="absolute bottom-2.5 left-2.5 size-8 rounded bg-white" />
+            <span className="absolute bottom-3 left-12 text-[9px] font-bold text-white/85">Karekodu okutun</span>
+          </div>
+        </div>
       </div>
     </Card>
   );

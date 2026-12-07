@@ -3,6 +3,33 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 7 Aralık 2026 (akıllı tahta: 1B, 2A, 3B, 4B)
+
+Kurulum dosyaları: Mobil-okulyayin-1.43.0.apk, Etkilesimli-tahta-okulyayin-0.13.0.deb (sunucu da güncellendi).
+
+### Bağlantı gönderme (1B)
+- [ ] Tahta açıkken telefonda tahta kontrolünde "Gönder" kutucuğu "Dosya ya da site" yazıyor; Dosya ve Bağlantı bölümleri var.
+- [ ] Bağlantı bölümünde "eba.gov.tr" yazıp "Tahtada aç"a dokununca site tahtanın tarayıcısında açılıyor.
+- [ ] Gönderilen adres "Son gönderilenler"de çıkıyor; dokununca yeniden gönderiliyor. Başka hesaba geçince görünmüyor.
+- [ ] Kilitli tahtaya bağlantı gönderilemiyor ("Tahta açık değil. Önce tahtayı açın.").
+- [ ] Panelde Kayıtlar'da bağlantı satırında yalnızca sitenin adı yazıyor.
+
+### Açanı görme (2A)
+- [ ] Panelde açık tahtanın kartında "Ayşe YILMAZ açtı" kalın; altında saat ve yöntem (ör. "09:52'de, karekodla").
+- [ ] Kilitli tahtada "Son açan: … (08:40)" ya da hiç açılmadıysa "Bugün açılmadı" yazıyor (açık ve koyu temada).
+
+### Kilit ekranı arka planı (3B)
+- [ ] Panelde Akıllı tahtalar › Ayarlar › Kilit ekranı: 5 renk ve Görsel; renk seçince tahtanın kilit ekranı 1 dakika içinde değişiyor.
+- [ ] Görsel yükleyince tahtada görsel ekranı kaplıyor; koyulaştırma değişince saat ve yazılar okunuyor.
+- [ ] Görsel kaldırılınca tahta varsayılan renge dönüyor. Sınav ve acil durum ekranı değişmiyor.
+
+### Parmak iziyle açma (4B)
+- [ ] Dersinizde, sınıfın tahtası kilitliyken telefonda Tahtam'da "Parmak iziyle aç" çıkıyor; parmak izinden sonra tahta açılıyor.
+- [ ] Teneffüste ya da dersiniz olmayan sınıfta düğme çıkmıyor; yalnızca "Karekodu okut" var.
+- [ ] Panelde Ayarlar › Açma ve kilit'te "Parmak iziyle açma" kapatılınca düğme çıkmıyor.
+- [ ] Kayıtlarda açılış "parmak izi" olarak görünüyor.
+- [ ] Telefonda parmak izi kurulu değilse "Telefonunuzda parmak izi ya da yüz tanıma kurulu değil" yazıyor.
+
 ## 3 Aralık 2026 (bildirim türleri)
 
 Kurulum dosyası: Mobil-okulyayin-1.42.0.apk (sunucu da güncellendi).

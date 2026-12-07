@@ -100,6 +100,7 @@ import IconLayoutGrid from '@tabler/icons-react-native/IconLayoutGrid';
 import IconLayoutGridFilled from '@tabler/icons-react-native/IconLayoutGridFilled';
 import IconLibraryPhoto from '@tabler/icons-react-native/IconLibraryPhoto';
 import IconLink from '@tabler/icons-react-native/IconLink';
+import IconFingerprint from '@tabler/icons-react-native/IconFingerprint';
 import IconList from '@tabler/icons-react-native/IconList';
 import IconLock from '@tabler/icons-react-native/IconLock';
 import IconLogin from '@tabler/icons-react-native/IconLogin';
@@ -209,6 +210,7 @@ export const ICONS = {
   'key-outline': IconKey,
   'keypad-outline': IconGridDots,
   'link': IconLink,
+  'finger-print': IconFingerprint,
   'list': IconList,
   'location-outline': IconMapPin,
   'lock-closed-outline': IconLock,
