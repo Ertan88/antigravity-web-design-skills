@@ -5,8 +5,8 @@ import { isLessonFree } from '@okulpano/shared/academicCalendar';
 import { shortSchoolName } from '@okulpano/shared/schoolName';
 import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useId, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useNow, type MeToday } from './data.ts';
 import { classLabel, dayTitle, greeting, localIso, teacherDay } from './day.ts';
@@ -53,19 +53,32 @@ export function HomeHero({
   const iso = localIso(now);
   const date = `${dayTitle(iso, { weekday: 'long' })}, ${dayTitle(iso, { day: 'numeric', month: 'long', year: 'numeric' })}`;
   const first = name?.trim().split(/\s+/)[0];
+  // Android'de yüzde boyutlu Svg ilk ölçüde kalıyor (alan büyüyünce renk yarıda bitiyordu): boyut ölçülüp sayı verilir.
+  // Zemin rengi de verilir: ölçü gelmeden önce de alan tamamen renkli görünür.
+  const gid = `hero${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (!size || Math.abs(size.w - width) > 0.5 || Math.abs(size.h - height) > 0.5) setSize({ w: width, h: height });
+  };
   return (
-    <View style={{ marginHorizontal: -16, marginTop: -4, paddingHorizontal: 16, paddingTop: 8, paddingBottom: LIFT + 12, gap: 14, overflow: 'hidden' }}>
+    <View
+      onLayout={onLayout}
+      style={{ marginHorizontal: -16, marginTop: -4, paddingHorizontal: 16, paddingTop: 8, paddingBottom: LIFT + 12, gap: 14, overflow: 'hidden', backgroundColor: heroTop() }}
+    >
       {/* Ana sayfa görünürken durum çubuğu yazıları beyaz (renkli alanın üstünde okunsun) */}
       {focused && <StatusBar style="light" />}
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id="homeHero" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={heroTop()} />
-            <Stop offset="1" stopColor={heroBottom()} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeHero)" />
-      </Svg>
+      {size && (
+        <Svg style={{ position: 'absolute', left: 0, top: 0 }} width={size.w} height={size.h}>
+          <Defs>
+            <LinearGradient id={gid} x1="0" y1="0" x2={size.w} y2={size.h} gradientUnits="userSpaceOnUse">
+              <Stop offset="0" stopColor={heroTop()} />
+              <Stop offset="1" stopColor={heroBottom()} />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={size.w} height={size.h} fill={`url(#${gid})`} />
+        </Svg>
+      )}
       <SpecialDayStrip />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: W, alignItems: 'center', justifyContent: 'center' }}>

@@ -5,7 +5,9 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 ## 7 Aralık 2026 (ana ekran widget'ları ve kısayollar)
 
-Kurulum dosyası: Mobil-okulyayin-1.47.0.apk (sunucu da güncellendi). Yalnızca Android.
+Kurulum dosyası: Mobil-okulyayin-1.47.1.apk (sunucu da güncellendi). Yalnızca Android.
+
+- [ ] Ana sayfaların üstündeki renkli alan ekranın tamamını kaplıyor (sağda boşluk yok); tarih ve ilk kartın üst kısmı da renkli alanın içinde.
 
 - [ ] Ana ekranda boş yere basılı tutup Widget'lar › Okul Yayın: "Bugünkü derslerim", "Tahtayı aç", "Okul durumu" listede.
 - [ ] Bugünkü derslerim (öğretmen): ders sırasında "Şu an · N. ders", saat aralığı, sınıf ve ders, "Bitiş 11:00"; altında sıradaki dersler.
