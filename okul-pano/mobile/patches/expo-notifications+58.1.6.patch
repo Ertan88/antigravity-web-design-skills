@@ -1,0 +1,20 @@
+diff --git a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
+index 769b552..0c6e469 100644
+--- a/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
++++ b/node_modules/expo-notifications/android/src/main/java/expo/modules/notifications/notifications/presentation/builders/ExpoNotificationBuilder.kt
+@@ -332,6 +332,15 @@ open class ExpoNotificationBuilder(
+      * @return Resource ID for icon that should be used as a notification icon.
+      */
+     get() {
++      // Okul Yayın: bildirim türünün simgesi (tasarım A2). Sunucudan gelende Firebase'in "icon" alanı, telefonda kurulan
++      // hatırlatmada verinin "icon" alanı; uygulamada böyle bir simge yoksa varsayılana düşer.
++      val typeIcon = (notification.notificationRequest.trigger as? expo.modules.notifications.notifications.model.triggers.FirebaseNotificationTrigger)
++        ?.remoteMessage?.notification?.icon
++        ?: notificationContent.body?.optString("icon")?.takeIf { it.isNotEmpty() }
++      if (typeIcon != null) {
++        val res = context.resources.getIdentifier(typeIcon, "drawable", context.packageName)
++        if (res != 0) return res
++      }
+       try {
+         val ai = context.packageManager.getApplicationInfo(
+           context.packageName,

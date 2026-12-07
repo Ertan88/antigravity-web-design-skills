@@ -34,7 +34,7 @@ export async function runSpecialDayNotices(deps: AppDeps, now = new Date()): Pro
     if (!users.length) continue;
     const body = day.message.length > 160 ? `${day.message.slice(0, 157)}…` : day.message;
     await addToInbox(deps.db, users, { key, kind: 'special-day', title: day.title, body, to: '/', schoolId: school.id });
-    notifyUsers(deps, users, { title: day.title, body, url: '/' });
+    notifyUsers(deps, users, { kind: 'special-day', title: day.title, body, url: '/' });
     sent++;
   }
   return sent;

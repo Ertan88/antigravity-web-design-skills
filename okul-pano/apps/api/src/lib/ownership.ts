@@ -86,7 +86,7 @@ export async function transferOwnership(
   } else {
     const title = 'Okul müdürlüğü size devredildi';
     const body = `${school.name} okulunun müdür hesabı artık sizsiniz. Yönetici atama ve destek erişimi verme yetkileri sizde.`;
-    notifyUsers(deps, [owner!.id], { title, body, url: '/' });
+    notifyUsers(deps, [owner!.id], { kind: 'owner', title, body, url: '/' });
     await addToInbox(db, [owner!.id], { key: `owner:${schoolId}:${Date.now()}`, kind: 'owner', title, body, schoolId, openSchoolId: schoolId });
     await trySendMail(deps.env, { to: owner!.email, subject: `${school.name} · ${title}`, text: `Merhaba ${owner!.fullName},\n\n${body}\n` });
   }

@@ -34,6 +34,7 @@ export * from './vocationalAreas.ts';
 export * from './examSchedule.ts';
 export * from './specialDays.ts';
 export * from './issues.ts';
+export * from './pushCategories.ts';
 export * from './duties.ts';
 export * from './people.ts';
 export * from './coverText.ts';

@@ -38,6 +38,6 @@ export async function warnDuplicateInstitution(deps: AppDeps, school: Pick<typeo
   const list = others.map((o) => schoolFullName(o.name, o.settings?.schoolType)).join(', ');
   const body = `${schoolFullName(school.name, school.settings?.schoolType)} ${code} kurum koduyla kaydedildi. Bu kod şu okulda da kayıtlı: ${list}. Abonelikler listesinden kontrol edin.`;
   await addToInbox(deps.db, admins, { key: `institution-code:${school.id}:${code}`, kind: 'institution-code', title, body, to: '/platform' });
-  notifyUsers(deps, admins, { title, body });
+  notifyUsers(deps, admins, { kind: 'institution-code', title, body });
   return true;
 }

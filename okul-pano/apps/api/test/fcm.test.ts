@@ -84,9 +84,25 @@ describe('Firebase (FCM v1)', () => {
     ]);
     const f = fakeFetch();
     vi.stubGlobal('fetch', f.fn);
-    await sendToTokens({ db, env: { ...t.app.deps.env, PUSH_URL: 'https://exp.host/--/api/v2/push/send', FIREBASE_SERVICE_ACCOUNT: SA } }, [GOOD, GONE], { title: 'T', body: 'B' });
+    await sendToTokens({ db, env: { ...t.app.deps.env, PUSH_URL: 'https://exp.host/--/api/v2/push/send', FIREBASE_SERVICE_ACCOUNT: SA } }, [GOOD, GONE], { kind: 'approval', title: 'T', body: 'B' });
     expect(f.calls.some((c) => c.url.includes('exp.host'))).toBe(false);
     const left = (await db.select({ token: pushTokens.token }).from(pushTokens).where(eq(pushTokens.userId, root!.id))).map((r) => r.token);
     expect(left).toEqual([GOOD]);
+  });
+
+  it('türe göre kanalları açan telefona bildirim türün kanalı, simgesi ve rengiyle gider; eskisine ortak kanaldan', async () => {
+    resetFcmCache();
+    const db = t.database.db;
+    const [root] = await db.select({ id: users.id }).from(users).where(eq(users.email, SUPER.email));
+    const NEW = `fcm_${'c'.repeat(140)}`;
+    await db.insert(pushTokens).values({ userId: root!.id, token: NEW, platform: 'android', channels: true });
+    const f = fakeFetch();
+    vi.stubGlobal('fetch', f.fn);
+    await sendToTokens({ db, env: { ...t.app.deps.env, PUSH_URL: 'https://exp.host/--/api/v2/push/send', FIREBASE_SERVICE_ACCOUNT: SA } }, [GOOD, NEW], { kind: 'emergency', title: 'T', body: 'B' });
+    const sent = f.calls
+      .filter((c) => c.url.includes('messages:send'))
+      .map((c) => (JSON.parse(String(c.init.body)) as { message: { token: string; android: { notification: Record<string, string> } } }).message);
+    expect(sent.find((m) => m.token === NEW)!.android.notification).toEqual({ channel_id: 'oy-acil', sound: 'okul_yayin', icon: 'bildirim_acil', color: '#DC2626' });
+    expect(sent.find((m) => m.token === GOOD)!.android.notification).toEqual({ channel_id: 'okul-yayin', sound: 'okul_yayin' });
   });
 });

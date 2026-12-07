@@ -17,9 +17,20 @@ object AlarmNotifier {
 
   private fun nm(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-  private fun icon(c: Context): Int {
-    val res = c.resources.getIdentifier("notification_icon", "drawable", c.packageName)
-    return if (res != 0) res else c.applicationInfo.icon
+  /**
+   * Bildirim türü (tasarım A2 · 1B): nöbet sabahı "Nöbet ve ders", kurulan alarmlar "Alarm" türündedir. Simge logonun
+   * içinde türün işaretidir (res/drawable/bildirim_*.xml), renk ve ad @okulpano/shared pushCategories ile aynıdır.
+   */
+  private class Kind(val icon: String, val color: Int, val name: String)
+
+  private fun kind(id: String) =
+    if (id.startsWith("nobet-")) Kind("bildirim_nobet", 0xFF0E5E66.toInt(), "Nöbet ve ders") else Kind("bildirim_alarm", 0xFF7C3AED.toInt(), "Alarm")
+
+  private fun icon(c: Context, k: Kind): Int {
+    val res = c.resources.getIdentifier(k.icon, "drawable", c.packageName)
+    if (res != 0) return res
+    val fallback = c.resources.getIdentifier("notification_icon", "drawable", c.packageName)
+    return if (fallback != 0) fallback else c.applicationInfo.icon
   }
 
   private fun channels(c: Context) {
@@ -42,8 +53,11 @@ object AlarmNotifier {
   fun ring(c: Context, a: Alarm) {
     channels(c)
     val title = listOf(a.headline, a.place).filter { it.isNotBlank() }.joinToString(" · ")
+    val k = kind(a.id)
     val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, RING_CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(c))
-      .setSmallIcon(icon(c))
+      .setSmallIcon(icon(c, k))
+      .setColor(k.color)
+      .setSubText(k.name)
       .setContentTitle(title)
       .setContentText(a.note)
       .setCategory(Notification.CATEGORY_ALARM)
@@ -84,8 +98,11 @@ object AlarmNotifier {
     if (!quiet || a == null || !wasRinging) return
     channels(c)
     val title = listOf(a.headline, a.place).filter { it.isNotBlank() }.joinToString(" · ")
+    val k = kind(a.id)
     val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, QUIET_CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(c))
-      .setSmallIcon(icon(c))
+      .setSmallIcon(icon(c, k))
+      .setColor(k.color)
+      .setSubText(k.name)
       .setContentTitle(title)
       .setContentText(a.note)
       .setAutoCancel(true)

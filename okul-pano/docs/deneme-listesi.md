@@ -3,6 +3,22 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 3 Aralık 2026 (bildirim türleri)
+
+Kurulum dosyası: Mobil-okulyayin-1.42.0.apk (sunucu da güncellendi).
+
+### Telefon bildirimleri (tasarım A2 · 1B · 2B)
+- [ ] Uygulama güncellendikten sonra bir kez açılıyor; bildirimler türün simgesiyle geliyor: logonun çerçevesi,
+      içinde türün işareti (acil durum üçgeni, onay panosu, tahta anahtarı vb.), türün renginde.
+- [ ] Ayarlar › Uygulamalar › Okul Yayın › Bildirimler'de 8 tür ayrı satırda (Nöbet ve ders, Acil durum, Onay
+      bekliyor, Duyuru ve sonuç, Sorun ve tahta, Öğrenci ve staj, Takvim ve sınav, Hesap ve destek) ve Alarm.
+- [ ] Bir tür (ör. Takvim ve sınav) kapatılınca yalnızca o türün bildirimleri susuyor; ötekiler geliyor.
+- [ ] Eski "Okul Yayın" kanalı listeden kalkıyor (uygulama açılıp bildirim izni yenilendikten sonra).
+- [ ] Nöbet ve sınav hatırlatmasında ve alarmda kartın başında tür adı yazıyor ("Okul Yayın · Nöbet ve ders").
+      Sunucudan gelenlerde (duyuru, izin, acil durum) tür adı yazmıyor; simge ve renk var (Android sınırı).
+- [ ] Uygulama açıkken gelen bildirim de bildirim çekmecesinde türün simgesiyle görünüyor.
+- [ ] Eski sürümü kullanan bir telefona bildirimler önceki gibi (tek kanal) gelmeye devam ediyor.
+
 ## 3 Aralık 2026 (2 Aralık'ta yapılanlar)
 
 Kurulum dosyaları: Mobil-okulyayin-1.41.9.apk, Etkilesimli-tahta-okulyayin-0.12.8.deb, TvPano-okulyayin-1.5.0.apk.

@@ -948,7 +948,7 @@ export async function internshipRoutes(app: FastifyInstance) {
           to: '/isletmeler?sekme=ogrenciler',
           schoolId: req.ctx.schoolId,
         });
-        notifyUsers(deps, to, { title, body: lines.length === 1 ? lines[0]! : `${lines.length} öğrencinin işletmesi değişti.`, url: '/bildirimler' });
+        notifyUsers(deps, to, { kind: 'internship', title, body: lines.length === 1 ? lines[0]! : `${lines.length} öğrencinin işletmesi değişti.`, url: '/bildirimler' });
       }
     }
     return { ok: true, students: picked.length };
@@ -1899,5 +1899,5 @@ async function sendInternshipNotice(
     to: `/isletme-devam?ay=${firstDate.slice(0, 7)}&gun=${firstDate}`,
     schoolId: o.schoolId,
   });
-  notifyUsers(deps, [o.vp], { title, body: `${studentCount === 1 ? 'Bir öğrenci' : `${studentCount} öğrenci`} için ${what} bildirildi. Ayrıntı uygulamada.`, url: '/bildirimler' });
+  notifyUsers(deps, [o.vp], { kind: 'internship', title, body: `${studentCount === 1 ? 'Bir öğrenci' : `${studentCount} öğrenci`} için ${what} bildirildi. Ayrıntı uygulamada.`, url: '/bildirimler' });
 }

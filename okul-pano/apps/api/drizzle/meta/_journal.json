@@ -498,6 +498,13 @@
       "when": 1798070000000,
       "tag": "0070_business_form_signer",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798080000000,
+      "tag": "0071_push_channels",
+      "breakpoints": true
     }
   ]
 }

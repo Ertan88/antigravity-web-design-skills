@@ -5,6 +5,8 @@
 FROM node:22-alpine AS mobile
 WORKDIR /app/mobile
 COPY mobile/package.json mobile/package-lock.json ./
+# npm ci sonrası bildirim kütüphanesine küçük düzeltme uygulanır (mobile/patches, patch-package)
+COPY mobile/patches ./patches
 RUN npm ci
 COPY packages/shared /app/packages/shared
 COPY mobile ./

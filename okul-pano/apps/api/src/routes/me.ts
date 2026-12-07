@@ -218,6 +218,7 @@ export async function meRoutes(app: FastifyInstance) {
     } else {
       // Bildirim kutusunda onay bekleyen izin olarak görünür (notifications.ts); telefona da gönderilir
       notifyUsers(app.deps, approvers, {
+        kind: 'leave-request',
         title: 'İzin bildirimi',
         body: `${t?.fullName ?? 'Bir öğretmen'} ${trRange(body.startDate, body.endDate)} için izin bildirdi.`,
         url: '/onaylar',
@@ -279,6 +280,8 @@ export async function meRoutes(app: FastifyInstance) {
       .insert(pushTokens)
       .values({ userId: sub, token: body.token, platform: body.platform })
       .onConflictDoUpdate({ target: [pushTokens.token, pushTokens.userId], set: { platform: body.platform } });
+    // Kanallar telefona aittir: aynı telefona bağlı bütün hesapların bildirimleri türün kanalına gider
+    if (body.channels) await db.update(pushTokens).set({ channels: true }).where(eq(pushTokens.token, body.token));
     return reply.status(204).send();
   });
 

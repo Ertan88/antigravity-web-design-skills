@@ -52,11 +52,13 @@ export interface FcmMessage {
   title: string;
   body: string;
   data: Record<string, string>;
+  /** Türün kanalı, simgesi (uygulamadaki drawable adı) ve rengi; yoksa eski ortak kanal */
+  android?: { channel: string; icon: string; color: string };
 }
 
 /**
  * Telefonlara gönderir; artık geçersiz olan (uygulama silinmiş) anahtarları döndürür ki sunucu onları silsin.
- * Bildirim, uygulamanın sesli kanalına (okul-yayin) yüksek öncelikle gider.
+ * Bildirim, türün kanalına (yeni sürüm) ya da uygulamanın ortak sesli kanalına (okul-yayin) yüksek öncelikle gider.
  */
 export async function sendFcm(sa: ServiceAccount, tokens: readonly string[], msg: FcmMessage, fetchFn: typeof fetch = fetch): Promise<{ gone: string[] }> {
   if (!tokens.length) return { gone: [] };
@@ -73,7 +75,12 @@ export async function sendFcm(sa: ServiceAccount, tokens: readonly string[], msg
             token,
             notification: { title: msg.title, body: msg.body },
             data: msg.data,
-            android: { priority: 'HIGH', notification: { channel_id: 'okul-yayin', sound: 'okul_yayin' } },
+            android: {
+              priority: 'HIGH',
+              notification: msg.android
+                ? { channel_id: msg.android.channel, sound: 'okul_yayin', icon: msg.android.icon, color: msg.android.color }
+                : { channel_id: 'okul-yayin', sound: 'okul_yayin' },
+            },
           },
         }),
         signal: AbortSignal.timeout(10_000),

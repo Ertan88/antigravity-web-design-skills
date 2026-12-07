@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { PUSH_CATEGORIES, PUSH_CATEGORY_INFO, pushChannelId, pushIconName, type PushCategory } from '@okulpano/shared';
 import { api } from './api.ts';
 import { currentStorageUser, storage } from './storage.ts';
 
@@ -42,22 +43,30 @@ if (Platform.OS !== 'web') {
 
 /**
  * Uygulamanın kendi bildirim sesi (assets/sounds/okul_yayin.wav, app.json'da expo-notifications "sounds"). Android'de
- * ses kanala bağlıdır ve kanal kurulduktan sonra değiştirilemez; bu yüzden sesli kanal yeni bir kimlikle açılır. Eski
- * "default" kanalı kaldırılır. Sunucu bildirimleri de bu kanala gönderilir (apps/api/src/lib/push.ts).
+ * ses kanala bağlıdır ve kanal kurulduktan sonra değiştirilemez.
+ *
+ * Bildirim türleri (tasarım 2B): her türün ayrı kanalı vardır (@okulpano/shared pushCategories); öğretmen telefon
+ * ayarlarından türleri tek tek sessize alabilir. Alarm kanalı telefondaki alarm modülününkidir (tam ekran, alarm sesi).
+ * Eski ortak "okul-yayin" kanalı, telefon sunucuya türe göre kanalları bildirdikten sonra kaldırılır (registerForPush):
+ * o ana kadar sunucu bu telefona eski kanaldan gönderir.
  */
-export const CHANNEL_ID = 'okul-yayin';
+const OLD_CHANNEL_ID = 'okul-yayin';
 export const SOUND = 'okul_yayin.wav';
 
 let channelReady: Promise<void> | null = null;
 export function ensureChannel(): Promise<void> {
   if (Platform.OS !== 'android') return Promise.resolve();
   channelReady ??= (async () => {
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Okul Yayın',
-      importance: Notifications.AndroidImportance.HIGH,
-      sound: SOUND,
-      vibrationPattern: [0, 200, 120, 200],
-    });
+    for (const c of PUSH_CATEGORIES) {
+      if (c === 'alarm') continue;
+      await Notifications.setNotificationChannelAsync(pushChannelId(c), {
+        name: PUSH_CATEGORY_INFO[c].name,
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: SOUND,
+        vibrationPattern: [0, 200, 120, 200],
+        lightColor: PUSH_CATEGORY_INFO[c].color,
+      });
+    }
     await Notifications.deleteNotificationChannelAsync('default').catch(() => undefined);
   })().catch(() => {
     channelReady = null;
@@ -97,7 +106,9 @@ export async function registerForPush(opts: { auto?: boolean } = {}): Promise<'o
     return 'local';
   }
   const previous = await storage.get(TOKEN_KEY);
-  await api('/api/me/push-tokens', { method: 'POST', body: { token, platform: Platform.OS } });
+  await api('/api/me/push-tokens', { method: 'POST', body: { token, platform: Platform.OS, channels: Platform.OS === 'android' } });
+  // Sunucu artık bu telefona türün kanalından gönderir: eski ortak kanal ayarlardan kalkar
+  if (Platform.OS === 'android') await Notifications.deleteNotificationChannelAsync(OLD_CHANNEL_ID).catch(() => undefined);
   // Anahtar değiştiyse (ör. Expo'dan Firebase'e geçiş) eskisi bu hesaptan kaldırılır
   if (previous && previous !== token) await api('/api/me/push-tokens', { method: 'DELETE', body: { token: previous } }).catch(() => undefined);
   await storage.set(TOKEN_KEY, token);
@@ -144,9 +155,13 @@ export async function unregisterPush() {
   await api('/api/me/push-tokens', { method: 'DELETE', body: { token } }).catch(() => undefined);
 }
 
+/** Hatırlatmanın bildirim türü: nöbet "Nöbet ve ders", sınav "Takvim ve sınav", alarm "Alarm" */
+const REMINDER_CATEGORY: Record<'duty' | 'exam' | 'alarm', PushCategory> = { duty: 'nobet', exam: 'takvim', alarm: 'alarm' };
+
 /**
  * Hatırlatmalar telefonda yerel olarak kurulur (sunucu ve internet gerekmez); her kurulumda aynı türdeki
- * öncekiler silinir. Tür: "duty" (nöbet) ya da "exam" (sınav takvimi).
+ * öncekiler silinir. Tür: "duty" (nöbet) ya da "exam" (sınav takvimi). Bildirimde türün simgesi, rengi ve adı
+ * (kartın başında, tasarım 1B) görünür; tür kendi kanalından gelir.
  */
 export async function scheduleReminders(items: { at: Date; title: string; body: string; url: string }[], kind: 'duty' | 'exam' | 'alarm' = 'duty'): Promise<boolean> {
   if (Platform.OS === 'web') return false;
@@ -165,11 +180,14 @@ export async function scheduleReminders(items: { at: Date; title: string; body: 
       })
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
+  const category = REMINDER_CATEGORY[kind];
+  const info = PUSH_CATEGORY_INFO[category];
   for (const item of items) {
     if (item.at.getTime() <= Date.now()) continue;
     await Notifications.scheduleNotificationAsync({
-      content: { title: item.title, body: item.body, sound: SOUND, data: { kind, url: item.url, user } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.at, channelId: CHANNEL_ID },
+      // "icon": türün simgesi (expo-notifications'a eklenen düzeltme okur, mobile/patches)
+      content: { title: item.title, body: item.body, subtitle: info.name, color: info.color, sound: SOUND, data: { kind, url: item.url, user, icon: pushIconName(category) } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.at, channelId: pushChannelId(category) },
     });
   }
   return true;

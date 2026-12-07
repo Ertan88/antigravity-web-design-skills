@@ -24,7 +24,7 @@ export async function tellScreenAdmins(deps: AppDeps, schoolId: string, n: { tit
   const userIds = await usersWithPermission(deps, schoolId, 'screens.manage');
   if (!userIds.length) return;
   await addToInbox(deps.db, userIds, { key: `screen-security:${randomUUID()}`, kind: 'screen-security', title: n.title, body: n.body, to: '/ekranlar', schoolId });
-  notifyUsers(deps, userIds, { title: n.title, body: n.push, url: '/panolar' });
+  notifyUsers(deps, userIds, { kind: 'screen-security', title: n.title, body: n.push, url: '/panolar' });
 }
 
 /** Yeni cihaz panoya eşleşti (kalıcı anahtarını aldı) */

@@ -120,6 +120,7 @@ export async function contentRoutes(app: FastifyInstance) {
       const [u] = await app.deps.db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
       const approvers = responsibleFor(req.ctx.school.settings?.responsibilities?.announcements, (await usersWithPermission(app.deps, req.ctx.schoolId, 'announcements.approve')).filter((id) => id !== req.ctx.userId));
       notifyUsers(app.deps, approvers, {
+        kind: 'approval',
         title: 'Onay bekleyen duyuru',
         body: `${u?.fullName ?? 'Bir kullanıcı'} “${String(row.title)}” duyurusunu onaya gönderdi.`,
         url: '/onaylar',
@@ -148,8 +149,8 @@ export async function contentRoutes(app: FastifyInstance) {
         app.deps,
         [updated.createdBy],
         status === 'approved'
-          ? { title: 'Duyurunuz onaylandı', body: `“${updated.title}” panolarda yayında.`, url: '/duyurular' }
-          : { title: 'Düzeltme istendi', body: `“${updated.title}”: ${updated.reviewNote ?? ''}`, url: '/duyurular' },
+          ? { kind: 'approved', title: 'Duyurunuz onaylandı', body: `“${updated.title}” panolarda yayında.`, url: '/duyurular' }
+          : { kind: 'returned', title: 'Düzeltme istendi', body: `“${updated.title}”: ${updated.reviewNote ?? ''}`, url: '/duyurular' },
       );
     }
     return updated;

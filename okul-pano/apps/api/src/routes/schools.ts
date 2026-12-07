@@ -141,7 +141,7 @@ export async function schoolRoutes(app: FastifyInstance) {
       await addToInbox(db, admins, note);
       // KVKK: erişim kapanınca platform yöneticilerinin kutusunda bu okula ait bildirim kalmaz
       if (!until && admins.length) await db.delete(notifications).where(and(eq(notifications.schoolId, req.ctx.schoolId), inArray(notifications.userId, admins)));
-      notifyUsers(app.deps, admins, { title: note.title, body: note.body });
+      notifyUsers(app.deps, admins, { kind: note.kind, title: note.title, body: note.body });
     }
     return publicSchool(updated!, secrets(req));
   });

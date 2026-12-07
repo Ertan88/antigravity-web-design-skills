@@ -47,7 +47,7 @@ async function tellTeachers(deps: AppDeps, schoolId: string, today: string, chan
         ? `${first.exam.className} ${first.exam.subject} · ${trDay(first.exam.date)}, ${first.exam.periodNo}. ders`
         : `${list.length} sınavınızda değişiklik var. En yakını: ${first.exam.className} ${first.exam.subject} · ${trDay(first.exam.date)}`;
     await addToInbox(deps.db, [userId], { key: `exam:${randomUUID()}`, kind: 'exam', title, body, to: '/sinav-takvimi', schoolId });
-    notifyUsers(deps, [userId], { title, body, url: '/sinav-takvimi' });
+    notifyUsers(deps, [userId], { kind: 'exam', title, body, url: '/sinav-takvimi' });
   }
 }
 

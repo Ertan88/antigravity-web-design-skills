@@ -115,7 +115,7 @@ export async function memberRoutes(app: FastifyInstance) {
     if (owner) {
       const title = 'Yönetici önerisi';
       const body = `${me?.fullName ?? 'Bir yönetici'}, ${m.fullName} kişisinin Yönetici yapılmasını öneriyor. Kişiler ve Yetkiler'den onaylayabilirsiniz.`;
-      notifyUsers(app.deps, [owner.id], { title, body, url: '/kullanicilar' });
+      notifyUsers(app.deps, [owner.id], { kind: 'approval', title, body, url: '/kullanicilar' });
       await addToInbox(db, [owner.id], { key: `promotion:${m.membership.id}:${Date.now()}`, kind: 'approval', title, body, to: '/kullanicilar', schoolId: req.ctx.schoolId, openSchoolId: req.ctx.schoolId });
       await trySendMail(app.deps.env, { to: owner.email, subject: `${req.ctx.school.name} · ${title}`, text: `Merhaba ${owner.fullName},\n\n${body}\n` });
     }
@@ -130,7 +130,7 @@ export async function memberRoutes(app: FastifyInstance) {
     await audit(req, 'update', 'Yönetici önerisi', m.membership.id, `${m.fullName} Yönetici yapıldı (öneri onaylandı)`);
     const title = 'Yönetici yapıldınız';
     const body = `${req.ctx.school.name} okulunda artık Yönetici olarak bütün bölümleri düzenleyebilirsiniz.`;
-    notifyUsers(app.deps, [m.membership.userId], { title, body, url: '/' });
+    notifyUsers(app.deps, [m.membership.userId], { kind: 'approved', title, body, url: '/' });
     await addToInbox(db, [m.membership.userId], { key: `promoted:${m.membership.id}:${Date.now()}`, kind: 'approved', title, body, schoolId: req.ctx.schoolId, openSchoolId: req.ctx.schoolId });
     return { ok: true };
   });

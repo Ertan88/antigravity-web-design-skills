@@ -41,7 +41,7 @@ export async function tell(deps: AppDeps, userIds: (string | null | undefined)[]
   const ids = [...new Set(userIds.filter((x): x is string => Boolean(x)))];
   if (!ids.length) return;
   await addToInbox(deps.db, ids, { key: `${n.kind}:${randomUUID()}`, kind: n.kind, title: n.title, body: n.body, to: n.to, schoolId: n.schoolId ?? null });
-  notifyUsers(deps, ids, { title: n.title, body: n.body, url: n.to });
+  notifyUsers(deps, ids, { kind: n.kind, title: n.title, body: n.body, url: n.to });
 }
 
 const short = (s: string, n = 90) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);

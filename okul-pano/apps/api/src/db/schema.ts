@@ -1080,6 +1080,8 @@ export const pushTokens = pgTable(
     /** Aynı telefon birden fazla hesaba bağlanabilir (hızlı hesap geçişi): telefon + hesap eşsizdir */
     token: text('token').notNull(),
     platform: text('platform').notNull(),
+    /** Telefondaki uygulama türe göre bildirim kanallarını açtı: bildirim türün kanalına ve simgesiyle gider */
+    channels: boolean('channels').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

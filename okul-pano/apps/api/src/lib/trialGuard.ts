@@ -95,7 +95,7 @@ export async function tellPlatformReview(deps: AppDeps, school: Pick<typeof scho
   const title = 'Okul onay bekliyor';
   const body = `${schoolFullName(school.name, school.settings?.schoolType)}: ${flags.map((f) => TRIAL_FLAG_TEXT[f]).join(', ')}. Abonelikler listesinden inceleyip onaylayın.`;
   await addToInbox(deps.db, admins, { key: `trial-review:${school.id}:${flags.join(',')}`, kind: 'trial-review', title, body, to: '/platform' });
-  notifyUsers(deps, admins, { title, body });
+  notifyUsers(deps, admins, { kind: 'trial-review', title, body });
 }
 
 /** 2 yıldan eski işaret kayıtları silinir */

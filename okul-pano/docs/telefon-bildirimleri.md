@@ -40,3 +40,20 @@ da e-postaya yazılmaz; yalnızca ilgili sitenin kendi formuna girilir.
 - Telefon pil tasarrufundayken Android bildirimleri geciktirebilir; acil durum için uygulamayı pil kısıtlamasından
   muaf tutmak gerekebilir.
 - Eski Expo yolu (`PUSH_URL`, `PUSH_ACCESS_TOKEN`) geriye dönük olarak duruyor; Firebase anahtarları için kullanılmaz.
+
+## Bildirim türleri (simge, renk, kanal)
+
+Her bildirim 9 türden birine girer (`packages/shared/src/pushCategories.ts`): Alarm, Nöbet ve ders, Acil durum, Onay
+bekliyor, Duyuru ve sonuç, Sorun ve tahta, Öğrenci ve staj, Takvim ve sınav, Hesap ve destek. Bildirim kutusundaki tür
+(`kind`) türü belirler; listede olmayan tür "Duyuru ve sonuç" sayılır.
+
+- **Simge:** logonun çerçevesi, ayağı ve noktası; ekranın içinde türün işareti
+  (`mobile/modules/duty-alarm/android/src/main/res/drawable/bildirim_<tür>.xml`).
+- **Kanal:** Android'de her türün ayrı kanalı vardır (`oy-<tür>`, alarm `okul-yayin-alarm`); öğretmen türleri telefon
+  ayarlarından tek tek kapatabilir. Kanal kimliği ve sesi sonradan değiştirilemez.
+- **Eski sürüm:** telefon, kanalları açtığını sunucuya bildirir (`push_tokens.channels`). Bildirmeyen (eski sürüm)
+  telefonlara bildirim eski ortak `okul-yayin` kanalından, simgesiz gider.
+- **Tür adı:** kartın başında tür adı yalnızca telefonda kurulan bildirimlerde (alarm, nöbet ve sınav hatırlatması)
+  yazar; Firebase bildirim biçimi sunucudan gelenlerde buna izin vermez.
+- **Uygulama açıkken:** gelen bildirimi ve hatırlatmaları expo-notifications kurar; türün simgesini okuması için
+  kütüphaneye küçük bir düzeltme uygulanır (`mobile/patches`, `patch-package`, `npm ci` sonrası kendiliğinden).

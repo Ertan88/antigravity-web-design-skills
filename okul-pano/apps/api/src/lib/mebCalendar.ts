@@ -132,7 +132,7 @@ export async function scanMebCalendar(deps: AppDeps, startYear: number, opts: { 
 async function tellPlatform(deps: AppDeps, key: string, title: string, body: string) {
   const admins = (await deps.db.select({ id: users.id }).from(users).where(eq(users.isSuperAdmin, true))).map((u) => u.id);
   await addToInbox(deps.db, admins, { key, kind: 'meb-calendar', title, body, to: '/tatil-takvimi#meb' });
-  notifyUsers(deps, admins, { title, body });
+  notifyUsers(deps, admins, { kind: 'meb-calendar', title, body });
 }
 
 const lastTry = new Map<number, number>();

@@ -864,6 +864,8 @@ export const pushTokenSchema = z.object({
     // Expo anahtarı ya da telefonun doğrudan Firebase (FCM) anahtarı
     .regex(/^((ExponentPushToken|ExpoPushToken)\[[^\]]+\]|[A-Za-z0-9_:\-]{100,500})$/, 'Geçersiz bildirim anahtarı'),
   platform: z.enum(['ios', 'android', 'web']).default('android'),
+  /** Uygulama türe göre bildirim kanallarını açtı (pushCategories.ts): sunucu bildirimi türün kanalına gönderir */
+  channels: z.boolean().optional(),
 });
 
 /** Okulun silinmesi: yanlışlıkla silinmesin diye okulun kısa adı yazılarak onaylanır */

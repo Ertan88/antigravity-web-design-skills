@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { AppDeps } from '../context.ts';
 import { memberships, pushTokens, users } from '../db/schema.ts';
-import type { Permission } from '@okulpano/shared';
+import { PUSH_CATEGORY_INFO, pushCategoryOf, pushChannelId, pushIconName, type Permission } from '@okulpano/shared';
 import { parseServiceAccount, sendFcm } from './fcm.ts';
 
 export interface PushMessage {
+  /** Bildirim kutusundaki tür: telefonda simge, renk ve kanal buna göre seçilir (@okulpano/shared pushCategories) */
+  kind: string;
   title: string;
   body: string;
   /** Uygulamada dokununca açılacak ekran (ör. "/onaylar") */
@@ -27,7 +29,7 @@ export async function tell(
   if (!ids.length) return;
   const { addToInbox } = await import('../routes/notifications.ts');
   await addToInbox(deps.db, ids, { key: n.key ?? `${n.kind}:${randomUUID()}`, kind: n.kind, title: n.title, body: n.body, to: n.to, schoolId });
-  notifyUsers(deps, ids, { title: n.title, body: n.body, url: n.url });
+  notifyUsers(deps, ids, { kind: n.kind, title: n.title, body: n.body, url: n.url });
 }
 
 /** 'memory' modunda gönderilen bildirimler (testler) */
@@ -84,9 +86,19 @@ export async function sendToTokens(deps: Pick<AppDeps, "db" | "env">, tokens: re
   const fcmTokens = tokens.filter((t) => !isExpo(t));
   const expoTokens = tokens.filter(isExpo);
   const sa = parseServiceAccount(deps.env.FIREBASE_SERVICE_ACCOUNT);
+  // Türe göre kanalları açmış telefonlar (yeni sürüm) bildirimi türün kanalına, simgesi ve rengiyle alır; eski sürümde
+  // o kanal olmadığı için bildirim eski "okul-yayin" kanalına gider
+  const category = pushCategoryOf(message.kind);
+  const withChannels = new Set(
+    (await deps.db.select({ token: pushTokens.token }).from(pushTokens).where(and(inArray(pushTokens.token, [...tokens]), eq(pushTokens.channels, true)))).map((r) => r.token),
+  );
+  const styled = { channel: pushChannelId(category), icon: pushIconName(category), color: PUSH_CATEGORY_INFO[category].color };
   if (fcmTokens.length && sa) {
     const data: Record<string, string> = { url: message.url ?? '/', ...(extra.userId ? { userId: extra.userId } : {}) };
-    const { gone } = await sendFcm(sa, fcmTokens, { title: message.title, body: message.body, data });
+    const msg = { title: message.title, body: message.body, data };
+    const newer = fcmTokens.filter((t) => withChannels.has(t));
+    const older = fcmTokens.filter((t) => !withChannels.has(t));
+    const gone = [...(await sendFcm(sa, newer, { ...msg, android: styled })).gone, ...(await sendFcm(sa, older, msg)).gone];
     if (gone.length) await deps.db.delete(pushTokens).where(inArray(pushTokens.token, gone));
   } else if (fcmTokens.length) {
     console.warn('Firebase hizmet hesabı tanımlı değil (FIREBASE_SERVICE_ACCOUNT): telefon bildirimi gönderilmedi');
@@ -101,7 +113,7 @@ export async function sendToTokens(deps: Pick<AppDeps, "db" | "env">, tokens: re
         ...(deps.env.PUSH_ACCESS_TOKEN ? { authorization: `Bearer ${deps.env.PUSH_ACCESS_TOKEN}` } : {}),
       },
       body: JSON.stringify(
-        batch.map((to) => ({ to, title: message.title, body: message.body, sound: 'default', priority: 'high', channelId: 'okul-yayin', data: { url: message.url ?? '/', ...(extra.userId ? { userId: extra.userId } : {}) } })),
+        batch.map((to) => ({ to, title: message.title, body: message.body, sound: 'default', priority: 'high', channelId: withChannels.has(to) ? styled.channel : 'okul-yayin', data: { url: message.url ?? '/', ...(extra.userId ? { userId: extra.userId } : {}) } })),
       ),
       signal: AbortSignal.timeout(10_000),
     });
