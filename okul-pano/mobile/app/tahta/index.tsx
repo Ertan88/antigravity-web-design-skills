@@ -52,7 +52,7 @@ function Cell({ n, label, bg, fg }: { n: number; label: string; bg: string; fg: 
 
 export default function Tahtalar() {
   const { role: who, school } = useAuth();
-  // Tahta listesi idarede ve tahta sorumlularında; öğretmen kendi açtığı tahtaya Bugün'deki "ET Tahta" düğmesinden ulaşır
+  // Tahta listesi idarede ve tahta sorumlularında; öğretmen kendi açtığı tahtaya Bugün'deki "Akıllı tahta" düğmesinden ulaşır
   if (who !== 'owner' && who !== 'admin' && !school?.boardManager) return <Redirect href="/tahta/benim" />;
   return <TahtaListesi />;
 }

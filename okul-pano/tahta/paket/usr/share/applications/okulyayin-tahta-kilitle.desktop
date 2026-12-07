@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Tahtayı kilitle
-Comment=Etkileşimli tahtayı hemen kilitler (Okul Yayın)
+Comment=Akıllı tahtayı hemen kilitler (Okul Yayın)
 Exec=/usr/bin/okulyayin-tahta-kilitle
 Icon=okulyayin
 Terminal=false

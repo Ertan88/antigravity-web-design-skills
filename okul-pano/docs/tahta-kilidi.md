@@ -167,6 +167,15 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   sağ alta döner. "Telefona gönder" kutusu ve gelen dosya kutusu kartın üstünde açılır.
 - Açanın adı sunucudan açma komutuyla gelir (yalnızca o anki açılış; uzatmada değişmez).
 
+## 6f. Kilit ekranındaki sayı ("Sayıyı yaz")
+
+- Kilit ekranında karekodun altında "Sayı: 482 913" yazar. Sayı karekodla aynı sırdan ayrı anahtarla türer (TOTP,
+  6 hane, 30 sn); tahtaya yazılan internetsiz kodlarla karışmaz.
+- Telefonda karekod ekranındaki "Sayıyı yaz" ile yazılır (`POST /boards/scan-code`). Sunucu sayının okuldaki hangi
+  tahtaya uyduğunu bulur (bir önceki adım da kabul edilir); birden çok tahtaya uyarsa yeni sayı istenir. Sayı bir kez
+  kullanılır, dakikada en çok 10 deneme yapılır. Açma kuralı karekodla aynıdır, kayıtlarda karekodla açma görünür.
+- Güvenlik karekodla aynı düzeydedir: sayıyı da karekodu da sınıfta tahtayı gören biri okuyabilir.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

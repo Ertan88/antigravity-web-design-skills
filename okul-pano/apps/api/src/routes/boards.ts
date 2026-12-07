@@ -5,7 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
 import { announcements, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, lessonCovers, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
-import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
+import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, matchScanCode, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 import { parseUploadUrl } from '../lib/storage.ts';
@@ -847,6 +847,33 @@ export async function boardRoutes(app: FastifyInstance) {
       return reply.send({ ok: false, boardId: b.id, board: b.name, phase: 'setup', reason: 'Bu tahta henüz kurulmadı; idare okutarak sınıfını ve katını seçer.', nextOpen: null, online: boardHub.isOnline(b.id) });
     }
     // Kural gereği açılmadıysa da 200: sonuçta neden ve ne zaman açılabileceği yazar (ok: false)
+    const r = await unlock(req, b, 'scan');
+    return reply.send({ ...r, boardId: b.id });
+  });
+
+  /**
+   * Kilit ekranındaki sayıyla açma (kamera okumazsa "Sayıyı yaz"): sayı karekodla aynı sırdan türer, 30 sn geçerli,
+   * bir kez kullanılır. Açma kuralı karekodla aynıdır.
+   */
+  app.post(`${base}/scan-code`, { ...member, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { code } = parse(z.object({ code: z.string().trim().max(20) }), req.body);
+    const rows = await db.select().from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
+    const list = rows.flatMap((b) => {
+      const secret = secretOf(b);
+      return secret ? [{ id: b.id, secret }] : [];
+    });
+    const hits = matchScanCode(list, code, nowFor(req).getTime());
+    if (!hits.length) throw badRequest('Sayı yanlış ya da süresi geçti. Tahtadaki güncel sayıyı yazın.');
+    if (hits.length > 1) throw badRequest('Bu sayı birden çok tahtaya uyuyor. Tahtadaki yeni sayıyı yazın.');
+    const hit = hits[0]!;
+    const digits = code.replace(/\s/g, '');
+    if (!(await useNonce(db, `sayi:${hit.id}:${hit.step}:${digits}`, (hit.step + 1) * 30, nowFor(req))))
+      throw badRequest('Bu sayı zaten kullanıldı. Tahtadaki yeni sayıyı yazın.');
+    const b = rows.find((x) => x.id === hit.id)!;
+    if (b.needsSetup) {
+      if (req.ctx.boardManager) return reply.send({ setup: true, boardId: b.id, board: b.name });
+      return reply.send({ ok: false, boardId: b.id, board: b.name, phase: 'setup', reason: 'Bu tahta henüz kurulmadı; idare okutarak sınıfını ve katını seçer.', nextOpen: null, online: boardHub.isOnline(b.id) });
+    }
     const r = await unlock(req, b, 'scan');
     return reply.send({ ...r, boardId: b.id });
   });

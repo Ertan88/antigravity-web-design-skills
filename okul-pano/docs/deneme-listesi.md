@@ -3,6 +3,18 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 7 Aralık 2026 (karekod ekranı, tahtada sayı, Akıllı tahta menüsü)
+
+Kurulum dosyaları: Mobil-okulyayin-1.45.0.apk, Etkilesimli-tahta-okulyayin-0.15.0.deb (sunucu da güncellendi).
+
+- [ ] Karekod ekranı koyu: ortada köşeli çerçeve, aşağı-yukarı giden mavi çizgi, altta bilgi kutusu, "Flaş" ve "Sayıyı yaz".
+- [ ] "Flaş" fenerini açıp kapatıyor.
+- [ ] Tahtanın kilit ekranında karekodun altında "Sayı: 482 913" gibi bir sayı var; 30 saniyede bir değişiyor.
+- [ ] "Sayıyı yaz"a dokunup bu sayı yazılınca tahta açılıyor; aynı sayı ikinci kez kabul edilmiyor.
+- [ ] Hızlı işlemlerdeki düğmenin adı "Akıllı tahta".
+- [ ] Akıllı tahta ekranında tahta açık değilken de menü (Sınav sayacı, Gönder, +2 dk uzat, Kilitle) görünüyor; dokununca "Önce tahtayı açın" bilgisi ve "Karekodu okut" çıkıyor.
+- [ ] Kilitli tahtanın kontrol ekranında da menü görünüyor; açılınca kutucuklar çalışıyor.
+
 ## 7 Aralık 2026 (tahta: "Tahta açık" kartı A)
 
 Kurulum dosyası: Etkilesimli-tahta-okulyayin-0.14.0.deb (sunucu da güncellendi).

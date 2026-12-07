@@ -6,6 +6,8 @@
 import type { ComponentType } from 'react';
 import type { SvgProps } from 'react-native-svg';
 import IconBolt from '@tabler/icons-react-native/IconBolt';
+import IconBoltOff from '@tabler/icons-react-native/IconBoltOff';
+import IconArrowLeft from '@tabler/icons-react-native/IconArrowLeft';
 import IconMicrophone from '@tabler/icons-react-native/IconMicrophone';
 import IconLockOpen from '@tabler/icons-react-native/IconLockOpen';
 import IconBug from '@tabler/icons-react-native/IconBug';
@@ -311,6 +313,8 @@ export const ICONS = {
   'spray': IconSpray,
   'temperature': IconTemperature,
   'bolt': IconBolt,
+  'bolt-off': IconBoltOff,
+  'arrow-back': IconArrowLeft,
   'wifi': IconWifi,
   'droplet': IconDroplet,
   'desk': IconDesk,

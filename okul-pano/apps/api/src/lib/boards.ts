@@ -170,10 +170,33 @@ export async function useNonce(db: DB, nonce: string, exp: number, now = new Dat
  * İnternetsiz kod: ders kodu ve idare kodu ayrı anahtardan (tahta teneffüste yalnızca idare kodunu kabul eder).
  * Kaldırma kodu: yalnızca idare görür; tahtaya yazılınca program kendini kaldırır.
  */
-export const offlineKey = (secret: string, kind: 'lesson' | 'admin' | 'remove') =>
+export const offlineKey = (secret: string, kind: 'lesson' | 'admin' | 'remove' | 'scan') =>
   base32Encode(createHmac('sha256', Buffer.from(secret, 'base64url')).update(`okulyayin-tahta:${kind}`).digest().subarray(0, 20));
 
-export const offlineCode = (secret: string, kind: 'lesson' | 'admin' | 'remove', now = Date.now()) => totpAt(offlineKey(secret, kind), currentStep(now));
+export const offlineCode = (secret: string, kind: 'lesson' | 'admin' | 'remove' | 'scan', now = Date.now()) => totpAt(offlineKey(secret, kind), currentStep(now));
+
+/**
+ * Kilit ekranındaki sayı (karekodun yazılabilen biçimi): 30 sn'de bir değişen 6 hane, ayrı anahtardan (tahtaya
+ * yazılan internetsiz kodlarla karışmaz). Okuldaki tahtalardan hangisine uyduğu bulunur; bir önceki adım da kabul
+ * edilir (yazarken sayı değişmiş olabilir). Eşleşen tahtalar ve adım döner.
+ */
+export function matchScanCode(list: { id: string; secret: string }[], code: string, now = Date.now()): { id: string; step: number }[] {
+  const digits = code.replace(/\s/g, '');
+  if (!/^\d{6}$/.test(digits)) return [];
+  const cur = currentStep(now);
+  const out: { id: string; step: number }[] = [];
+  for (const b of list) {
+    const key = offlineKey(b.secret, 'scan');
+    for (const step of [cur - 1, cur, cur + 1]) {
+      const want = Buffer.from(totpAt(key, step));
+      if (timingSafeEqual(want, Buffer.from(digits))) {
+        out.push({ id: b.id, step });
+        break;
+      }
+    }
+  }
+  return out;
+}
 
 /* ---------- Günün planı ve kim açar ---------- */
 

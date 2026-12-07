@@ -1018,6 +1018,8 @@ class Agent:
                 "online": self.online_view(),
                 "view": planner.lock_view(plan, now, offset_min) if plan else None,
                 "qr": self.qr[0],
+                # Karekodun yazılabilen biçimi: kamera okumazsa öğretmen bu sayıyı telefona yazar (30 sn'de bir değişir)
+                "qrNumber": crypto.offline_code(self.state["secret"], "scan", now),
                 "qrLeft": max(0, int(self.qr[1] - now)),
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
                 # "Tahta açık" kartı: kilitlenmeye kalan süre ve açanın adı

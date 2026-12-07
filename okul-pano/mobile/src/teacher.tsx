@@ -92,7 +92,7 @@ export function TeacherHome() {
     // Gözlem alt menüde; yerine sorun bildirme (12)
     { label: 'Sorun bildir', icon: 'alert-triangle', tone: 'mint', to: '/sorun-bildir' },
     // Akıllı tahta: açtığı tahtanın kontrolü (sınav sayacı, dosya, uzat, kilitle); yoksa karekod okutma
-    ...(hasBoards ? [{ label: 'ET Tahta', icon: 'qr-code-outline' as IconName, tone: 'lilac' as TileTone, to: '/tahta/benim' }] : []),
+    ...(hasBoards ? [{ label: 'Akıllı tahta', icon: 'qr-code-outline' as IconName, tone: 'lilac' as TileTone, to: '/tahta/benim' }] : []),
   ];
   return (
     <Screen refreshing={today.isRefetching} onRefresh={() => void today.refetch()}>

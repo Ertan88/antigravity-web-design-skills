@@ -5,7 +5,7 @@ import { Text } from './text.tsx';
 import { dark, tiles } from './theme.ts';
 
 /**
- * İdarenin Merkez'indeki ET Tahta kartı (tasarım A): büyük sayıyla kilitli tahta, altında renkli haplar (açık, sınavda,
+ * İdarenin Merkez'indeki Akıllı tahta kartı (tasarım A): büyük sayıyla kilitli tahta, altında renkli haplar (açık, sınavda,
  * kilitli, çevrimdışı, sorunlu). Dokununca tahta listesi açılır. Okulda tahta yoksa görünmez.
  */
 export function BoardSummaryCard() {
@@ -28,7 +28,7 @@ export function BoardSummaryCard() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`ET Tahta: ${locked} / ${all.length} kilitli${trouble ? `, ${trouble} sorunlu` : ''}`}
+      accessibilityLabel={`Akıllı tahta: ${locked} / ${all.length} kilitli${trouble ? `, ${trouble} sorunlu` : ''}`}
       onPress={() => router.push('/tahta')}
       style={({ pressed }) => ({ borderRadius: 22, padding: 16, gap: 8, backgroundColor: tiles.mint.bg, opacity: pressed ? 0.85 : 1 })}
     >

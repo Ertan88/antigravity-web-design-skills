@@ -557,17 +557,28 @@ class LockWindow(Gtk.Window):
         cxk, cyk = w - pad - cw, 220 * s
         ch = h - 60 * s - cyk
         glass(cr, cxk, cyk, cw, ch, 32 * s)
-        qsize = min(380 * s, ch - 420 * s)
+        num = st.get("qrNumber")
+        gap_n = 64 * s if num else 0
+        qsize = min(380 * s, ch - 420 * s - gap_n)
         qx, qy = cxk + (cw - qsize) / 2, cyk + 40 * s
         rrect(cr, qx - 20 * s, qy - 20 * s, qsize + 40 * s, qsize + 40 * s, 24 * s)
         cr.set_source_rgb(1, 1, 1)
         cr.fill()
         if st.get("qr"):
             draw_qr(cr, st["qr"], qx, qy, qsize)
-        draw_brand(cr, cxk + cw / 2, qy + qsize + 34 * s, s)
+        if num:
+            # Kamera okumazsa telefona yazılan sayı ("Sayıyı yaz"); okunaklı olsun diye üçer hane
+            label = "Sayı:"
+            digits = "{} {}".format(num[:3], num[3:])
+            lw, _ = text(cr, label, -10000, -10000, 22 * s, weight=Pango.Weight.NORMAL)
+            dw, _ = text(cr, digits, -10000, -10000, 38 * s, weight=Pango.Weight.HEAVY)
+            nx = cxk + (cw - lw - 14 * s - dw) / 2
+            text(cr, label, nx, qy + qsize + 44 * s, 22 * s, alpha=0.75, weight=Pango.Weight.NORMAL)
+            text(cr, digits, nx + lw + 14 * s, qy + qsize + 32 * s, 38 * s, weight=Pango.Weight.HEAVY, spacing=2)
+        draw_brand(cr, cxk + cw / 2, qy + qsize + 34 * s + gap_n, s)
         # Karekodun yenilenmesine kalan süre: saniyede bir değil, akıcı azalır
         left = max(0.0, self.app.qr_deadline - time.monotonic()) if self.app.qr_deadline else float(st.get("qrLeft") or 0)
-        bx, by, bw = cxk + 50 * s, qy + qsize + 96 * s, cw - 100 * s
+        bx, by, bw = cxk + 50 * s, qy + qsize + 96 * s + gap_n, cw - 100 * s
         self.bar_rect = (int(bx - 2), int(by - 2), int(bw + 4), int(8 * s + 4))
         rrect(cr, bx, by, bw, 8 * s, 4 * s)
         cr.set_source_rgba(1, 1, 1, 0.15)

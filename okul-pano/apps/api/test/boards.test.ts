@@ -111,6 +111,20 @@ describe('akıllı tahta', () => {
     expect((await as('Ayşe', 'POST', path('boards/scan'), LESSON, { text: fake })).json().message).toMatch(/geçersiz/);
   });
 
+  it('kilit ekranındaki sayıyla açılır; sayı bir kez kullanılır, yanlış sayı kabul edilmez', async () => {
+    const code = offlineCode(boardSecret, 'scan', Date.parse(LESSON));
+    const r = await as('Ayşe', 'POST', path('boards/scan-code'), LESSON, { code });
+    expectStatus(r, 200);
+    expect(r.json()).toMatchObject({ ok: true, as: 'lesson', boardId });
+    const again = await as('Ayşe', 'POST', path('boards/scan-code'), LESSON, { code });
+    expect(again.json().message).toMatch(/zaten kullanıldı/);
+    // Tahtaya yazılan internetsiz ders kodu bu yolla geçmez
+    const lessonCode = offlineCode(boardSecret, 'lesson', Date.parse(LESSON));
+    if (lessonCode !== code) expect((await as('Ayşe', 'POST', path('boards/scan-code'), LESSON, { code: lessonCode })).json().message).toMatch(/yanlış/);
+    const late = await as('Ayşe', 'POST', path('boards/scan-code'), '2026-12-02T09:47:00+03:00', { code });
+    expect(late.json().message).toMatch(/yanlış ya da süresi geçti/);
+  });
+
   it('dersi olmayan öğretmen: varsayılanda karekodla açar, uzaktan açamaz; "yalnızca dersin öğretmeni" seçilince açamaz', async () => {
     expect((await as('Cem', 'POST', path('boards/scan'), LESSON, { text: qrText(LESSON) })).json()).toMatchObject({ ok: true, as: 'teacher' });
     expect((await as('Cem', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: false, phase: 'lesson' });

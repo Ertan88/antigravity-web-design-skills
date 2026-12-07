@@ -3,18 +3,19 @@ import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { sharedRoomLabels } from '@okulpano/shared/schoolName';
 import { useSchoolInfo } from '../../src/data.ts';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
+import { BoardTile, TILE_BG } from '../../src/boardTiles.tsx';
 import { BigCard } from '../../src/lesson.tsx';
 import { useBoards, useOutbox, type UnlockResult } from '../../src/boards.tsx';
 import { rememberBoard, takeLastResult } from '../../src/lastBoard.ts';
 import { Text } from '../../src/text.tsx';
-import { colors, dark } from '../../src/theme.ts';
-import { Button, Card, ErrorNote, Icon, Loading, Screen, T, type IconName } from '../../src/ui.tsx';
+import { colors } from '../../src/theme.ts';
+import { Button, Card, ErrorNote, Loading, Screen, T } from '../../src/ui.tsx';
 
 /*
  * Tahta kontrolü (tasarım A): üstte canlı durum kartı (açık / kilitli / sınav), altta büyük düğmeler (sınav sayacı,
@@ -31,26 +32,6 @@ function useNow() {
     return () => clearInterval(t);
   }, []);
   return now;
-}
-
-function Tile({ icon, bg, title, text, onPress, disabled }: { icon: IconName; bg: string; title: string; text: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({ flex: 1, minHeight: 108, borderRadius: 22, padding: 14, backgroundColor: colors.card, opacity: disabled ? 0.45 : pressed ? 0.85 : 1, borderWidth: dark ? 1 : 0, borderColor: colors.border })}
-    >
-      <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
-        <Icon name={icon} size={20} color={colors.ink} />
-      </View>
-      <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>{title}</Text>
-      <T size={12} color={colors.muted}>
-        {text}
-      </T>
-    </Pressable>
-  );
 }
 
 export default function TahtaKontrol() {
@@ -153,38 +134,43 @@ export default function TahtaKontrol() {
         </Card>
       )}
 
-      {b.unlocked || b.exam ? (
-        <>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Tile icon="hourglass-outline" bg={dark ? '#3a300c' : '#fff4dc'} title="Sınav sayacı" text={b.exam ? 'Süreyi değiştir, bitir' : 'Tahta dokunmaya kapanır'} onPress={() => router.push(`/tahta/sinav?id=${b.id}`)} />
-            <Tile icon="paperclip" bg={dark ? '#123c41' : '#e6f2f3'} title="Gönder" text="Dosya ya da site" onPress={() => router.push(`/tahta/dosya?id=${b.id}`)} />
-          </View>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Tile icon="add" bg={dark ? '#1e2547' : '#eef2ff'} title="+2 dk uzat" text={b.unlocked ? `${hhmm(b.unlocked.until)}'den sonra` : 'Tahta açık değil'} disabled={!b.unlocked || !b.lessonEnd || busy === 'extend'} onPress={() => void run('extend')} />
-            {admin ? (
-              <Tile icon="megaphone-outline" bg={dark ? '#10301e' : '#f0fdf4'} title="Anons" text="Tahtaların üstünde" onPress={() => router.push('/tahta?anons=1')} />
-            ) : (
-              <Tile icon="qr-code-outline" bg={dark ? '#2a2620' : '#f5f5f4'} title="Yeniden okut" text="Başka tahta" onPress={() => router.push('/tahta/okut')} />
+      {/* Menü her zaman görünür; tahta açık değilken kutucuğa dokununca "Önce tahtayı açın" bilgisi çıkar */}
+      {(() => {
+        const locked = !b.unlocked && !b.exam;
+        return (
+          <>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <BoardTile locked={locked} icon="hourglass-outline" bg={TILE_BG.exam} title="Sınav sayacı" text={b.exam ? 'Süreyi değiştir, bitir' : 'Tahta dokunmaya kapanır'} onPress={() => router.push(`/tahta/sinav?id=${b.id}`)} />
+              <BoardTile locked={locked} icon="paperclip" bg={TILE_BG.send} title="Gönder" text="Dosya ya da site" onPress={() => router.push(`/tahta/dosya?id=${b.id}`)} />
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <BoardTile locked={locked} icon="add" bg={TILE_BG.extend} title="+2 dk uzat" text={b.unlocked ? `${hhmm(b.unlocked.until)}'den sonra` : 'Tahta açık değil'} disabled={!b.unlocked || !b.lessonEnd || busy === 'extend'} onPress={() => void run('extend')} />
+              {admin ? (
+                <BoardTile icon="megaphone-outline" bg={TILE_BG.notice} title="Anons" text="Tahtaların üstünde" onPress={() => router.push('/tahta?anons=1')} />
+              ) : (
+                <BoardTile icon="qr-code-outline" bg={TILE_BG.scan} title="Yeniden okut" text="Başka tahta" onPress={() => router.push('/tahta/okut')} />
+              )}
+            </View>
+            {b.unlocked && (
+              <Button variant="delete" icon="lock-closed-outline" loading={busy === 'lock'} disabled={Boolean(busy)} onPress={() => void run('lock')}>
+                Şimdi kilitle
+              </Button>
             )}
-          </View>
-          {b.unlocked && (
-            <Button variant="delete" icon="lock-closed-outline" loading={busy === 'lock'} disabled={Boolean(busy)} onPress={() => void run('lock')}>
-              Şimdi kilitle
-            </Button>
-          )}
-        </>
-      ) : (
-        <View style={{ gap: 10 }}>
-          <Button icon="qr-code-outline" onPress={() => router.push('/tahta/okut')}>
-            Karekodu okut
-          </Button>
-          {manager && (
-            <Button variant="secondary" icon="lock-open-outline" loading={busy === 'unlock'} disabled={Boolean(busy)} onPress={() => void run('unlock')}>
-              Uzaktan aç
-            </Button>
-          )}
-        </View>
-      )}
+            {locked && (
+              <View style={{ gap: 10 }}>
+                <Button icon="qr-code-outline" onPress={() => router.push('/tahta/okut')}>
+                  Karekodu okut
+                </Button>
+                {manager && (
+                  <Button variant="secondary" icon="lock-open-outline" loading={busy === 'unlock'} disabled={Boolean(busy)} onPress={() => void run('unlock')}>
+                    Uzaktan aç
+                  </Button>
+                )}
+              </View>
+            )}
+          </>
+        );
+      })()}
       {error && (
         <T size={13} color={colors.danger}>
           {error}

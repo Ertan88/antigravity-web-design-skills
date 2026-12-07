@@ -7,6 +7,7 @@ import { Platform, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useBoards, type UnlockResult } from '../../src/boards.tsx';
+import { BoardTile, TILE_BG } from '../../src/boardTiles.tsx';
 import { classLabel } from '../../src/day.ts';
 import { setLastResult } from '../../src/lastBoard.ts';
 import { useSchoolQuery } from '../../src/data.ts';
@@ -17,7 +18,7 @@ import { Button, Card, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 type MyLesson = { board: { id: string; name: string; className: string | null; kind: 'class' | 'workshop'; periodNo: number | null; until: string; open: boolean } | null };
 
 /**
- * Hızlı işlemlerdeki "ET Tahta": öğretmenin açtığı tahta varsa onun kontrolü (sınav sayacı, dosya, uzat, kilitle);
+ * Hızlı işlemlerdeki "Akıllı tahta": öğretmenin açtığı tahta varsa onun kontrolü (sınav sayacı, dosya, uzat, kilitle);
  * yoksa önce kısa bir açıklama ve "Karekodu okut" düğmesi. Şu an kendi dersi olan sınıfın tahtası kilitliyse
  * (tasarım 4B) üstte "Parmak iziyle aç": karekod okutmadan, telefonun parmak izi ya da yüz tanımasıyla.
  */
@@ -29,7 +30,7 @@ export default function TahtaBenim() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (q.isLoading) return <Screen back title="ET Tahta">{<Loading />}</Screen>;
+  if (q.isLoading) return <Screen back title="Akıllı tahta">{<Loading />}</Screen>;
   const mine = q.data?.find((b) => b.mine);
   if (mine) return <Redirect href={`/tahta/${mine.id}`} />;
   // Telefonun web sürümünde parmak izi yok
@@ -58,7 +59,7 @@ export default function TahtaBenim() {
   };
 
   return (
-    <Screen back title="ET Tahta">
+    <Screen back title="Akıllı tahta">
       {lesson ? (
         <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
           <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -80,6 +81,15 @@ export default function TahtaBenim() {
           </T>
         </Card>
       )}
+      {/* Tahta açıkken görünen menü burada da durur; tahta açılmadan dokununca "Önce tahtayı açın" bilgisi çıkar */}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <BoardTile locked icon="hourglass-outline" bg={TILE_BG.exam} title="Sınav sayacı" text="Tahta dokunmaya kapanır" onPress={() => undefined} />
+        <BoardTile locked icon="paperclip" bg={TILE_BG.send} title="Gönder" text="Dosya ya da site" onPress={() => undefined} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <BoardTile locked icon="add" bg={TILE_BG.extend} title="+2 dk uzat" text="Tahta açık değil" onPress={() => undefined} />
+        <BoardTile locked icon="lock-closed-outline" bg={TILE_BG.scan} title="Kilitle" text="Tahtayı hemen kilitler" onPress={() => undefined} />
+      </View>
       {error && (
         <T size={13} color={colors.danger}>
           {error}
