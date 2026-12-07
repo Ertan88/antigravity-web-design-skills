@@ -3,6 +3,20 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 7 Aralık 2026 (ana sayfalar: tasarım B)
+
+Kurulum dosyası: Mobil-okulyayin-1.46.0.apk.
+
+- [ ] Öğretmen, idareci ve platform yöneticisi ana sayfalarının üstünde petrol yeşili alan var; durum çubuğu yazıları beyaz.
+- [ ] Öğretmen: ders sırasında yeşil alandaki saydam kartta halka, ders, sınıf ve sıradaki ders görünüyor; teneffüste "Teneffüs".
+- [ ] Öğretmen: hızlı işlemler yeşil alanın üstüne binen beyaz kartta tek satır; nöbet varsa turuncu nöbet kartı.
+- [ ] Öğretmen: sınav ve ders aynı anda varsa "Sınavınız var" ve "gözlem" kartları yan yana.
+- [ ] İdareci: yeşil alanda zil şeridi (o anki ders beyaz); altında 4 durum kartı (İzinli, Nöbet, Panolar, Yayında).
+- [ ] İdareci: boş ders varsa "x ders öğretmensiz" uyarı kartı; dokununca Ders görevlendirme açılıyor.
+- [ ] İdareci: Akıllı tahta kartı beyaz; "Duyuru" ve "Kayan yazı" düğmeleri yan yana.
+- [ ] Platform: yeşil alanda etkin okul, pano sayısı ve paket şeridi; altında deneme ve kayıt kartları.
+- [ ] Koyu temada yeşil alan koyu petrol tonunda; kartlar okunuyor.
+
 ## 7 Aralık 2026 (karekod ekranı, tahtada sayı, Akıllı tahta menüsü)
 
 Kurulum dosyaları: Mobil-okulyayin-1.45.0.apk, Etkilesimli-tahta-okulyayin-0.15.0.deb (sunucu da güncellendi).

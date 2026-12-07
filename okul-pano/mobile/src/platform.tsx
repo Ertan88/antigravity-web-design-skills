@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from './text.tsx';
 import { api } from './api.ts';
 import { membershipLabel, useAuth } from './auth.tsx';
 import { usePlatformSchools, useSignups } from './data.ts';
 import { fullDate, timeAgo } from './day.ts';
-import { colors } from './theme.ts';
+import { colors, tiles, type TileTone } from './theme.ts';
+import { Glass, HomeHero, IconChip, Lift, heroTop } from './hero.tsx';
 import { NotificationsButton } from './teacher.tsx';
-import { Badge, BentoRow, Button, Card, Empty, ErrorNote, HomeHeader, ListRow, Loading, Screen, SectionTitle, T, Tile } from './ui.tsx';
+import { Button, Card, Empty, ErrorNote, ListRow, Loading, Screen, SectionTitle, T, type IconName } from './ui.tsx';
 
 /** Üyesi olduğu okula (üyelik rolüyle) ya da destek erişimi süren bir okula geçer */
 export function useOpenSchool() {
@@ -20,7 +21,7 @@ export function useOpenSchool() {
   };
 }
 
-/** Platform yöneticisinin ana ekranı: okullar, kayıt onayları, destek erişimleri (MEB takvimi kendi sekmesinde) */
+/** Platform yöneticisinin ana ekranı (tasarım B): renkli başlıkta okul özeti; deneme ve kayıt kartları, okullar, kayıt onayları, destek erişimleri (MEB takvimi kendi sekmesinde) */
 export function PlatformHome() {
   const { me } = useAuth();
   const schools = usePlatformSchools();
@@ -40,41 +41,25 @@ export function PlatformHome() {
   const waiting = (signups.data ?? []).filter((s) => !s.expired);
 
   return (
-    <Screen refreshing={schools.isRefetching} onRefresh={() => void Promise.all([schools.refetch(), signups.refetch()])}>
-      <HomeHeader name={me?.user.fullName} role="Platform yöneticisi">
-        <NotificationsButton />
-      </HomeHeader>
+    <Screen topColor={heroTop()} refreshing={schools.isRefetching} onRefresh={() => void Promise.all([schools.refetch(), signups.refetch()])}>
+      <HomeHero name={me?.user.fullName} role="Platform yöneticisi" right={<NotificationsButton glass />}>
+        {!schools.isLoading && <SchoolsGlass list={list} trials={trials.length} />}
+      </HomeHero>
+      <Lift>
+        {schools.isLoading ? (
+          <Card>
+            <Loading />
+          </Card>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <StatCard icon="hourglass-outline" tone="sky" value={trials.length} caption={ending.length ? `okul denemede, ${ending.length} tanesi bu hafta bitiyor` : 'okul denemede'} onPress={() => router.push('/okullar')} />
+            <StatCard icon="person-add-outline" tone="peach" value={waiting.length} caption={waiting.length ? 'kayıt onay bekliyor' : 'bekleyen kayıt yok'} warn={waiting.length > 0} />
+          </View>
+        )}
+      </Lift>
       <ErrorNote error={schools.error} />
-      {schools.isLoading ? (
-        <Loading />
-      ) : (
+      {!schools.isLoading && (
         <>
-          <BentoRow>
-            <Tile tone="ink" icon="business-outline" label="Okullar" value={list.filter((s) => s.isActive).length} caption="etkin okul" onPress={() => router.push('/okullar')} style={{ flex: 1.15 }} big>
-              {/* Paket dağılımı ve toplam pano: koyu kutunun alt yarısı */}
-              <View style={{ marginTop: 16, gap: 9 }}>
-                {(
-                  [
-                    ['Pro', list.filter((s) => s.isActive && s.plan === 'pro').length, '#a78bfa'],
-                    ['Temel', list.filter((s) => s.isActive && s.plan === 'basic').length, '#38bdf8'],
-                    ['Deneme', trials.length, '#fbbf24'],
-                    ['Pano', list.reduce((n, s) => n + s.screenCount, 0), '#4ade80'],
-                  ] as const
-                ).map(([label, n, dot]) => (
-                  <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} />
-                    <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '600', color: '#fff' }}>{label}</Text>
-                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] }}>{n}</Text>
-                  </View>
-                ))}
-              </View>
-            </Tile>
-            <View style={{ flex: 1, gap: 10 }}>
-              <Tile tone="sky" icon="hourglass-outline" label="Deneme" value={trials.length} caption={ending.length ? `${ending.length} tanesi bu hafta bitiyor` : 'okul denemede'} onPress={() => router.push('/okullar')} style={{ flex: 1 }} />
-              <Tile tone={waiting.length ? 'peach' : 'paper'} icon="person-add-outline" label="Kayıt" value={waiting.length} caption={waiting.length ? 'onay bekliyor' : 'bekleyen yok'} style={{ flex: 1 }} />
-            </View>
-          </BentoRow>
-
           {own.length > 0 && (
             <>
               <SectionTitle>Okullarım</SectionTitle>
@@ -144,6 +129,64 @@ export function PlatformHome() {
         </>
       )}
     </Screen>
+  );
+}
+
+/** Renkli alandaki okul özeti: etkin okul ve pano sayısı, paketlere göre dağılım şeridi */
+function SchoolsGlass({ list, trials }: { list: { isActive: boolean; plan: string; screenCount: number }[]; trials: number }) {
+  const active = list.filter((s) => s.isActive);
+  const parts = [
+    { label: 'Pro', n: active.filter((s) => s.plan === 'pro').length, color: '#a78bfa' },
+    { label: 'Temel', n: active.filter((s) => s.plan === 'basic').length, color: '#38bdf8' },
+    { label: 'Deneme', n: trials, color: '#fbbf24' },
+  ];
+  const screens = list.reduce((n, s) => n + s.screenCount, 0);
+  return (
+    <Glass onPress={() => router.push('/okullar')} label={`${active.length} etkin okul, ${screens} pano`} style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <View>
+          <Text style={{ fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.74)' }}>Etkin okul</Text>
+          <Text style={{ fontSize: 36, lineHeight: 40, fontWeight: '800', letterSpacing: -1, color: '#fff', fontVariant: ['tabular-nums'] }}>{active.length}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={{ fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.74)' }}>Pano</Text>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] }}>{screens}</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2, backgroundColor: 'rgba(255,255,255,0.18)' }}>
+        {parts.filter((p) => p.n > 0).map((p) => (
+          <View key={p.label} style={{ flex: p.n, backgroundColor: p.color }} />
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+        {parts.map((p) => (
+          <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.color }} />
+            <Text style={{ fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.88)' }}>{p.label}</Text>
+            <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] }}>{p.n}</Text>
+          </View>
+        ))}
+      </View>
+    </Glass>
+  );
+}
+
+/** Renkli alanın üstüne binen küçük sayı kartı */
+function StatCard({ icon, tone, value, caption, onPress, warn }: { icon: IconName; tone: TileTone; value: number; caption: string; onPress?: () => void; warn?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${value} ${caption}`}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => ({ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 14, gap: 6, opacity: pressed ? 0.85 : 1 })}
+    >
+      <IconChip name={icon} bg={tiles[tone].bg} fg={tiles[tone].fg} size={34} />
+      <Text style={{ fontSize: 26, lineHeight: 30, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text style={{ fontSize: 12.5, fontWeight: warn ? '700' : '500', color: warn ? colors.warning : colors.muted }} numberOfLines={2}>
+        {caption}
+      </Text>
+    </Pressable>
   );
 }
 

@@ -170,7 +170,10 @@ export function Screen({
   onBack,
   backIcon = 'chevron-back',
   fab,
+  topColor,
 }: {
+  /** Ekranın en üstünün rengi (ör. ana sayfanın renkli başlık alanı durum çubuğunun altına da uzansın) */
+  topColor?: string;
   /** Geri düğmesinin simgesi (ör. seçim modunda kapatma için 'close') */
   backIcon?: IconName;
   /** Sağ alttaki ekle düğmesi (AddFab); son kartlar düğmenin altında kalmasın diye alta boşluk bırakılır */
@@ -263,7 +266,7 @@ export function Screen({
     </FieldChainContext.Provider>
   );
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: bg }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.screen, { backgroundColor: topColor ?? bg }]} edges={['top', 'left', 'right']}>
       {(title || back) && (
         <View style={styles.header}>
           {back && (
@@ -312,7 +315,7 @@ export function Screen({
             contentH.current = h;
             tryRestore();
           }}
-          contentContainerStyle={{ paddingBottom: 32 + (footer ? 0 : tabInset) + (fab ? 72 : 0), flexGrow: 1 }}
+          contentContainerStyle={{ paddingBottom: 32 + (footer ? 0 : tabInset) + (fab ? 72 : 0), flexGrow: 1, backgroundColor: topColor ? bg : undefined }}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
         >
@@ -956,7 +959,7 @@ export function EmergencyButton({ compact }: { compact?: boolean }) {
 }
 
 /** Başlıktaki yuvarlak düğme (bildirim, menü); okunmamış varsa sayılı kırmızı rozet */
-export function HeaderButton({ icon, label, onPress, badge }: { icon: IconName; label: string; onPress: () => void; badge?: number }) {
+export function HeaderButton({ icon, label, onPress, badge, glass }: { icon: IconName; label: string; onPress: () => void; badge?: number; glass?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -967,13 +970,13 @@ export function HeaderButton({ icon, label, onPress, badge }: { icon: IconName; 
         height: 44,
         borderRadius: 22,
         borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors.primarySoft : colors.card,
+        borderColor: glass ? 'rgba(255,255,255,0.2)' : colors.border,
+        backgroundColor: glass ? (pressed ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.14)') : pressed ? colors.primarySoft : colors.card,
         alignItems: 'center',
         justifyContent: 'center',
       })}
     >
-      <Icon name={icon} size={21} />
+      <Icon name={icon} size={21} color={glass ? '#ffffff' : colors.ink} />
       {badge ? (
         <View
           style={{
@@ -988,7 +991,7 @@ export function HeaderButton({ icon, label, onPress, badge }: { icon: IconName; 
             justifyContent: 'center',
             paddingHorizontal: 4,
             borderWidth: 2,
-            borderColor: colors.bg,
+            borderColor: glass ? 'transparent' : colors.bg,
           }}
         >
           {/* Sayı tam ortada (centeredText: Android yazı boşluğu kapalı, yazı tipinin kayması telafi edilir) */}

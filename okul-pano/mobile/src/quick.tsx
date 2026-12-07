@@ -16,11 +16,25 @@ const QUICK: { label: string; icon: IconName; to: string; permission: Permission
 ];
 
 /** Yuvarlak hap bağlantılar; ilki koyu (birincil işlem) */
-export function ChipLinks({ items }: { items: { label: string; icon: IconName; to: string }[] }) {
+export function ChipLinks({ items, fill }: { items: { label: string; icon: IconName; to: string }[]; fill?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {items.map((q, i) => {
         const first = i === 0;
+        if (fill) {
+          // Eşit genişlikte, marka renginde düğmeler (ana sayfa)
+          return (
+            <Pressable
+              key={q.to}
+              accessibilityRole="button"
+              onPress={() => router.push(q.to as never)}
+              style={({ pressed }) => ({ flex: 1, minWidth: 130, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 16, backgroundColor: colors.brand, opacity: pressed ? 0.85 : 1 })}
+            >
+              <Icon name="add" size={18} color={colors.onBrand} />
+              <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.onBrand }}>{q.label}</Text>
+            </Pressable>
+          );
+        }
         return (
           <Pressable
             key={q.to}
@@ -49,14 +63,14 @@ export function ChipLinks({ items }: { items: { label: string; icon: IconName; t
 }
 
 /** Hızlı ekle: yetkiye göre içerik türleri; ilki (genelde duyuru) koyu. Kalanlar Menü › İçerik'te. */
-export function QuickAdd({ max = 6, title = 'Hızlı ekle', only }: { max?: number; title?: string; only?: string[] }) {
+export function QuickAdd({ max = 6, title = 'Hızlı ekle', only, fill }: { max?: number; title?: string; only?: string[]; fill?: boolean }) {
   const { can } = useAuth();
   const items = QUICK.filter((q) => can(q.permission) && (!only || only.includes(q.label))).slice(0, max);
   if (!items.length) return null;
   return (
     <View style={{ gap: 10 }}>
-      <SectionTitle>{title}</SectionTitle>
-      <ChipLinks items={items} />
+      {title ? <SectionTitle>{title}</SectionTitle> : null}
+      <ChipLinks items={items} fill={fill} />
     </View>
   );
 }

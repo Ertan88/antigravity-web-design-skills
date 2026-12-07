@@ -10,14 +10,15 @@ import { zonedParts } from '@okulpano/shared/time';
 import { isLessonFree } from '@okulpano/shared/academicCalendar';
 import { classDayPeriods, classLabel, clock, dative, dayTitle, localIso, schoolDayEnded, teacherDay } from './day.ts';
 import { colors, tiles, type TileTone } from './theme.ts';
-import { CoverTag, LiveLesson } from './lesson.tsx';
-import { Banner, Card, HeaderButton, HomeHeader, Icon, ListRow, Loading, Screen, SectionTitle, T, Tile, type IconName } from './ui.tsx';
+import { CoverTag } from './lesson.tsx';
+import { Banner, Card, HeaderButton, Icon, ListRow, Loading, Screen, SectionTitle, T, Tile, type IconName } from './ui.tsx';
 import { WebAppStrips } from './webStrips.tsx';
+import { HeroLesson, HomeHero, InfoCard, Lift, heroTop } from './hero.tsx';
 
 /** Sağ üstteki bildirim zili (okunmamış sayısıyla) */
-export function NotificationsButton() {
+export function NotificationsButton({ glass }: { glass?: boolean }) {
   const notes = useInbox('unread');
-  return <HeaderButton icon="notifications-outline" label="Bildirimler" badge={notes.data?.unread ?? 0} onPress={() => router.push('/bildirimler')} />;
+  return <HeaderButton glass={glass} icon="notifications-outline" label="Bildirimler" badge={notes.data?.unread ?? 0} onPress={() => router.push('/bildirimler')} />;
 }
 
 /** Logo yerine okulun baş harfi (logo görseli yüklenmemişse de aynı görünür) */
@@ -30,11 +31,10 @@ export function SchoolBadge({ name, size = 44 }: { name: string; size?: number }
 }
 
 
-/** Bugünkü nöbet kutusu: nöbet varsa turuncu, yoksa beyaz */
-export function DutyTile({ data, style }: { data: MeToday; style?: StyleProp<ViewStyle> }) {
+/** Bugünkü nöbetin başlığı ve alt satırı (nöbet kutusu ve ana sayfadaki nöbet kartı) */
+function dutyInfo(data: MeToday) {
   const today = data.week.find((d) => d.date === data.today);
   const duty = today?.duties[0];
-  const tone: TileTone = duty && !duty.coveredBy ? 'peach' : 'paper';
   const label = !duty ? 'Nöbet' : duty.coveredBy ? 'Nöbetiniz devredildi' : duty.substituteFor ? 'Bugün görevlisiniz' : 'Bugün nöbetçisiniz';
   const caption = !duty
     ? 'Haftalık nöbet listesi'
@@ -45,11 +45,33 @@ export function DutyTile({ data, style }: { data: MeToday; style?: StyleProp<Vie
         : duty.partners.length
           ? `Birlikte: ${duty.partners.join(', ')}`
           : 'Nöbet listesi için dokunun';
+  return { duty, active: Boolean(duty && !duty.coveredBy), label, caption };
+}
+
+/** Bugünkü nöbet kutusu: nöbet varsa turuncu, yoksa beyaz */
+export function DutyTile({ data, style }: { data: MeToday; style?: StyleProp<ViewStyle> }) {
+  const { duty, active, label, caption } = dutyInfo(data);
+  const tone: TileTone = active ? 'peach' : 'paper';
   return (
     <Tile tone={tone} icon="shield-checkmark-outline" label={label} caption={caption} headline={duty ? duty.area : 'Bugün yok'} onPress={() => router.push('/nobet')} style={style} />
   );
 }
 
+/** Ana sayfadaki nöbet kartı: nöbet varsa turuncu zeminli, yoksa beyaz */
+function DutyCard({ data }: { data: MeToday }) {
+  const { duty, active, label, caption } = dutyInfo(data);
+  return (
+    <InfoCard
+      icon="shield-checkmark-outline"
+      chip={active ? { bg: colors.card, fg: colors.warning } : { bg: colors.primarySoft, fg: colors.muted }}
+      title={duty ? (active ? label : `${label}: ${duty.area}`) : 'Bugün nöbetiniz yok'}
+      titleColor={active ? colors.warning : undefined}
+      sub={duty ? (active ? `${duty.area} · ${caption}` : caption) : caption}
+      onPress={() => router.push('/nobet')}
+      style={active ? { backgroundColor: colors.warningSoft, borderColor: 'transparent' } : undefined}
+    />
+  );
+}
 
 /** Bugünkü nöbet (öğretmen kaydı olan editörün ana sayfasında): tam genişlikte nöbet kutusu */
 export function TodayDutyCard({ data }: { data: MeToday }) {
@@ -74,7 +96,7 @@ export function IconTile({ name, tone = 'primary', size = 48 }: { name: IconName
 
 
 
-/** Öğretmenin ana ekranı: şu an kartı, nöbet, ders sırasında gözlem kısayolu, hızlı işlemler, yaklaşanlar */
+/** Öğretmenin ana ekranı (tasarım B): renkli başlıkta şu an kartı; üstüne binen hızlı işlemler, nöbet, sınav, gözlem, yaklaşanlar */
 export function TeacherHome() {
   const { me, school, can } = useAuth();
   const today = useMeToday();
@@ -83,6 +105,8 @@ export function TeacherHome() {
   const linked = Boolean(today.data?.teacher);
   const boards = useBoards();
   const hasBoards = (boards.data?.length ?? 0) > 0;
+  const exam = useExamToday(today.data?.teacher?.id ?? null);
+  const observing = day && !day.holiday ? day.lessons.find((l) => l.state === 'now')?.className : undefined;
   // Kadroda olmayan kişide (ör. memur) gözlem ve izin bildirme yok; rehber öğretmen gözlemi yine görür
   const quick: { label: string; icon: IconName; tone: TileTone; to: string }[] = [
     ...(linked ? [{ label: 'İzin bildir', icon: 'calendar-plus' as IconName, tone: 'peach' as TileTone, to: '/izin' }] : []),
@@ -94,17 +118,21 @@ export function TeacherHome() {
     // Akıllı tahta: açtığı tahtanın kontrolü (sınav sayacı, dosya, uzat, kilitle); yoksa karekod okutma
     ...(hasBoards ? [{ label: 'Akıllı tahta', icon: 'qr-code-outline' as IconName, tone: 'lilac' as TileTone, to: '/tahta/benim' }] : []),
   ];
+  const examCard = !day?.holiday && exam;
+  const observeCard = observing ? { title: `${dative(classLabel(observing))} gözlem ekle`, name: classLabel(observing) } : null;
   return (
-    <Screen refreshing={today.isRefetching} onRefresh={() => void today.refetch()}>
-      <HomeHeader name={me?.user.fullName} school={school?.name} schoolType={school?.schoolType} role={school ? membershipLabel(school) : 'Öğretmen'}>
-        <NotificationsButton />
-      </HomeHeader>
+    <Screen topColor={heroTop()} refreshing={today.isRefetching} onRefresh={() => void today.refetch()}>
+      <HomeHero name={me?.user.fullName} school={school?.name} schoolType={school?.schoolType} role={school ? membershipLabel(school) : 'Öğretmen'} right={<NotificationsButton glass />}>
+        {today.data && <HeroLesson data={today.data} />}
+      </HomeHero>
+      <Lift>
+        <QuickCard items={quick} />
+      </Lift>
       <WebAppStrips />
       {today.isLoading || !today.data || !day ? (
         <Loading />
       ) : (
         <>
-          {day.holiday ? <DayBanner data={today.data} /> : <LiveLesson data={today.data} link />}
           <AssignmentNotice data={today.data} />
           {!linked && can('conduct.counsel') ? null : !linked ? (
             <Card tone="warning">
@@ -114,12 +142,32 @@ export function TeacherHome() {
               </T>
             </Card>
           ) : !day.holiday ? (
-            <DutyTile data={today.data} />
+            <DutyCard data={today.data} />
           ) : null}
-          {!day.holiday && <ExamTodayCard teacherId={today.data.teacher?.id ?? null} />}
-          {!day.holiday && <ObserveCard className={day.lessons.find((l) => l.state === 'now')?.className} />}
-          <SectionTitle>Hızlı işlemler</SectionTitle>
-          <QuickGrid items={quick} />
+          {(examCard || observeCard) && (
+            <View style={{ flexDirection: examCard && observeCard ? 'row' : 'column', gap: 10 }}>
+              {examCard && (
+                <InfoCard
+                  compact={Boolean(observeCard)}
+                  icon="clipboard-check"
+                  chip={{ bg: colors.goldSoft, fg: colors.gold }}
+                  title={examCard.title}
+                  sub={observeCard ? examCard.short : examCard.sub}
+                  onPress={() => router.push('/sinav-takvimi')}
+                />
+              )}
+              {observeCard && (
+                <InfoCard
+                  compact={Boolean(examCard)}
+                  icon="clipboard-text"
+                  chip={{ bg: colors.successSoft, fg: colors.success }}
+                  title={examCard ? `${observeCard.name} gözlem` : observeCard.title}
+                  sub={examCard ? 'Şu anki dersiniz' : 'Şu anki dersiniz · artı / eksi tek dokunuş'}
+                  onPress={() => router.push('/gozlem')}
+                />
+              )}
+            </View>
+          )}
           <UpcomingCard />
         </>
       )}
@@ -128,7 +176,7 @@ export function TeacherHome() {
 }
 
 /** Sınav günü: öğretmenin gözetmen olduğu ya da dersinin bugünkü sınavları (bitmemiş olanlar) */
-function ExamTodayCard({ teacherId }: { teacherId: string | null }) {
+function useExamToday(teacherId: string | null) {
   const q = useExamSchedule();
   const now = useNow(30_000);
   if (!teacherId || !q.data) return null;
@@ -139,112 +187,36 @@ function ExamTodayCard({ teacherId }: { teacherId: string | null }) {
   });
   if (!mine.length) return null;
   const first = mine[0]!;
-  const r = examRoles(first, teacherId);
-  const role = r.proctor ? 'gözetmen sizsiniz' : 'dersinizin sınavı';
-  const t = tiles.sun;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push('/sinav-takvimi')}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: t.bg, opacity: pressed ? 0.85 : 1 })}
-    >
-      <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="clipboard-check" size={21} color={t.fg} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: t.fg }}>{mine.length === 1 ? 'Bugün sınavınız var' : `Bugün ${mine.length} sınavınız var`}</Text>
-        <Text style={{ fontSize: 12.5, color: t.sub, marginTop: 1 }} numberOfLines={2}>
-          {first.classLabel || first.className} {first.subject} · {first.periodNo}. ders{first.start ? ` · ${first.start}` : ''} · {role}
-        </Text>
-      </View>
-      <Icon name="chevron-forward" size={18} color={t.fg} />
-    </Pressable>
-  );
+  const role = examRoles(first, teacherId).proctor ? 'gözetmen sizsiniz' : 'dersinizin sınavı';
+  const what = `${first.classLabel || first.className} ${first.subject} · ${first.periodNo}. ders`;
+  return {
+    title: mine.length === 1 ? 'Bugün sınavınız var' : `Bugün ${mine.length} sınavınız var`,
+    sub: `${what}${first.start ? ` · ${first.start}` : ''} · ${role}`,
+    short: what,
+  };
 }
 
-/** Ders sürerken: o sınıfa tek dokunuşla gözlem (Gözlem sekmesi şu anki dersin sınıfıyla açılır) */
-function ObserveCard({ className }: { className?: string }) {
-  if (!className) return null;
-  const name = classLabel(className);
+/** Hızlı işlemler: renkli alanın üstüne binen beyaz kartta tek satır simgeler */
+function QuickCard({ items }: { items: { label: string; icon: IconName; tone: TileTone; to: string }[] }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${dative(name)} gözlem ekle`}
-      onPress={() => router.push('/gozlem')}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        paddingVertical: 13,
-        paddingHorizontal: 14,
-        borderRadius: 22,
-        borderWidth: 1,
-        borderColor: tiles.mint.bg,
-        backgroundColor: colors.successSoft,
-        opacity: pressed ? 0.85 : 1,
-      })}
-    >
-      <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: tiles.mint.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="clipboard-text" size={21} color={tiles.mint.fg} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>{dative(name)} gözlem ekle</Text>
-        <Text style={{ fontSize: 12.5, color: colors.muted, marginTop: 1 }}>Şu anki dersiniz · artı / eksi tek dokunuş</Text>
-      </View>
-      <Icon name="chevron-forward" size={18} color={colors.ink} />
-    </Pressable>
-  );
-}
-
-/** Dört eşit kutu: simge ve kısa ad */
-function QuickGrid({ items }: { items: { label: string; icon: IconName; tone: TileTone; to: string }[] }) {
-  // Dörtten çoksa üçlü satırlar (boş yer eşit genişlikte doldurulur)
-  const per = items.length > 4 ? 3 : Math.max(1, items.length);
-  const rows: (typeof items)[] = [];
-  for (let i = 0; i < items.length; i += per) rows.push(items.slice(i, i + per));
-  return (
-    <View style={{ gap: 8 }}>
-      {rows.map((row, r) => (
-        <QuickRow key={r} items={row} per={per} />
-      ))}
-    </View>
-  );
-}
-
-function QuickRow({ items, per }: { items: { label: string; icon: IconName; tone: TileTone; to: string }[]; per: number }) {
-  return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <Card style={{ flexDirection: 'row', paddingHorizontal: 6, paddingVertical: 14, gap: 0 }}>
       {items.map((q) => (
         <Pressable
           key={q.to}
           accessibilityRole="button"
           accessibilityLabel={q.label}
           onPress={() => router.push(q.to as never)}
-          style={({ pressed }) => ({
-            flex: 1,
-            alignItems: 'center',
-            gap: 6,
-            paddingVertical: 12,
-            paddingHorizontal: 4,
-            borderRadius: 18,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-            opacity: pressed ? 0.8 : 1,
-          })}
+          style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 7, paddingHorizontal: 2, opacity: pressed ? 0.7 : 1 })}
         >
-          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: tiles[q.tone].bg, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={q.icon} size={20} color={tiles[q.tone].fg} />
+          <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: tiles[q.tone].bg, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={q.icon} size={22} color={tiles[q.tone].fg} />
           </View>
-          <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: colors.ink }}>
+          <Text numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 14, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>
             {q.label}
           </Text>
         </Pressable>
       ))}
-      {Array.from({ length: per - items.length }, (_, i) => (
-        <View key={`bos${i}`} style={{ flex: 1 }} />
-      ))}
-    </View>
+    </Card>
   );
 }
 
