@@ -21,7 +21,7 @@ import { EmergencyButton, Icon, initials, type IconName } from './ui.tsx';
  * günün özeti (saydam kart). Altındaki ilk kart bu alanın üstüne biner (Lift). Koyu temada alan daha koyu bir tona döner.
  */
 
-/** Başlık alanının iki tonu (üst sol → alt sağ) */
+/** Başlık alanının iki tonu (yukarıdan aşağı): üst ton durum çubuğunun rengiyle aynıdır, aralarında ek yeri görünmez */
 export const heroTop = () => (dark ? '#123f44' : '#0E5E66');
 const heroBottom = () => (dark ? '#0c2a2e' : '#0a4249');
 
@@ -71,7 +71,7 @@ export function HomeHero({
       {size && (
         <Svg style={{ position: 'absolute', left: 0, top: 0 }} width={size.w} height={size.h}>
           <Defs>
-            <LinearGradient id={gid} x1="0" y1="0" x2={size.w} y2={size.h} gradientUnits="userSpaceOnUse">
+            <LinearGradient id={gid} x1="0" y1="0" x2="0" y2={size.h} gradientUnits="userSpaceOnUse">
               <Stop offset="0" stopColor={heroTop()} />
               <Stop offset="1" stopColor={heroBottom()} />
             </LinearGradient>
