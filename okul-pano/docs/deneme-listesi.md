@@ -3,6 +3,22 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Okulda denerken: TV (TCL) kiosk kapanması
+
+İnternet gidince TV ana ekrana dönüyor, pano kendiliğinden geri gelmiyor. Çözüm seçilmeden önce TV'de gizli menüye
+bakılacak (kumandada OK 5 sn basılı):
+
+- [ ] "Panoya geri dönüş" ve "Açılışta başlat" satırlarında "(izin gerekli)" yazıyor mu?
+- [ ] "Ana ekran uygulaması" Açık mı, Kapalı mı? Açınca TV varsayılan ana ekranı soruyor mu?
+- [ ] "Uygulama bilgisi"ndeki sürüm kaç?
+
+## 7 Aralık 2026 (Alarmlarım düzeltme)
+
+Kurulum dosyası: Mobil-okulyayin-1.44.1.apk.
+
+- [ ] Alarm eklerken saat ve dakika takılmadan, akıcı kayıyor; bırakınca ortadaki banda oturuyor.
+- [ ] Grup kartında saat hapları yok; yalnızca ad, gün, "5/6 açık" ve zil var.
+
 ## 7 Aralık 2026 (Alarmlarım yeni tasarım: B, 3B, alarm ekle A)
 
 Kurulum dosyası: Mobil-okulyayin-1.44.0.apk.
@@ -13,7 +29,7 @@ Kurulum dosyası: Mobil-okulyayin-1.44.0.apk.
 - [ ] Hiçbir gün işaretli gelmiyor; gün seçilmezse "Bir kez · Yarın" yazıyor ve alarm bir kez çalıyor. Cmt ve Paz kırmızı.
 - [ ] Takvim simgesinden özel gün seçilince gün kutuları boşalıyor, simge doluyor; alarm yalnızca o gün çalıyor.
 - [ ] Bir alarma basılı tutunca seçim açılıyor; birkaç alarm seçip "Grupla" ile ad verilerek grup kuruluyor.
-- [ ] Grup kartında ad, gün, "5/6 açık" ve saat hapları var; zile dokununca gruptaki bütün alarmlar birlikte kapanıyor ve açılıyor.
+- [ ] Grup kartında ad, gün ve "5/6 açık" var; zile dokununca gruptaki bütün alarmlar birlikte kapanıyor ve açılıyor.
 - [ ] Grup kartına dokununca grup sayfası açılıyor; üstteki günler bütün alarmlara uygulanıyor; kalemle grubun adı değişiyor.
 - [ ] "Grubu dağıt" alarmları tek tek bırakıyor; "Grubu sil" basılı tutunca grup ve alarmları siliniyor.
 - [ ] Açık ve koyu temada bütün alarm sayfaları okunaklı.

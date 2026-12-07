@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, View } from 'react-native';
-import { centeredText, Text } from './text.tsx';
+import { useEffect, useRef, type ComponentRef } from 'react';
+import { Animated, Platform, Pressable, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { centeredText, fontFor, Text } from './text.tsx';
 import { colors } from './theme.ts';
 
 const ROW = 58;
 const VISIBLE = 3;
 /** Sayılar art arda birkaç kez dizilir: 23'ten sonra 00 gelir (döner sayaç); durunca ortadaki kopyaya dönülür */
-const COPIES = 5;
+const COPIES = 3;
 const two = (n: number) => String(n).padStart(2, '0');
 
 /**
@@ -14,9 +14,11 @@ const two = (n: number) => String(n).padStart(2, '0');
  * dokunmak bir adım kaydırır. Ek paket gerektirmez; uygulamada ve web sürümünde aynı çalışır.
  */
 function Wheel({ count, value, onChange, label }: { count: number; value: number; onChange: (v: number) => void; label: string }) {
-  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const ref = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const middle = Math.floor(COPIES / 2) * count;
-  const [index, setIndex] = useState(middle + value);
+  // Kaydırma konumu yerel sürücüde izlenir: sayılar kaydırırken yeniden çizilmez, yalnızca büyüyüp soluklaşır
+  const y = useRef(new Animated.Value((middle + value) * ROW)).current;
+  const pos = useRef((middle + value) * ROW);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const last = useRef(value);
   const go = (i: number, animated: boolean) => ref.current?.scrollTo({ y: i * ROW, animated });
@@ -25,56 +27,77 @@ function Wheel({ count, value, onChange, label }: { count: number; value: number
   useEffect(() => {
     if (value === last.current) return;
     last.current = value;
-    setIndex(middle + value);
     go(middle + value, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   useEffect(() => () => void (settle.current && clearTimeout(settle.current)), []);
 
-  const commit = (y: number) => {
-    const i = Math.max(0, Math.min(count * COPIES - 1, Math.round(y / ROW)));
+  const commit = () => {
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = null;
+    const i = Math.max(0, Math.min(count * COPIES - 1, Math.round(pos.current / ROW)));
     const v = ((i % count) + count) % count;
-    // Kenardaki kopyaya yaklaşıldıysa görünmeden ortadaki kopyaya dönülür
-    const centred = middle + v;
-    if (Math.abs(y - i * ROW) > 0.5 || i !== centred) go(i !== centred ? centred : i, false);
-    setIndex(centred);
+    // Kenardaki kopyaya gelindiyse görünmeden ortadaki kopyaya dönülür (aynı sayı olduğu için fark edilmez)
+    if (i !== middle + v) go(middle + v, false);
+    else if (Math.abs(pos.current - i * ROW) > 1) go(i, true);
     if (v !== last.current) {
       last.current = v;
       onChange(v);
     }
   };
-  const onScroll = (y: number) => {
-    setIndex(Math.round(y / ROW));
+  const later = (ms: number) => {
     if (settle.current) clearTimeout(settle.current);
-    settle.current = setTimeout(() => commit(y), Platform.OS === 'web' ? 140 : 90);
+    settle.current = setTimeout(commit, ms);
   };
-  const step = (n: number) => go(index + n, true);
 
   return (
     <View style={{ width: 96, height: ROW * VISIBLE }} accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: two(value) }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => onChange((value + (e.nativeEvent.actionName === 'increment' ? 1 : count - 1)) % count)}
     >
-      <ScrollView
+      <Animated.ScrollView
         ref={ref}
         showsVerticalScrollIndicator={false}
         snapToInterval={ROW}
         decelerationRate="fast"
         scrollEventThrottle={16}
         nestedScrollEnabled
-        onLayout={() => go(index, false)}
-        onScroll={(e) => onScroll(e.nativeEvent.contentOffset.y)}
+        contentOffset={{ x: 0, y: (middle + value) * ROW }}
+        onLayout={() => go(Math.round(pos.current / ROW), false)}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
+          useNativeDriver: Platform.OS !== 'web',
+          listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+            pos.current = e.nativeEvent.contentOffset.y;
+            // Web'de kaydırma bitişi olayı yok: kaydırma durunca seçilir
+            if (Platform.OS === 'web') later(150);
+          },
+        })}
+        // Parmak kalkınca savrulma başlamazsa kısa süre sonra, savrulma bitince hemen seçilir
+        onScrollEndDrag={() => later(220)}
+        onMomentumScrollBegin={() => settle.current && clearTimeout(settle.current)}
+        onMomentumScrollEnd={commit}
         contentContainerStyle={{ paddingVertical: ROW }}
       >
         {Array.from({ length: count * COPIES }, (_, i) => {
-          const d = Math.abs(i - index);
+          const at = i * ROW;
+          const range = [at - ROW * 1.5, at - ROW, at, at + ROW, at + ROW * 1.5];
+          const scale = y.interpolate({ inputRange: range, outputRange: [0.55, 0.68, 1, 0.68, 0.55], extrapolate: 'clamp' });
+          const opacity = y.interpolate({ inputRange: range, outputRange: [0, 0.4, 1, 0.4, 0], extrapolate: 'clamp' });
           return (
-            <Pressable key={i} disabled={d !== 1} onPress={() => step(i - index)} style={{ height: ROW, alignItems: 'center', justifyContent: 'center' }} importantForAccessibility="no">
-              <Text style={{ ...centeredText(d === 0 ? 50 : 34), fontWeight: d === 0 ? '800' : '600', color: d === 0 ? colors.ink : colors.subtle, fontVariant: ['tabular-nums'] }}>{two(i % count)}</Text>
+            <Pressable
+              key={i}
+              onPress={() => {
+                const cur = Math.round(pos.current / ROW);
+                if (Math.abs(i - cur) === 1) go(i, true);
+              }}
+              style={{ height: ROW, alignItems: 'center', justifyContent: 'center' }}
+              importantForAccessibility="no"
+            >
+              <Animated.Text style={{ ...centeredText(50), fontFamily: fontFor('800'), color: colors.ink, fontVariant: ['tabular-nums'], opacity, transform: [{ scale }] }}>{two(i % count)}</Animated.Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

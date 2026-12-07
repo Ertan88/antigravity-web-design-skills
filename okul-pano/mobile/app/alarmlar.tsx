@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, Switch, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { DutyAlarm } from '../modules/duty-alarm/index.ts';
-import { GroupBell, HeaderSquare, TimePill } from '../src/alarmParts.tsx';
+import { GroupBell, HeaderSquare } from '../src/alarmParts.tsx';
 import {
   daysText,
   fillOnceDates,
@@ -30,8 +30,8 @@ import { Button, Card, confirm, Icon, Loading, Screen, switchColors, T } from '.
 type Row = { kind: 'group'; group: AlarmGroup; items: MyAlarm[]; key: string } | { kind: 'alarm'; alarm: MyAlarm; key: string };
 
 /**
- * Alarmlarım (tasarım B): üstte sıradaki alarm (kalan süre halkada), altında gruplar (üst üste kart görünümü, saat
- * hapları, zil düğmesi) ve tek alarmlar. Sağ üstteki + alarm ekler. Bir alarma basılı tutunca seçim açılır: seçilen
+ * Alarmlarım (tasarım B): üstte sıradaki alarm (kalan süre halkada), altında gruplar (üst üste kart görünümü, ad,
+ * gün ve açık alarm sayısı, zil düğmesi) ve tek alarmlar. Sağ üstteki + alarm ekler. Bir alarma basılı tutunca seçim açılır: seçilen
  * alarmlar gruplanır ya da silinir.
  */
 export default function Alarmlar() {
@@ -198,7 +198,7 @@ export default function Alarmlar() {
               {/* Üst üste kart görünümü: arkada iki ince kart kenarı */}
               <View style={{ marginHorizontal: 18, height: 5, borderTopLeftRadius: 10, borderTopRightRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border, opacity: 0.7 }} />
               <View style={{ marginHorizontal: 9, height: 5, borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border }} />
-              <Card style={{ gap: 10 }}>
+              <Card>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: 19, fontWeight: '800', color: onCount ? colors.ink : colors.subtle }} numberOfLines={1}>
@@ -209,11 +209,6 @@ export default function Alarmlar() {
                     </T>
                   </View>
                   <GroupBell on={onCount > 0} name={r.group.name} onPress={() => setOn(r.items.map((a) => a.id), onCount === 0)} />
-                </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                  {r.items.map((a) => (
-                    <TimePill key={a.id} alarm={a} />
-                  ))}
                 </View>
               </Card>
             </Pressable>

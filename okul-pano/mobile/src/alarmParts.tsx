@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { DAY_LONG, DAY_SHORT, type MyAlarm } from './alarms.ts';
+import { DAY_LONG, DAY_SHORT } from './alarms.ts';
 import { centeredText, Text } from './text.tsx';
 import { colors } from './theme.ts';
 import { Icon, type IconName } from './ui.tsx';
@@ -43,17 +43,6 @@ export function GroupBell({ on, name, onPress, size = 48 }: { on: boolean; name:
     >
       <Icon name={on ? 'notifications-outline' : 'notifications-off-outline'} size={Math.round(size * 0.46)} color={on ? colors.onBrand : colors.subtle} />
     </Pressable>
-  );
-}
-
-/** Alarm saatinin hapı: açık marka zemininde, kapalı soluk ve üstü çizili */
-export function TimePill({ alarm }: { alarm: MyAlarm }) {
-  return (
-    <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: alarm.on ? colors.brandSoft : colors.primarySoft }}>
-      <Text style={{ fontSize: 13.5, fontWeight: '800', color: alarm.on ? colors.brand : colors.subtle, textDecorationLine: alarm.on ? 'none' : 'line-through', fontVariant: ['tabular-nums'] }}>
-        {alarm.time}
-      </Text>
-    </View>
   );
 }
 
