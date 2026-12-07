@@ -4,4 +4,4 @@
   android:minResizeWidth="180dp" android:minResizeHeight="90dp"
   android:updatePeriodMillis="1800000" android:initialLayout="@layout/wg_status"
   android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
-  android:description="@string/wg_status_desc" android:previewLayout="@layout/wg_status" />
+  android:description="@string/wg_status_desc" android:previewLayout="@layout/wg_status_preview" android:previewImage="@drawable/wg_status_preview" />

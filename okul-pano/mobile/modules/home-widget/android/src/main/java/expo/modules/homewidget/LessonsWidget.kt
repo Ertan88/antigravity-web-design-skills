@@ -86,7 +86,7 @@ class LessonsWidget : AppWidgetProvider() {
   private fun rowsFor(o: Bundle): Int {
     val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
     if (h <= 0) return 2
-    return ((h - 104) / 22).coerceIn(0, 3)
+    return ((h - 126) / 22).coerceIn(0, 3)
   }
 
   private fun fill(c: Context, v: RemoteViews, days: List<Day>, today: String, nowMin: Int, now: Calendar, maxRows: Int) {

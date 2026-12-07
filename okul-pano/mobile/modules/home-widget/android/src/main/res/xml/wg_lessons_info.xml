@@ -4,4 +4,4 @@
   android:minResizeWidth="180dp" android:minResizeHeight="60dp"
   android:updatePeriodMillis="0" android:initialLayout="@layout/wg_lessons"
   android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
-  android:description="@string/wg_lessons_desc" android:previewLayout="@layout/wg_lessons" />
+  android:description="@string/wg_lessons_desc" android:previewLayout="@layout/wg_lessons_preview" android:previewImage="@drawable/wg_lessons_preview" />

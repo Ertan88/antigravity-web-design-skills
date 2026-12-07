@@ -4,4 +4,4 @@
   android:minResizeWidth="40dp" android:minResizeHeight="40dp"
   android:updatePeriodMillis="0" android:initialLayout="@layout/wg_board"
   android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
-  android:description="@string/wg_board_desc" android:previewLayout="@layout/wg_board" />
+  android:description="@string/wg_board_desc" android:previewLayout="@layout/wg_board" android:previewImage="@drawable/wg_board_preview" />

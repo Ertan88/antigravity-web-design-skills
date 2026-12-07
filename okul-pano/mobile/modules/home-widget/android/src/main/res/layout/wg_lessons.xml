@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bugünkü derslerim: şu anki (ya da sıradaki) ders büyük; altında sıradaki dersler ve bugünkü nöbet -->
+<!-- Bugünkü derslerim (tasarım A: üstte logo ve uygulama adı): şu anki (ya da sıradaki) ders büyük; altında sıradaki dersler ve bugünkü nöbet -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
   android:orientation="vertical" android:background="@drawable/wg_card" android:padding="14dp">
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginEnd="6dp" android:src="@drawable/wg_logo" android:importantForAccessibility="no" />
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/wg_app_name" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" android:maxLines="1" />
+    <TextView android:id="@+id/topic" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Derslerim" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" android:maxLines="1" />
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center_vertical">
     <ImageView android:id="@+id/live" android:layout_width="7dp" android:layout_height="7dp" android:layout_marginEnd="6dp" android:src="@drawable/wg_dot" android:visibility="gone" />
     <TextView android:id="@+id/kicker" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/when" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" android:maxLines="1" />

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget ekleme ekranındaki önizleme (örnek, uydurma içerik): şu anki (ya da sıradaki) ders büyük; altında sıradaki dersler ve bugünkü nöbet -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:background="@drawable/wg_card" android:padding="14dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginEnd="6dp" android:src="@drawable/wg_logo" android:importantForAccessibility="no" />
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/wg_app_name" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" android:maxLines="1" />
+    <TextView android:id="@+id/topic" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Derslerim" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" android:maxLines="1" />
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:id="@+id/live" android:layout_width="7dp" android:layout_height="7dp" android:layout_marginEnd="6dp" android:src="@drawable/wg_dot" />
+    <TextView android:id="@+id/kicker" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_brand" android:maxLines="1" android:ellipsize="end" android:text="Şu an · 3. ders" />
+    <TextView android:id="@+id/when" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/wg_muted" android:maxLines="1" android:text="10:20 – 11:00" />
+  </LinearLayout>
+  <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/wg_ink" android:maxLines="1" android:ellipsize="end" android:text="9-A · Matematik" />
+  <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12.5sp" android:textColor="@color/wg_muted" android:maxLines="1" android:ellipsize="end" android:text="Bitiş 11:00" />
+  <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="vertical">
+    <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="4dp">
+      <TextView android:id="@+id/row1_l" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="12.5sp" android:textStyle="bold" android:textColor="@color/wg_warn" android:maxLines="1" android:ellipsize="end" android:text="Nöbet: 2. Kat" />
+      <TextView android:id="@+id/row1_r" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:textSize="12.5sp" android:textColor="@color/wg_muted" android:maxLines="1" android:text="Bugün" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="4dp">
+      <TextView android:id="@+id/row2_l" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="12.5sp" android:textStyle="bold" android:textColor="@color/wg_ink" android:maxLines="1" android:ellipsize="end" android:text="4. ders · 10-B · Geometri" />
+      <TextView android:id="@+id/row2_r" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:textSize="12.5sp" android:textColor="@color/wg_muted" android:maxLines="1" android:text="11:10" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/row3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="4dp" android:visibility="gone">
+      <TextView android:id="@+id/row3_l" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:textSize="12.5sp" android:textStyle="bold" android:textColor="@color/wg_ink" android:maxLines="1" android:ellipsize="end" />
+      <TextView android:id="@+id/row3_r" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="8dp" android:textSize="12.5sp" android:textColor="@color/wg_muted" android:maxLines="1" />
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

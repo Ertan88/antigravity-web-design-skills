@@ -81,12 +81,11 @@ class StatusWidget : AppWidgetProvider() {
   }
 
   private fun fill(c: Context, v: RemoteViews) {
-    v.setTextViewText(R.id.kicker, "Okul durumu")
     val token = WidgetStore.token(c)
     val raw = WidgetStore.status(c)
     val s = try { if (raw == null) null else JSONObject(raw) } catch (_: Exception) { null }
     if (token == null || s == null) {
-      v.setTextViewText(R.id.`when`, "")
+      v.setTextViewText(R.id.`when`, "Okul durumu")
       v.setViewVisibility(R.id.alert, View.GONE)
       v.setViewVisibility(R.id.cells, View.GONE)
       v.setViewVisibility(R.id.message, View.VISIBLE)
@@ -94,7 +93,7 @@ class StatusWidget : AppWidgetProvider() {
       v.setTextViewText(R.id.updated, "")
       return
     }
-    v.setTextViewText(R.id.`when`, s.optString("dayWord"))
+    v.setTextViewText(R.id.`when`, s.optString("dayWord").let { if (it.isEmpty()) "Okul durumu" else "Okul durumu · $it" })
     v.setViewVisibility(R.id.alert, if (s.optBoolean("emergency")) View.VISIBLE else View.GONE)
     v.setTextViewText(R.id.alert, "Acil durum ilan edildi")
     if (s.optBoolean("holiday")) {

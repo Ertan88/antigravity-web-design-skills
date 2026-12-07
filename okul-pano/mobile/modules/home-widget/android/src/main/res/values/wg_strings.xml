@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <string name="wg_app_name">Okul Yayın</string>
   <string name="wg_lessons_name">Bugünkü derslerim</string>
   <string name="wg_lessons_desc">Şu anki ve sıradaki dersiniz, bugünkü nöbetiniz</string>
   <string name="wg_board_name">Tahtayı aç</string>
