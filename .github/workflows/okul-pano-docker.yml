@@ -21,7 +21,35 @@ permissions:
   packages: write
 
 jobs:
+  # Tip denetimi ve testler: geçmezse imaj derlenmez ve yayımlanmaz
+  denetim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: okul-pano
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            okul-pano/package-lock.json
+            okul-pano/mobile/package-lock.json
+      - name: Bağımlılıkları kur
+        run: |
+          npm ci
+          npm ci --prefix mobile
+      - name: Tip denetimi (sunucu, panel, pano, ortak paket, mobil)
+        run: |
+          npm run typecheck
+          npm run typecheck --prefix mobile
+      - name: Testler (ortak paket ve sunucu)
+        run: npm test
+
   build:
+    needs: denetim
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services:

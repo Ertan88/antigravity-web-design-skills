@@ -1,0 +1,36 @@
+# Okul Pano güvenlik taraması: kökte ve mobilde npm audit. Açık bulunursa bu denetim kırmızı olur, ancak
+# Docker imajının yayımını durdurmaz (kullanıcı kararı, 8 Aralık 2026). Kural: KURALLAR.md 1.6.
+name: Okul Pano · Güvenlik taraması
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 4 * * *'
+  push:
+    branches: [claude/okul-dijital-pano-4oao0y]
+    paths:
+      - okul-pano/package.json
+      - okul-pano/package-lock.json
+      - okul-pano/**/package.json
+      - okul-pano/mobile/package-lock.json
+      - .github/workflows/okul-pano-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: okul-pano
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kök klasör
+        run: npm audit
+      - name: Mobil
+        run: npm audit --prefix mobile
