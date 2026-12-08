@@ -114,7 +114,7 @@ export function LiveLesson({ data, link }: { data: MeToday; link?: boolean }) {
     main = (
       <BigCard
         tone={toneOf(lesson.className)}
-        kicker={`ŞU AN · ${period.no}. DERS`}
+        kicker={`Şu an · ${period.no}. ders`}
         tag={lesson.coverFor ? 'GÖREV' : undefined}
         badge="Derste"
         title={lesson.subject}
@@ -130,7 +130,7 @@ export function LiveLesson({ data, link }: { data: MeToday; link?: boolean }) {
     main = (
       <BigCard
         tone="paper"
-        kicker={`ŞU AN · ${bell.period.no}. DERS`}
+        kicker={`Şu an · ${bell.period.no}. ders`}
         title={hasLessons ? 'Boş saatiniz' : 'Ders saati'}
         subtitle={`Okulda ${bell.period.no}. ders sürüyor`}
         left={Math.ceil(bell.remainingSec / 60)}
@@ -144,7 +144,7 @@ export function LiveLesson({ data, link }: { data: MeToday; link?: boolean }) {
     main = (
       <BigCard
         tone="sun"
-        kicker={bell.isLunch ? 'ŞU AN · ÖĞLE ARASI' : 'ŞU AN · TENEFFÜS'}
+        kicker={bell.isLunch ? 'Şu an · öğle arası' : 'Şu an · teneffüs'}
         title={bell.isLunch ? 'Öğle arası' : 'Teneffüs'}
         subtitle={`${bell.next.no}. ders ${atClock(bell.next.start)} başlar`}
         left={Math.ceil(bell.remainingSec / 60)}
@@ -159,7 +159,7 @@ export function LiveLesson({ data, link }: { data: MeToday; link?: boolean }) {
     main = (
       <BigCard
         tone="sky"
-        kicker="DERSLERDEN ÖNCE"
+        kicker="Derslerden önce"
         title={greeting(new Date().getHours())}
         subtitle={`İlk ders ${atClock(bell.next.start)} başlar`}
       />
@@ -211,7 +211,7 @@ export function BigCard(p: {
     <View style={{ backgroundColor: t.bg, borderRadius: 26, padding: 18, gap: 4, borderWidth: paper ? 1 : 0, borderColor: colors.border }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '800', color: t.sub, letterSpacing: 0.4 }}>{p.kicker}</Text>
+          <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.sub }}>{p.kicker}</Text>
           {p.tag && <CoverTag />}
         </View>
         {p.badge && (
@@ -254,8 +254,8 @@ function NextCard({ slot, nowMin, soon, tone }: { slot: Slot; nowMin: number; so
       </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 12, fontWeight: '800', color: colors.faint, letterSpacing: 0.3 }}>
-            SIRADAKİ DERS · {period.no}. ders · {duration(inMin)} sonra
+          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>
+            Sıradaki ders · {period.no}. ders · {duration(inMin)} sonra
           </Text>
           {lesson.coverFor && <CoverTag />}
         </View>

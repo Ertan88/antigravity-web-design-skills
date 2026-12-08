@@ -404,7 +404,7 @@ function EntrySheet({
         {!criteria.length && <T color={colors.faint}>Bu sınıfın düzeyi için kriter tanımlanmamış. Okul yönetimi panelden Gözlem Kriterleri'ni eklemeli.</T>}
         {groups.map(({ g, items }) => (
           <View key={g}>
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.faint, marginTop: 12, marginBottom: 6, letterSpacing: 0.3 }}>{CONDUCT_GROUPS[g].toLocaleUpperCase('tr-TR')}</Text>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted, marginTop: 12, marginBottom: 6 }}>{CONDUCT_GROUPS[g]}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {items.map((c) => {
                 const good = c.points > 0;

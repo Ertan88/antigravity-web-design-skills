@@ -118,8 +118,8 @@ function Section({ title, count, right, children }: { title: string; count: numb
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-        <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.muted, letterSpacing: 0.5 }}>
-          {title.toLocaleUpperCase('tr-TR')} · {count}
+        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 }}>
+          {title} <Text style={{ color: colors.muted, fontWeight: '700' }}>· {count}</Text>
         </Text>
         {right}
       </View>

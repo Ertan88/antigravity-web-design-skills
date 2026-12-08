@@ -140,9 +140,9 @@ function NowCard({ data, startYear, t }: { data: AcademicCalendarData; startYear
   const n = nowOf(data, startYear, t);
   const pct = Math.round(n.progress * 100);
   return (
-    <View style={{ backgroundColor: '#115e66', borderRadius: 22, padding: 16, gap: 4 }}>
-      <Text style={{ fontSize: 11.5, fontWeight: '800', color: 'rgba(255,255,255,0.75)', letterSpacing: 0.4 }}>
-        {`ŞU AN · ${academicYearLabel(startYear).replace('-', '–')}`}
+    <View style={{ backgroundColor: tiles.ink.bg, borderRadius: 22, padding: 16, gap: 4 }}>
+      <Text style={{ fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.75)' }}>
+        {`Şu an · ${academicYearLabel(startYear).replace('-', '–')}`}
       </Text>
       <Text style={{ fontSize: 22, fontWeight: '800', color: '#fff' }}>{n.title}</Text>
       <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>
@@ -258,8 +258,8 @@ function DatesCard({ c, scanning, onScan }: { c: CalendarRow; scanning: boolean;
       </View>
       {([1, 2] as const).map((g) => (
         <Card key={g} style={{ paddingVertical: 6, gap: 0 }}>
-          <T size={11.5} weight="800" color={colors.muted} style={{ paddingTop: 6, paddingBottom: 2, letterSpacing: 0.4 }}>
-            {g === 1 ? '1. DÖNEM' : '2. DÖNEM'}
+          <T size={14} weight="800" color={colors.muted} style={{ paddingTop: 6, paddingBottom: 2 }}>
+            {g === 1 ? '1. dönem' : '2. dönem'}
           </T>
           {leaves
             .filter((l) => l.group === g)

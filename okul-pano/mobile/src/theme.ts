@@ -96,7 +96,8 @@ export type TileTone = (typeof TILE_KEYS)[number];
 
 /** Bento kutularının renkleri: zemin, yazı ve (varsa) simge kutusu */
 export const LIGHT_TILES: Record<TileTone, Tile> = {
-  ink: { bg: '#1c1917', fg: '#ffffff', sub: 'rgba(255,255,255,0.62)', chip: 'rgba(255,255,255,0.12)' },
+  // Koyu kutular (nöbet takvimi, gözlem sınıf kartı, menü kişi kartı) ana sayfanın petrol yeşilinde
+  ink: { bg: '#0E5E66', fg: '#ffffff', sub: 'rgba(255,255,255,0.62)', chip: 'rgba(255,255,255,0.12)' },
   sun: { bg: '#fde68a', fg: '#713f12', sub: 'rgba(113,63,18,0.78)', chip: '#fbbf24' },
   peach: { bg: '#fed7aa', fg: '#7c2d12', sub: 'rgba(124,45,18,0.78)', chip: 'rgba(255,255,255,0.55)' },
   mint: { bg: '#bbf7d0', fg: '#14532d', sub: 'rgba(20,83,45,0.78)', chip: 'rgba(255,255,255,0.55)' },
@@ -108,7 +109,7 @@ export const LIGHT_TILES: Record<TileTone, Tile> = {
 
 /** Koyu temada kutular koyu zeminli, açık yazılı (pastel ton yazıda kalır) */
 const DARK_TILES: Record<TileTone, Tile> = {
-  ink: { bg: '#2e2a26', fg: '#ffffff', sub: 'rgba(255,255,255,0.62)', chip: 'rgba(255,255,255,0.12)' },
+  ink: { bg: '#123f44', fg: '#ffffff', sub: 'rgba(255,255,255,0.62)', chip: 'rgba(255,255,255,0.12)' },
   sun: { bg: '#3a300c', fg: '#fde68a', sub: 'rgba(253,230,138,0.74)', chip: '#a16207' },
   peach: { bg: '#3d2412', fg: '#fed7aa', sub: 'rgba(254,215,170,0.74)', chip: 'rgba(255,255,255,0.1)' },
   mint: { bg: '#10301e', fg: '#bbf7d0', sub: 'rgba(187,247,208,0.74)', chip: 'rgba(255,255,255,0.1)' },

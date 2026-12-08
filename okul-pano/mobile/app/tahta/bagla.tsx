@@ -34,7 +34,7 @@ const levelOf = (name: string) => gradeLabel(name);
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card style={{ gap: 10, borderRadius: 22 }}>
-      <Text style={{ fontSize: 11.5, fontWeight: '800', letterSpacing: 0.4, color: colors.muted }}>{title.toLocaleUpperCase('tr-TR')}</Text>
+      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>{title}</Text>
       {children}
     </Card>
   );

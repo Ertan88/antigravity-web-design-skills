@@ -254,7 +254,7 @@ export default function ZilSaatleri() {
 
           {/* Eğitim düzeni (A1): tam gün / ikili eğitim; grup kartları aynı zamanda seçici */}
           <Card style={{ gap: 10 }}>
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.faint, letterSpacing: 0.4 }}>EĞİTİM DÜZENİ</Text>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>Eğitim düzeni</Text>
             {editable ? (
               <Segmented
                 value={dual ? 'half' : 'full'}

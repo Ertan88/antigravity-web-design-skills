@@ -145,7 +145,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
   const dirty = plan !== s.plan || maxScreens !== s.maxScreens;
   const tone = planTone(s.plan);
   const label = (t: string) => (
-    <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.faint, letterSpacing: 0.3 }}>{t}</Text>
+    <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>{t}</Text>
   );
   const save = async () => {
     await patch.mutateAsync({ ...(plan !== s.plan ? { plan } : {}), ...(maxScreens !== s.maxScreens ? { maxScreens } : {}) });
@@ -177,7 +177,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
         )}
 
         <View style={{ gap: 6 }}>
-          {label('PAKET')}
+          {label('Paket')}
           <Segmented<Plan>
             value={plan}
             onChange={setPlan}
@@ -192,7 +192,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
         {s.plan === 'trial' && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1 }}>
-              {label('DENEME')}
+              {label('Deneme')}
               <T size={14} weight="800" color={left != null && left < 7 ? colors.danger : colors.ink}>
                 {s.trialEndsAt ? (left != null && left < 0 ? `${fullDate(s.trialEndsAt).replace(/\s\S+$/, '')} bitti` : `${fullDate(s.trialEndsAt).replace(/\s\S+$/, '')} · ${left} gün`) : 'Bitiş tarihi yok'}
               </T>
@@ -207,7 +207,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1 }}>
-            {label('PANO SINIRI')}
+            {label('Pano sınırı')}
             <T size={12.5} color={colors.faint}>
               {s.screenCount} pano kullanılıyor
             </T>

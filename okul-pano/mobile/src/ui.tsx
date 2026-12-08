@@ -1,6 +1,7 @@
 import { errorText, shortTitle } from '@okulpano/shared';
 import { reportScroll, resetScrollChrome, useChromeHidden } from './scrollChrome.ts';
 import { router, useIsFocused, usePathname, useRoute } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, TextInput as NativeTextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { centeredText, Text, TextInput } from './text.tsx';
@@ -156,6 +157,11 @@ export function useFieldChain(getInner: () => unknown): FieldChain {
  */
 export const TabBarInset = createContext(0);
 
+/** Ana sayfadaki renkli alanın (ve sekme sayfalarındaki başlık şeridinin) petrol yeşili */
+export const heroTop = () => (dark ? '#123f44' : '#0E5E66');
+/** Renkli başlık şeridinin içi: düğmeler ve başlık düğmeleri beyaz/saydam çizilir */
+const OnHero = createContext(false);
+
 export function Screen({
   title,
   subtitle,
@@ -257,6 +263,9 @@ export function Screen({
     onRefresh?.();
     setTimeout(() => !sawRefresh.current && setPulled(false), 600);
   };
+  // Alt menüdeki sekme sayfalarında başlık sabit petrol yeşili şeritte durur (tasarım B); alt sayfalar ve Menü'den
+  // açılan sekmeler (geri düğmeli) beyaz başlıkla açılır. Acil durum ekranı kendi renginde kalır.
+  const strip = Boolean(title && !back && tabInset > 0 && tone !== 'danger' && !topColor);
   const chain = useFieldChain(() => scroller.current?.getInnerViewRef?.() ?? null);
   const body = (
     <FieldChainContext.Provider value={chain}>
@@ -266,8 +275,22 @@ export function Screen({
     </FieldChainContext.Provider>
   );
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: topColor ?? bg }]} edges={['top', 'left', 'right']}>
-      {(title || back) && (
+    <SafeAreaView style={[styles.screen, { backgroundColor: strip ? heroTop() : (topColor ?? bg) }]} edges={['top', 'left', 'right']}>
+      {strip && (
+        <OnHero.Provider value>
+          {focused && <StatusBar style="light" />}
+          <View style={[styles.header, { paddingBottom: 14 }]}>
+            <View style={{ flex: 1, minWidth: 0, paddingLeft: space.xs }}>
+              <Text style={[styles.title, { color: '#ffffff' }]} numberOfLines={1} accessibilityRole="header">
+                {title}
+              </Text>
+              {subtitle ? typeof subtitle === 'string' ? <Text style={[styles.subtitle, { color: 'rgba(255,255,255,0.78)' }]}>{subtitle}</Text> : subtitle : null}
+            </View>
+            {right}
+          </View>
+        </OnHero.Provider>
+      )}
+      {(title || back) && !strip && (
         <View style={styles.header}>
           {back && (
             <Pressable accessibilityRole="button" accessibilityLabel={backIcon === 'close' ? 'Kapat' : 'Geri'} onPress={() => (onBack ? onBack() : router.canGoBack() ? router.back() : router.replace('/'))} style={styles.iconButton}>
@@ -315,14 +338,14 @@ export function Screen({
             contentH.current = h;
             tryRestore();
           }}
-          contentContainerStyle={{ paddingBottom: 32 + (footer ? 0 : tabInset) + (fab ? 72 : 0), flexGrow: 1, backgroundColor: topColor ? bg : undefined }}
+          contentContainerStyle={{ paddingBottom: 32 + (footer ? 0 : tabInset) + (fab ? 72 : 0), flexGrow: 1, backgroundColor: topColor || strip ? bg : undefined }}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
         >
           {body}
         </ScrollView>
       ) : (
-        <View style={{ flex: 1, paddingBottom: footer ? 0 : tabInset }}>{body}</View>
+        <View style={{ flex: 1, paddingBottom: footer ? 0 : tabInset, backgroundColor: strip ? bg : undefined }}>{body}</View>
       )}
       {fab}
       {footer && (
@@ -341,8 +364,7 @@ export function Card({ children, style, tone = 'default' }: { children: ReactNod
 
 /** Küçük üst başlık; büyük harfe Türkçe kurala göre çevrilir (i → İ) */
 export function Label({ children, color = colors.muted }: { children: ReactNode; color?: string }) {
-  const text = typeof children === 'string' ? children.toLocaleUpperCase('tr-TR') : children;
-  return <Text style={[styles.label, { color }]}>{text}</Text>;
+  return <Text style={[styles.label, { color }]}>{children}</Text>;
 }
 
 export function T({ children, size = 15, weight = '400', color = colors.ink, style, lines }: { children: ReactNode; size?: number; weight?: '400' | '500' | '600' | '700' | '800'; color?: string; style?: StyleProp<import('react-native').TextStyle>; lines?: number }) {
@@ -393,7 +415,9 @@ export function Button({
   size?: 'sm' | 'md' | 'lg';
   style?: StyleProp<ViewStyle>;
 }) {
-  const v = BUTTONS[variant];
+  // Renkli başlık şeridinde ana düğme beyaz, ikincil düğme saydam
+  const onHero = useContext(OnHero);
+  const v = onHero && variant === 'primary' ? { bg: '#ffffff', fg: heroTop(), border: '#ffffff' } : onHero && variant === 'secondary' ? { bg: 'rgba(255,255,255,0.14)', fg: '#ffffff', border: 'rgba(255,255,255,0.22)' } : BUTTONS[variant];
   const h = size === 'sm' ? 40 : size === 'lg' ? 56 : 52;
   return (
     <Pressable
@@ -417,7 +441,7 @@ export function Button({
 // Getter: renkler temaya göre değiştiği için her çizimde güncel değer okunur
 const BUTTONS: Record<ButtonVariant, { bg: string; fg: string; border: string }> = {
   get primary() {
-    return { bg: colors.primary, fg: colors.onPrimary, border: colors.primary };
+    return { bg: heroTop(), fg: '#ffffff', border: heroTop() };
   },
   get secondary() {
     return { bg: colors.card, fg: colors.ink, border: colors.borderStrong };
@@ -455,14 +479,14 @@ function ActionIconButton({ label, onPress, size = 36, disabled, tone }: { label
         height: size,
         borderRadius: Math.round(size * 0.3),
         borderWidth: 1,
-        borderColor: del ? colors.dangerBorder : colors.borderStrong,
-        backgroundColor: del ? colors.dangerSoft : colors.primarySoft,
+        borderColor: del ? colors.dangerBorder : 'transparent',
+        backgroundColor: del ? colors.dangerSoft : colors.brandSoft,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
       })}
     >
-      <Icon name={del ? 'trash-outline' : 'create-outline'} size={Math.round(size * 0.47)} color={del ? colors.danger : colors.muted} />
+      <Icon name={del ? 'trash-outline' : 'create-outline'} size={Math.round(size * 0.47)} color={del ? colors.danger : colors.brand} />
     </Pressable>
   );
 }
@@ -540,7 +564,7 @@ export function Segmented<V extends string>({ options, value, onChange }: { opti
             onPress={() => onChange(o.value)}
             style={[styles.segment, on && styles.segmentOn, { flexDirection: 'row', gap: 6 }]}
           >
-            <Text style={{ fontSize: 14, fontWeight: on ? '700' : '600', color: on ? colors.ink : colors.muted }}>{o.label}</Text>
+            <Text style={{ fontSize: 14, fontWeight: on ? '700' : '600', color: on ? '#ffffff' : colors.muted }}>{o.label}</Text>
             {Boolean(o.badge) && (
               <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#e11d48', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={[centeredText(11), { fontWeight: '800', color: '#ffffff' }]}>{o.badge}</Text>
@@ -818,11 +842,11 @@ const makeStyles = () =>
   footer: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 8 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   // Düz bento kutusu: beyaz zemin, ince sıcak kenarlık, gölgesiz
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 10 },
+  card: { backgroundColor: colors.card, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 18, gap: 10 },
   cardWarning: { borderColor: colors.warningBorder, backgroundColor: colors.warningTint },
   cardDanger: { borderColor: colors.dangerBorder, backgroundColor: colors.card },
   cardPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
-  label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
+  label: { fontSize: 13.5, fontWeight: '700' },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, marginBottom: -2, paddingHorizontal: 4 },
   sectionTitleText: { fontSize: 17, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: 20 },
@@ -831,9 +855,9 @@ const makeStyles = () =>
   choiceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' },
   choice: { padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, minHeight: 52, justifyContent: 'center' },
   choiceOn: { borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.primarySoft },
-  segmented: { flexDirection: 'row', backgroundColor: colors.primarySoft, borderRadius: radius.pill, padding: 4 },
+  segmented: { flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, padding: 4 },
   segment: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  segmentOn: { backgroundColor: colors.card },
+  segmentOn: { backgroundColor: heroTop() },
   fieldLabel: { fontSize: 13, fontWeight: '700', color: colors.ink },
   input: { height: 52, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 16, fontSize: 16, backgroundColor: colors.card, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
@@ -872,9 +896,11 @@ const AVATAR_COLORS = ['#4f46e5', '#0284c7', '#0d9488', '#d97706', '#db2777', '#
 /** Yuvarlak baş harf rozeti; rengi isimden türetilir, her kullanıcıda sabit kalır */
 export function Avatar({ name, size = 44 }: { name?: string | null; size?: number }) {
   const key = (name ?? '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  // Açık renk zemin, renkli harf (koyu temada beyaz harf)
+  const c = AVATAR_COLORS[key % AVATAR_COLORS.length]!;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: AVATAR_COLORS[key % AVATAR_COLORS.length], alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#fff', fontWeight: '800', fontSize: size * 0.36 }}>{initials(name)}</Text>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c + (dark ? '40' : '1f'), alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: dark ? '#ffffff' : c, fontWeight: '800', fontSize: size * 0.36 }}>{initials(name)}</Text>
     </View>
   );
 }
@@ -959,7 +985,8 @@ export function EmergencyButton({ compact }: { compact?: boolean }) {
 }
 
 /** Başlıktaki yuvarlak düğme (bildirim, menü); okunmamış varsa sayılı kırmızı rozet */
-export function HeaderButton({ icon, label, onPress, badge, glass }: { icon: IconName; label: string; onPress: () => void; badge?: number; glass?: boolean }) {
+export function HeaderButton({ icon, label, onPress, badge, glass: glassProp }: { icon: IconName; label: string; onPress: () => void; badge?: number; glass?: boolean }) {
+  const glass = useContext(OnHero) || glassProp;
   return (
     <Pressable
       accessibilityRole="button"
@@ -1115,7 +1142,7 @@ export function HolidayCard({ label, name }: { label: string; name: string }) {
         <Icon name="sunny" size={22} color={t.fg} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 12, fontWeight: '800', color: t.sub, letterSpacing: 0.3 }}>{label.toLocaleUpperCase('tr-TR')}</Text>
+        <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.sub }}>{label}</Text>
         <Text style={{ fontSize: 16, fontWeight: '800', color: t.fg }}>{name}</Text>
         <Text style={{ fontSize: 13, fontWeight: '600', color: t.sub }}>Tatil · nöbet yok</Text>
       </View>

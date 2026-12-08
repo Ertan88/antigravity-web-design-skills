@@ -8,7 +8,7 @@ import { useDutyWeek, useMeToday, useMyDuties, useSchoolQuery, type DutyDay, typ
 import { CoverTag } from '../../src/lesson.tsx';
 import { addDays, dayTitle } from '../../src/day.ts';
 import { colors, tiles } from '../../src/theme.ts';
-import { Badge, Banner, Card, Empty, ErrorNote, HolidayCard, Icon, Label, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
+import { Badge, Banner, Card, Empty, ErrorNote, heroTop, HolidayCard, Icon, Label, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
 
 /** Nöbet (tasarım 2 ve 10): kendi nöbetlerim ve bugün kim nerede; yetkisi olan boş yere görevlendirir */
@@ -223,16 +223,26 @@ function MyDutyCard({ day, today, teacherName }: { day: MyDuties['days'][number]
   if (day.holiday) return <HolidayCard label={label} name={day.holiday} />;
   return (
     <Card style={{ gap: 10 }}>
-      <Label color={isToday ? colors.primary : colors.muted}>{label}</Label>
+      {/* Solda gün kutusu (bugün petrol yeşili), yanında gün ve nöbet yerleri */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 48, height: 52, borderRadius: 14, backgroundColor: isToday ? heroTop() : tiles.peach.bg, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 19, lineHeight: 22, fontWeight: '800', color: isToday ? '#ffffff' : tiles.peach.fg }}>{Number(day.date.slice(8))}</Text>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: isToday ? 'rgba(255,255,255,0.8)' : tiles.peach.fg }}>{WEEKDAY_SHORT_TR[day.weekday]}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Label color={isToday ? colors.brand : colors.muted}>{label}</Label>
+          {day.duties.map((x) => (
+            <View key={x.dutyId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <T size={18} weight="800" style={{ flex: 1 }}>
+                {x.area}
+              </T>
+              {x.substituteFor && <CoverTag />}
+            </View>
+          ))}
+        </View>
+      </View>
       {day.duties.map((x) => (
         <View key={x.dutyId} style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icon name="location-outline" size={18} color={colors.primary} />
-            <T size={18} weight="800" style={{ flex: 1 }}>
-              {x.area}
-            </T>
-            {x.substituteFor && <CoverTag />}
-          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {x.partners.length > 0 && <Pill>Birlikte: {x.partners.join(', ')}</Pill>}
             {x.substituteFor && <Pill tone="warning">{x.substituteFor} yerine</Pill>}

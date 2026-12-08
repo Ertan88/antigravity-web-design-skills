@@ -89,7 +89,7 @@ export default function TahtaKontrol() {
       {b.exam ? (
         <BigCard
           tone="sun"
-          kicker="SINAV SAYACI"
+          kicker="Sınav sayacı"
           badge="Sınav"
           title={b.exam.title ?? 'Sınav'}
           subtitle={`Bitiş ${hhmm(b.exam.until)} · tahta dokunmaya kapalı`}
@@ -102,7 +102,7 @@ export default function TahtaKontrol() {
       ) : b.unlocked ? (
         <BigCard
           tone="mint"
-          kicker={b.lessonEnd ? 'TAHTA AÇIK · ZİLE KADAR' : 'TAHTA AÇIK'}
+          kicker={b.lessonEnd ? 'Tahta açık · zile kadar' : 'Tahta açık'}
           badge="Açık"
           title={b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}
           subtitle={`${atClock(hhmm(b.unlocked.until))} kilitlenir${b.unlocked.by ? ` · ${b.unlocked.by} açtı` : ''}`}
@@ -110,7 +110,7 @@ export default function TahtaKontrol() {
           caption="dk sonra kilitlenir"
         />
       ) : (
-        <BigCard tone="paper" kicker={b.condition === 'ui' ? 'KİLİT EKRANI ÇALIŞMIYOR' : b.online ? 'TAHTA KİLİTLİ' : 'TAHTA ÇEVRİMDIŞI'} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
+        <BigCard tone="paper" kicker={b.condition === 'ui' ? 'Kilit ekranı çalışmıyor' : b.online ? 'Tahta kilitli' : 'Tahta çevrimdışı'} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
       )}
 
       {result && !result.ok && (

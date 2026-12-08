@@ -14,7 +14,7 @@ import { CoverTag, duration, liveLesson, toMin } from './lesson.tsx';
 import { SpecialDayStrip } from './specialDay.tsx';
 import { Text } from './text.tsx';
 import { colors, dark } from './theme.ts';
-import { EmergencyButton, Icon, initials, type IconName } from './ui.tsx';
+import { EmergencyButton, heroTop, Icon, initials, type IconName } from './ui.tsx';
 
 /*
  * Ana sayfaların renkli başlık alanı (tasarım B): üstte marka renginde geniş alan; içinde kişi, karşılama, tarih ve
@@ -22,7 +22,7 @@ import { EmergencyButton, Icon, initials, type IconName } from './ui.tsx';
  */
 
 /** Başlık alanının iki tonu (yukarıdan aşağı): üst ton durum çubuğunun rengiyle aynıdır, aralarında ek yeri görünmez */
-export const heroTop = () => (dark ? '#123f44' : '#0E5E66');
+export { heroTop };
 const heroBottom = () => (dark ? '#0c2a2e' : '#0a4249');
 
 /** Saydam kartın altındaki ilk kartın başlık alanına binme payı */

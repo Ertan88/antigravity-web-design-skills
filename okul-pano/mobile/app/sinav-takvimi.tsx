@@ -240,8 +240,8 @@ export default function SinavTakvimi() {
             })}
           </ScrollView>
 
-          <T size={13} weight="800" color={colors.muted} style={{ marginTop: 4 }}>
-            {dayTitle(selected).toLocaleUpperCase('tr-TR')}
+          <T size={15} weight="800" color={colors.ink} style={{ marginTop: 4 }}>
+            {dayTitle(selected)}
           </T>
           <Card style={{ paddingVertical: 4, gap: 0 }}>
             {dayExams.length ? (

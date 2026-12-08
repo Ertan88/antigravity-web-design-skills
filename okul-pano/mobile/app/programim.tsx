@@ -184,7 +184,7 @@ function ItemRow({ it, first, past, tone }: { it: Item; first: boolean; past?: b
   if (it.kind === 'shift')
     return (
       <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, ...border }}>
-        <Text style={{ fontSize: 12, fontWeight: '800', color: colors.faint, letterSpacing: 0.4 }}>{it.label.toLocaleUpperCase('tr-TR')}</Text>
+        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>{it.label}</Text>
       </View>
     );
   if (it.kind === 'lunch')

@@ -51,7 +51,7 @@ const lengthText = (a: string, b: string) => {
   return work && work !== all ? `${all} gün · ${work} iş günü` : `${all} gün`;
 };
 const monthKey = (iso: string) => iso.slice(0, 7);
-const monthTitle = (iso: string) => dayTitle(`${iso.slice(0, 7)}-01`, { month: 'long', year: 'numeric' }).toLocaleUpperCase('tr-TR');
+const monthTitle = (iso: string) => dayTitle(`${iso.slice(0, 7)}-01`, { month: 'long', year: 'numeric' });
 const weekdayShort = (iso: string) => dayTitle(iso, { weekday: 'short' }).toLocaleUpperCase('tr-TR');
 
 /** Çalışma takvimi (A): sıradaki tatile geri sayım; altında aylara ayrılmış tatiller, arifeler ve olası köprü günleri */
@@ -107,7 +107,7 @@ function NextHoliday({ name, start, end, today }: { name: string; start: string;
   const left = dayCount(today, start) - 1;
   return (
     <View style={{ backgroundColor: t.bg, borderRadius: radius.xl, padding: 18, gap: 4 }} accessible accessibilityLabel={`Sıradaki tatil ${name}, ${ongoing ? 'şu an tatildesiniz' : `${left} gün kaldı`}`}>
-      <Text style={{ fontSize: 11.5, fontWeight: '800', letterSpacing: 0.8, color: t.sub }}>{ongoing ? 'ŞU AN TATİL' : 'SIRADAKİ TATİL'}</Text>
+      <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.sub }}>{ongoing ? 'Şu an tatil' : 'Sıradaki tatil'}</Text>
       <Text style={{ fontSize: 21, fontWeight: '800', color: t.fg }} numberOfLines={2}>
         {name}
       </Text>

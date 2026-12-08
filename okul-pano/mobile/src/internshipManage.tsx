@@ -124,7 +124,7 @@ export function CoordinatorsTab({ businessCounts, editing, onCloseEdit }: { busi
       ) : (
         groups.map(([area, ts]) => (
           <View key={area} style={{ gap: 6 }}>
-            <Text style={{ fontSize: 11.5, fontWeight: '800', letterSpacing: 0.4, color: colors.muted }}>{area.toLocaleUpperCase('tr-TR')}</Text>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>{area}</Text>
             <Card style={{ paddingVertical: 4, gap: 0 }}>
               {ts.map((t, i) => {
                 const n = businessCounts.get(t.id) ?? 0;
@@ -185,8 +185,8 @@ function CoordinatorsSheet({ teachers: list, businessCounts, onClose }: { teache
         ) : (
           shown.map(([area, ts, vis]) => (
             <View key={area} style={{ gap: 2 }}>
-              <Text style={{ fontSize: 11.5, fontWeight: '800', letterSpacing: 0.4, color: colors.muted }}>
-                {area.toLocaleUpperCase('tr-TR')} · {ts.filter((t) => picked.has(t.id)).length}/{ts.length}
+              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>
+                {area} · {ts.filter((t) => picked.has(t.id)).length}/{ts.length}
               </Text>
               {vis.map((t) => {
                 const on = picked.has(t.id);
