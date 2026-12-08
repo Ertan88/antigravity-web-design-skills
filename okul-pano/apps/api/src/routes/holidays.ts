@@ -1,6 +1,6 @@
 import { academicHolidays, academicYearOf, addIsoDays, bridgeDays, canonicalHolidayName, holidayFullName, isHalfDayHoliday, officialHolidays, tidyName, zonedParts } from '@okulpano/shared';
-import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
 import type { DB } from '../db/client.ts';
@@ -130,40 +130,63 @@ export async function holidayRoutes(app: FastifyInstance) {
     return { transport: transport?.n ?? 0, covers: covers?.n ?? 0 };
   });
 
+  const input = z.object({ date: z.iso.date(), end: z.iso.date().optional(), name: z.string().trim().min(2).max(120), notify: z.boolean().optional() });
+
   /**
-   * Okulun tatili: tek gün ya da aralık (ör. kar tatili, idari izin). Geçmiş gün de işlenebilir (kayıt ve istatistik
-   * için). `notify`: okul üyelerine bildirim gider; yalnızca bugün ve sonrası için (geçmiş gün bildirilmez).
+   * Tatili kaydeder. Düzenlemede `replace`: eski tatilin günleri (okulun kayıtları) silinir, yeni aralık yazılır.
+   * Bildirim yalnızca bugün ve sonrası için gider; düzenlemede tatilden çıkan ileri günler "okul açık" diye bildirilir.
    */
-  app.post(base, write, async (req, reply) => {
-    const body = parse(
-      z.object({ date: z.iso.date(), end: z.iso.date().optional(), name: z.string().trim().min(2).max(120), notify: z.boolean().optional() }),
-      req.body,
-    );
+  async function saveRange(req: FastifyRequest, body: z.infer<typeof input>, replace: string[] = []) {
     const end = body.end ?? body.date;
     if (end < body.date) throw badRequest('Bitiş tarihi başlangıçtan önce olamaz.');
     const dates: string[] = [];
     for (let d = body.date; d <= end; d = addIsoDays(d, 1)) dates.push(d);
     if (dates.length > 31) throw badRequest('Tek seferde en çok 31 gün eklenebilir.');
-    await saveHolidays(db, req.ctx.schoolId, dates.map((date) => ({ date, name: body.name })));
-    await audit(req, 'create', 'Tatil', null, `${body.date}${end !== body.date ? ` – ${end}` : ''} · ${body.name}`);
-    bus.contentChanged(req.ctx.schoolId);
+    const schoolId = req.ctx.schoolId;
+    const removed = await db.transaction(async (tx) => {
+      const old = replace.length
+        ? await tx
+            .delete(schoolHolidays)
+            .where(and(eq(schoolHolidays.schoolId, schoolId), inArray(schoolHolidays.id, replace)))
+            .returning({ date: schoolHolidays.date, name: schoolHolidays.name })
+        : [];
+      if (replace.length && old.length !== replace.length) throw notFound();
+      await saveHolidays(tx, schoolId, dates.map((date) => ({ date, name: body.name })));
+      return old;
+    });
+    const span = `${body.date}${end !== body.date ? ` – ${end}` : ''} · ${body.name}`;
+    await audit(req, replace.length ? 'update' : 'create', 'Tatil', null, replace.length ? `${removed.map((r) => r.date).sort().join(', ')} → ${span}` : span);
+    bus.contentChanged(schoolId);
     const today = zonedParts(new Date(), req.ctx.school.timezone).isoDate;
     const ahead = dates.filter((d) => d >= today);
+    const reopened = removed.map((r) => r.date).filter((d) => d >= today && !dates.includes(d)).sort();
     let notified = 0;
-    if (body.notify && ahead.length) {
-      const to = (await schoolMembers(app.deps, req.ctx.schoolId)).filter((id) => id !== req.ctx.userId);
+    if (body.notify && (ahead.length || reopened.length)) {
+      const to = (await schoolMembers(app.deps, schoolId)).filter((id) => id !== req.ctx.userId);
       notified = to.length;
-      await tell(app.deps, req.ctx.schoolId, to, {
+      await tell(app.deps, schoolId, to, {
         kind: 'school-holiday',
-        title: body.name,
-        body: holidayMessage(ahead[0]!, ahead[ahead.length - 1]!),
+        title: replace.length ? `${body.name} güncellendi` : body.name,
+        body: [ahead.length ? holidayMessage(ahead[0]!, ahead[ahead.length - 1]!) : '', reopened.length ? reopenMessage(reopened) : ''].filter(Boolean).join(' '),
         to: '/tatil-takvimi',
         url: '/tatiller',
       });
       // Uygulamayı açmayan öğretmen: telefondaki arka plan görevi bu günlerin nöbet hatırlatmalarını ve alarmlarını siler
-      sendDataToUsers(app.deps, to, { type: 'school-holiday', dates: ahead.join(',') });
+      if (ahead.length) sendDataToUsers(app.deps, to, { type: 'school-holiday', dates: ahead.join(',') });
     }
-    return reply.status(201).send({ date: body.date, end, name: body.name, days: dates.length, notified });
+    return { date: body.date, end, name: body.name, days: dates.length, notified };
+  }
+
+  /**
+   * Okulun tatili: tek gün ya da aralık (ör. kar tatili, idari izin). Geçmiş gün de işlenebilir (kayıt ve istatistik
+   * için). `notify`: okul üyelerine bildirim gider; yalnızca bugün ve sonrası için (geçmiş gün bildirilmez).
+   */
+  app.post(base, write, async (req, reply) => reply.status(201).send(await saveRange(req, parse(input, req.body))));
+
+  /** Tatili düzenle: `replace` eski tatilin kayıtları (tarih aralığı ve ad değişebilir) */
+  app.put(base, write, async (req) => {
+    const body = parse(input.extend({ replace: z.array(z.string().regex(UUID_RE)).min(1).max(31) }), req.body);
+    return saveRange(req, body, body.replace);
   });
 
   app.delete(`${base}/:id`, write, async (req, reply) => {
@@ -183,6 +206,12 @@ export async function holidayRoutes(app: FastifyInstance) {
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 const dayText = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${DAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]}`;
+
+/** Düzenlemede tatilden çıkan günler: "9 Aralık Çarşamba günü okul açıktır; ders ve nöbet vardır." */
+export function reopenMessage(dates: readonly string[]): string {
+  if (dates.length === 1) return `${dayText(dates[0]!)} günü okul açıktır; ders ve nöbet vardır.`;
+  return `${dates.map(dayText).join(', ')} günleri okul açıktır; ders ve nöbet vardır.`;
+}
 
 /** "8 Aralık Salı günü okul tatildir. Ders ve nöbet yoktur." · aralıkta "8 Aralık Salı – 9 Aralık Çarşamba tarihlerinde …" */
 export function holidayMessage(from: string, to: string): string {

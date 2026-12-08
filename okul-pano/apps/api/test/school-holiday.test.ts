@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sentData, sentPushes } from '../src/lib/push.ts';
-import { holidayMessage } from '../src/routes/holidays.ts';
+import { holidayMessage, reopenMessage } from '../src/routes/holidays.ts';
 import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from './helpers.ts';
 
 let t: TestCtx;
@@ -46,6 +46,22 @@ describe('Okulun tatili (ör. kar tatili)', () => {
     await vi.waitFor(() => expect(sentPushes.some((p) => p.to.includes('ExponentPushToken[karOgretmen1]') && p.message.title === 'Kar tatili')).toBe(true));
   });
 
+  it('düzenleme: aralık ve ad değişir; tatilden çıkan ileri gün "okul açık" diye bildirilir', async () => {
+    const list = (await owner.get(path('holidays?month=2099-01'))).json() as { id: string; date: string; name: string; source: string }[];
+    const ids = list.filter((h) => h.source === 'school').map((h) => h.id);
+    expect(ids).toHaveLength(2);
+    sentPushes.length = 0;
+    const res = await owner.put(path('holidays'), { replace: ids, date: '2099-01-05', name: 'Kar Tatili', notify: true });
+    expectStatus(res, 200);
+    expect(res.json()).toMatchObject({ days: 1, notified: 1 });
+    const after = (await owner.get(path('holidays?month=2099-01'))).json() as { date: string; name: string; source: string }[];
+    expect(after.filter((h) => h.source === 'school').map((h) => [h.date, h.name])).toEqual([['2099-01-05', 'Kar Tatili']]);
+    await vi.waitFor(() => expect(sentPushes.some((p) => p.message.title === 'Kar Tatili güncellendi')).toBe(true));
+    expect(sentPushes.find((p) => p.message.title === 'Kar Tatili güncellendi')?.message.body).toContain('6 Ocak Salı günü okul açıktır');
+    // Başka okulun ya da olmayan kaydın yerine yazılamaz
+    expectStatus(await owner.put(path('holidays'), { replace: ['00000000-0000-4000-8000-000000000000'], date: '2099-01-07', name: 'Kar tatili' }), 404);
+  });
+
   it('bitiş başlangıçtan önce ya da 31 günden uzun olamaz', async () => {
     expectStatus(await owner.post(path('holidays'), { date: '2026-01-06', end: '2026-01-05', name: 'Kar tatili' }), 400);
     expectStatus(await owner.post(path('holidays'), { date: '2026-01-01', end: '2026-02-15', name: 'Kar tatili' }), 400);
@@ -58,6 +74,7 @@ describe('Okulun tatili (ör. kar tatili)', () => {
   });
 
   it('bildirim metni', () => {
+    expect(reopenMessage(['2026-12-09'])).toBe('9 Aralık Çarşamba günü okul açıktır; ders ve nöbet vardır.');
     expect(holidayMessage('2026-12-08', '2026-12-08')).toBe('8 Aralık Salı günü okul tatildir. Ders ve nöbet yoktur.');
     expect(holidayMessage('2026-12-08', '2026-12-09')).toBe('8 Aralık Salı – 9 Aralık Çarşamba tarihlerinde okul tatildir. Bu günlerde ders ve nöbet yoktur.');
   });

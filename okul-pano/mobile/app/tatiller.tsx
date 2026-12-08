@@ -11,7 +11,7 @@ import { Sheet, SheetScroll } from '../src/sheet.tsx';
 import { addDays, dateSpan, dayTitle, fullDate, localIso } from '../src/day.ts';
 import { Text } from '../src/text.tsx';
 import { colors, radius, tiles } from '../src/theme.ts';
-import { Badge, Button, Card, Chip, confirm, DeleteIconButton, Empty, ErrorNote, Field, Loading, Screen, SectionTitle, T, ToggleRow } from '../src/ui.tsx';
+import { Badge, Button, Card, Chip, confirm, DeleteIconButton, EditIconButton, Empty, ErrorNote, Field, Loading, Screen, SectionTitle, T, ToggleRow } from '../src/ui.tsx';
 
 const SOURCE = {
   official: { label: 'Resmî', tone: 'danger' },
@@ -69,7 +69,8 @@ export default function Tatiller() {
   const path = useSchoolPath('holidays');
   const qc = useQueryClient();
   const canEdit = can('duties.manage');
-  const [adding, setAdding] = useState(false);
+  // Pencere: null kapalı, 'new' yeni tatil, ya da düzenlenen tatil
+  const [adding, setAdding] = useState<null | 'new' | Extract<Entry, { kind: 'holiday' }>>(null);
   const [done, setDone] = useState<{ ok: boolean; text: string } | null>(null);
   const today = localIso();
   // Son 30 günde okulun eklediği tatiller (ör. dün işlenen kar tatili): yanlışlıkla eklendiyse kaldırılabilsin
@@ -110,7 +111,7 @@ export default function Tatiller() {
       onRefresh={() => void q.refetch()}
       footer={
         can('duties.manage') ? (
-          <Button icon="add" onPress={() => (setDone(null), setAdding(true))}>
+          <Button icon="add" onPress={() => (setDone(null), setAdding('new'))}>
             Tatil ekle
           </Button>
         ) : undefined
@@ -138,7 +139,13 @@ export default function Tatiller() {
               <SectionTitle>{monthTitle(m.key)}</SectionTitle>
               <Card style={{ paddingVertical: 4, paddingHorizontal: 10, gap: 0 }}>
                 {m.items.map((e, i) => (
-                  <Row key={`${e.kind}-${e.start}`} entry={e} first={i === 0} onRemove={canEdit && e.kind === 'holiday' && e.source === 'school' && e.ids.length ? () => void remove(e) : undefined} />
+                  <Row
+                    key={`${e.kind}-${e.start}`}
+                    entry={e}
+                    first={i === 0}
+                    onEdit={canEdit && e.kind === 'holiday' && e.source === 'school' && e.ids.length ? () => (setDone(null), setAdding(e)) : undefined}
+                    onRemove={canEdit && e.kind === 'holiday' && e.source === 'school' && e.ids.length ? () => void remove(e) : undefined}
+                  />
                 ))}
               </Card>
             </View>
@@ -146,10 +153,11 @@ export default function Tatiller() {
         </>
       )}
       {adding && (
-        <Sheet open onClose={() => setAdding(false)}>
+        <Sheet open onClose={() => setAdding(null)}>
           <AddHoliday
+            edit={adding === 'new' ? undefined : adding}
             onDone={(text) => {
-              setAdding(false);
+              setAdding(null);
               setDone({ ok: true, text });
             }}
           />
@@ -165,21 +173,22 @@ const NAMES = ['Kar tatili', 'İdari izin'];
  * Okulun tatili (ör. kar tatili): tarih aralığı, ad ve isteğe bağlı öğretmen bildirimi. Geçmiş günler de işlenebilir
  * (son 30 gün; kayıt ve istatistik için), bildirim yalnızca bugün ve sonrası için gider.
  */
-function AddHoliday({ onDone }: { onDone: (text: string) => void }) {
+function AddHoliday({ edit, onDone }: { edit?: Extract<Entry, { kind: 'holiday' }>; onDone: (text: string) => void }) {
   const { school } = useAuth();
   const path = useSchoolPath('holidays');
   const qc = useQueryClient();
   const today = localIso();
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const [preset, setPreset] = useState<string>(NAMES[0]!);
-  const [other, setOther] = useState('');
+  const [start, setStart] = useState(edit?.start ?? '');
+  const [end, setEnd] = useState(edit && edit.end !== edit.start ? edit.end : '');
+  const [preset, setPreset] = useState<string>(!edit || NAMES.includes(edit.name) ? (edit?.name ?? NAMES[0]!) : 'other');
+  const [other, setOther] = useState(edit && !NAMES.includes(edit.name) ? edit.name : '');
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const last = end || start;
   const name = preset === 'other' ? other.trim() : preset;
-  const canNotify = Boolean(start) && last >= today;
+  // Düzenlemede tatil kısalınca açılan ileri günler de bildirilir
+  const canNotify = Boolean(start) && (last >= today || (Boolean(edit) && edit!.end >= today));
   const impact = useQuery({
     queryKey: [school?.id, 'holidays', 'impact', start, last],
     queryFn: () => api<{ transport: number; covers: number }>(`${path}/impact?from=${start}&to=${last}`),
@@ -192,10 +201,14 @@ function AddHoliday({ onDone }: { onDone: (text: string) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await api<{ days: number; notified: number }>(path, { method: 'POST', body: { date: start, ...(last !== start ? { end: last } : {}), name, notify: canNotify && notify } });
+      const res = await api<{ days: number; notified: number }>(path, {
+        method: edit ? 'PUT' : 'POST',
+        body: { date: start, ...(last !== start ? { end: last } : {}), name, notify: canNotify && notify, ...(edit ? { replace: edit.ids } : {}) },
+      });
       // Tatil; program, nöbet ve hatırlatmaları etkiler: okulun bütün verileri yenilenir
       await qc.invalidateQueries({ queryKey: [school?.id] });
-      onDone(res.notified ? `${name} eklendi. ${res.notified} kişiye bildirim gönderildi.` : `${name} eklendi.`);
+      const what = edit ? 'güncellendi' : 'eklendi';
+      onDone(res.notified ? `${name} ${what}. ${res.notified} kişiye bildirim gönderildi.` : `${name} ${what}.`);
     } catch (e) {
       setError(errorText(e, 'Kaydedilemedi'));
     } finally {
@@ -205,7 +218,7 @@ function AddHoliday({ onDone }: { onDone: (text: string) => void }) {
 
   return (
     <SheetScroll contentContainerStyle={{ gap: 12 }}>
-      <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Tatil ekle</Text>
+      <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{edit ? 'Tatili düzenle' : 'Tatil ekle'}</Text>
       <RangeCalendar
         min={addDays(today, -30)}
         initial={today}
@@ -279,7 +292,7 @@ function NextHoliday({ name, start, end, today }: { name: string; start: string;
   );
 }
 
-function Row({ entry: e, first, onRemove }: { entry: Entry; first: boolean; onRemove?: () => void }) {
+function Row({ entry: e, first, onEdit, onRemove }: { entry: Entry; first: boolean; onEdit?: () => void; onRemove?: () => void }) {
   const bar = e.kind === 'holiday' ? (e.source === 'official' ? colors.danger : e.source === 'meb' ? colors.success : colors.info) : e.kind === 'half' ? colors.gold : colors.warningBorder;
   const title = e.kind === 'holiday' ? e.name : e.kind === 'half' ? e.name : 'Olası köprü günü';
   const sub =
@@ -306,7 +319,8 @@ function Row({ entry: e, first, onRemove }: { entry: Entry; first: boolean; onRe
         </T>
       </View>
       {e.kind === 'holiday' ? <Badge tone={SOURCE[e.source].tone}>{SOURCE[e.source].label}</Badge> : e.kind === 'half' ? <Badge tone="warning">Yarım gün</Badge> : null}
-      {onRemove && e.kind === 'holiday' && <DeleteIconButton label={`${e.name} tatilini kaldır`} onPress={onRemove} />}
+      {onEdit && e.kind === 'holiday' && <EditIconButton size={32} label={`${e.name} tatilini düzenle`} onPress={onEdit} />}
+      {onRemove && e.kind === 'holiday' && <DeleteIconButton size={32} label={`${e.name} tatilini kaldır`} onPress={onRemove} />}
     </View>
   );
 }

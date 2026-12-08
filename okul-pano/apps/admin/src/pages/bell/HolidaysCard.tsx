@@ -4,11 +4,11 @@ import { SettingsLink } from '../../components/SettingsLink.tsx';
 import { academicYearOf, isLessonFree, semesterBreak, SUMMER_BREAK, type AcademicCalendarData } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { CalendarDays, CalendarPlus, GraduationCap, Plus, Sunset, Trash2 } from '../../components/icons.tsx';
+import { CalendarDays, CalendarPlus, GraduationCap, Pencil, Plus, Sunset, Trash2 } from '../../components/icons.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useToast } from '../../components/Toast.tsx';
-import { Badge, Button, ACTION_SHAPE, Card, DELETE_TONE, Input, Toggle } from '../../components/ui.tsx';
+import { Badge, Button, ACTION_SHAPE, Card, DELETE_TONE, IconButton, Input, Toggle } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
 import { useSchool, useSchoolPath, type School } from '../../lib/data.ts';
@@ -113,11 +113,13 @@ export function HolidaysCard() {
 
   const refresh = () => qc.invalidateQueries({ queryKey: [schoolId, 'holidays'] });
   const add = useMutation({
-    mutationFn: (body: { date: string; end?: string; name: string; notify?: boolean }) =>
-      api<{ days: number; notified: number }>(path, { method: 'POST', body }),
-    onSuccess: (r) => {
+    // `replace` varsa düzenleme: eski tatilin günleri silinir, yeni aralık yazılır
+    mutationFn: (body: { date: string; end?: string; name: string; notify?: boolean; replace?: string[] }) =>
+      api<{ days: number; notified: number }>(path, { method: body.replace ? 'PUT' : 'POST', body }),
+    onSuccess: (r, body) => {
       void refresh();
-      toast.success(r.notified ? `Tatil eklendi; ${r.notified} kişiye bildirim gönderildi` : 'Tatil eklendi; o gün panoda zil çalmaz');
+      const done = body.replace ? 'Tatil güncellendi' : 'Tatil eklendi';
+      toast.success(r.notified ? `${done}; ${r.notified} kişiye bildirim gönderildi` : body.replace ? done : 'Tatil eklendi; o gün panoda zil çalmaz');
     },
     onError: (e) => toast.error(e.message),
   });
@@ -135,10 +137,16 @@ export function HolidaysCard() {
   const [newEnd, setNewEnd] = useState('');
   const [newName, setNewName] = useState('');
   const [notify, setNotify] = useState(true);
+  // Düzenlenen tatilin kayıtları (okulun eklediği ardışık, aynı adlı günler)
+  const [editing, setEditing] = useState<string[] | null>(null);
+  // Düzenlenen tatilin son günü: kısaltınca açılan ileri günler de bildirilebilsin
+  const [editLast, setEditLast] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const resetForm = () => (setNewDate(''), setNewEnd(''), setNewName(''), setNotify(true), setEditing(null), setEditLast(''));
   const today = new Date().toLocaleDateString('sv-SE');
   const end = newEnd && newEnd >= newDate ? newEnd : newDate;
   // Geçmiş gün bildirilmez (yalnızca kayıt ve istatistik için işlenir)
-  const canNotify = Boolean(newDate) && end >= today;
+  const canNotify = Boolean(newDate) && (end >= today || (Boolean(editing) && editLast >= today));
   // Seçilen günlere girilmiş taşımalı nöbet ve ders görevlendirmesi: tatil olunca istatistiğe sayılmaz
   const impact = useQuery({
     queryKey: [schoolId, 'holidays', 'impact', newDate, end],
@@ -152,6 +160,25 @@ export function HolidaysCard() {
     enabled: Boolean(schoolId),
   });
   const pastOwn = (past.data?.holidays ?? []).filter((h) => h.source === 'school' && h.date < today);
+  /** Satırdaki kalem: tatilin bütün günleri (ardışık, aynı adlı okul tatili) formda açılır */
+  const startEdit = (date: string, name: string) => {
+    const own = [...pastOwn, ...(list.data?.holidays ?? []).filter((h) => h.source === 'school' && h.date >= today)].filter((h) => h.id);
+    const byDate = new Map(own.map((h) => [h.date, h]));
+    let first = date;
+    let last = date;
+    const prevDay = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) - 86400_000).toISOString().slice(0, 10);
+    while (byDate.get(prevDay(first))?.name === name) first = prevDay(first);
+    while (byDate.get(nextDay(last))?.name === name) last = nextDay(last);
+    const ids: string[] = [];
+    for (let d = first; d <= last; d = nextDay(d)) ids.push(byDate.get(d)!.id!);
+    setNewDate(first);
+    setNewEnd(last !== first ? last : '');
+    setNewName(name);
+    setNotify(true);
+    setEditing(ids);
+    setEditLast(last);
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   // Arife aynı zamanda köprü günüyse tek satır: "Tam gün yap" ikisini birden karşılar
   const halfDates = new Set((list.data?.halfDays ?? []).map((h) => h.date));
@@ -229,6 +256,11 @@ export function HolidaysCard() {
                       </Button>
                     )}
                     {canHolidays && r.kind === 'holiday' && r.source === 'school' && r.id && (
+                      <IconButton tone="edit" label={`${r.name} tatilini düzenle`} onClick={() => startEdit(r.date, r.name)}>
+                        <Pencil className="size-4" />
+                      </IconButton>
+                    )}
+                    {canHolidays && r.kind === 'holiday' && r.source === 'school' && r.id && (
                       <button
                         type="button"
                         aria-label={`${r.name} tatilini kaldır`}
@@ -255,16 +287,18 @@ export function HolidaysCard() {
             )}
             {canHolidays && (
               <form
-                className="mt-3 space-y-3 rounded-xl p-3 ring-1 ring-slate-200"
+                ref={formRef}
+                className={clsx('mt-3 space-y-3 rounded-xl p-3 ring-1', editing ? 'ring-brand-300' : 'ring-slate-200')}
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!newDate || newName.trim().length < 2) return;
                   add.mutate(
-                    { date: newDate, ...(end !== newDate ? { end } : {}), name: newName.trim(), notify: canNotify && notify },
-                    { onSuccess: () => (setNewDate(''), setNewEnd(''), setNewName(''), setNotify(true)) },
+                    { date: newDate, ...(end !== newDate ? { end } : {}), name: newName.trim(), notify: canNotify && notify, ...(editing ? { replace: editing } : {}) },
+                    { onSuccess: resetForm },
                   );
                 }}
               >
+                {editing && <p className="text-sm font-semibold text-ink">Tatili düzenle</p>}
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="w-56">
                     <DateInput aria-label="Başlangıç tarihi" placeholder="Başlangıç" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
@@ -301,9 +335,16 @@ export function HolidaysCard() {
                     kaydı var. Tatil eklenince bu kayıtlar istatistiklere sayılmaz.
                   </p>
                 )}
-                <Button type="submit" variant="secondary" icon={<Plus className="size-4" />} loading={add.isPending} disabled={!newDate || newName.trim().length < 2}>
-                  Tatil ekle
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" variant="secondary" icon={editing ? undefined : <Plus className="size-4" />} loading={add.isPending} disabled={!newDate || newName.trim().length < 2}>
+                    {editing ? 'Kaydet' : 'Tatil ekle'}
+                  </Button>
+                  {editing && (
+                    <Button type="button" variant="ghost" onClick={resetForm}>
+                      Vazgeç
+                    </Button>
+                  )}
+                </div>
               </form>
             )}
           </div>
