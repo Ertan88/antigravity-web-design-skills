@@ -10,7 +10,7 @@ import { SpecialDayPopup } from "../../src/specialDay.tsx";
 import { centeredText, Text } from "../../src/text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth, type AppRole } from "../../src/auth.tsx";
-import { useScanButton, visibleTabs, type TabName } from "../../src/tabs.ts";
+import { setTabBack, useScanButton, visibleTabs, type TabName } from "../../src/tabs.ts";
 import Svg, { G, Path } from "react-native-svg";
 import { api } from "../../src/api.ts";
 import { lastBoard, rememberBoard } from "../../src/lastBoard.ts";
@@ -82,20 +82,43 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
  * Kapsül temanın renginde (açık temada beyaz, koyu temada koyu), ince çerçeve ve gölgeyle sayfadan ayrışır; Okut
  * düğmesi varsa ortası tümseklidir. Simgeye uzun basınca adı kısa süre görünür. Klavye açıkken gizlenir.
  */
-function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, scan }: TabBarProps & { bottom: number; scan: boolean }) {
+function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, scan, visible }: TabBarProps & { bottom: number; scan: boolean; visible: TabName[] }) {
   const { school } = useAuth();
   const [keyboard, setKeyboard] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const { width: winWidth } = useWindowDimensions();
   // Aşağı kaydırırken alt menü ekranın altına kayar, yukarı kaydırınca geri gelir
   const hidden = useChromeHidden();
-  // Geri tuşu: başka sekmede önce ana ekrana, ana ekranda iki kez basınca çıkış
+  // Geri: alt menüde olmayan sayfadan (Menü'den, Merkez'den açılan) geldiği sekmeye; alt menüdeki sekmeden ana
+  // ekrana; ana ekranda iki kez basınca çıkış. Hem Android geri tuşu hem başlıktaki geri düğmesi bunu kullanır.
   const homeKey = state.routes.find((r) => r.name === "index")?.key;
-  const onHome = state.routes[state.index]?.name === "index";
-  const goHome = useCallback(() => {
+  const current = state.routes[state.index];
+  const onHome = current?.name === "index";
+  const trail = useRef<string[]>([]);
+  useEffect(() => {
+    if (!current) return;
+    const t = trail.current;
+    if (t[t.length - 1] !== current.key) t.push(current.key);
+    if (t.length > 20) t.splice(0, t.length - 20);
+  }, [current]);
+  const goBack = useCallback(() => {
+    const t = trail.current;
+    const hiddenTab = current && !visible.includes(current.name as TabName);
+    if (hiddenTab) {
+      while (t.length && t[t.length - 1] === current.key) t.pop();
+      const prev = t[t.length - 1];
+      if (prev && state.routes.some((r) => r.key === prev)) {
+        navigateToTab(prev);
+        return;
+      }
+    }
     if (homeKey) navigateToTab(homeKey);
-  }, [homeKey, navigateToTab]);
-  useTabsBackGuard(onHome || !homeKey, goHome);
+  }, [current, visible, state.routes, homeKey, navigateToTab]);
+  useEffect(() => {
+    setTabBack(goBack);
+    return () => setTabBack(null);
+  }, [goBack]);
+  useTabsBackGuard(onHome || !homeKey, goBack);
   const slide = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(slide, { toValue: hidden ? BAR_HEIGHT + bottom + 24 : 0, duration: 220, useNativeDriver: Platform.OS !== "web" }).start();
@@ -469,7 +492,7 @@ export default function TabsLayout() {
       <Tabs
         backBehavior="firstRoute"
         safeAreaInsets={{ bottom: 0 }}
-        tabBar={(props) => <FloatingTabBar {...props} bottom={barBottom} scan={scan} />}
+        tabBar={(props) => <FloatingTabBar {...props} bottom={barBottom} scan={scan} visible={visible} />}
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: colors.bg },

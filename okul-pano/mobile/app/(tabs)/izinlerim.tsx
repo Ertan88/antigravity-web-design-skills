@@ -12,7 +12,7 @@ const STATUS = {
   rejected: { label: 'Reddedildi', tone: 'danger' },
 } as const;
 
-/** Öğretmenin izinleri: bildirdikleri ve durumları; yeni izin bildirimi */
+/** Öğretmenin izinleri: bildirdikleri ve durumları; yeni izin bildirimi alttaki düğmeyle */
 export default function Izinlerim() {
   const back = useTabBack('izinlerim');
   const leaves = useMyLeaves();
@@ -22,8 +22,8 @@ export default function Izinlerim() {
       title="İzinlerim"
       refreshing={leaves.isRefetching}
       onRefresh={() => void leaves.refetch()}
-      right={
-        <Button size="sm" icon="add" onPress={() => router.push('/izin')}>
+      footer={
+        <Button size="lg" icon="add" onPress={() => router.push('/izin')}>
           İzin bildir
         </Button>
       }
@@ -37,9 +37,6 @@ export default function Izinlerim() {
             title="Henüz izin bildirmediniz"
             text="İzniniz onaylanınca panoda izinli görünür; nöbetiniz varsa yöneticiniz yerine birini görevlendirir."
           />
-          <Button icon="add" onPress={() => router.push('/izin')}>
-            İzin bildir
-          </Button>
         </Card>
       ) : (
         <Card style={{ paddingVertical: 4, gap: 0 }}>

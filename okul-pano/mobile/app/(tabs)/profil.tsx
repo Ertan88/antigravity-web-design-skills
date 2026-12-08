@@ -60,7 +60,6 @@ const TILE_BY_TITLE: Record<string, Tile> = {
   'Nöbetlerim': { icon: 'shield-checkmark-outline', tone: 'peach' },
   'İzinlerim': { icon: 'calendar-user', tone: 'mint' },
   'İzin bildir': { icon: 'calendar-plus', tone: 'mint' },
-  'Telefon takvimine ekle': { icon: 'calendar-share', tone: 'sky' },
   'İşletmede devam': { icon: 'clipboard-check', tone: 'sky' },
   İşletmeler: { icon: 'factory', tone: 'peach' },
   Öğrenciler: { icon: 'school-outline', tone: 'mint' },
@@ -270,7 +269,6 @@ export default function Menu() {
       can('schedule.manage') && { title: 'Zil saatleri', subtitle: 'Eğitim düzeni, günün zili, zil düzenleri', icon: 'notifications-outline', to: '/zil-saatleri' },
       !managerial && { title: 'Sınavlar ve etkinlikler', subtitle: 'Yaklaşan sınav ve etkinlikler', icon: 'school-outline', to: '/yaklasanlar' },
       { title: 'Çalışma takvimi', subtitle: 'Ders günleri, ara tatiller, bayramlar', icon: 'calendar-week', to: '/tatiller' },
-      isTeacher && { title: 'Telefon takvimine ekle', subtitle: 'Nöbetler ve sınavlar takviminize', icon: 'calendar-outline', to: '/takvime-ekle' },
     ]);
     add('Personel', [
       isTeacher && !mine

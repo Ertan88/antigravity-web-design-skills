@@ -6,7 +6,7 @@ import { BackHandler, Platform, ToastAndroid } from 'react-native';
 const WINDOW_MS = 2000;
 
 /**
- * Alt menülü ekranlarda geri tuşu (Android): başka bir sekmedeyken önce ana ekrana (ilk sekme) döner; ana ekranda
+ * Alt menülü ekranlarda geri tuşu (Android): Menü'den açılan sayfada Menü'ye, diğer sekmelerde ana ekrana döner; ana ekranda
  * ilk basışta "Çıkmak için tekrar geri basın" yazısı çıkar, 2 saniye içinde ikinci basışta uygulama kapanır.
  * Sekme geçmişinde geri gidilmez (son adımda uygulama kapanıyordu). Üstte açılmış ekran ya da pencere varsa onlar
  * kendi geri davranışını uygular (bu kanca yalnızca sekmeler odaktayken çalışır).

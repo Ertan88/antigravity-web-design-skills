@@ -30,8 +30,8 @@ import { Button, Card, confirm, Icon, Loading, Screen, switchColors, T } from '.
 type Row = { kind: 'group'; group: AlarmGroup; items: MyAlarm[]; key: string } | { kind: 'alarm'; alarm: MyAlarm; key: string };
 
 /**
- * Alarmlarım (tasarım B): üstte sıradaki alarm (kalan süre halkada), altında gruplar (üst üste kart görünümü, ad,
- * gün ve açık alarm sayısı, zil düğmesi) ve tek alarmlar. Sağ üstteki + alarm ekler. Bir alarma basılı tutunca seçim açılır: seçilen
+ * Alarmlarım: üstte sıradaki alarm (kalan süre halkada), altında gruplar yan yana kutular (zil, ad, açık ve kapalı
+ * alarm sayısı) ve tek alarmlar tek kartta liste. Sağ üstteki + alarm ekler. Bir alarma basılı tutunca seçim açılır: seçilen
  * alarmlar gruplanır ya da silinir.
  */
 export default function Alarmlar() {
@@ -64,6 +64,8 @@ export default function Alarmlar() {
       .filter((r) => r.items.length),
     ...singles.map((a) => ({ kind: 'alarm' as const, alarm: a, key: a.id })),
   ].sort((x, y) => (x.kind === 'group' ? x.items[0]!.time : x.alarm.time).localeCompare(y.kind === 'group' ? y.items[0]!.time : y.alarm.time));
+  const groupRows = rows.filter((r): r is Extract<Row, { kind: 'group' }> => r.kind === 'group');
+  const alarmRows = rows.filter((r): r is Extract<Row, { kind: 'alarm' }> => r.kind === 'alarm');
 
   const setOn = (ids: string[], on: boolean) =>
     put({ ...store, alarms: store.alarms.map((a) => (!ids.includes(a.id) ? a : on ? turnOn(a, store.groups) : { ...a, on: false })) });
@@ -188,62 +190,75 @@ export default function Alarmlar() {
         <NextCard next={next} store={store} now={now} />
       )}
 
-      {rows.map((r) => {
-        if (r.kind === 'group') {
-          const onCount = r.items.filter((a) => a.on).length;
-          const plan = planOf(r.items[0]!, store.groups);
-          const day = plan.days.length ? daysText(plan.days, 'plain') : 'Bir kez';
-          return (
-            <Pressable key={r.key} accessibilityRole="button" accessibilityLabel={`${r.group.name} grubu`} onPress={() => router.push({ pathname: '/alarm-grubu/[id]', params: { id: r.group.id } })}>
-              {/* Üst üste kart görünümü: arkada iki ince kart kenarı */}
-              <View style={{ marginHorizontal: 18, height: 5, borderTopLeftRadius: 10, borderTopRightRadius: 10, backgroundColor: colors.card, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border, opacity: 0.7 }} />
-              <View style={{ marginHorizontal: 9, height: 5, borderTopLeftRadius: 12, borderTopRightRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderBottomWidth: 0, borderColor: colors.border }} />
-              <Card>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 19, fontWeight: '800', color: onCount ? colors.ink : colors.subtle }} numberOfLines={1}>
-                      {r.group.name}
-                    </Text>
-                    <T size={13} color={colors.muted} lines={1}>
-                      {`${day} · ${onCount}/${r.items.length} açık`}
-                    </T>
+      {/* Gruplar üstte yan yana kutular (zil = grubun bütün alarmlarını aç/kapat, kutu = grubu aç);
+          tek alarmlar altta tek kartta liste */}
+      {groupRows.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {groupRows.map((r) => {
+            const onCount = r.items.filter((a) => a.on).length;
+            const on = onCount > 0;
+            return (
+              <Pressable
+                key={r.key}
+                accessibilityRole="button"
+                accessibilityLabel={`${r.group.name} grubu, ${onCount} açık, ${r.items.length - onCount} kapalı`}
+                onPress={() => router.push({ pathname: '/alarm-grubu/[id]', params: { id: r.group.id } })}
+                style={({ pressed }) => ({ flexBasis: '30%', flexGrow: 1, maxWidth: '32%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', gap: 8, opacity: pressed ? 0.85 : 1 })}
+              >
+                <GroupBell on={on} name={r.group.name} size={46} round onPress={() => setOn(r.items.map((a) => a.id), !on)} />
+                <Text style={{ fontSize: 15, fontWeight: '800', color: on ? colors.brand : colors.ink }} numberOfLines={1}>
+                  {r.group.name}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <Icon name="alarm" size={15} color={on ? colors.brand : colors.muted} />
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: on ? colors.brand : colors.muted }}>{onCount}</Text>
                   </View>
-                  <GroupBell on={onCount > 0} name={r.group.name} onPress={() => setOn(r.items.map((a) => a.id), onCount === 0)} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <Icon name="notifications-off-outline" size={15} color={colors.muted} />
+                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.muted }}>{r.items.length - onCount}</Text>
+                  </View>
                 </View>
-              </Card>
-            </Pressable>
-          );
-        }
-        const a = r.alarm;
-        const plan = planOf(a, store.groups);
-        const past = isPast(a, plan, now);
-        const active = a.on && !past;
-        return (
-          <Pressable
-            key={r.key}
-            accessibilityRole="button"
-            accessibilityLabel={`${a.time} ${a.label}`}
-            onPress={() => router.push({ pathname: '/alarm/[id]', params: { id: a.id } })}
-            onLongPress={() => setSelected([a.id])}
-            delayLongPress={350}
-          >
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                {a.label ? (
-                  <T size={14} weight="700" color={active ? colors.ink : colors.subtle} lines={1}>
-                    {a.label}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+
+      {alarmRows.length > 0 && (
+        <Card style={{ paddingVertical: 0, gap: 0 }}>
+          {alarmRows.map((r, i) => {
+            const a = r.alarm;
+            const plan = planOf(a, store.groups);
+            const past = isPast(a, plan, now);
+            const active = a.on && !past;
+            return (
+              <Pressable
+                key={r.key}
+                accessibilityRole="button"
+                accessibilityLabel={`${a.time} ${a.label}`}
+                onPress={() => router.push({ pathname: '/alarm/[id]', params: { id: a.id } })}
+                onLongPress={() => setSelected([a.id])}
+                delayLongPress={350}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  {a.label ? (
+                    <T size={14} weight="700" color={active ? colors.ink : colors.subtle} lines={1}>
+                      {a.label}
+                    </T>
+                  ) : null}
+                  <Text style={{ fontSize: 34, fontWeight: '800', color: active ? colors.ink : colors.subtle, fontVariant: ['tabular-nums'] }}>{a.time}</Text>
+                  <T size={13} color={colors.muted} lines={1}>
+                    {past ? 'Geçti' : repeatText(plan, now)}
                   </T>
-                ) : null}
-                <Text style={{ fontSize: 34, fontWeight: '800', color: active ? colors.ink : colors.subtle, fontVariant: ['tabular-nums'] }}>{a.time}</Text>
-                <T size={13} color={colors.muted} lines={1}>
-                  {past ? 'Geçti' : repeatText(plan, now)}
-                </T>
-              </View>
-              <Switch accessibilityLabel={`${a.time} alarmı`} value={active} onValueChange={(v) => setOn([a.id], v)} {...switchColors()} />
-            </Card>
-          </Pressable>
-        );
-      })}
+                </View>
+                <Switch accessibilityLabel={`${a.time} alarmı`} value={active} onValueChange={(v) => setOn([a.id], v)} {...switchColors()} />
+              </Pressable>
+            );
+          })}
+        </Card>
+      )}
 
       {singles.length > 1 && (
         <T size={12.5} color={colors.faint} style={{ textAlign: 'center' }}>
@@ -305,7 +320,7 @@ function NextCard({ next, store, now }: { next: { alarm: MyAlarm; at: Date } | n
         )}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text style={{ fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2, color: colors.faint }}>SIRADAKİ ALARM</Text>
+        <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.muted }}>Sıradaki alarm</Text>
         {next ? (
           <>
             <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }} numberOfLines={1}>

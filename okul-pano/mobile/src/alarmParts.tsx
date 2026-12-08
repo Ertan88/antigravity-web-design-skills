@@ -2,9 +2,9 @@ import { Pressable, View } from 'react-native';
 import { DAY_LONG, DAY_SHORT } from './alarms.ts';
 import { centeredText, Text } from './text.tsx';
 import { colors } from './theme.ts';
-import { Icon, type IconName } from './ui.tsx';
+import { heroTop, Icon, type IconName } from './ui.tsx';
 
-/** Başlığın sağındaki koyu kare düğme (ör. "+" alarm ekle) */
+/** Başlığın sağındaki petrol yeşili kare düğme (ör. "+" alarm ekle) */
 export function HeaderSquare({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
     <Pressable
@@ -12,15 +12,15 @@ export function HeaderSquare({ icon, label, onPress }: { icon: IconName; label: 
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 14, backgroundColor: heroTop(), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
     >
-      <Icon name={icon} size={24} color={colors.onPrimary} strokeWidth={2.4} />
+      <Icon name={icon} size={24} color="#ffffff" strokeWidth={2.4} />
     </Pressable>
   );
 }
 
 /** Grubun zil düğmesi: dolu marka rengi = en az bir alarm açık; kesik çerçeveli üstü çizili zil = hepsi kapalı */
-export function GroupBell({ on, name, onPress, size = 48 }: { on: boolean; name: string; onPress: () => void; size?: number }) {
+export function GroupBell({ on, name, onPress, size = 48, round }: { on: boolean; name: string; onPress: () => void; size?: number; round?: boolean }) {
   return (
     <Pressable
       accessibilityRole="switch"
@@ -31,7 +31,7 @@ export function GroupBell({ on, name, onPress, size = 48 }: { on: boolean; name:
       style={({ pressed }) => ({
         width: size,
         height: size,
-        borderRadius: Math.round(size * 0.3),
+        borderRadius: round ? size / 2 : Math.round(size * 0.3),
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: on ? colors.brand : colors.primarySoft,

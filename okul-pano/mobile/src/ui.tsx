@@ -14,7 +14,7 @@ import { colors, dark, radius, space, tiles, type TileTone } from './theme.ts';
 import { shortSchoolName } from '@okulpano/shared/schoolName';
 import { dayTitle, greeting, localIso } from './day.ts';
 import type { UploadProgress } from './api.ts';
-import { useEmergencyInHeader } from './tabs.ts';
+import { goTabBack, useEmergencyInHeader } from './tabs.ts';
 
 export type { IconName } from './icons.tsx';
 
@@ -293,7 +293,7 @@ export function Screen({
       {(title || back) && !strip && (
         <View style={styles.header}>
           {back && (
-            <Pressable accessibilityRole="button" accessibilityLabel={backIcon === 'close' ? 'Kapat' : 'Geri'} onPress={() => (onBack ? onBack() : router.canGoBack() ? router.back() : router.replace('/'))} style={styles.iconButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel={backIcon === 'close' ? 'Kapat' : 'Geri'} onPress={() => (onBack ? onBack() : tabInset > 0 && goTabBack() ? undefined : router.canGoBack() ? router.back() : router.replace('/'))} style={styles.iconButton}>
               <Icon name={backIcon} size={22} />
             </Pressable>
           )}

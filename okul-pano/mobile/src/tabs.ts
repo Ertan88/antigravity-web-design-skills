@@ -89,3 +89,15 @@ export function useEmergencyInHeader(): boolean {
   const tabs = useVisibleTabs();
   return role !== 'platform' && can('emergency.manage') && !tabs.includes('acil');
 }
+
+/** Sekmelerdeki geri adımı (alt menü kurar): alt menüde olmayan sayfadan geldiği sekmeye, diğerlerinden ana ekrana */
+let tabBack: (() => void) | null = null;
+export function setTabBack(fn: (() => void) | null) {
+  tabBack = fn;
+}
+/** Sekme içindeki sayfanın geri düğmesi; sekme dışındaysa false döner */
+export function goTabBack(): boolean {
+  if (!tabBack) return false;
+  tabBack();
+  return true;
+}
