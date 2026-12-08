@@ -3,6 +3,29 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (tahta: programı adıyla kurma ve kaldırma)
+
+Kurulum dosyası: Etkilesimli-tahta-okulyayin-0.17.0.deb (deneme kanalı; sunucu da güncellendi). Yalnızca web paneli.
+
+- [ ] Akıllı tahtalar › Kurulumlar'da en altta "Başka program" satırı var; okul müdürü ve müdür yardımcısında görünüyor,
+  tahta sorumlusu öğretmende görünmüyor.
+- [ ] "Kur / kaldır" penceresinde paket adı (ör. inkscape) yazılıp "Dene"ye basılınca "9-A tahtasında deneniyor…"
+  yazıyor; birkaç saniye içinde paketin açıklaması, kaç paket kurulacağı ve kaç MB yer kaplayacağı çıkıyor.
+- [ ] Olmayan bir ad yazılınca (ör. boyleprogramyok) "Paket deposunda bu adla program yok." çıkıyor; gönderilemiyor.
+- [ ] "Dene" yapılmadan alttaki düğmede "Önce deneyin" yazıyor ve basılamıyor.
+- [ ] Hiçbir tahta açık değilken "Dene": sarı kutuda "internete bağlı ve 0.17.0 … tahta yok" yazıyor; yine de
+  gönderilebiliyor.
+- [ ] "Kurmak için basılı tutun" 1,5 saniye basılı tutulunca gönderiliyor; tahtalar ders dışında ve kilitliyken kuruyor;
+  kartta "x / y tahtada" ilerliyor.
+- [ ] Kurulan program tahtada menüde çıkıyor ve açılıyor (öğretmen tahtayı açınca).
+- [ ] "Kaldır" seçilip aynı programla denenince kaldırılacak paketler listeleniyor; gönderilince tahtalardan kalkıyor,
+  listede "(kaldırma)" ve "Kaldırıldı" yazıyor.
+- [ ] Listedeki bir program da adıyla kaldırılabiliyor (ör. geogebra yazılınca GeoGebra kalkıyor).
+- [ ] Tehlikeli bir kaldırma (ör. lightdm ya da network-manager) denenince kırmızı kutuda "sistem için gerekli
+  paketler de gider" yazıyor; gönderilemiyor.
+- [ ] Genel Bakış › Son hareketler (Tümü) sayfasında kurma ve kaldırma işlemleri kimin yaptığıyla görünüyor.
+- [ ] Pencere açık ve koyu temada okunuyor.
+
 ## 7 Aralık 2026 (ana ekran widget'ları ve kısayollar)
 
 Kurulum dosyası: Mobil-okulyayin-1.47.3.apk (sunucu da güncellendi). Yalnızca Android.

@@ -194,6 +194,22 @@ class JobsTest(unittest.TestCase):
             jobs.run("shortcut", {"name": "EBA", "url": "https://eba.gov.tr/a b;rm"})
         with self.assertRaises(jobs.JobError):
             jobs.run("homepage", {"url": "file:///etc/passwd"})
+        # Paket adı: seçenek ya da kabuk karakteri olamaz
+        for bad in ("-o", "--allow-remove-essential", "vlc; rm -rf /", "a", "../x", ""):
+            with self.assertRaises(jobs.JobError):
+                jobs.resolve(bad, "install")
+        with self.assertRaises(jobs.JobError):
+            jobs.check("vlc", "purge")
+
+    def test_package_names(self):
+        self.assertEqual(jobs.resolve("inkscape", "install"), ["inkscape"])
+        self.assertEqual(jobs.resolve(" Kturtle ", "remove"), ["kturtle"])
+        self.assertEqual(jobs.resolve("libreoffice-calc", "install"), ["libreoffice-calc"])
+
+    def test_removal_never_takes_protected(self):
+        self.assertEqual(jobs._blocked_removal(["vlc", "vlc-bin"]), [])
+        self.assertIn("okulyayin-tahta", jobs._blocked_removal(["python3-gi", "okulyayin-tahta"]))
+        self.assertIn("network-manager", jobs._blocked_removal(["network-manager:amd64"]))
 
 
 if __name__ == "__main__":

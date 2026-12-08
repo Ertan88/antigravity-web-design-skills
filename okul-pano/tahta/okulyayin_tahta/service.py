@@ -574,6 +574,8 @@ class Agent:
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
         elif event == "jobs":
             self.jobs_wake.set()
+        elif event == "pkgcheck":
+            threading.Thread(target=self.package_check, args=(data or {},), daemon=True).start()
         elif event == "prep":
             self.set_prep(data or {})
         elif event == "call":
@@ -861,6 +863,23 @@ class Agent:
                 self.request("POST", "/api/board/jobs/{}/result".format(job.get("id")), result)
             except Exception as e:
                 log("kurulum sonucu gönderilemedi:", e)
+
+    def package_check(self, data):
+        """Panelde "Dene": paket kurulmadan ya da kaldırılmadan sonucu bildirilir (apt-get -s)"""
+        cid = str(data.get("id", ""))[:40]
+        if not cid:
+            return
+        try:
+            result = jobs.check(str(data.get("pkg", ""))[:64], str(data.get("action", "")))
+        except jobs.JobError as e:
+            result = {"error": str(e)[:200]}
+        except Exception as e:
+            log("paket denemesi olmadı:", e)
+            result = {"error": "Deneme yapılamadı."}
+        try:
+            self.request("POST", "/api/board/pkgcheck/" + cid, result, timeout=20)
+        except Exception as e:
+            log("paket denemesi gönderilemedi:", e)
 
     def jobs_loop(self):
         # Açılıştan 3 dakika sonra, sonra 10 dakikada bir ya da panelden yeni iş gelince (uygun anı bekler)

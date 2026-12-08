@@ -1,4 +1,4 @@
-import { BOARD_APPS, BOARD_APP_IDS, BOARD_JOB_INFO, classBell, dayBells, BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_APPS, BOARD_APP_IDS, BOARD_JOB_INFO, BOARD_PACKAGE_MIN_VERSION, BOARD_PACKAGE_RE, type BoardPackageCheck, classBell, dayBells, BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -53,6 +53,11 @@ const statusSchema = z.object({
     .max(50)
     .optional(),
 });
+
+/** Paket denemeleri (bellekte; tahta bağlantıları da bu süreçte tutulur) */
+const PKG_CHECK_WAIT_MS = 3 * 60_000;
+const PKG_CHECK_KEEP_MS = 15 * 60_000;
+const pkgChecks = new Map<string, { schoolId: string; boardId: string; boardName: string; at: number; result: BoardPackageCheck | { error: string } | null }>();
 
 /** "0.12.8" < "0.12.10": sürümler sayı sayı karşılaştırılır */
 export function versionLess(a: string, b: string): boolean {
@@ -455,6 +460,33 @@ export async function boardRoutes(app: FastifyInstance) {
       .set({ status: body.ok ? 'done' : 'failed', error: body.ok ? null : body.error || 'Kurulamadı', updatedAt: new Date() })
       .where(and(eq(boardJobResults.jobId, id), eq(boardJobResults.boardId, board.id)));
     await forgetSecret(id);
+    return reply.status(204).send();
+  });
+
+  /** Paket denemesinin sonucu (tahta apt-get -s ile bakar, hiçbir şey kurmaz) */
+  app.post('/api/board/pkgcheck/:id', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const { id } = req.params as { id: string };
+    const c = pkgChecks.get(id);
+    if (!c || c.boardId !== board.id || c.result) throw notFound();
+    const s = z.string().trim().max(80);
+    const body = parse(
+      z.union([
+        z.object({ error: z.string().trim().max(200) }),
+        z.object({
+          ok: z.boolean(),
+          packages: z.array(s).max(10),
+          installed: z.boolean(),
+          count: z.number().int().min(0).max(100_000),
+          sizeMb: z.number().min(0).max(1_000_000).nullable(),
+          removes: z.array(s).max(30),
+          blocked: z.array(s).max(10).optional(),
+          summary: z.string().trim().max(200).nullable(),
+        }),
+      ]),
+      req.body,
+    );
+    c.result = 'error' in body ? { error: body.error || 'Deneme yapılamadı.' } : body;
     return reply.status(204).send();
   });
 
@@ -1364,8 +1396,16 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!left) await db.update(boardJobs).set({ params: { ...job.params, password: '' } }).where(eq(boardJobs.id, jobId));
   }
 
+  const pkgName = z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(BOARD_PACKAGE_RE, 'Paket adı geçersiz. Paket deposundaki adı yazın (ör. inkscape).')
+    .refine((v) => v !== 'okulyayin-tahta', 'Tahta programı buradan kurulup kaldırılmaz.');
   const jobSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('app'), app: z.enum(BOARD_APP_IDS), floor: z.string().trim().max(40).nullable().optional() }),
+    z.object({ kind: z.literal('package'), pkg: pkgName, floor: z.string().trim().max(40).nullable().optional() }),
+    z.object({ kind: z.literal('remove'), pkg: pkgName, floor: z.string().trim().max(40).nullable().optional() }),
     z.object({
       kind: z.literal('wifi'),
       ssid: z.string().trim().min(1, 'Ağ adını yazın.').max(32, 'Ağ adı en çok 32 karakter olabilir.'),
@@ -1407,9 +1447,13 @@ export async function boardRoutes(app: FastifyInstance) {
     const body = parse(jobSchema, req.body);
     let params: Record<string, string>;
     let label: string;
+    if ((body.kind === 'package' || body.kind === 'remove') && !isAdmin(req)) throw forbidden('Paket deposundan programı okul müdürü ve müdür yardımcıları kurar ya da kaldırır.');
     if (body.kind === 'app') {
       params = { app: body.app };
       label = BOARD_APPS.find((a) => a.id === body.app)!.name;
+    } else if (body.kind === 'package' || body.kind === 'remove') {
+      params = { pkg: body.pkg };
+      label = body.pkg;
     } else if (body.kind === 'wifi') {
       params = { ssid: body.ssid, password: encryptSecret(body.password, jobKey()) };
       label = body.ssid;
@@ -1424,8 +1468,34 @@ export async function boardRoutes(app: FastifyInstance) {
     const [job] = await db.insert(boardJobs).values({ schoolId: req.ctx.schoolId, kind: body.kind, params, label, floor: body.floor || null, createdBy: req.ctx.userId }).returning({ id: boardJobs.id });
     await db.insert(boardJobResults).values(targets.map((b) => ({ jobId: job!.id, boardId: b.id })));
     for (const b of targets) boardHub.send(b.id, { type: 'jobs' });
-    await audit(req, 'create', 'Tahta kurulumu', job!.id, `${body.kind === 'app' ? 'Program' : BOARD_JOB_INFO[body.kind].name}: ${label}`);
+    const what = body.kind === 'app' ? 'Program' : body.kind === 'package' ? 'Program kur' : body.kind === 'remove' ? 'Program kaldır' : BOARD_JOB_INFO[body.kind].name;
+    await audit(req, 'create', 'Tahta kurulumu', job!.id, `${what}: ${label}`);
     return reply.status(201).send({ id: job!.id, count: targets.length });
+  });
+
+  /** Paket denemesi: kapsamdaki, internete bağlı ve yeni sürümlü bir tahtada apt-get -s (hiçbir şey kurulmaz) */
+  app.post(`${base}/jobs/check`, { ...manage, config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req) => {
+    if (!isAdmin(req)) throw forbidden('Paket deposundan programı okul müdürü ve müdür yardımcıları kurar ya da kaldırır.');
+    const body = parse(z.object({ pkg: pkgName, action: z.enum(['install', 'remove']), floor: z.string().trim().max(40).nullable().optional() }), req.body);
+    const rows = await db.select({ id: boards.id, name: boards.name, floor: boards.floor, agentVersion: boards.agentVersion }).from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
+    const scope = rows.filter((b) => !body.floor || b.floor === body.floor);
+    if (!scope.length) throw badRequest('Kurulacak tahta yok.');
+    const ready = scope.filter((b) => boardHub.isOnline(b.id) && b.agentVersion && !versionLess(b.agentVersion, BOARD_PACKAGE_MIN_VERSION)).sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+    const b = ready[0];
+    if (!b) return { id: null, boardName: null };
+    for (const [k, v] of pkgChecks) if (Date.now() - v.at > PKG_CHECK_KEEP_MS) pkgChecks.delete(k);
+    const id = randomUUID();
+    pkgChecks.set(id, { schoolId: req.ctx.schoolId, boardId: b.id, boardName: b.name, at: Date.now(), result: null });
+    boardHub.send(b.id, { type: 'pkgcheck', id, pkg: body.pkg, action: body.action });
+    return { id, boardName: b.name };
+  });
+
+  app.get(`${base}/jobs/check/:id`, manage, async (req) => {
+    const { id } = req.params as { id: string };
+    const c = pkgChecks.get(id);
+    if (!c || c.schoolId !== req.ctx.schoolId) throw notFound('Deneme bulunamadı. Yeniden deneyin.');
+    if (c.result) return { status: 'done' as const, boardName: c.boardName, result: c.result };
+    return { status: Date.now() - c.at > PKG_CHECK_WAIT_MS ? ('timeout' as const) : ('waiting' as const), boardName: c.boardName, result: null };
   });
 
   /** Kurulumu kaldır: bekleyen tahtalarda yapılmaz (kurulmuş olan kaldırılmaz) */

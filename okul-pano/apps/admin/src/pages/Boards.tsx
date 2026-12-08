@@ -883,7 +883,7 @@ export function BoardsPage() {
       )}
 
       {tab === 'faults' && canFaults && <FaultList onChanged={() => void refresh()} />}
-      {tab === 'jobs' && manager && <BoardJobs floors={floors} />}
+      {tab === 'jobs' && manager && <BoardJobs floors={floors} isAdmin={isAdmin} />}
 
       {tab === 'boards' && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">

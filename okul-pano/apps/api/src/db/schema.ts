@@ -1369,7 +1369,7 @@ export const boardJobs = pgTable(
   {
     id: pk(),
     schoolId: schoolId(),
-    kind: text('kind').$type<'app' | 'wifi' | 'homepage' | 'shortcut'>().notNull(),
+    kind: text('kind').$type<'app' | 'package' | 'remove' | 'wifi' | 'homepage' | 'shortcut'>().notNull(),
     params: jsonb('params').$type<Record<string, string>>().notNull(),
     /** Listede görünen kısa açıklama (ör. "GeoGebra", "Okul-WiFi"); şifre içermez */
     label: text('label').notNull(),

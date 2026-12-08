@@ -12,10 +12,32 @@ export const BOARD_APPS = [
 export type BoardAppId = (typeof BOARD_APPS)[number]['id'];
 export const BOARD_APP_IDS = BOARD_APPS.map((a) => a.id) as [BoardAppId, ...BoardAppId[]];
 
-export const BOARD_JOB_KINDS = ['app', 'wifi', 'homepage', 'shortcut'] as const;
+/**
+ * İdare paket deposundaki herhangi bir programı adıyla kurar (package) ya da kaldırır (remove). Tahta yalnızca kendi
+ * tanımlı depolarından kurar; kurulum başka paket kaldıracaksa ya da kaldırma sistemin gerekli paketlerini
+ * götürecekse yapmaz. Bu iki tür yalnızca okul müdürü ve müdür yardımcılarına açıktır.
+ */
+export const BOARD_JOB_KINDS = ['app', 'package', 'remove', 'wifi', 'homepage', 'shortcut'] as const;
 export type BoardJobKind = (typeof BOARD_JOB_KINDS)[number];
 
-export const BOARD_JOB_INFO: Record<Exclude<BoardJobKind, 'app'>, { name: string; hint: string }> = {
+/** Debian paket adı (seçenek ya da kabuk karakteri olamaz) */
+export const BOARD_PACKAGE_RE = /^[a-z0-9][a-z0-9+.-]{1,62}$/;
+/** Paketle kurma ve kaldırma için gereken en düşük tahta programı sürümü */
+export const BOARD_PACKAGE_MIN_VERSION = '0.17.0';
+
+/** Paket denemesinin (apt-get -s) tahtadan gelen sonucu */
+export interface BoardPackageCheck {
+  ok: boolean;
+  packages: string[];
+  installed: boolean;
+  count: number;
+  sizeMb: number | null;
+  removes: string[];
+  blocked?: string[];
+  summary: string | null;
+}
+
+export const BOARD_JOB_INFO: Record<'wifi' | 'homepage' | 'shortcut', { name: string; hint: string }> = {
   wifi: { name: 'Wi-Fi ağı ekle', hint: 'Ağ adı ve şifre' },
   homepage: { name: 'Tarayıcı ana sayfası', hint: 'Bütün tarayıcılarda' },
   shortcut: { name: 'Masaüstü kısayolu', hint: 'Bir web adresine' },

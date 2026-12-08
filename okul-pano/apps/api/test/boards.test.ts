@@ -383,6 +383,46 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.del(path(`boards/jobs/${pending[1]!.id}`)), 204);
   });
 
+  it('paketle kurma ve kaldırma: yalnızca idare; önce tahtada denenir, ad doğrulanır', async () => {
+    const board = (method: 'GET' | 'POST', url: string, payload?: object) => t.app.inject({ method, url, headers: { authorization: `Bearer ${boardToken}` }, ...(payload ? { payload } : {}) });
+    for (const pkg of ['-o', 'vlc; rm -rf /', '--allow-remove-essential', 'okulyayin-tahta', 'a']) {
+      expect((await owner.post(path('boards/jobs'), { kind: 'package', pkg })).statusCode).toBe(400);
+    }
+    // Öğretmen ve tahta sorumlusu paket adıyla kuramaz
+    expect((await as('Ayşe', 'POST', path('boards/jobs'), LESSON, { kind: 'package', pkg: 'inkscape' })).statusCode).toBe(403);
+    // Eski sürümlü tahtada deneme yapılmaz
+    expectStatus(await board('POST', '/api/board/status', { version: '0.16.0', locked: true }), 204);
+    const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
+    const sent = vi.spyOn(boardHub, 'send');
+    try {
+      expect((await owner.post(path('boards/jobs/check'), { pkg: 'inkscape', action: 'install' })).json()).toEqual({ id: null, boardName: null });
+      expectStatus(await board('POST', '/api/board/status', { version: '0.17.0', locked: true }), 204);
+      const c = (await owner.post(path('boards/jobs/check'), { pkg: 'Inkscape', action: 'install' })).json() as { id: string; boardName: string };
+      expect(c.id).toBeTruthy();
+      expect(sent.mock.calls.find(([, m]) => m.type === 'pkgcheck')![1]).toEqual({ type: 'pkgcheck', id: c.id, pkg: 'inkscape', action: 'install' });
+      expect((await owner.get(path(`boards/jobs/check/${c.id}`))).json()).toMatchObject({ status: 'waiting' });
+      const result = { ok: true, packages: ['inkscape'], installed: false, count: 12, sizeMb: 85, removes: [], summary: 'vector-based drawing program' };
+      expectStatus(await board('POST', `/api/board/pkgcheck/${c.id}`, result), 204);
+      // İkinci kez yazılamaz
+      expect((await board('POST', `/api/board/pkgcheck/${c.id}`, result)).statusCode).toBe(404);
+      expect((await owner.get(path(`boards/jobs/check/${c.id}`))).json()).toMatchObject({ status: 'done', result: { count: 12, sizeMb: 85 } });
+    } finally {
+      online.mockRestore();
+      sent.mockRestore();
+    }
+    expectStatus(await owner.post(path('boards/jobs'), { kind: 'package', pkg: 'inkscape' }), 201);
+    expectStatus(await owner.post(path('boards/jobs'), { kind: 'remove', pkg: 'vlc' }), 201);
+    const pending = (await board('GET', '/api/board/jobs')).json() as { id: string; kind: string; params: Record<string, string> }[];
+    expect(pending.map((j) => [j.kind, j.params])).toEqual([
+      ['package', { pkg: 'inkscape' }],
+      ['remove', { pkg: 'vlc' }],
+    ]);
+    for (const j of pending) {
+      expectStatus(await board('POST', `/api/board/jobs/${j.id}/result`, { ok: true }), 204);
+      expectStatus(await owner.del(path(`boards/jobs/${j.id}`)), 204);
+    }
+  });
+
   it('tahta sorumlusu: tahtaları yönetir, tahta ayarlarını değiştirir; okulun diğer ayarlarını ve sorumluları değiştiremez', async () => {
     const members = (await owner.get(path('members'))).json() as { email: string; userId: string }[];
     const cem = members.find((m) => m.email === 'cem@tahta.test')!.userId;

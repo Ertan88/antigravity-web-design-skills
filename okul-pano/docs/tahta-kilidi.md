@@ -188,6 +188,14 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   gönderir; paket adları tahta programının içindedir (`jobs.py`), komutlar kabuksuz çalışır. Tahta kurulumu
   güncellemeyle aynı koşulda yapar (kilitli, sınav ve acil durum yok, ders dışında). Wi-Fi şifresi sunucuda şifreli
   durur ve bütün tahtalar bitirince silinir.
+- **Paket adıyla kurma ve kaldırma (0.17.0):** Kurulumlar › "Başka program". Yalnızca okul müdürü ve müdür
+  yardımcıları kullanır (tahta sorumlusu kullanamaz). Paket adı Debian kuralına uymalıdır; tahta programının kendisi
+  seçilemez. Önce "Dene": internete bağlı, 0.17.0 ya da daha yeni sürümlü bir tahtada `apt-get -s` çalışır, hiçbir şey
+  kurulmaz; panelde paketin varlığı, kaç paket ve kaç MB olduğu, kaldırılacak paketler görünür. Gönderim basılı
+  tutularak yapılır. Her tahta işi yapmadan önce kendisi de dener: kurulum başka bir paketi kaldıracaksa kurmaz;
+  kaldırma tahta programını, ağ yöneticisini, masaüstü oturumunu ya da sistemin gerekli (required, important,
+  essential) paketlerini götürecekse kaldırmaz. Yalnızca tahtanın tanımlı (imzalı) depolarından kurulur; dışarıdan
+  `.deb` dosyası kurulmaz. Her iş kimin yaptığıyla birlikte kayda geçer.
 - **Sınıfa çağrı (tasarım 3A):** İdare telefondan sınıf seçip okul numarasıyla öğrenci çağırır ya da öğretmene not
   yazar. Tahtada sağ altta kart çıkar; öğrenci adı yazmaz, ad yalnızca tahtayı açan öğretmenin bildirim kutusuna gider
   (telefon bildirimi adsız). Tahta kilitliyse ya da 2 dakikada "Gördüm"e dokunulmazsa "Görülmedi" olur.

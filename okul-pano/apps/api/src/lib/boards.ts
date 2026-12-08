@@ -36,7 +36,9 @@ export type BoardMessage =
   | { type: 'restart' }
   | { type: 'call'; id: string; title: string; text: string }
   | { type: 'prep'; files: { id: string; name: string }[]; links: { url: string; name: string }[] }
-  | { type: 'jobs' };
+  | { type: 'jobs' }
+  /** Panelde "Dene": paket kurulmadan ya da kaldırılmadan sonucu sorulur */
+  | { type: 'pkgcheck'; id: string; pkg: string; action: 'install' | 'remove' };
 
 /* ---------- Dosya gönderme ---------- */
 
