@@ -308,6 +308,8 @@ export const schoolHolidays = pgTable(
     schoolId: schoolId(),
     date: date('date', { mode: 'string' }).notNull(),
     name: text('name').notNull(),
+    /** İdare elle ekledi (Tatil ekle, köprü günü, tam gün): yalnızca bunlar düzenlenir ve silinir; Excel'den tanınanlar değil */
+    manual: boolean('manual').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('school_holidays_school_date_uq').on(t.schoolId, t.date)],

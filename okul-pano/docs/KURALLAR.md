@@ -117,8 +117,13 @@ kalır; burada tekrarlanmaz.
 - Saklama süreleri tanımlıdır (gözlem kayıtları, sorun fotoğrafları); süresi dolan veri her gün otomatik silinir.
   Yeni bir kişisel veri türü eklenince saklama süresi de belirlenir.
 - Kişisel veri içeren her dışa aktarma (PDF, Excel) denetim kaydına (`audit`) yazılır.
-- Kişisel veri günlüklere (log), hata bildirimlerine, bildirim metinlerine ve URL'lere yazılmaz. Bildirimde yalnızca
-  gerekli en kısa bilgi bulunur (ör. "Ayşe Demir 23 Kasım için izin bildirdi").
+- Kişisel veri günlüklere (log), hata bildirimlerine ve URL'lere yazılmaz. Bildirimde yalnızca gerekli en kısa bilgi
+  bulunur.
+- **Telefon bildirimi adsızdır.** Telefona giden bildirim yurt dışındaki servislerden (Google FCM, Expo) geçer ve kilit
+  ekranında görünür. Kişi adı (öğretmen, öğrenci, veli, başvuran), e-posta ve kullanıcının yazdığı serbest metin
+  (açıklama, not, yanıt) telefona gitmez; yalnızca bildirim kutusunda (sunucumuzda) durur. `tell(..., { push: { body } })`
+  ile adsız metin verilir (ör. kutuda "Ayşe Demir 23 Kasım için izin bildirdi", telefonda "Bir öğretmen 23 Kasım için
+  izin bildirdi"). Yer, sınıf, ders, tarih ve pano/tahta adı yazılabilir.
 - Aydınlatma metni ve gizlilik sayfası yeni veri türü eklenince güncellenir.
 - Deneme kötüye kullanımı (`lib/trialGuard.ts`): kurum kodu, yetkili telefonu ve TV cihaz kimliği daha önce başka
   bir denemede kullanıldıysa kayıt engellenmez, platform onayına düşer (TV'de eşleştirme onaya kadar durur). Değerin

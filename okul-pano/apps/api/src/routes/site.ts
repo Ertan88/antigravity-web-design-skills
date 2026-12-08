@@ -92,7 +92,7 @@ export async function siteRoutes(app: FastifyInstance) {
     await tell(
       deps,
       admins.map((a) => a.id),
-      { kind: 'contact', title, body: `${body.name} (${body.role}), ${body.city}`, to: '/platform/iletisim' },
+      { kind: 'contact', title, body: `${body.name} (${body.role}), ${body.city}`, to: '/platform/iletisim', push: { body: `${body.role}, ${body.city}` } },
     );
     const to = env.CONTACT_EMAIL ?? admins[0]?.email;
     if (to) {

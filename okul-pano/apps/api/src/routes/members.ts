@@ -115,7 +115,8 @@ export async function memberRoutes(app: FastifyInstance) {
     if (owner) {
       const title = 'Yönetici önerisi';
       const body = `${me?.fullName ?? 'Bir yönetici'}, ${m.fullName} kişisinin Yönetici yapılmasını öneriyor. Kişiler ve Yetkiler'den onaylayabilirsiniz.`;
-      notifyUsers(app.deps, [owner.id], { kind: 'approval', title, body, url: '/kullanicilar' });
+      // Telefona adsız (KVKK); adlar bildirim kutusunda ve e-postada
+      notifyUsers(app.deps, [owner.id], { kind: 'approval', title, body: "Bir kişinin Yönetici yapılması önerildi. Kişiler ve Yetkiler'den onaylayabilirsiniz.", url: '/kullanicilar' });
       await addToInbox(db, [owner.id], { key: `promotion:${m.membership.id}:${Date.now()}`, kind: 'approval', title, body, to: '/kullanicilar', schoolId: req.ctx.schoolId, openSchoolId: req.ctx.schoolId });
       await trySendMail(app.deps.env, { to: owner.email, subject: `${req.ctx.school.name} · ${title}`, text: `Merhaba ${owner.fullName},\n\n${body}\n` });
     }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sentData, sentPushes } from '../src/lib/push.ts';
-import { holidayMessage, reopenMessage } from '../src/routes/holidays.ts';
+import { holidayMessage, reopenMessage, saveHolidays } from '../src/routes/holidays.ts';
 import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from './helpers.ts';
 
 let t: TestCtx;
@@ -60,6 +60,21 @@ describe('Okulun tatili (ör. kar tatili)', () => {
     expect(sentPushes.find((p) => p.message.title === 'Kar Tatili güncellendi')?.message.body).toContain('6 Ocak Salı günü okul açıktır');
     // Başka okulun ya da olmayan kaydın yerine yazılamaz
     expectStatus(await owner.put(path('holidays'), { replace: ['00000000-0000-4000-8000-000000000000'], date: '2099-01-07', name: 'Kar tatili' }), 404);
+  });
+
+  it("Excel'den tanınan tatil salt okunurdur; yalnızca elle eklenen düzenlenir ve silinir", async () => {
+    await saveHolidays(t.database.db, schoolId, [{ date: '2099-03-02', name: 'Ara Tatil' }]);
+    expectStatus(await owner.post(path('holidays'), { date: '2099-03-03', name: 'Kar tatili' }), 201);
+    const list = (await owner.get(path('holidays?month=2099-03'))).json() as { id: string; date: string; manual: boolean }[];
+    const imported = list.find((h) => h.date === '2099-03-02')!;
+    const manual = list.find((h) => h.date === '2099-03-03')!;
+    expect([imported.manual, manual.manual]).toEqual([false, true]);
+    expectStatus(await owner.del(path(`holidays/${imported.id}`)), 404);
+    expectStatus(await owner.put(path('holidays'), { replace: [imported.id], date: '2099-03-02', name: 'X tatili' }), 404);
+    // Elle eklenen gün sonradan Excel'de de geçerse elle eklenmiş kalır
+    await saveHolidays(t.database.db, schoolId, [{ date: '2099-03-03', name: 'Kar tatili' }]);
+    expect(((await owner.get(path('holidays?month=2099-03'))).json() as { date: string; manual: boolean }[]).find((h) => h.date === '2099-03-03')?.manual).toBe(true);
+    expectStatus(await owner.del(path(`holidays/${manual.id}`)), 204);
   });
 
   it('bitiş başlangıçtan önce ya da 31 günden uzun olamaz', async () => {

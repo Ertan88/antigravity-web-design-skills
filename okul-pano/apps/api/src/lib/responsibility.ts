@@ -61,7 +61,7 @@ export async function notifyCoverNeed(
   settings: Partial<SchoolSettings> | null | undefined,
   today: string,
   leave: { teacherName: string; startDate: string; endDate: string },
-  tellFn: (ids: string[], n: { kind: string; title: string; body: string; to: string; schoolId: string }) => Promise<void>,
+  tellFn: (ids: string[], n: { kind: string; title: string; body: string; to: string; schoolId: string; push?: { body: string } }) => Promise<void>,
 ) {
   const from = leave.startDate > today ? leave.startDate : today;
   const last = addDays(today, 14);
@@ -76,6 +76,7 @@ export async function notifyCoverNeed(
       kind: 'cover-needed',
       title: 'Ders görevlendirme',
       body: `${leave.teacherName} ${trDay(d)} izinli. Boş kalan dersi varsa görevlendirin.`,
+      push: { body: `${trDay(d)} izinli bir öğretmen var. Boş kalan dersi varsa görevlendirin.` },
       to: `/gorevlendirme?tarih=${d}`,
       schoolId,
     });

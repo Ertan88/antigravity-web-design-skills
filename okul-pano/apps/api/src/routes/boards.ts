@@ -581,6 +581,7 @@ export async function boardRoutes(app: FastifyInstance) {
       body: `${me?.fullName ?? 'Bir öğretmen'} arıza bildirdi${body.note ? `: “${body.note}”` : '.'}`,
       to: '/akilli-tahtalar?sekme=arizalar',
       url: '/tahta',
+      push: { body: 'Bir öğretmen arıza bildirdi. Ayrıntı uygulamada.' },
     });
     return { ok: true, duplicate: false };
   });

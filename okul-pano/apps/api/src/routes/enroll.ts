@@ -494,6 +494,7 @@ export async function enrollRoutes(app: FastifyInstance) {
         body: `${info.fullName} (${e.email}) toplantı QR'ı ile hesap açtı`,
         to: '/kullanicilar?sekme=kadro',
         schoolId: e.schoolId,
+        push: { body: "Toplantı QR'ı ile yeni bir hesap açıldı ve onayınızı bekliyor." },
       });
       return { status: 'pending', email: e.email };
     }

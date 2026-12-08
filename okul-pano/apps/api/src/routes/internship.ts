@@ -948,7 +948,8 @@ export async function internshipRoutes(app: FastifyInstance) {
           to: '/isletmeler?sekme=ogrenciler',
           schoolId: req.ctx.schoolId,
         });
-        notifyUsers(deps, to, { kind: 'internship', title, body: lines.length === 1 ? lines[0]! : `${lines.length} öğrencinin işletmesi değişti.`, url: '/bildirimler' });
+        // Telefona adsız metin (KVKK): öğrenci adı yalnızca bildirim kutusunda
+        notifyUsers(deps, to, { kind: 'internship', title, body: lines.length === 1 ? 'Bir öğrencinin işletmesi değişti. Ayrıntı uygulamada.' : `${lines.length} öğrencinin işletmesi değişti.`, url: '/bildirimler' });
       }
     }
     return { ok: true, students: picked.length };

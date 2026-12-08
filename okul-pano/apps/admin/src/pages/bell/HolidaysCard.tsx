@@ -15,7 +15,7 @@ import { useSchool, useSchoolPath, type School } from '../../lib/data.ts';
 import { formatDate, formatDateLong } from '../../lib/format.ts';
 
 interface Upcoming {
-  holidays: { id: string | null; date: string; name: string; source: 'official' | 'meb' | 'school' }[];
+  holidays: { id: string | null; date: string; name: string; source: 'official' | 'meb' | 'school'; manual?: boolean }[];
   halfDays: { date: string; name: string }[];
   bridges: { date: string; near: string }[];
 }
@@ -51,7 +51,7 @@ export function useWeekHolidays(monday: string) {
 }
 
 type Row =
-  | { kind: 'holiday'; date: string; name: string; id: string | null; source: 'official' | 'meb' | 'school'; end?: string; days?: number }
+  | { kind: 'holiday'; date: string; name: string; id: string | null; source: 'official' | 'meb' | 'school'; manual?: boolean; end?: string; days?: number }
   | { kind: 'half'; date: string; name: string }
   | { kind: 'bridge'; date: string; near: string };
 
@@ -62,14 +62,17 @@ const nextDay = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86400
 /** "Kurban Bayramı 2. Gün" -> "Kurban Bayramı": aynı tatilin günleri tek satırda */
 const groupName = (name: string) => name.replace(/ \d+\. Gün$/, '');
 
-/** Ardışık, aynı adlı resmî / MEB tatil günlerini tek satırda topla (okulun kendi tatilleri tek tek silinebilir kalır) */
+/**
+ * Ardışık, aynı adlı tatil günlerini tek satırda topla. İdarenin elle eklediği tatiller (manual) gün gün kalır;
+ * kalem bütün aralığı açar.
+ */
 function groupHolidays(list: Upcoming['holidays']): Extract<Row, { kind: 'holiday' }>[] {
   const out: Extract<Row, { kind: 'holiday' }>[] = [];
   for (const h of list) {
     // Yaz tatili ve ders olmayan mesleki çalışma günleri listede gösterilmez (günler hesapta tatil sayılmaya devam eder)
     if (h.name === SUMMER_BREAK || isLessonFree(h.name)) continue;
     const last = out[out.length - 1];
-    if (last && h.source !== 'school' && last.source === h.source && groupName(last.name) === groupName(h.name) && nextDay(last.end ?? last.date) === h.date) {
+    if (last && !h.manual && !last.manual && last.source === h.source && groupName(last.name) === groupName(h.name) && nextDay(last.end ?? last.date) === h.date) {
       last.end = h.date;
       last.days = (last.days ?? 1) + 1;
       last.name = groupName(h.name);
@@ -77,12 +80,6 @@ function groupHolidays(list: Upcoming['holidays']): Extract<Row, { kind: 'holida
   }
   return out;
 }
-
-const SOURCE_BADGE = {
-  official: { tone: 'red', label: 'Resmî tatil' },
-  meb: { tone: 'green', label: 'MEB takvimi' },
-  school: { tone: 'blue', label: 'Okulun tatili' },
-} as const;
 
 /** Köprü günü tatil yapılınca panoda ve nöbet çizelgesinde görünen ad */
 const BRIDGE_NAME = 'İdari İzin (Köprü Günü)';
@@ -159,10 +156,10 @@ export function HolidaysCard() {
     queryFn: () => api<Upcoming>(`${path}/upcoming?from=${new Date(Date.now() - 30 * 86400_000).toLocaleDateString('sv-SE')}&days=29`),
     enabled: Boolean(schoolId),
   });
-  const pastOwn = (past.data?.holidays ?? []).filter((h) => h.source === 'school' && h.date < today);
+  const pastOwn = (past.data?.holidays ?? []).filter((h) => h.manual && h.date < today);
   /** Satırdaki kalem: tatilin bütün günleri (ardışık, aynı adlı okul tatili) formda açılır */
   const startEdit = (date: string, name: string) => {
-    const own = [...pastOwn, ...(list.data?.holidays ?? []).filter((h) => h.source === 'school' && h.date >= today)].filter((h) => h.id);
+    const own = [...pastOwn, ...(list.data?.holidays ?? []).filter((h) => h.manual && h.date >= today)].filter((h) => h.id);
     const byDate = new Map(own.map((h) => [h.date, h]));
     let first = date;
     let last = date;
@@ -241,7 +238,8 @@ export function HolidaysCard() {
                     <span className="min-w-0 flex-1 text-sm text-ink">
                       {r.kind === 'bridge' ? <span className="text-slate-600">{r.near} tatiline bitişik</span> : r.name}
                     </span>
-                    {r.kind === 'holiday' && <Badge tone={SOURCE_BADGE[r.source].tone}>{SOURCE_BADGE[r.source].label}</Badge>}
+                    {/* Etiket yalnızca idarenin elle eklediği tatilde: resmî tatil, çalışma takvimi ve Excel'den gelenler etiketsiz */}
+                    {r.kind === 'holiday' && r.manual && <Badge tone="blue">Okulun tatili</Badge>}
                     {r.kind === 'half' && <Badge tone="amber">Yarım gün · son zil {savedEnd}</Badge>}
                     {r.kind === 'half' && bridgeDates.has(r.date) && <Badge tone="slate">Olası köprü günü</Badge>}
                     {r.kind === 'bridge' && <Badge tone="slate">Olası köprü günü</Badge>}
@@ -255,12 +253,12 @@ export function HolidaysCard() {
                         Tam gün yap
                       </Button>
                     )}
-                    {canHolidays && r.kind === 'holiday' && r.source === 'school' && r.id && (
+                    {canHolidays && r.kind === 'holiday' && r.manual && r.id && (
                       <IconButton tone="edit" label={`${r.name} tatilini düzenle`} onClick={() => startEdit(r.date, r.name)}>
                         <Pencil className="size-4" />
                       </IconButton>
                     )}
-                    {canHolidays && r.kind === 'holiday' && r.source === 'school' && r.id && (
+                    {canHolidays && r.kind === 'holiday' && r.manual && r.id && (
                       <button
                         type="button"
                         aria-label={`${r.name} tatilini kaldır`}

@@ -272,6 +272,7 @@ export async function coverRoutes(app: FastifyInstance) {
       body: `${trDay(body.date)} ${body.periodNo}. ders${slot.start ? ` (${slot.start})` : ''} · ${slot.className} ${slot.subject} · ${slot.absentName} yerine`,
       to: '/',
       url: '/',
+      push: { body: `${trDay(body.date)} ${body.periodNo}. ders${slot.start ? ` (${slot.start})` : ''} · ${slot.className} ${slot.subject}` },
     });
     return reply.status(201).send(row);
 

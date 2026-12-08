@@ -39,6 +39,11 @@ export async function releaseTransportForLeave(deps: AppDeps, schoolId: string, 
       : `${name} izinli; ${upcoming.map(trDate).join(', ')} servis nöbetinden çıkarıldı.`,
     to: '/nobet?bolum=tasimali',
     url: '/nobet',
+    push: {
+      body: empty.length
+        ? `İzinli bir öğretmen servis nöbetinden çıkarıldı. Görevlisiz kalan gün: ${empty.map(trDate).join(', ')}.`
+        : `İzinli bir öğretmen ${upcoming.map(trDate).join(', ')} servis nöbetinden çıkarıldı.`,
+    },
   });
   return dates;
 }

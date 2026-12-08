@@ -220,7 +220,8 @@ export async function meRoutes(app: FastifyInstance) {
       notifyUsers(app.deps, approvers, {
         kind: 'leave-request',
         title: 'İzin bildirimi',
-        body: `${t?.fullName ?? 'Bir öğretmen'} ${trRange(body.startDate, body.endDate)} için izin bildirdi.`,
+        // Telefona adsız (KVKK); ad, onay ekranında ve bildirim kutusunda görünür
+        body: `Bir öğretmen ${trRange(body.startDate, body.endDate)} için izin bildirdi.`,
         url: '/onaylar',
       });
     }
@@ -265,6 +266,7 @@ export async function meRoutes(app: FastifyInstance) {
         body: `${t?.fullName ?? 'Bir öğretmen'} ${when} iznini geri aldı.`,
         to: '/izinler',
         schoolId,
+        push: { body: `Bir öğretmen ${when} iznini geri aldı.` },
       });
     }
     return reply.status(204).send();

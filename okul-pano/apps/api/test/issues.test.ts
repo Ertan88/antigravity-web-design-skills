@@ -47,8 +47,11 @@ describe('okul sorunları', () => {
     expect(to(TOK.owner)).toHaveLength(1);
     expect(to(TOK.vp)).toHaveLength(1);
     expect(to(TOK.owner)[0]!.message.title).toContain('ACİL');
+    // KVKK: telefona giden metinde kişi adı ve serbest metin yok; bildirim kutusunda tam metin
+    expect(to(TOK.owner)[0]!.message.body).toBe('2. kat koridor. Ayrıntı uygulamada.');
     const inbox = (await owner.get(`${base}/inbox`)).json();
     expect(JSON.stringify(inbox)).toContain('Yeni sorun');
+    expect(JSON.stringify(inbox)).toContain('Ayşe Öğretmen');
   });
 
   it('kategori sorumlusu seçiliyse yalnızca ona gider', async () => {

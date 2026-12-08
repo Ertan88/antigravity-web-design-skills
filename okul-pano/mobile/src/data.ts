@@ -322,7 +322,7 @@ export interface Member {
 export const useMembers = (enabled = true) => useSchoolQuery<Member[]>('members', { enabled });
 
 export interface HolidayList {
-  holidays: { id: string | null; date: string; name: string; source: 'official' | 'meb' | 'school' }[];
+  holidays: { id: string | null; date: string; name: string; source: 'official' | 'meb' | 'school'; manual?: boolean }[];
   halfDays: { date: string; name: string }[];
   bridges: { date: string; near: string }[];
 }

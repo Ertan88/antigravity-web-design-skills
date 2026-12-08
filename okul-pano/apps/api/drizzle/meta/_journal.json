@@ -512,6 +512,13 @@
       "when": 1798166400000,
       "tag": "0072_widget_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798252800000,
+      "tag": "0073_holiday_manual",
+      "breakpoints": true
     }
   ]
 }

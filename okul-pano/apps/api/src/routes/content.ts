@@ -117,12 +117,12 @@ export async function contentRoutes(app: FastifyInstance) {
     // Onaya düşen duyuru: onay yetkisi olanların telefonuna bildirim
     afterWrite: async (req, row) => {
       if (row.approvalStatus !== 'pending') return;
-      const [u] = await app.deps.db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
       const approvers = responsibleFor(req.ctx.school.settings?.responsibilities?.announcements, (await usersWithPermission(app.deps, req.ctx.schoolId, 'announcements.approve')).filter((id) => id !== req.ctx.userId));
       notifyUsers(app.deps, approvers, {
         kind: 'approval',
         title: 'Onay bekleyen duyuru',
-        body: `${u?.fullName ?? 'Bir kullanıcı'} “${String(row.title)}” duyurusunu onaya gönderdi.`,
+        // Telefona adsız (KVKK); gönderenin adı Onaylar ekranında görünür
+        body: `“${String(row.title)}” duyurusu onaya gönderildi.`,
         url: '/onaylar',
       });
     },

@@ -18,18 +18,21 @@ export interface PushMessage {
  * Projedeki bildirimlerin ortak yolu: bildirim kutusuna yazılır (web ve mobil; detay okunur, dokununca ilgili sayfa
  * açılır) ve telefona gönderilir. Yeni eklenen her bildirim bunu kullanır.
  * `to`: panel adresi (web), `url`: uygulama ekranı (mobil); mobil ayrıca türe göre ekranı bulur.
+ * `push`: telefona giden metin başlık ya da gövdeden farklıysa. KVKK: telefon bildirimi yurt dışındaki bildirim
+ * servislerinden (Google, Expo) geçer ve kilit ekranında görünür; kişi adı ve kullanıcının yazdığı serbest metin
+ * yalnızca bildirim kutusunda kalır, telefona adsız metin gider (KURALLAR 2).
  */
 export async function tell(
   deps: AppDeps,
   schoolId: string,
   userIds: readonly string[],
-  n: { kind: string; title: string; body: string; to: string; url: string; key?: string },
+  n: { kind: string; title: string; body: string; to: string; url: string; key?: string; push?: { title?: string; body?: string } },
 ): Promise<void> {
   const ids = [...new Set(userIds)];
   if (!ids.length) return;
   const { addToInbox } = await import('../routes/notifications.ts');
   await addToInbox(deps.db, ids, { key: n.key ?? `${n.kind}:${randomUUID()}`, kind: n.kind, title: n.title, body: n.body, to: n.to, schoolId });
-  notifyUsers(deps, ids, { kind: n.kind, title: n.title, body: n.body, url: n.url });
+  notifyUsers(deps, ids, { kind: n.kind, title: n.push?.title ?? n.title, body: n.push?.body ?? n.body, url: n.url });
 }
 
 /** 'memory' modunda gönderilen bildirimler (testler) */

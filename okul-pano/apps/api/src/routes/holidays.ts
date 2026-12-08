@@ -11,15 +11,21 @@ import { MONTH_RE, monthRange } from '../lib/months.ts';
 
 type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
 
-/** Excel'den tanınan tatilleri kaydeder; aynı tarihte kayıt varsa adı güncellenir */
-export async function saveHolidays(tx: DB | Tx, schoolId: string, list: { date: string; name: string }[]): Promise<number> {
+/**
+ * Tatilleri kaydeder; aynı tarihte kayıt varsa adı güncellenir. `manual`: idare elle ekledi (Excel'den tanınan değil).
+ * Elle eklenmiş bir gün sonradan Excel'de de geçerse elle eklenmiş kalır.
+ */
+export async function saveHolidays(tx: DB | Tx, schoolId: string, list: { date: string; name: string }[], manual = false): Promise<number> {
   if (!list.length) return 0;
   // Excel'deki yazım ("CUMHURIYET BAYRAMI") o günün resmî tatiliyse resmî adıyla saklanır
   const byDate = new Map(list.map((h) => [h.date, canonicalHolidayName(h.date, tidyName(h.name))]));
   const rows = await tx
     .insert(schoolHolidays)
-    .values([...byDate].map(([date, name]) => ({ schoolId, date, name })))
-    .onConflictDoUpdate({ target: [schoolHolidays.schoolId, schoolHolidays.date], set: { name: sql`excluded.name` } })
+    .values([...byDate].map(([date, name]) => ({ schoolId, date, name, manual })))
+    .onConflictDoUpdate({
+      target: [schoolHolidays.schoolId, schoolHolidays.date],
+      set: { name: sql`excluded.name`, manual: sql`${schoolHolidays.manual} or excluded.manual` },
+    })
     .returning({ id: schoolHolidays.id });
   return rows.length;
 }
@@ -57,19 +63,20 @@ export async function lessonTermsInRange(db: DB, schoolId: string, from: string,
 /** Ay içindeki tatiller: resmi / dini tatiller + MEB çalışma takvimi + okulun eklediği (Excel'den ya da elle) */
 export async function holidaysInRange(db: DB, schoolId: string, from: string, to: string) {
   const own = await db
-    .select({ id: schoolHolidays.id, date: schoolHolidays.date, name: schoolHolidays.name })
+    .select({ id: schoolHolidays.id, date: schoolHolidays.date, name: schoolHolidays.name, manual: schoolHolidays.manual })
     .from(schoolHolidays)
     .where(and(eq(schoolHolidays.schoolId, schoolId), gte(schoolHolidays.date, from), lte(schoolHolidays.date, to)))
     .orderBy(asc(schoolHolidays.date));
-  const out = new Map<string, { id: string | null; date: string; name: string; source: 'official' | 'meb' | 'school' }>();
+  // manual: idarenin elle eklediği tatil (yalnızca bu düzenlenir, silinir ve "Okul" etiketiyle görünür)
+  const out = new Map<string, { id: string | null; date: string; name: string; source: 'official' | 'meb' | 'school'; manual: boolean }>();
   // MEB çalışma takvimi: ara tatiller, yarıyıl ve yaz tatili (okul kapatmadıysa)
-  for (const h of await mebHolidaysInRange(db, schoolId, from, to)) out.set(h.date, { id: null, date: h.date, name: h.name, source: 'meb' });
+  for (const h of await mebHolidaysInRange(db, schoolId, from, to)) out.set(h.date, { id: null, date: h.date, name: h.name, source: 'meb', manual: false });
   for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
     for (const [date, name] of officialHolidays(y)) {
       if (date < from || date > to) continue;
       // Arife (yarım gün) ara tatile düşerse gün zaten tatil: tam gün kalır
       if (out.get(date)?.source === 'meb' && name.endsWith('Arifesi')) continue;
-      out.set(date, { id: null, date, name, source: 'official' });
+      out.set(date, { id: null, date, name, source: 'official', manual: false });
     }
   }
   // Okulun yazdığı ad öncelikli (ör. "29 Ekim Cumhuriyet Bayramı Töreni")
@@ -147,11 +154,11 @@ export async function holidayRoutes(app: FastifyInstance) {
       const old = replace.length
         ? await tx
             .delete(schoolHolidays)
-            .where(and(eq(schoolHolidays.schoolId, schoolId), inArray(schoolHolidays.id, replace)))
+            .where(and(eq(schoolHolidays.schoolId, schoolId), eq(schoolHolidays.manual, true), inArray(schoolHolidays.id, replace)))
             .returning({ date: schoolHolidays.date, name: schoolHolidays.name })
         : [];
       if (replace.length && old.length !== replace.length) throw notFound();
-      await saveHolidays(tx, schoolId, dates.map((date) => ({ date, name: body.name })));
+      await saveHolidays(tx, schoolId, dates.map((date) => ({ date, name: body.name })), true);
       return old;
     });
     const span = `${body.date}${end !== body.date ? ` – ${end}` : ''} · ${body.name}`;
@@ -194,7 +201,8 @@ export async function holidayRoutes(app: FastifyInstance) {
     if (!UUID_RE.test(id)) throw notFound();
     const [row] = await db
       .delete(schoolHolidays)
-      .where(and(eq(schoolHolidays.id, id), eq(schoolHolidays.schoolId, req.ctx.schoolId)))
+      // Excel'den ya da çalışma takviminden gelen tatil silinmez; yalnızca idarenin elle eklediği
+      .where(and(eq(schoolHolidays.id, id), eq(schoolHolidays.schoolId, req.ctx.schoolId), eq(schoolHolidays.manual, true)))
       .returning();
     if (!row) throw notFound();
     await audit(req, 'delete', 'Tatil', id, `${row.date} · ${row.name}`);

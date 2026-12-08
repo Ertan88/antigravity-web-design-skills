@@ -37,11 +37,16 @@ import { addToInbox } from './notifications.ts';
 
 const isManager = (role: string) => role === 'owner' || role === 'admin';
 
-export async function tell(deps: AppDeps, userIds: (string | null | undefined)[], n: { kind: string; title: string; body: string; to: string; schoolId?: string | null }) {
+/** Bildirim kutusu ve telefon (`push`: telefona giden adsız metin, bkz. lib/push.ts tell) */
+export async function tell(
+  deps: AppDeps,
+  userIds: (string | null | undefined)[],
+  n: { kind: string; title: string; body: string; to: string; schoolId?: string | null; push?: { title?: string; body?: string } },
+) {
   const ids = [...new Set(userIds.filter((x): x is string => Boolean(x)))];
   if (!ids.length) return;
   await addToInbox(deps.db, ids, { key: `${n.kind}:${randomUUID()}`, kind: n.kind, title: n.title, body: n.body, to: n.to, schoolId: n.schoolId ?? null });
-  notifyUsers(deps, ids, { kind: n.kind, title: n.title, body: n.body, url: n.to });
+  notifyUsers(deps, ids, { kind: n.kind, title: n.push?.title ?? n.title, body: n.push?.body ?? n.body, url: n.to });
 }
 
 const short = (s: string, n = 90) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -205,6 +210,7 @@ export async function issueRoutes(app: FastifyInstance) {
       body: `${me?.fullName ?? 'Bir öğretmen'} (${body.location}): ${short(body.description)}`,
       to: `/sorunlar?id=${row!.id}`,
       schoolId: req.ctx.schoolId,
+      push: { body: `${body.location}. Ayrıntı uygulamada.` },
     });
     return reply.status(201).send((await present([row!], req.ctx.userId, true))[0]);
   });
@@ -242,15 +248,30 @@ export async function issueRoutes(app: FastifyInstance) {
         body: `${title} — ${actor}`,
         to: `/sorunlar?id=${row.id}`,
         schoolId: req.ctx.schoolId,
+        push: { body: title },
       });
     }
     // Ek sorumlu durumu değiştirdiyse kategorinin idarecisi de haberdar olur
     if (statusChanged && !isManager(req.ctx.role)) {
       const owners = (await recipients(req.ctx.schoolId, row.category)).filter((u) => u !== req.ctx.userId && u !== row.reporterUserId);
-      await tell(app.deps, owners, { kind: 'issue', title: `${actor}: ${ISSUE_STATUSES[body.status!]}`, body: title, to: `/sorunlar?id=${row.id}`, schoolId: req.ctx.schoolId });
+      await tell(app.deps, owners, {
+        kind: 'issue',
+        title: `${actor}: ${ISSUE_STATUSES[body.status!]}`,
+        body: title,
+        to: `/sorunlar?id=${row.id}`,
+        schoolId: req.ctx.schoolId,
+        push: { title: `Sorun: ${ISSUE_STATUSES[body.status!]}` },
+      });
     }
     if (assigneeChanged && body.assigneeUserId && body.assigneeUserId !== req.ctx.userId) {
-      await tell(app.deps, [body.assigneeUserId], { kind: 'issue', title: 'Size bir sorun atandı', body: `${title}: ${short(row.description)}`, to: `/sorunlar?id=${row.id}`, schoolId: req.ctx.schoolId });
+      await tell(app.deps, [body.assigneeUserId], {
+        kind: 'issue',
+        title: 'Size bir sorun atandı',
+        body: `${title}: ${short(row.description)}`,
+        to: `/sorunlar?id=${row.id}`,
+        schoolId: req.ctx.schoolId,
+        push: { body: title },
+      });
     }
     return (await present([updated!], req.ctx.userId, true, req))[0];
   });
@@ -273,6 +294,7 @@ export async function issueRoutes(app: FastifyInstance) {
         body: `${ISSUE_CATEGORIES[row.category as IssueCategory]} · ${row.location}: ${short(body)}`,
         to: `/sorunlar?id=${row.id}`,
         schoolId: req.ctx.schoolId,
+        push: { title: 'Yeni yanıt', body: `${ISSUE_CATEGORIES[row.category as IssueCategory]} · ${row.location}` },
       },
     );
     return reply.status(201).send((await present([row], req.ctx.userId, true, req))[0]);
@@ -371,6 +393,7 @@ export async function issueRoutes(app: FastifyInstance) {
       title: `Yeni ${SUPPORT_KINDS[body.kind].toLocaleLowerCase('tr-TR')} · ${req.ctx.school.name}`,
       body: `${body.subject}: ${short(body.body)}`,
       to: `/platform/destek?id=${row!.id}`,
+      push: { body: 'Ayrıntı uygulamada.' },
     });
     return reply.status(201).send((await presentTickets([row!], req.ctx.userId, true))[0]);
   });
@@ -383,7 +406,7 @@ export async function issueRoutes(app: FastifyInstance) {
     await db.insert(supportMessages).values({ ticketId: row.id, userId: req.ctx.userId, body });
     // Okul yeniden yazınca talep yeniden açılır
     const [updated] = await db.update(supportTickets).set({ status: 'new', updatedAt: new Date() }).where(eq(supportTickets.id, row.id)).returning();
-    await tell(app.deps, await superAdmins(), { kind: 'support-ticket', title: `Yanıt · ${req.ctx.school.name}`, body: `${row.subject}: ${short(body)}`, to: `/platform/destek?id=${row.id}` });
+    await tell(app.deps, await superAdmins(), { kind: 'support-ticket', title: `Yanıt · ${req.ctx.school.name}`, body: `${row.subject}: ${short(body)}`, to: `/platform/destek?id=${row.id}`, push: { body: 'Ayrıntı uygulamada.' } });
     return reply.status(201).send((await presentTickets([updated!], req.ctx.userId, true))[0]);
   });
 
@@ -416,7 +439,7 @@ export async function issueRoutes(app: FastifyInstance) {
     const me = accessUser(req).sub;
     await db.insert(supportMessages).values({ ticketId: row.id, userId: me, fromPlatform: true, body });
     const [updated] = await db.update(supportTickets).set({ status: row.status === 'resolved' ? 'resolved' : 'answered', updatedAt: new Date() }).where(eq(supportTickets.id, row.id)).returning();
-    await tell(app.deps, [row.userId], { kind: 'support-reply', title: 'Okul Yayın Destek yanıt yazdı', body: `${row.subject}: ${short(body)}`, to: `/platforma-yaz?id=${row.id}`, schoolId: row.schoolId });
+    await tell(app.deps, [row.userId], { kind: 'support-reply', title: 'Okul Yayın Destek yanıt yazdı', body: `${row.subject}: ${short(body)}`, to: `/platforma-yaz?id=${row.id}`, schoolId: row.schoolId, push: { body: 'Ayrıntı uygulamada.' } });
     return reply.status(201).send((await presentTickets([updated!], me, true))[0]);
   });
 

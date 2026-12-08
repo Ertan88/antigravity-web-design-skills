@@ -13,14 +13,10 @@ import { Text } from '../src/text.tsx';
 import { colors, radius, tiles } from '../src/theme.ts';
 import { Badge, Button, Card, Chip, confirm, DeleteIconButton, EditIconButton, Empty, ErrorNote, Field, Loading, Screen, SectionTitle, T, ToggleRow } from '../src/ui.tsx';
 
-const SOURCE = {
-  official: { label: 'Resmî', tone: 'danger' },
-  meb: { label: 'MEB', tone: 'success' },
-  school: { label: 'Okul', tone: 'primary' },
-} as const;
-
 type Entry =
-  | { kind: 'holiday'; name: string; start: string; end: string; source: keyof typeof SOURCE; ids: string[] }
+  // manual: idarenin elle eklediği tatil. Yalnızca bu "Okul" etiketiyle görünür, düzenlenir ve silinir; resmî tatil,
+  // çalışma takvimi ve Excel'den tanınan tatiller etiketsiz ve salt okunurdur
+  | { kind: 'holiday'; name: string; start: string; end: string; source: HolidayList['holidays'][number]['source']; manual: boolean; ids: string[] }
   | { kind: 'half'; name: string; start: string }
   | { kind: 'bridge'; near: string; start: string };
 
@@ -33,11 +29,12 @@ function group(list: HolidayList['holidays']) {
     // Yaz tatili listede gösterilmez (ders yılı bitince bütün yaz tatildir; günler hesapta tatil sayılmaya devam eder)
     if (h.name === SUMMER_BREAK || isLessonFree(h.name)) continue;
     const last = out[out.length - 1];
-    if (last && last.source === h.source && groupName(last.name) === groupName(h.name) && addDays(last.end, 1) === h.date) {
+    const manual = Boolean(h.manual);
+    if (last && last.source === h.source && last.manual === manual && groupName(last.name) === groupName(h.name) && addDays(last.end, 1) === h.date) {
       last.end = h.date;
       last.name = groupName(h.name);
-      if (h.id) last.ids.push(h.id);
-    } else out.push({ kind: 'holiday', name: h.name, start: h.date, end: h.date, source: h.source, ids: h.id ? [h.id] : [] });
+      if (h.id && manual) last.ids.push(h.id);
+    } else out.push({ kind: 'holiday', name: h.name, start: h.date, end: h.date, source: h.source, manual, ids: h.id && manual ? [h.id] : [] });
   }
   return out;
 }
@@ -75,7 +72,7 @@ export default function Tatiller() {
   const today = localIso();
   // Son 30 günde okulun eklediği tatiller (ör. dün işlenen kar tatili): yanlışlıkla eklendiyse kaldırılabilsin
   const past = useSchoolQuery<HolidayList>(`holidays/upcoming?from=${addDays(today, -30)}&days=29`, { enabled: canEdit });
-  const pastOwn = (past.data?.holidays ?? []).filter((h) => h.source === 'school' && h.date < today);
+  const pastOwn = (past.data?.holidays ?? []).filter((h) => h.manual && h.date < today);
   const holidays = group([...pastOwn, ...(q.data?.holidays ?? []).filter((h) => !pastOwn.some((p) => p.date === h.date))]);
   const remove = async (e: Extract<Entry, { kind: 'holiday' }>) => {
     // Tek kayıt silme (KURALLAR 3.5): ortak onay penceresi
@@ -143,8 +140,8 @@ export default function Tatiller() {
                     key={`${e.kind}-${e.start}`}
                     entry={e}
                     first={i === 0}
-                    onEdit={canEdit && e.kind === 'holiday' && e.source === 'school' && e.ids.length ? () => (setDone(null), setAdding(e)) : undefined}
-                    onRemove={canEdit && e.kind === 'holiday' && e.source === 'school' && e.ids.length ? () => void remove(e) : undefined}
+                    onEdit={canEdit && e.kind === 'holiday' && e.manual && e.ids.length ? () => (setDone(null), setAdding(e)) : undefined}
+                    onRemove={canEdit && e.kind === 'holiday' && e.manual && e.ids.length ? () => void remove(e) : undefined}
                   />
                 ))}
               </Card>
@@ -318,7 +315,7 @@ function Row({ entry: e, first, onEdit, onRemove }: { entry: Entry; first: boole
           {sub}
         </T>
       </View>
-      {e.kind === 'holiday' ? <Badge tone={SOURCE[e.source].tone}>{SOURCE[e.source].label}</Badge> : e.kind === 'half' ? <Badge tone="warning">Yarım gün</Badge> : null}
+      {e.kind === 'holiday' ? e.manual ? <Badge tone="primary">Okul</Badge> : null : e.kind === 'half' ? <Badge tone="warning">Yarım gün</Badge> : null}
       {onEdit && e.kind === 'holiday' && <EditIconButton size={32} label={`${e.name} tatilini düzenle`} onPress={onEdit} />}
       {onRemove && e.kind === 'holiday' && <DeleteIconButton size={32} label={`${e.name} tatilini kaldır`} onPress={onRemove} />}
     </View>
