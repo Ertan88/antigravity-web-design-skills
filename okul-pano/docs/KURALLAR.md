@@ -283,7 +283,9 @@ Silme, değiştirme ve geri dönüşü olmayan işlemler tek tıkla, fark edilme
 ### 4.4 Performans ve dayanıklılık
 - Ekran açılırken önce saklanan veri gösterilir, güncel veri arkada gelir.
 - Sık yenilenen sorgular (bildirim kutusu, kontrol merkezi) uygulama arka plandayken durur.
-- Liste ekranlarında uzun listeler sanal liste ya da sayfalama ile çizilir.
+- Yüzlerce satıra çıkabilen liste (ör. staj öğrencileri, işletmeler) `Screen`in `list` özelliğiyle FlatList olarak
+  çizilir; listenin üstündeki arama ve süzgeçler `children`, satırlar `list.render` olur. Tek kart görünüşündeki
+  satırlarda `groupedRowStyle` kullanılır. Kısa listeler (bir sınıf, bir günün dersleri) düz kalır.
 
 ---
 

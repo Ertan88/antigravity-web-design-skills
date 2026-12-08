@@ -3,6 +3,12 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (telefon: uzun listeler, 1.54.2)
+- [ ] Menü › Öğrenciler (staj): yüzlerce öğrencide liste hemen açılıyor, hızlı kaydırınca takılmıyor; görünüş eskisiyle aynı.
+- [ ] Arama ve sınıf süzgeci çalışıyor; yazarken klavye kapanmıyor.
+- [ ] Öğrenciye girip geri dönünce liste aynı yerde kalıyor; tema değiştirince de yer kaybolmuyor.
+- [ ] İşletmeler: kart açılıp kapanıyor, görev günü seçiliyor, Düzenle ve Sil çalışıyor; aşağı çekince yenileniyor.
+
 ## 8 Aralık 2026 (hata sınırı: panel ve pano)
 - [ ] Panel: bir sayfa açılmazsa menü ve üst bar yerinde kalıyor, sayfa alanında "Bu sayfa açılamadı" kartı çıkıyor
       (açık ve koyu temada, telefonda).

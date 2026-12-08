@@ -2,7 +2,7 @@ import { compareClassNames, errorText, trCompare } from "@okulpano/shared";
 import { classLabel } from "./day.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { api } from "./api.ts";
 import { useAuth, useSchoolPath } from "./auth.tsx";
@@ -17,9 +17,11 @@ import {
   Chip,
   Empty,
   ErrorNote,
+  groupedRowStyle,
   Icon,
   Loading,
   T,
+  type ScreenList,
 } from "./ui.tsx";
 
 /*
@@ -165,14 +167,18 @@ function SearchBox({
   );
 }
 
-/** Öğrenciler sekmesi: ada dokununca öğrenci sayfası açılır */
-export function StudentsTab({
+/**
+ * Öğrenciler sekmesi: ada dokununca öğrenci sayfası açılır. Büyük okulda yüzlerce satır olabildiği için satırlar
+ * ekranın FlatList'inde çizilir (Screen list): header listenin üstüne (arama, sınıf süzgeci), list satırlara gider.
+ * Görünüş tek kartın içinde alt alta satırlardır (groupedRowStyle).
+ */
+export function useStudentsTab({
   data,
   error,
 }: {
   data: { students: Intern[] } | undefined;
   error: unknown;
-}) {
+}): { header: ReactNode; list: ScreenList<Intern> } {
   const [q, setQ] = useState("");
   const [classId, setClassId] = useState("");
   const list = useMemo(() => data?.students ?? [], [data]);
@@ -188,15 +194,20 @@ export function StudentsTab({
     [list],
   );
   const needle = lower(q.trim());
-  const shown = list.filter(
-    (x) =>
-      (!classId || x.classId === classId) &&
-      (!needle ||
-        lower(`${x.fullName} ${x.schoolNo} ${x.businessName}`).includes(
-          needle,
-        )),
+  const shown = useMemo(
+    () =>
+      list.filter(
+        (x) =>
+          (!classId || x.classId === classId) &&
+          (!needle ||
+            lower(`${x.fullName} ${x.schoolNo} ${x.businessName}`).includes(
+              needle,
+            )),
+      ),
+    [list, classId, needle],
   );
-  return (
+  const ready = Boolean(data && list.length);
+  const header = (
     <View style={{ gap: 10 }}>
       <ErrorNote error={error} />
       {!data ? (
@@ -235,16 +246,8 @@ export function StudentsTab({
               ))}
             </ScrollView>
           )}
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderRadius: radius.lg,
-              borderWidth: 1,
-              borderColor: colors.border,
-              paddingHorizontal: 14,
-            }}
-          >
-            {!shown.length ? (
+          {!shown.length && (
+            <View style={groupedRowStyle(0, 1)}>
               <T
                 size={13.5}
                 color={colors.muted}
@@ -252,49 +255,55 @@ export function StudentsTab({
               >
                 Aramaya uyan öğrenci yok.
               </T>
-            ) : (
-              shown.map((x, i) => (
-                <Pressable
-                  key={x.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${x.fullName}, ${x.businessName}`}
-                  onPress={() => router.push(`/stajyer/${x.id}`)}
-                  style={({ pressed }) => ({
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8,
-                    paddingVertical: 11,
-                    borderTopWidth: i ? 1 : 0,
-                    borderTopColor: colors.divider,
-                    opacity: pressed ? 0.6 : 1,
-                  })}
-                >
-                  <InternName
-                    no={x.schoolNo}
-                    className={x.className}
-                    name={x.fullName}
-                    sub={x.businessName}
-                  />
-                  {x.unexcused > 0 && (
-                    <Badge tone="danger">{`${days(x.unexcused)} D`}</Badge>
-                  )}
-                  <Icon
-                    name="chevron-forward"
-                    size={17}
-                    color={colors.subtle}
-                  />
-                </Pressable>
-              ))
-            )}
-          </View>
-          <T size={12} color={colors.faint}>
-            {shown.length} öğrenci. “D” bu öğretim yılındaki özürsüz
-            devamsızlıktır (gün).
-          </T>
+            </View>
+          )}
         </>
       )}
     </View>
   );
+  return {
+    header,
+    list: {
+      data: ready ? shown : [],
+      keyOf: (x) => x.id,
+      top: 10,
+      render: (x, i) => (
+        <View style={groupedRowStyle(i, shown.length)}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${x.fullName}, ${x.businessName}`}
+            onPress={() => router.push(`/stajyer/${x.id}`)}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingVertical: 11,
+              borderTopWidth: i ? 1 : 0,
+              borderTopColor: colors.divider,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <InternName
+              no={x.schoolNo}
+              className={x.className}
+              name={x.fullName}
+              sub={x.businessName}
+            />
+            {x.unexcused > 0 && (
+              <Badge tone="danger">{`${days(x.unexcused)} D`}</Badge>
+            )}
+            <Icon name="chevron-forward" size={17} color={colors.subtle} />
+          </Pressable>
+        </View>
+      ),
+      after: ready ? (
+        <T size={12} color={colors.faint}>
+          {shown.length} öğrenci. “D” bu öğretim yılındaki özürsüz
+          devamsızlıktır (gün).
+        </T>
+      ) : undefined,
+    },
+  };
 }
 
 const isoToday = () => {

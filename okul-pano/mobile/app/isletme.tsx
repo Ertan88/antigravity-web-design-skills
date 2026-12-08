@@ -12,7 +12,7 @@ import {
 } from "../src/internshipForms.tsx";
 import {
   AddStudentsSheet,
-  StudentsTab,
+  useStudentsTab,
   type Intern,
 } from "../src/internshipStudents.tsx";
 import { useInternshipAccess, useSchoolQuery } from "../src/data.ts";
@@ -35,6 +35,7 @@ import {
   ListRow,
   Loading,
   Screen,
+  type ScreenList,
   T,
 } from "../src/ui.tsx";
 
@@ -193,9 +194,117 @@ export default function Isletmelerim() {
     }
   };
 
+  const studentsTab = useStudentsTab({
+    data:
+      interns.data && scopeView === "mine"
+        ? { ...interns.data, students: interns.data.students.filter((x) => mineIds.has(x.businessId)) }
+        : interns.data,
+    error: interns.error,
+  });
+  // İşletme kartları ekranın FlatList'inde çizilir (büyük okulda yüzlerce işletme olabilir)
+  const businessList: ScreenList<Business> = {
+    data: tab === "businesses" && !(manager && mgrTab === "coord") && list.data ? shown : [],
+    keyOf: (b) => b.id,
+    gap: 12,
+    extra: open,
+    render: (b) => {
+      const expanded = open === b.id;
+      return (
+        <Card key={b.id} style={{ gap: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            onPress={() => setOpen(expanded ? null : b.id)}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                style={{
+                  fontSize: 16,
+                  fontWeight: "800",
+                  color: colors.ink,
+                }}
+                numberOfLines={1}
+              >
+                {b.name}
+              </Text>
+              <T size={12.5} color={colors.faint}>
+                {b.students} öğrenci ·{" "}
+                {b.coordinatorName
+                  ? `Koordinatör: ${b.coordinatorName}`
+                  : "Koordinatör seçilmedi"}
+              </T>
+              <T
+                size={12.5}
+                weight="600"
+                color={b.visitWeekday ? colors.muted : colors.warning}
+              >
+                {b.visitWeekday
+                  ? `Görev günü: ${VISIT_DAYS[b.visitWeekday - 1]}`
+                  : "Görev günü seçilmedi"}
+              </T>
+            </View>
+            <Icon
+              name={expanded ? "chevron-up" : "chevron-down"}
+              size={20}
+              color={colors.faint}
+            />
+          </Pressable>
+          {expanded && (
+            <>
+              <View
+                style={{
+                  gap: 6,
+                  paddingTop: 8,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.divider,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: "600",
+                    color: colors.faint,
+                  }}
+                >
+                  Görev günü (her hafta)
+                </Text>
+                <VisitDayPicker
+                  value={b.visitWeekday}
+                  editable={b.canEdit}
+                  onChange={(v) => void setDay(b, v)}
+                />
+              </View>
+              <InfoRows b={b} />
+              {(b.canEdit || b.canManage) && (
+                // Düzenle ve Sil yan yana, ortak simge düğmeleriyle (webdeki satır düzeni)
+                <View
+                  style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 4 }}
+                >
+                  {b.canEdit && (
+                    <Button variant="secondary" size="sm" icon="person-add-outline" onPress={() => setAddingFor(b.id)}>
+                      Öğrenci ekle
+                    </Button>
+                  )}
+                  {b.canEdit && <EditIconButton label="Düzenle" onPress={() => setEditing(b)} />}
+                  {b.canManage && <DeleteIconButton label="Sil" onPress={() => void remove(b)} />}
+                </View>
+              )}
+            </>
+          )}
+        </Card>
+      );
+    },
+  };
+
   return (
-    <Screen
+    <Screen<Intern | Business>
       title={tab === "students" ? "Öğrenciler" : "İşletmeler"}
+      list={(tab === "students" ? studentsTab.list : businessList) as ScreenList<Intern | Business>}
       subtitle={
         tab === "students"
           ? interns.data
@@ -268,14 +377,7 @@ export default function Isletmelerim() {
               ]}
             />
           )}
-          <StudentsTab
-            data={
-              interns.data && scopeView === "mine"
-                ? { ...interns.data, students: interns.data.students.filter((x) => mineIds.has(x.businessId)) }
-                : interns.data
-            }
-            error={interns.error}
-          />
+          {studentsTab.header}
         </>
       ) : (
         <>
@@ -361,100 +463,7 @@ export default function Isletmelerim() {
                 text={manager ? "Henüz işletme yok. Yeni işletmeyi aşağıdan ekleyebilirsiniz." : "Eklediğiniz ya da koordinatörü olduğunuz işletme yok. Yeni işletmeyi aşağıdan ekleyebilirsiniz."}
               />
             )
-          ) : (
-            shown.map((b) => {
-              const expanded = open === b.id;
-              return (
-                <Card key={b.id} style={{ gap: 8 }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded }}
-                    onPress={() => setOpen(expanded ? null : b.id)}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 10,
-                    }}
-                  >
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text
-                        style={{
-                          fontSize: 16,
-                          fontWeight: "800",
-                          color: colors.ink,
-                        }}
-                        numberOfLines={1}
-                      >
-                        {b.name}
-                      </Text>
-                      <T size={12.5} color={colors.faint}>
-                        {b.students} öğrenci ·{" "}
-                        {b.coordinatorName
-                          ? `Koordinatör: ${b.coordinatorName}`
-                          : "Koordinatör seçilmedi"}
-                      </T>
-                      <T
-                        size={12.5}
-                        weight="600"
-                        color={b.visitWeekday ? colors.muted : colors.warning}
-                      >
-                        {b.visitWeekday
-                          ? `Görev günü: ${VISIT_DAYS[b.visitWeekday - 1]}`
-                          : "Görev günü seçilmedi"}
-                      </T>
-                    </View>
-                    <Icon
-                      name={expanded ? "chevron-up" : "chevron-down"}
-                      size={20}
-                      color={colors.faint}
-                    />
-                  </Pressable>
-                  {expanded && (
-                    <>
-                      <View
-                        style={{
-                          gap: 6,
-                          paddingTop: 8,
-                          borderTopWidth: 1,
-                          borderTopColor: colors.divider,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: "600",
-                            color: colors.faint,
-                          }}
-                        >
-                          Görev günü (her hafta)
-                        </Text>
-                        <VisitDayPicker
-                          value={b.visitWeekday}
-                          editable={b.canEdit}
-                          onChange={(v) => void setDay(b, v)}
-                        />
-                      </View>
-                      <InfoRows b={b} />
-                      {(b.canEdit || b.canManage) && (
-                        // Düzenle ve Sil yan yana, ortak simge düğmeleriyle (webdeki satır düzeni)
-                        <View
-                          style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, marginTop: 4 }}
-                        >
-                          {b.canEdit && (
-                            <Button variant="secondary" size="sm" icon="person-add-outline" onPress={() => setAddingFor(b.id)}>
-                              Öğrenci ekle
-                            </Button>
-                          )}
-                          {b.canEdit && <EditIconButton label="Düzenle" onPress={() => setEditing(b)} />}
-                          {b.canManage && <DeleteIconButton label="Sil" onPress={() => void remove(b)} />}
-                        </View>
-                      )}
-                    </>
-                  )}
-                </Card>
-              );
-            })
-          )}
+          ) : null}
           </>
           )}
         </>

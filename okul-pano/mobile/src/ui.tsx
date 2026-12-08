@@ -2,8 +2,8 @@ import { errorText, shortTitle } from '@okulpano/shared';
 import { reportScroll, resetScrollChrome, useChromeHidden } from './scrollChrome.ts';
 import { router, useIsFocused, usePathname, useRoute } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput as NativeTextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactElement, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, Easing, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput as NativeTextInput, View, type ScrollViewProps, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { centeredText, Text, TextInput } from './text.tsx';
 import { ICONS, type IconName } from './icons.tsx';
 import { openConfirm, type ConfirmOptions } from './confirm.tsx';
@@ -163,7 +163,40 @@ const OnHero = createContext(false);
 /** Açık petrol tonlu başlık şeridinin içi: ana düğme petrol yeşili */
 const OnBand = createContext(false);
 
-export function Screen({
+/**
+ * Uzun liste (yüzlerce satır): Screen kaydırma alanı FlatList olur; yalnızca ekranda görünen satırlar çizilir.
+ * children listenin üstünde kalır (başlık, arama, süzgeçler); after listenin altına gelir.
+ */
+export type ScreenList<T> = {
+  data: readonly T[];
+  keyOf: (item: T) => string;
+  render: (item: T, index: number) => ReactElement;
+  /** Üstteki içerikle ilk satır arası (varsayılan 12, ekran gövdesindeki aralık) */
+  top?: number;
+  /** Satırlar arası boşluk (gruplanmış satırlarda 0) */
+  gap?: number;
+  after?: ReactNode;
+  /** Satırların görünüşünü değiştiren başka bir durum (ör. açık kart) */
+  extra?: unknown;
+};
+
+/**
+ * Tek kartın içinde alt alta satırlar gibi görünen FlatList satırı: kartın kenarları satırlara bölünür (ilk satır
+ * üst köşeleri, son satır alt köşeleri çizer). Görünüş Card içindeki satır listesiyle aynıdır.
+ */
+export function groupedRowStyle(index: number, count: number): ViewStyle {
+  return {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 14,
+    ...(index === 0 ? { borderTopWidth: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg } : null),
+    ...(index === count - 1 ? { borderBottomWidth: 1, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg } : null),
+  };
+}
+
+export function Screen<T = never>({
   title,
   subtitle,
   back,
@@ -178,7 +211,9 @@ export function Screen({
   backIcon = 'chevron-back',
   fab,
   topColor,
+  list,
 }: {
+  list?: ScreenList<T>;
   /** Ekranın en üstünün rengi (ör. ana sayfanın renkli başlık alanı durum çubuğunun altına da uzansın) */
   topColor?: string;
   /** Geri düğmesinin simgesi (ör. seçim modunda kapatma için 'close') */
@@ -210,6 +245,9 @@ export function Screen({
     if (focused) resetScrollChrome(scrollMemory.get(path) ?? 0);
   }, [focused, path]);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const flat = useRef<FlatList<T>>(null);
+  // Kaydırma alanı: düz ekranda ScrollView, uzun listede FlatList'in içindeki ScrollView
+  const scrollNode = () => (list ? ((flat.current?.getNativeScrollRef() ?? null) as ComponentRef<typeof ScrollView> | null) : scroller.current);
   const viewH = useRef(0);
   const contentH = useRef(0);
   // Tema değişince ekran yeniden kurulur ve saklı konuma dönülür. İçerik birkaç adımda yerine oturur (sonradan
@@ -225,7 +263,7 @@ export function Screen({
   const tryRestore = () => {
     if (!settling.current || !viewH.current) return;
     const max = Math.max(0, contentH.current - viewH.current);
-    scroller.current?.scrollTo({ y: Math.min(target.current, max), animated: false });
+    scrollNode()?.scrollTo({ y: Math.min(target.current, max), animated: false });
   };
   useEffect(() => {
     if (!settling.current) return;
@@ -235,12 +273,14 @@ export function Screen({
       scrollMemory.set(path, Math.min(target.current, Math.max(0, contentH.current - viewH.current)));
     }, 1500);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca ekran değişince; tryRestore ref okur
   }, [path]);
   // Odaktaki yazı kutusu klavyenin üstünde kalacak şekilde kaydırılır: klavye açılınca ve kutudan kutuya geçince.
   // İçerik kısaldıktan sonra ölçülür (görünen yükseklik güncellensin)
   const reveal = useCallback(() => {
     if (!scroll) return;
-    setTimeout(() => revealFocused(scroller.current, viewH.current, scrollMemory.get(path) ?? 0), 120);
+    setTimeout(() => revealFocused(scrollNode(), viewH.current, scrollMemory.get(path) ?? 0), 120);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scrollNode yalnızca ref okur
   }, [scroll, path]);
   useEffect(() => {
     if (!scroll) return;
@@ -267,14 +307,45 @@ export function Screen({
   // Ana sayfa dışındaki bütün sayfalarda başlık açık petrol tonlu şeritte durur (tasarım C): sekme sayfası, alt sayfa
   // ve Menü'den açılan sayfa aynı görünür. Ana sayfanın kendi renkli alanı (topColor) ve acil durum ekranı dışında.
   const band = Boolean((title || back) && tone !== 'danger' && !topColor);
-  const chain = useFieldChain(() => scroller.current?.getInnerViewRef?.() ?? null);
+  const chain = useFieldChain(() => scrollNode()?.getInnerViewRef?.() ?? null);
   const body = (
     <FieldChainContext.Provider value={chain}>
       <FocusRevealContext.Provider value={reveal}>
-        <View style={styles.body}>{children}</View>
+        <View style={[styles.body, list && { flexGrow: 0 }]}>{children}</View>
       </FocusRevealContext.Provider>
     </FieldChainContext.Provider>
   );
+  const scrollProps: ScrollViewProps = {
+    showsVerticalScrollIndicator: false,
+    style: { flex: 1 },
+    scrollEventThrottle: 100,
+    onScroll: (e) => {
+      // Geri yükleme sürerken gelen kaydırma olayları (yeniden kurulumdaki 0 gibi) saklı konumu ezmesin
+      if (!settling.current) scrollMemory.set(path, e.nativeEvent.contentOffset.y);
+      reportScroll(e.nativeEvent.contentOffset.y);
+    },
+    onScrollBeginDrag: () => {
+      // Kullanıcı kaydırmaya başladı: geri yükleme biter, artık onun konumu geçerli
+      settling.current = false;
+    },
+    onMomentumScrollEnd: (e) => {
+      if (!settling.current) scrollMemory.set(path, e.nativeEvent.contentOffset.y);
+    },
+    onScrollEndDrag: (e) => {
+      if (!settling.current) scrollMemory.set(path, e.nativeEvent.contentOffset.y);
+    },
+    onLayout: (e) => {
+      viewH.current = e.nativeEvent.layout.height;
+      tryRestore();
+    },
+    onContentSizeChange: (_, h) => {
+      contentH.current = h;
+      tryRestore();
+    },
+    contentContainerStyle: { paddingBottom: 32 + (footer ? 0 : tabInset) + (fab ? 72 : 0), flexGrow: 1, backgroundColor: topColor ? bg : undefined },
+    keyboardShouldPersistTaps: 'handled',
+    refreshControl: onRefresh ? <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={colors.primary} colors={[colors.primary]} /> : undefined,
+  };
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: topColor ?? bg }]} edges={['left', 'right']}>
       {(title || back) && (
@@ -303,38 +374,22 @@ export function Screen({
       {!(title || back) && <View style={{ height: insets.top }} />}
       {/* Klavye açılınca içerik kısalır (Android kenardan kenara çizimde pencere küçülmez) ve odaktaki kutu görünür kalır */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} enabled={Platform.OS !== 'web'}>
-      {scroll ? (
-        <ScrollView showsVerticalScrollIndicator={false}
-          ref={scroller}
-          style={{ flex: 1 }}
-          scrollEventThrottle={100}
-          onScroll={(e) => {
-            // Geri yükleme sürerken gelen kaydırma olayları (yeniden kurulumdaki 0 gibi) saklı konumu ezmesin
-            if (!settling.current) scrollMemory.set(path, e.nativeEvent.contentOffset.y);
-            reportScroll(e.nativeEvent.contentOffset.y);
-          }}
-          onScrollBeginDrag={() => {
-            // Kullanıcı kaydırmaya başladı: geri yükleme biter, artık onun konumu geçerli
-            settling.current = false;
-          }}
-          onMomentumScrollEnd={(e) => {
-            if (!settling.current) scrollMemory.set(path, e.nativeEvent.contentOffset.y);
-          }}
-          onScrollEndDrag={(e) => {
-            if (!settling.current) scrollMemory.set(path, e.nativeEvent.contentOffset.y);
-          }}
-          onLayout={(e) => {
-            viewH.current = e.nativeEvent.layout.height;
-            tryRestore();
-          }}
-          onContentSizeChange={(_, h) => {
-            contentH.current = h;
-            tryRestore();
-          }}
-          contentContainerStyle={{ paddingBottom: 32 + (footer ? 0 : tabInset) + (fab ? 72 : 0), flexGrow: 1, backgroundColor: topColor ? bg : undefined }}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={onRefresh ? <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
-        >
+      {scroll && list ? (
+        <FlatList
+          {...scrollProps}
+          ref={flat}
+          data={list.data}
+          extraData={list.extra}
+          keyExtractor={list.keyOf}
+          ListHeaderComponent={body}
+          renderItem={({ item, index }) => (
+            <View style={{ paddingHorizontal: 16, paddingTop: index === 0 ? (list.top ?? 12) : (list.gap ?? 0) }}>{list.render(item, index)}</View>
+          )}
+          ListFooterComponent={list.after ? <View style={{ paddingHorizontal: 16, paddingTop: list.top ?? 12 }}>{list.after}</View> : undefined}
+          initialNumToRender={20}
+        />
+      ) : scroll ? (
+        <ScrollView {...scrollProps} ref={scroller}>
           {body}
         </ScrollView>
       ) : (
