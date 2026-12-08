@@ -1,11 +1,11 @@
 import { atClock } from '@okulpano/shared/time';
-import { lunchIndex, type Period } from '@okulpano/shared/bell';
+import { lunchIndex, type Period, type Shift } from '@okulpano/shared/bell';
 import { useEffect, useState } from 'react';
 import { examReminderText, examRoles } from '@okulpano/shared/examCore';
 import { useExamSchedule, useMeToday, useMyDuties } from './data.ts';
 import { ackExamReminders, scheduleReminders } from './push.ts';
 import type { MeToday, MyDuties } from './data.ts';
-import { dayBellPeriods } from './day.ts';
+import { dayBellPeriods, lessonsOn } from './day.ts';
 import { onStorageUserChange, userStorage } from './storage.ts';
 import { DutyAlarm, type DutyAlarmItem } from '../modules/duty-alarm/index.ts';
 import { setAlarmGroup } from './alarms.ts';
@@ -108,9 +108,24 @@ const at = (date: string, hm: string) => new Date(`${date}T${hm}:00`);
 const prevDate = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) - 86400_000).toISOString().slice(0, 10);
 const DAY_NAMES = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 
-/** O günün zil saatleri (arifede yarım gün saatinden sonrası düşer) */
+/**
+ * İkili öğretimde öğretmenin o günkü vardiyası: o günkü derslerinden (görev dersleri dahil); o gün dersi yoksa haftalık
+ * programında çoğunlukta olan vardiya; hiç dersi yoksa sabahçı. İki vardiyada da dersi olan gün ikisi birden alınır.
+ */
+export function dutyShifts(me: MeToday, date: string, weekday: number): Shift[] {
+  if (!me.dualShift) return ['morning'];
+  const of = (l: { shift?: Shift | null }): Shift => (l.shift === 'afternoon' ? 'afternoon' : 'morning');
+  const today = lessonsOn(me, date, weekday);
+  if (today.length) return (['morning', 'afternoon'] as const).filter((sh) => today.some((l) => of(l) === sh));
+  const afternoon = me.lessons.filter((l) => of(l) === 'afternoon').length;
+  return afternoon > me.lessons.length - afternoon ? ['afternoon'] : ['morning'];
+}
+
+/** O günün zil saatleri, öğretmenin vardiyasına göre (arifede yarım gün saatinden sonrası düşer) */
 function periodsOf(me: MeToday, date: string, weekday: number): Period[] {
-  let periods = dayBellPeriods(me, weekday, 'morning', date);
+  let periods = dutyShifts(me, date, weekday)
+    .flatMap((sh) => dayBellPeriods(me, weekday, sh, date))
+    .sort((a, b) => a.start.localeCompare(b.start));
   if (me.halfDays?.some((h) => h.date === date) && me.halfDayEnd) periods = periods.filter((p) => p.start < me.halfDayEnd!);
   return periods;
 }

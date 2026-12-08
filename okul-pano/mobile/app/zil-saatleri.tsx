@@ -148,9 +148,7 @@ export default function ZilSaatleri() {
     }
   };
 
-  // Eğitim düzeni ve sınıf seçimleri
-  const setDual = (v: boolean) =>
-    void run(() => api(schoolPath, { method: 'PATCH', body: { settings: { dualShift: v } } }), v ? 'İkili eğitim açıldı.' : 'Tam gün eğitime geçildi.', ['']).then(() => !v && setShiftTab('morning'));
+  // Sınıf seçimleri (ikili öğretim web panelden açılır / kapanır; mobilde düğmesi yok)
   const [picker, setPicker] = useState<'afternoon' | 'exempt' | null>(null);
   const savePicker = async (picked: Set<string>) => {
     const path = `${schoolPath}/classes`;
@@ -252,59 +250,42 @@ export default function ZilSaatleri() {
         <>
           {message && <T size={13} color={colors.muted}>{message}</T>}
 
-          {/* Eğitim düzeni (A1): tam gün / ikili eğitim; grup kartları aynı zamanda seçici */}
-          <Card style={{ gap: 10 }}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>Eğitim düzeni</Text>
-            {editable ? (
-              <Segmented
-                value={dual ? 'half' : 'full'}
-                onChange={(v) => v !== (dual ? 'half' : 'full') && setDual(v === 'half')}
-                options={[
-                  { value: 'full', label: 'Tam gün' },
-                  { value: 'half', label: 'Yarım gün' },
-                ]}
-              />
-            ) : (
-              <T weight="700">{dual ? 'Yarım gün (ikili eğitim)' : 'Tam gün'}</T>
-            )}
-            {dual ? (
-              <>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {(['morning', 'afternoon'] as const).map((sh) => {
-                    const sum = summary(sh);
-                    const m = sh === 'morning';
-                    const on = shift === sh;
-                    return (
-                      <Pressable
-                        key={sh}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: on }}
-                        onPress={() => setShiftTab(sh)}
-                        style={{ flex: 1, borderRadius: 16, padding: 10, borderWidth: 2, borderColor: on ? (m ? colors.gold : colors.info) : 'transparent', backgroundColor: m ? colors.goldSoft : colors.infoSoft }}
-                      >
-                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: m ? colors.gold : colors.info }}>
-                          {m ? 'SABAHÇI' : 'ÖĞLENCİ'} · {sum.classCount} SINIF
-                        </Text>
-                        <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 2 }}>{sum.range ?? 'Zil yok'}</Text>
-                        <Text style={{ fontSize: 10.5, color: colors.faint }} numberOfLines={1}>
-                          {sum.name ?? (m ? 'Bütün sınıflar' : 'Öğlenci sınıf seçin')}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                {editable && (
-                  <Button variant="secondary" size="sm" icon="people-outline" onPress={() => setPicker('afternoon')}>
-                    Öğlenci sınıfları seç
-                  </Button>
-                )}
-              </>
-            ) : (
-              <T size={12.5} color={colors.faint}>
-                Bütün sınıflar aynı zil{summary('morning').range ? ` · ${summary('morning').range}` : ''}
-              </T>
-            )}
-          </Card>
+          {/* Eğitim düzeni: yalnızca ikili öğretimli okulda (sabahçı / öğlenci); tam gün okulda kart yok. İkili öğretim web
+              panelin Zil Saatleri sayfasından açılır / kapanır. */}
+          {dual && (
+            <Card style={{ gap: 10 }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>Eğitim düzeni · İkili öğretim</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {(['morning', 'afternoon'] as const).map((sh) => {
+                  const sum = summary(sh);
+                  const m = sh === 'morning';
+                  const on = shift === sh;
+                  return (
+                    <Pressable
+                      key={sh}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: on }}
+                      onPress={() => setShiftTab(sh)}
+                      style={{ flex: 1, borderRadius: 16, padding: 10, borderWidth: 2, borderColor: on ? (m ? colors.gold : colors.info) : 'transparent', backgroundColor: m ? colors.goldSoft : colors.infoSoft }}
+                    >
+                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: m ? colors.gold : colors.info }}>
+                        {m ? 'SABAHÇI' : 'ÖĞLENCİ'} · {sum.classCount} SINIF
+                      </Text>
+                      <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 2 }}>{sum.range ?? 'Zil yok'}</Text>
+                      <Text style={{ fontSize: 10.5, color: colors.faint }} numberOfLines={1}>
+                        {sum.name ?? (m ? 'Bütün sınıflar' : 'Öğlenci sınıf seçin')}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {editable && (
+                <Button variant="secondary" size="sm" icon="people-outline" onPress={() => setPicker('afternoon')}>
+                  Öğlenci sınıfları seç
+                </Button>
+              )}
+            </Card>
+          )}
 
           {/* Tatil / arife açıklaması */}
           {sel?.holiday ? (
