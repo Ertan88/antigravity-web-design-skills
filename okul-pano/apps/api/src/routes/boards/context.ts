@@ -1,0 +1,204 @@
+import { and, asc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { schoolGuard, UUID_RE } from '../../context.ts';
+import { boardDebs, boardJobResults, boardJobs, lessonPreps, boardEvents, boardFaults, boardFileTargets, boards, schools, users } from '../../db/schema.ts';
+import { accessFor, activeExam, boardCondition, inSchoolHours, boardDay, boardHub, classNames, todayAt, type Board } from '../../lib/boards.ts';
+import { decryptSecret, sha256 } from '../../lib/crypto.ts';
+import { forbidden, notFound, unauthorized } from '../../lib/errors.ts';
+import { BOARD_TOKEN_PREFIX, EVENT_KEEP_DAYS, boardSchema, versionLess, latestRelease, boardInvalid } from './common.ts';
+
+/** boardRoutes bölümlerinin ortak yardımcıları */
+export function makeCtx(app: FastifyInstance) {
+  const { db, env } = app.deps;
+  /** Sesli anons kayıtları (bellekte, 10 dk) */
+  const voiceClips = new Map<string, { data: Buffer; ext: string; boards: Set<string>; expires: number }>();
+
+  const manifestUrl = (channel: string) => `${env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${channel === 'beta' ? '-beta' : ''}/tahta.json`;
+  const secretOf = (b: Board) => (b.secret ? decryptSecret(b.secret, env.JWT_SECRET) : null);
+  /** Şimdiki zaman; yalnızca testlerde "x-test-now" başlığıyla sabitlenir */
+  const nowFor = (req: FastifyRequest) => {
+    const t = env.NODE_ENV === 'test' ? req.headers['x-test-now'] : undefined;
+    return typeof t === 'string' && !Number.isNaN(Date.parse(t)) ? new Date(t) : new Date();
+  };
+
+  /* ================= Tahta (cihaz) ================= */
+
+  /** Kilitleme: açık kalma süresi silinir; kilitlendiği an saklanır (öncesindeki "açık" bildirimi sorun sayılmaz) */
+  const lockedNow = (b: Board) => ({ unlockedUntil: null, unlockedBy: null, lessonEnd: null, health: { ...((b.health ?? {}) as Record<string, unknown>), lockedAt: new Date().toISOString() } });
+
+  async function resolveBoard(req: FastifyRequest, queryToken?: string) {
+    const header = req.headers.authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : queryToken;
+    if (!token || !token.startsWith(`${BOARD_TOKEN_PREFIX}_`)) throw unauthorized('Tahta anahtarı gerekli.');
+    const [board] = await db.select().from(boards).where(eq(boards.tokenHash, sha256(token)));
+    if (!board) throw boardInvalid('Bu tahtanın anahtarı sunucuda bulunamadı (tahta silinmiş ya da anahtarı yenilenmiş olabilir).');
+    const [school] = await db.select().from(schools).where(eq(schools.id, board.schoolId));
+    if (!school) throw boardInvalid('Okul bulunamadı.');
+    return { board, school };
+  }
+
+
+  /* ================= Okul (kullanıcı) ================= */
+
+  const base = '/api/schools/:schoolId/boards';
+  const member = { preHandler: [app.authenticate, schoolGuard()] };
+  // Tahta yönetimi: idare, "Ekranlar" yetkisi ve tahta sorumluları (Genel Ayarlar › Görevlendirmeler)
+  const boardManagerGuard = async (req: FastifyRequest) => {
+    if (!req.ctx.boardManager) throw forbidden('Akıllı tahtaları idare ve tahta sorumluları yönetir.');
+  };
+  const manage = { preHandler: [app.authenticate, schoolGuard(), boardManagerGuard] };
+  const boardAdmin = (req: FastifyRequest) => isAdmin(req) || req.ctx.boardManager;
+
+  /** İdare: müdür ve müdür yardımcısı (destek erişimiyle giren platform yöneticisi değil) */
+  const isAdmin = (req: FastifyRequest) => !req.ctx.isSupport && (req.ctx.role === 'owner' || req.ctx.role === 'admin');
+  const actorOf = (req: FastifyRequest) => ({ admin: boardAdmin(req), teacherId: req.ctx.teacherId ?? null });
+
+  async function loadBoard(req: FastifyRequest, id?: string) {
+    const boardId = id ?? (req.params as { id: string }).id;
+    if (!UUID_RE.test(boardId)) throw notFound();
+    const [b] = await db.select().from(boards).where(and(eq(boards.id, boardId), eq(boards.schoolId, req.ctx.schoolId)));
+    if (!b) throw notFound('Tahta bulunamadı.');
+    return b;
+  }
+
+  const purge = async () => {
+    await db.delete(boardEvents).where(lt(boardEvents.createdAt, new Date(Date.now() - EVENT_KEEP_DAYS * 86400_000)));
+    // Giderilen arızalar bir yıl sonra silinir
+    await db.delete(boardFaults).where(lt(boardFaults.resolvedAt, new Date(Date.now() - 365 * 86400_000)));
+  };
+
+  async function toPublic(rows: Board[], req: FastifyRequest) {
+    const names = await classNames(db, rows.map((r) => r.classGroupId).filter((x): x is string => Boolean(x)));
+    const now = nowFor(req);
+    // Ders saatleri okulun genel ziliyle (kapalı tahta ders dışında sorun sayılmaz)
+    const hours = rows.length ? inSchoolHours(await boardDay(db, req.ctx.school as typeof schools.$inferSelect, { ...rows[0]!, classGroupId: null, floor: null, kind: 'class' }, now)) : false;
+    const showWho = req.ctx.boardManager;
+    // Son sürüm: yayım bildirimi (testte ağa çıkılmaz) ya da tahtaların son denetimde bildirdiği en yeni sürüm
+    const latest = new Map<string, string | null>();
+    for (const ch of new Set(rows.map((r) => r.channel))) {
+      let v = env.NODE_ENV === 'test' ? null : await latestRelease(manifestUrl(ch));
+      for (const r of rows) {
+        const seen = ((r.health as { update?: { latest?: unknown } } | null)?.update?.latest ?? null) as string | null;
+        if (r.channel === ch && typeof seen === 'string' && (!v || versionLess(v, seen))) v = seen;
+      }
+      latest.set(ch, v);
+    }
+    const openerIds = [...new Set(rows.map((r) => r.unlockedBy).filter((x): x is string => Boolean(x)))];
+    const openers = new Map<string, string>();
+    for (const id of openerIds) {
+      const [u] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, id));
+      if (u) openers.set(id, u.fullName);
+    }
+    // Bugün açılanlar (tasarım 2A): kartta açan, saat ve nasıl açıldığı; kilitliyse son açan. Yalnızca yönetene
+    const opens = new Map<string, { by: string | null; at: Date; how: 'scan' | 'remote' | 'bio' | 'code' }>();
+    if (showWho && rows.length) {
+      const dayStart = todayAt(now, req.ctx.school.timezone, '00:00');
+      const ev = await db
+        .select({ boardId: boardEvents.boardId, action: boardEvents.action, note: boardEvents.note, at: boardEvents.createdAt, by: users.fullName })
+        .from(boardEvents)
+        .leftJoin(users, eq(users.id, boardEvents.userId))
+        .where(and(eq(boardEvents.schoolId, req.ctx.schoolId), inArray(boardEvents.action, ['unlock', 'offline-unlock']), gte(boardEvents.createdAt, dayStart)))
+        .orderBy(asc(boardEvents.createdAt));
+      for (const e of ev) {
+        const how = e.action === 'offline-unlock' ? 'code' : e.note === 'uzaktan' ? 'remote' : e.note === 'parmak izi' ? 'bio' : 'scan';
+        opens.set(e.boardId, { by: e.by ?? null, at: e.at, how });
+      }
+    }
+    return rows.map((b) => ({
+      id: b.id,
+      name: b.name,
+      classGroupId: b.classGroupId,
+      className: b.classGroupId ? (names.get(b.classGroupId) ?? null) : null,
+      floor: b.floor,
+      breakExempt: b.breakExempt,
+      channel: b.channel,
+      kind: b.kind,
+      roomClassIds: b.roomClassIds ?? [],
+      roomSubjects: b.roomSubjects ?? [],
+      needsSetup: b.needsSetup,
+      removeRequested: Boolean(b.removeRequestedAt),
+      paired: Boolean(b.tokenHash),
+      online: boardHub.isOnline(b.id),
+      condition: boardCondition({ online: boardHub.isOnline(b.id), health: (b.health ?? null) as Record<string, unknown> | null, unlockedUntil: b.unlockedUntil, examActive: Boolean(activeExam(b, now)) }, now, hours),
+      lastSeenAt: b.lastSeenAt,
+      agentVersion: b.agentVersion,
+      /** Kanalın son sürümü (bilinmiyorsa null): panelde "Güncel" ya da "Açılınca güncellenecek" hapı */
+      latestVersion: latest.get(b.channel) ?? null,
+      health: showWho ? (b.health ?? null) : null,
+      // Kapalı (çevrimdışı) tahta açık görünmez: tahta yeniden açılınca kilitli başlar
+      unlocked: b.unlockedUntil && b.unlockedUntil > now && boardHub.isOnline(b.id) ? { until: b.unlockedUntil, by: showWho && b.unlockedBy ? (openers.get(b.unlockedBy) ?? null) : null } : null,
+      /** Bugün son açılış (yönetene): açan, saat ve yol (karekod, uzaktan, parmak izi, internetsiz kod) */
+      lastOpen: showWho ? (opens.get(b.id) ?? null) : undefined,
+      exam: activeExam(b, now),
+      // Öğretmenin kendi açtığı (ya da sınavını başlattığı) tahta: Bugün'deki "Tahta" düğmesi doğrudan buna gider
+      mine: Boolean((b.unlockedBy === req.ctx.userId && b.unlockedUntil && b.unlockedUntil > now) || (b.exam?.byUserId === req.ctx.userId && activeExam(b, now))),
+      lessonEnd: b.unlockedUntil && b.unlockedUntil > now ? b.lessonEnd : null,
+      volumeMax: b.volumeMax ?? null,
+      noiseOff: b.noiseOff,
+      planPos: b.planPos ?? null,
+      placeName: b.placeName ?? null,
+      plan: b.plan ?? null,
+    }));
+  }
+
+
+  const jobKey = () => `kurulum:${app.deps.env.DATA_KEY ?? app.deps.env.JWT_SECRET}`;
+
+  /** Wi-Fi şifresi bütün tahtalar bitirince (kurdu ya da hata verdi) silinir */
+  async function forgetSecret(jobId: string) {
+    const [job] = await db.select({ kind: boardJobs.kind, params: boardJobs.params }).from(boardJobs).where(eq(boardJobs.id, jobId));
+    if (!job || job.kind !== 'wifi' || !job.params.password) return;
+    const [left] = await db.select({ b: boardJobResults.boardId }).from(boardJobResults).where(and(eq(boardJobResults.jobId, jobId), eq(boardJobResults.status, 'pending'))).limit(1);
+    if (!left) await db.update(boardJobs).set({ params: { ...job.params, password: '' } }).where(eq(boardJobs.id, jobId));
+  }
+
+  /** Bekleyen kurulumu kalmadıysa okulun .deb dosyası silinir (platformun dosyası kalır) */
+  async function forgetDeb(debId: string, force = false) {
+    if (!force) {
+      const [left] = await db
+        .select({ b: boardJobResults.boardId })
+        .from(boardJobResults)
+        .innerJoin(boardJobs, eq(boardJobs.id, boardJobResults.jobId))
+        .where(and(eq(boardJobs.kind, 'deb'), sql`${boardJobs.params}->>'debId' = ${debId}`, eq(boardJobResults.status, 'pending')))
+        .limit(1);
+      if (left) return;
+    }
+    await db.delete(boardDebs).where(and(eq(boardDebs.id, debId), sql`${boardDebs.schoolId} is not null`));
+  }
+
+  /** Başlatma: idare; o an tahtayı açabilen (ders, görevlendirme, nöbet) ya da açık tahtayı açan öğretmen */
+  async function canStartExam(req: FastifyRequest, b: Board) {
+    if (isAdmin(req)) return true;
+    const now = nowFor(req);
+    if (b.unlockedBy === req.ctx.userId && b.unlockedUntil && b.unlockedUntil > now) return true;
+    const day = await boardDay(db, req.ctx.school as typeof schools.$inferSelect, b, now);
+    return accessFor(day, b, actorOf(req)).allowed;
+  }
+
+  /** Sınıf tahtası: sınıf; atölye: kullanan sınıflar ve dersler (sınıf alanı boş kalır) */
+  const placeOf = (body: z.infer<typeof boardSchema>) => {
+    const kind = body.kind ?? (body.classGroupId ? 'class' : 'workshop');
+    return kind === 'workshop'
+      ? { kind, classGroupId: null, roomClassIds: body.roomClassIds ?? [], roomSubjects: body.roomSubjects ?? [] }
+      : { kind, classGroupId: body.classGroupId ?? null, roomClassIds: null, roomSubjects: null };
+  };
+
+  /** Hazırlanan içerik tahtaya: dosyalar bilinen yoldan iner, kart "Bu ders için hazırladıklarınız" olarak çıkar */
+  async function sendPreps(b: Board, userId: string, date: string, periodNo: number) {
+    const rows = await db
+      .select()
+      .from(lessonPreps)
+      .where(and(eq(lessonPreps.userId, userId), eq(lessonPreps.date, date), eq(lessonPreps.periodNo, periodNo), isNull(lessonPreps.sentAt)));
+    if (!rows.length) return;
+    const files = rows.filter((r) => r.kind === 'file' && r.fileId);
+    if (files.length) await db.insert(boardFileTargets).values(files.map((r) => ({ fileId: r.fileId!, boardId: b.id }))).onConflictDoNothing();
+    await db.update(lessonPreps).set({ sentAt: new Date() }).where(inArray(lessonPreps.id, rows.map((r) => r.id)));
+    boardHub.send(b.id, { type: 'prep', files: files.map((r) => ({ id: r.fileId!, name: r.name })), links: rows.filter((r) => r.kind === 'link' && r.url).map((r) => ({ url: r.url!, name: r.name })) });
+    if (files.length) boardHub.send(b.id, { type: 'file' });
+  }
+
+  return { db, env, voiceClips, manifestUrl, secretOf, nowFor, lockedNow, resolveBoard, base, member, boardManagerGuard, manage, boardAdmin, isAdmin, actorOf, loadBoard, purge, toPublic, jobKey, forgetSecret, forgetDeb, canStartExam, placeOf, sendPreps };
+}
+
+export type Ctx = ReturnType<typeof makeCtx>;

@@ -1,0 +1,128 @@
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { audit, UUID_RE } from '../../context.ts';
+import { boardEnrollKeys, boardEvents, boardPairings, boards } from '../../db/schema.ts';
+import { boardHub, offlineCode } from '../../lib/boards.ts';
+import { pairingCode, sha256 } from '../../lib/crypto.ts';
+import { badRequest, forbidden, notFound, parse } from '../../lib/errors.ts';
+import { boardSchema } from './common.ts';
+import type { Ctx } from './context.ts';
+
+export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
+  const { db, secretOf, nowFor, base, member, manage, boardAdmin, loadBoard, toPublic, placeOf } = ctx;
+
+  const ENROLL_KEEP_DAYS = 7;
+  app.get(`${base}/enroll-keys`, manage, async (req) => {
+    return db
+      .select({ id: boardEnrollKeys.id, expiresAt: boardEnrollKeys.expiresAt, used: boardEnrollKeys.used, createdAt: boardEnrollKeys.createdAt })
+      .from(boardEnrollKeys)
+      .where(and(eq(boardEnrollKeys.schoolId, req.ctx.schoolId), isNull(boardEnrollKeys.revokedAt), gt(boardEnrollKeys.expiresAt, new Date())))
+      .orderBy(desc(boardEnrollKeys.createdAt));
+  });
+
+  /** Anahtar yalnızca bir kez gösterilir (sunucuda özeti tutulur) */
+  app.post(`${base}/enroll-keys`, manage, async (req, reply) => {
+    const raw = pairingCode() + pairingCode().slice(0, 6) + pairingCode().slice(0, 4);
+    const key = raw.slice(0, 12);
+    const expiresAt = new Date(Date.now() + ENROLL_KEEP_DAYS * 86400_000);
+    const [row] = await db.insert(boardEnrollKeys).values({ schoolId: req.ctx.schoolId, keyHash: sha256(key), createdBy: req.ctx.userId, expiresAt }).returning({ id: boardEnrollKeys.id });
+    await audit(req, 'create', 'Tahta kurulum anahtarı', row!.id, '');
+    return reply.status(201).send({ id: row!.id, key: `${key.slice(0, 4)}-${key.slice(4, 8)}-${key.slice(8, 12)}`, expiresAt });
+  });
+
+  app.delete(`${base}/enroll-keys/:keyId`, manage, async (req, reply) => {
+    const { keyId } = req.params as { keyId: string };
+    if (!UUID_RE.test(keyId)) throw notFound();
+    await db.update(boardEnrollKeys).set({ revokedAt: new Date() }).where(and(eq(boardEnrollKeys.id, keyId), eq(boardEnrollKeys.schoolId, req.ctx.schoolId)));
+    return reply.status(204).send();
+  });
+
+  /* ---------- Programı kaldırma ---------- */
+
+  /** Uzaktan kaldır: tahta açıksa hemen, kapalıysa açılınca kaldırır (idare) */
+  app.post(`${base}/:id/remove`, member, async (req) => {
+    if (!boardAdmin(req)) throw forbidden('Programı tahtadan idare ve tahta sorumluları kaldırır.');
+    const b = await loadBoard(req);
+    await db.update(boards).set({ removeRequestedAt: new Date() }).where(eq(boards.id, b.id));
+    boardHub.send(b.id, { type: 'remove' });
+    await audit(req, 'delete', 'Akıllı tahta programı', b.id, b.name);
+    return { ok: true, online: boardHub.isOnline(b.id) };
+  });
+
+  /** Kaldırma kodu: internet yoksa tahtadaki "kod gir" alanına yazılır (idare; 30 sn) */
+  app.post(`${base}/:id/remove-code`, member, async (req) => {
+    if (!boardAdmin(req)) throw forbidden('Kaldırma kodunu idare ve tahta sorumluları alır.');
+    const b = await loadBoard(req);
+    const secret = secretOf(b);
+    if (!secret) throw badRequest('Tahta eşleşmemiş.');
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'remove-code' });
+    return { code: offlineCode(secret, 'remove', nowFor(req).getTime()) };
+  });
+
+  /** Yer adı okulda tektir (büyük-küçük harf ayrımı yok); boşsa null */
+  async function placeNameFor(req: FastifyRequest, raw: string | null | undefined, selfId: string | null) {
+    const name = raw?.trim().replace(/\s+/g, ' ') || null;
+    if (!name) return null;
+    const same = await db
+      .select({ id: boards.id })
+      .from(boards)
+      .where(and(eq(boards.schoolId, req.ctx.schoolId), sql`lower(${boards.placeName}) = ${name.toLocaleLowerCase('tr')}`));
+    if (same.some((x) => x.id !== selfId)) throw badRequest(`“${name}” yer adı başka bir tahtada kullanılıyor.`);
+    return name;
+  }
+
+  /** Tahtada görünen 6 haneli kodla eşleştirme */
+  app.post(`${base}/pair`, manage, async (req, reply) => {
+    const body = parse(boardSchema.extend({ code: z.string().trim().toUpperCase().length(6, 'Tahtadaki 6 haneli kodu girin.') }), req.body);
+    const [pairing] = await db.select().from(boardPairings).where(and(eq(boardPairings.code, body.code), isNull(boardPairings.boardId), gt(boardPairings.expiresAt, new Date())));
+    if (!pairing) throw badRequest('Kod bulunamadı ya da süresi doldu. Tahtadaki güncel kodu girin.');
+    const [board] = await db
+      .insert(boards)
+      .values({ schoolId: req.ctx.schoolId, ...placeOf(body), name: body.name, floor: body.floor || null, placeName: await placeNameFor(req, body.placeName, null), breakExempt: body.breakExempt ?? false, channel: body.channel ?? 'stable' })
+      .returning();
+    await db.update(boardPairings).set({ boardId: board!.id }).where(eq(boardPairings.id, pairing.id));
+    await audit(req, 'create', 'Akıllı tahta', board!.id, board!.name);
+    return reply.status(201).send((await toPublic([board!], req))[0]);
+  });
+
+  app.put(`${base}/:id`, manage, async (req) => {
+    const b = await loadBoard(req);
+    const body = parse(boardSchema, req.body);
+    const [updated] = await db
+      .update(boards)
+      .set({
+        name: body.name,
+        needsSetup: false,
+        ...(body.kind !== undefined || body.classGroupId !== undefined ? placeOf(body) : {}),
+        ...(body.floor !== undefined ? { floor: body.floor || null } : {}),
+        ...(body.placeName !== undefined ? { placeName: await placeNameFor(req, body.placeName, b.id) } : {}),
+        ...(body.breakExempt !== undefined ? { breakExempt: body.breakExempt } : {}),
+        ...(body.channel !== undefined ? { channel: body.channel } : {}),
+        ...(body.volumeMax !== undefined ? { volumeMax: body.volumeMax } : {}),
+        ...(body.noiseOff !== undefined ? { noiseOff: body.noiseOff } : {}),
+      })
+      .where(eq(boards.id, b.id))
+      .returning();
+    await audit(req, 'update', 'Akıllı tahta', b.id, body.name);
+    boardHub.send(b.id, { type: 'plan' });
+    return (await toPublic([updated!], req))[0];
+  });
+
+  app.delete(`${base}/:id`, manage, async (req, reply) => {
+    const b = await loadBoard(req);
+    await db.delete(boards).where(eq(boards.id, b.id));
+    boardHub.send(b.id, { type: 'lock', reason: 'key' });
+    await audit(req, 'delete', 'Akıllı tahta', b.id, b.name);
+    return reply.status(204).send();
+  });
+
+  /** Anahtarı yenile: eski anahtar ve karekod sırrı geçersiz olur, tahta yeniden eşleştirilir */
+  app.post(`${base}/:id/reset`, manage, async (req) => {
+    const b = await loadBoard(req);
+    await db.update(boards).set({ tokenHash: null, secret: null, unlockedUntil: null, unlockedBy: null }).where(eq(boards.id, b.id));
+    boardHub.send(b.id, { type: 'lock', reason: 'key' });
+    await audit(req, 'update', 'Akıllı tahta anahtarı', b.id, b.name);
+    return { ok: true };
+  });
+}

@@ -1,0 +1,117 @@
+import { type BoardPackageCheck } from '@okulpano/shared';
+import { and, asc, eq } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { announcements, schools } from '../../db/schema.ts';
+import { HttpError } from '../../lib/errors.ts';
+import { parseUploadUrl } from '../../lib/storage.ts';
+
+export const BOARD_TOKEN_PREFIX = 'obt';
+export const PAIRING_TTL_MS = 15 * 60 * 1000;
+export const EVENT_KEEP_DAYS = 30;
+/** Sınıfa çağrı: bu süre içinde "Gördüm"e dokunulmazsa görülmedi sayılır */
+export const CALL_SEEN_MS = 2 * 60_000;
+
+export const boardSchema = z.object({
+  name: z.string().trim().min(1, 'Tahtaya bir ad verin.').max(60),
+  kind: z.enum(['class', 'workshop']).optional(),
+  classGroupId: z.uuid().nullable().optional(),
+  roomClassIds: z.array(z.uuid()).max(60).optional(),
+  roomSubjects: z.array(z.string().trim().min(1).max(80)).max(60).optional(),
+  floor: z.string().trim().max(40).nullable().optional(),
+  /** Yer adı (krokideki kod, ör. "A-Kat1-02") */
+  placeName: z.string().trim().max(30).nullable().optional(),
+  breakExempt: z.boolean().optional(),
+  channel: z.enum(['stable', 'beta']).optional(),
+  /** Tahtaya özel ses üst sınırı; null: okulun sınırı */
+  volumeMax: z.number().int().min(10).max(100).nullable().optional(),
+  /** Gürültü uyarısı bu tahtada kapalı */
+  noiseOff: z.boolean().optional(),
+});
+
+export const statusSchema = z.object({
+  version: z.string().max(40).optional(),
+  os: z.string().max(120).optional(),
+  health: z.record(z.string(), z.unknown()).optional(),
+  locked: z.boolean().optional(),
+  /** İnternet yokken kodla açılışlar ve kurcalama denemeleri (tahta bağlanınca bildirir) */
+  events: z
+    .array(z.object({ action: z.enum(['offline-unlock', 'tamper', 'auto-lock', 'shutdown']), at: z.string().max(40), note: z.string().max(200).optional() }))
+    .max(50)
+    .optional(),
+});
+
+/** Paket denemeleri (bellekte; tahta bağlantıları da bu süreçte tutulur) */
+export const PKG_CHECK_WAIT_MS = 3 * 60_000;
+export const PKG_CHECK_KEEP_MS = 15 * 60_000;
+export const pkgChecks = new Map<string, { schoolId: string; boardId: string; boardName: string; debId: string | null; at: number; result: BoardPackageCheck | { error: string } | null }>();
+/** Okulun yüklediği .deb dosyası kullanılmazsa (bekleyen kurulumu yoksa) bu kadar gün sonra silinir */
+export const DEB_KEEP_DAYS = 14;
+
+/** "0.12.8" < "0.12.10": sürümler sayı sayı karşılaştırılır */
+export function versionLess(a: string, b: string): boolean {
+  const pa = a.split('-')[0]!.split('.').map((x) => Number(x) || 0);
+  const pb = b.split('-')[0]!.split('.').map((x) => Number(x) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
+  }
+  return false;
+}
+
+/** Kanalın yayımlanmış son sürümü (tahta.json), 10 dakika önbellekte; okunamazsa null */
+export const latestCache = new Map<string, { version: string | null; at: number }>();
+export async function latestRelease(url: string): Promise<string | null> {
+  const hit = latestCache.get(url);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.version;
+  let version: string | null = hit?.version ?? null;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(3000), headers: { 'user-agent': 'okulyayin-api' } });
+    if (r.ok) version = String(((await r.json()) as { version?: unknown }).version ?? '') || version;
+  } catch {
+    /* ağ yoksa eldeki bilinen sürüm kalır */
+  }
+  latestCache.set(url, { version, at: Date.now() });
+  return version;
+}
+
+export const boardInvalid = (message: string) => new HttpError(401, message, 'device_invalid');
+
+/** Kilit ekranında dönen duyurular: yayında, onaylı ve "Akıllı tahtalar" seçilmiş duyurular (en çok 5) */
+export async function lockAnnouncements(db: FastifyInstance['deps']['db'], schoolId: string, now: Date, weekday: number) {
+  const rows = await db
+    .select({ title: announcements.title, body: announcements.body, schedule: announcements.schedule, startsAt: announcements.startsAt, endsAt: announcements.endsAt })
+    .from(announcements)
+    .where(and(eq(announcements.schoolId, schoolId), eq(announcements.isActive, true), eq(announcements.approvalStatus, 'approved'), eq(announcements.showOnBoards, true)))
+    .orderBy(asc(announcements.sortOrder));
+  return rows
+    .filter((a) => (!a.startsAt || a.startsAt <= now) && (!a.endsAt || a.endsAt > now))
+    .filter((a) => !a.schedule?.days?.length || a.schedule.days.includes(weekday))
+    .slice(0, 5)
+    .map((a) => ({ title: a.title, body: a.body?.trim() ? a.body.trim().slice(0, 240) : null }));
+}
+
+
+/** Tahtada açılacak adres: şemasız yazılana https eklenir; yalnızca http ve https, kullanıcı adı ve şifresiz */
+export function boardLink(raw: string): string | null {
+  const t = raw.trim();
+  const withScheme = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(t) ? t : `https://${t}`;
+  let u: URL;
+  try {
+    u = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  if (u.username || u.password || !u.hostname.includes('.')) return null;
+  return u.toString();
+}
+
+/** Kilit ekranı arka planı (tasarım 3B): tema; görsel seçiliyse ve okulun kendi yüklemesiyse görsel ve koyulaştırma */
+export function lockBackground(school: typeof schools.$inferSelect) {
+  const st = school.settings ?? {};
+  const theme = st.boardLockTheme ?? 'teal';
+  const img = st.boardLockImageUrl ?? null;
+  const own = img ? parseUploadUrl(img)?.schoolId === school.id : false;
+  if (theme === 'image' && own) return { theme, imageUrl: img, dim: st.boardLockDim ?? 3 };
+  return { theme: theme === 'image' ? 'teal' : theme, imageUrl: null, dim: st.boardLockDim ?? 3 };
+}
