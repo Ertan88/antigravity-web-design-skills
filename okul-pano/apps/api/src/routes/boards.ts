@@ -1,10 +1,10 @@
-import { classBell, dayBells, BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_APPS, BOARD_APP_IDS, BOARD_JOB_INFO, classBell, dayBells, BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardCalls, lessonPreps, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, lessonCovers, memberships, schools, students, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
+import { announcements, boardCalls, boardJobResults, boardJobs, lessonPreps, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, lessonCovers, memberships, schools, students, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
 import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, matchScanCode, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
@@ -429,6 +429,32 @@ export async function boardRoutes(app: FastifyInstance) {
       .update(boardCalls)
       .set({ seenAt: new Date() })
       .where(and(eq(boardCalls.id, id), eq(boardCalls.boardId, board.id), isNull(boardCalls.seenAt), gt(boardCalls.createdAt, new Date(Date.now() - CALL_SEEN_MS))));
+    return reply.status(204).send();
+  });
+
+  /** Toplu kurulum: bu tahtanın bekleyen işleri (tahta kilitliyken ve ders dışındayken sorar) */
+  app.get('/api/board/jobs', async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const rows = await db
+      .select({ id: boardJobs.id, kind: boardJobs.kind, params: boardJobs.params })
+      .from(boardJobResults)
+      .innerJoin(boardJobs, eq(boardJobs.id, boardJobResults.jobId))
+      .where(and(eq(boardJobResults.boardId, board.id), eq(boardJobResults.status, 'pending')))
+      .orderBy(asc(boardJobs.createdAt));
+    reply.header('Cache-Control', 'no-store');
+    return rows.map((r) => ({ ...r, params: r.kind === 'wifi' ? { ...r.params, password: decryptSecret(r.params.password ?? '', jobKey()) ?? '' } : r.params }));
+  });
+
+  app.post('/api/board/jobs/:id/result', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const { id } = req.params as { id: string };
+    if (!UUID_RE.test(id)) throw notFound();
+    const body = parse(z.object({ ok: z.boolean(), error: z.string().trim().max(200).optional() }), req.body);
+    await db
+      .update(boardJobResults)
+      .set({ status: body.ok ? 'done' : 'failed', error: body.ok ? null : body.error || 'Kurulamadı', updatedAt: new Date() })
+      .where(and(eq(boardJobResults.jobId, id), eq(boardJobResults.boardId, board.id)));
+    await forgetSecret(id);
     return reply.status(204).send();
   });
 
@@ -1325,6 +1351,103 @@ export async function boardRoutes(app: FastifyInstance) {
     const { floor } = req.query as { floor?: string };
     const rows = await db.select({ id: boards.id, floor: boards.floor }).from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
     return storeFile(req, rows.filter((b) => !floor || b.floor === floor).map((b) => b.id));
+  });
+
+  /* ---------- Toplu kurulum (tasarım 2A) ---------- */
+
+  const jobKey = () => `kurulum:${app.deps.env.DATA_KEY ?? app.deps.env.JWT_SECRET}`;
+  /** Wi-Fi şifresi bütün tahtalar bitirince (kurdu ya da hata verdi) silinir */
+  async function forgetSecret(jobId: string) {
+    const [job] = await db.select({ kind: boardJobs.kind, params: boardJobs.params }).from(boardJobs).where(eq(boardJobs.id, jobId));
+    if (!job || job.kind !== 'wifi' || !job.params.password) return;
+    const [left] = await db.select({ b: boardJobResults.boardId }).from(boardJobResults).where(and(eq(boardJobResults.jobId, jobId), eq(boardJobResults.status, 'pending'))).limit(1);
+    if (!left) await db.update(boardJobs).set({ params: { ...job.params, password: '' } }).where(eq(boardJobs.id, jobId));
+  }
+
+  const jobSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('app'), app: z.enum(BOARD_APP_IDS), floor: z.string().trim().max(40).nullable().optional() }),
+    z.object({
+      kind: z.literal('wifi'),
+      ssid: z.string().trim().min(1, 'Ağ adını yazın.').max(32, 'Ağ adı en çok 32 karakter olabilir.'),
+      password: z.string().min(8, 'Wi-Fi şifresi en az 8 karakter olmalı.').max(63, 'Wi-Fi şifresi en çok 63 karakter olabilir.'),
+      floor: z.string().trim().max(40).nullable().optional(),
+    }),
+    z.object({ kind: z.literal('homepage'), url: z.string().trim().min(4).max(500), floor: z.string().trim().max(40).nullable().optional() }),
+    z.object({ kind: z.literal('shortcut'), name: z.string().trim().min(2, 'Kısayolun adını yazın.').max(40), url: z.string().trim().min(4).max(500), floor: z.string().trim().max(40).nullable().optional() }),
+  ]);
+
+  /** Kurulumlar ve her birinin tahta tahta durumu */
+  app.get(`${base}/jobs`, manage, async (req) => {
+    const jobs = await db.select().from(boardJobs).where(eq(boardJobs.schoolId, req.ctx.schoolId)).orderBy(desc(boardJobs.createdAt)).limit(40);
+    const results = jobs.length
+      ? await db
+          .select({ jobId: boardJobResults.jobId, boardId: boardJobResults.boardId, boardName: boards.name, status: boardJobResults.status, error: boardJobResults.error, updatedAt: boardJobResults.updatedAt })
+          .from(boardJobResults)
+          .innerJoin(boards, eq(boards.id, boardJobResults.boardId))
+          .where(inArray(boardJobResults.jobId, jobs.map((j) => j.id)))
+      : [];
+    return jobs.map((j) => {
+      const rows = results.filter((r) => r.jobId === j.id).sort((a, b) => a.boardName.localeCompare(b.boardName, 'tr', { numeric: true }));
+      return {
+        id: j.id,
+        kind: j.kind,
+        app: j.kind === 'app' ? j.params.app : null,
+        label: j.label,
+        floor: j.floor,
+        createdAt: j.createdAt.toISOString(),
+        total: rows.length,
+        done: rows.filter((r) => r.status === 'done').length,
+        failed: rows.filter((r) => r.status === 'failed').length,
+        boards: rows.map((r) => ({ boardId: r.boardId, name: r.boardName, status: r.status, error: r.error, at: r.updatedAt.toISOString() })),
+      };
+    });
+  });
+
+  app.post(`${base}/jobs`, { ...manage, config: { rateLimit: { max: 30, timeWindow: '1 hour' } } }, async (req, reply) => {
+    const body = parse(jobSchema, req.body);
+    let params: Record<string, string>;
+    let label: string;
+    if (body.kind === 'app') {
+      params = { app: body.app };
+      label = BOARD_APPS.find((a) => a.id === body.app)!.name;
+    } else if (body.kind === 'wifi') {
+      params = { ssid: body.ssid, password: encryptSecret(body.password, jobKey()) };
+      label = body.ssid;
+    } else {
+      const href = boardLink(body.url);
+      if (!href) throw badRequest('Geçerli bir site adresi yazın (ör. eba.gov.tr).');
+      params = body.kind === 'shortcut' ? { name: body.name.replace(/[\r\n]/g, ' '), url: href } : { url: href };
+      label = body.kind === 'shortcut' ? body.name : new URL(href).host;
+    }
+    const targets = (await db.select({ id: boards.id, floor: boards.floor }).from(boards).where(eq(boards.schoolId, req.ctx.schoolId))).filter((b) => !body.floor || b.floor === body.floor);
+    if (!targets.length) throw badRequest('Kurulacak tahta yok.');
+    const [job] = await db.insert(boardJobs).values({ schoolId: req.ctx.schoolId, kind: body.kind, params, label, floor: body.floor || null, createdBy: req.ctx.userId }).returning({ id: boardJobs.id });
+    await db.insert(boardJobResults).values(targets.map((b) => ({ jobId: job!.id, boardId: b.id })));
+    for (const b of targets) boardHub.send(b.id, { type: 'jobs' });
+    await audit(req, 'create', 'Tahta kurulumu', job!.id, `${body.kind === 'app' ? 'Program' : BOARD_JOB_INFO[body.kind].name}: ${label}`);
+    return reply.status(201).send({ id: job!.id, count: targets.length });
+  });
+
+  /** Kurulumu kaldır: bekleyen tahtalarda yapılmaz (kurulmuş olan kaldırılmaz) */
+  app.delete(`${base}/jobs/:jobId`, manage, async (req, reply) => {
+    const { jobId } = req.params as { jobId: string };
+    if (!UUID_RE.test(jobId)) throw notFound();
+    const [gone] = await db.delete(boardJobs).where(and(eq(boardJobs.id, jobId), eq(boardJobs.schoolId, req.ctx.schoolId))).returning({ label: boardJobs.label });
+    if (!gone) throw notFound('Kurulum bulunamadı.');
+    await audit(req, 'delete', 'Tahta kurulumu', jobId, gone.label);
+    return reply.status(204).send();
+  });
+
+  /** Hata veren tahtalarda yeniden dene */
+  app.post(`${base}/jobs/:jobId/retry`, manage, async (req) => {
+    const { jobId } = req.params as { jobId: string };
+    if (!UUID_RE.test(jobId)) throw notFound();
+    const [job] = await db.select({ kind: boardJobs.kind, params: boardJobs.params }).from(boardJobs).where(and(eq(boardJobs.id, jobId), eq(boardJobs.schoolId, req.ctx.schoolId)));
+    if (!job) throw notFound('Kurulum bulunamadı.');
+    if (job.kind === 'wifi' && !job.params.password) throw badRequest('Wi-Fi şifresi güvenlik için silindi. Yeni bir Wi-Fi kurulumu gönderin.');
+    const rows = await db.update(boardJobResults).set({ status: 'pending', error: null, updatedAt: new Date() }).where(and(eq(boardJobResults.jobId, jobId), eq(boardJobResults.status, 'failed'))).returning({ boardId: boardJobResults.boardId });
+    for (const r of rows) boardHub.send(r.boardId, { type: 'jobs' });
+    return { ok: true, count: rows.length };
   });
 
   /* ---------- Dersi önceden hazırlama (tasarım 4A) ---------- */

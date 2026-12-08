@@ -176,6 +176,26 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   kullanılır, dakikada en çok 10 deneme yapılır. Açma kuralı karekodla aynıdır, kayıtlarda karekodla açma görünür.
 - Güvenlik karekodla aynı düzeydedir: sayıyı da karekodu da sınıfta tahtayı gören biri okuyabilir.
 
+## 6g. Kendini test eden arıza, toplu kurulum, sınıfa çağrı, dersi önceden hazırlama
+
+- **Arıza testi (tasarım 1B):** Öğretmen arıza bildirince tahta açık ve bağlıysa kendini test eder: dokunmatik aygıt
+  (`/proc/bus/input/devices`), bağlı ekran (`/sys/class/drm`), ses kartı ve sesin kapalı olup olmadığı, sunucuya
+  gecikme, disk, saat farkı. Sonuç arızanın yanına yazılır; panel ve telefon önce "Olası neden"i, sonra servis bilgisini
+  (model, seri no, sistem, sürüm) gösterir, ayrıntılar katlanır. Okunamayan değer arıza sayılmaz. Kişisel veri alınmaz.
+  "Yeniden başlat" yalnızca tahta kilitli ve bağlıyken; tahta da komutu alınca kendisi kilitli mi diye yeniden bakar.
+- **Toplu kurulum (tasarım 2A):** Panelde Akıllı tahtalar › Kurulumlar. Kurulabilecekler sabit listedir (GeoGebra,
+  Stellarium, GCompris, VLC; Wi-Fi ağı, tarayıcı ana sayfası, masaüstü kısayolu). Sunucu yalnızca listeden seçim
+  gönderir; paket adları tahta programının içindedir (`jobs.py`), komutlar kabuksuz çalışır. Tahta kurulumu
+  güncellemeyle aynı koşulda yapar (kilitli, sınav ve acil durum yok, ders dışında). Wi-Fi şifresi sunucuda şifreli
+  durur ve bütün tahtalar bitirince silinir.
+- **Sınıfa çağrı (tasarım 3A):** İdare telefondan sınıf seçip okul numarasıyla öğrenci çağırır ya da öğretmene not
+  yazar. Tahtada sağ altta kart çıkar; öğrenci adı yazmaz, ad yalnızca tahtayı açan öğretmenin bildirim kutusuna gider
+  (telefon bildirimi adsız). Tahta kilitliyse ya da 2 dakikada "Gördüm"e dokunulmazsa "Görülmedi" olur.
+- **Dersi önceden hazırlama (tasarım 4A):** Öğretmen "Derslerimi hazırla" ekranında bir hafta içindeki derslerine
+  dosya ya da bağlantı ekler, paralel sınıfa tek dokunuşla kopyalar. O derste tahtayı dersin öğretmeni olarak kendisi
+  açınca "Bu ders için hazırladıklarınız" kartı çıkar (Sonra / Hepsini aç). Görevlendirilen öğretmene ve internetsiz
+  kodla açılışa çıkmaz; bir derste bir kez gider. İçerik ders gününün sonunda silinir.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

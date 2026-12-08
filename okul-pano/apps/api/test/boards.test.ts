@@ -357,6 +357,32 @@ describe('akıllı tahta', () => {
     }
   });
 
+  it('toplu kurulum: katalogdan seçilir, tahta bekleyeni alır ve sonucu bildirir; Wi-Fi şifresi sonra silinir', async () => {
+    const board = (method: 'GET' | 'POST', url: string, payload?: object) => t.app.inject({ method, url, headers: { authorization: `Bearer ${boardToken}` }, ...(payload ? { payload } : {}) });
+    expect((await owner.post(path('boards/jobs'), { kind: 'app', app: 'rm -rf' })).statusCode).toBe(400);
+    expect((await as('Ayşe', 'POST', path('boards/jobs'), LESSON, { kind: 'app', app: 'geogebra' })).statusCode).toBe(403);
+    expect((await owner.post(path('boards/jobs'), { kind: 'wifi', ssid: 'Okul', password: 'kisa' })).statusCode).toBe(400);
+    expectStatus(await owner.post(path('boards/jobs'), { kind: 'app', app: 'geogebra' }), 201);
+    expectStatus(await owner.post(path('boards/jobs'), { kind: 'wifi', ssid: 'Okul-Ag', password: 'gizli-sifre-1' }), 201);
+    const pending = (await board('GET', '/api/board/jobs')).json() as { id: string; kind: string; params: Record<string, string> }[];
+    expect(pending.map((j) => j.kind)).toEqual(['app', 'wifi']);
+    expect(pending[1]!.params).toEqual({ ssid: 'Okul-Ag', password: 'gizli-sifre-1' });
+    // Panel şifreyi görmez
+    const list = (await owner.get(path('boards/jobs'))).json() as { id: string; kind: string; total: number; done: number; failed: number }[];
+    expect(JSON.stringify(list)).not.toContain('gizli-sifre-1');
+    expectStatus(await board('POST', `/api/board/jobs/${pending[0]!.id}/result`, { ok: true }), 204);
+    expectStatus(await board('POST', `/api/board/jobs/${pending[1]!.id}/result`, { ok: false, error: 'Ağ bulunamadı.' }), 204);
+    const after = (await owner.get(path('boards/jobs'))).json() as { kind: string; done: number; failed: number; boards: { error: string | null }[] }[];
+    expect(after.find((j) => j.kind === 'app')).toMatchObject({ done: 1, failed: 0 });
+    expect(after.find((j) => j.kind === 'wifi')!.boards[0]!.error).toBe('Ağ bulunamadı.');
+    expect((await board('GET', '/api/board/jobs')).json()).toEqual([]);
+    // Bütün tahtalar bitirdi: şifre silindi, yeniden denenemez
+    expect((await owner.post(path(`boards/jobs/${pending[1]!.id}/retry`), {})).statusCode).toBe(400);
+    expectStatus(await owner.post(path(`boards/jobs/${pending[0]!.id}/retry`), {}), 200);
+    expectStatus(await owner.del(path(`boards/jobs/${pending[0]!.id}`)), 204);
+    expectStatus(await owner.del(path(`boards/jobs/${pending[1]!.id}`)), 204);
+  });
+
   it('tahta sorumlusu: tahtaları yönetir, tahta ayarlarını değiştirir; okulun diğer ayarlarını ve sorumluları değiştiremez', async () => {
     const members = (await owner.get(path('members'))).json() as { email: string; userId: string }[];
     const cem = members.find((m) => m.email === 'cem@tahta.test')!.userId;

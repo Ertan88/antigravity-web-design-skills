@@ -35,7 +35,8 @@ export type BoardMessage =
   | { type: 'diagnose'; faultId: string }
   | { type: 'restart' }
   | { type: 'call'; id: string; title: string; text: string }
-  | { type: 'prep'; files: { id: string; name: string }[]; links: { url: string; name: string }[] };
+  | { type: 'prep'; files: { id: string; name: string }[]; links: { url: string; name: string }[] }
+  | { type: 'jobs' };
 
 /* ---------- Dosya gönderme ---------- */
 

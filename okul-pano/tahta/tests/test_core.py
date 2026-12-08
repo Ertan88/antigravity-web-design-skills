@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from okulyayin_tahta import crypto, diagnostics, outbox, planner, sessions  # noqa: E402
+from okulyayin_tahta import crypto, diagnostics, jobs, outbox, planner, sessions  # noqa: E402
 
 PERIODS = [
     {"no": 1, "start": "08:30", "end": "09:10"},
@@ -179,6 +179,21 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertIsNone(diagnostics.count_displays([]))
         self.assertEqual(diagnostics.count_audio(" 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n                      HDA Intel PCH at 0xf7f10000\n"), 1)
         self.assertEqual(diagnostics.count_audio("--- no soundcards ---\n"), 0)
+
+
+
+class JobsTest(unittest.TestCase):
+    def test_unknown_rejected(self):
+        with self.assertRaises(jobs.JobError):
+            jobs.run("app", {"app": "rm -rf /"})
+        with self.assertRaises(jobs.JobError):
+            jobs.run("komut", {})
+        with self.assertRaises(jobs.JobError):
+            jobs.run("wifi", {"ssid": "Okul", "password": "kisa"})
+        with self.assertRaises(jobs.JobError):
+            jobs.run("shortcut", {"name": "EBA", "url": "https://eba.gov.tr/a b;rm"})
+        with self.assertRaises(jobs.JobError):
+            jobs.run("homepage", {"url": "file:///etc/passwd"})
 
 
 if __name__ == "__main__":

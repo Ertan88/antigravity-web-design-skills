@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import VERSION, crypto, diagnostics, outbox, planner, updater
+from . import VERSION, crypto, diagnostics, jobs, outbox, planner, updater
 
 CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
@@ -138,6 +138,8 @@ class Agent:
         self.call = None
         # Bu ders için hazırlananlar (öğretmen telefondan önceden ekledi): {"files": {id: ad}, "links": [{"url", "name"}]}
         self.prep = None
+        # Toplu kurulum: panelden yeni iş gelince uyanır
+        self.jobs_wake = threading.Event()
         self.qr = None
         self.stop = False
 
@@ -570,6 +572,8 @@ class Agent:
             threading.Thread(target=self.fetch_plan, daemon=True).start()
         elif event == "update":
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
+        elif event == "jobs":
+            self.jobs_wake.set()
         elif event == "prep":
             self.set_prep(data or {})
         elif event == "call":
@@ -825,6 +829,49 @@ class Agent:
         while not self.stop:
             self.check_update(force=(self.update_state or {}).get("state") == "waiting")
             time.sleep(60 if (self.update_state or {}).get("state") == "waiting" else 600)
+
+    def run_jobs(self):
+        """Bekleyen kurulumları yapar: güncellemeyle aynı koşul (kilitli, sınav ve acil durum yok, ders dışında)"""
+        plan = self.plan or {}
+        if not self.state.get("token") or not plan:
+            return
+        sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
+        st = planner.bell_status(plan.get("periods"), sec)
+        if not planner.update_allowed(st, self.is_open(), self.in_exam() or bool(plan.get("emergency"))):
+            return "blocked"
+        try:
+            _, rows = self.request("GET", "/api/board/jobs")
+        except Exception as e:
+            log("kurulumlar alınamadı:", e)
+            return
+        for job in rows or []:
+            if self.is_open():
+                return
+            try:
+                jobs.run(job.get("kind"), job.get("params"))
+                result = {"ok": True}
+                log("kurulum yapıldı:", job.get("kind"))
+            except jobs.JobError as e:
+                result = {"ok": False, "error": str(e)[:200]}
+                log("kurulum olmadı:", job.get("kind"), e)
+            except Exception as e:
+                result = {"ok": False, "error": "Beklenmeyen hata."}
+                log("kurulum olmadı:", job.get("kind"), e)
+            try:
+                self.request("POST", "/api/board/jobs/{}/result".format(job.get("id")), result)
+            except Exception as e:
+                log("kurulum sonucu gönderilemedi:", e)
+
+    def jobs_loop(self):
+        # Açılıştan 3 dakika sonra, sonra 10 dakikada bir ya da panelden yeni iş gelince (uygun anı bekler)
+        time.sleep(180)
+        waiting = False
+        while not self.stop:
+            woke = self.jobs_wake.is_set()
+            self.jobs_wake.clear()
+            # Panelden yeni iş geldiyse ve şu an uygun değilse (açık tahta, ders) dakikada bir yeniden bakılır
+            waiting = self.run_jobs() == "blocked" and (woke or waiting)
+            self.jobs_wake.wait(60 if waiting else 600)
 
     # ---------- Kilit ----------
 
@@ -1230,7 +1277,7 @@ def main():
     srv.agent = agent
     # Kilit ekranı oturum kullanıcısıyla çalışır: sokete herkes bağlanabilir, gizli bilgi verilmez
     os.chmod(SOCKET_PATH, 0o666)
-    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop):
+    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.jobs_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop):
         threading.Thread(target=target, daemon=True).start()
     updater.mark_healthy(STATE_DIR)
     log("başladı, sürüm", VERSION, "sunucu", agent.server)

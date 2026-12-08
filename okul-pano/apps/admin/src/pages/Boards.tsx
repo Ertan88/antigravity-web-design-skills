@@ -1,3 +1,4 @@
+import { BoardJobs } from './BoardJobs.tsx';
 import { BioUnlockCard, CleanSessionsCard, FaultContactsCard, LockLookCard, FaultList, FloorPlan, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
 import { BOARD_FAULT_LABELS, errorText, formalName, sharedRoomLabels, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
@@ -641,7 +642,7 @@ function Stat({ n, label, cls }: { n: number; label: string; cls: string }) {
   );
 }
 
-type Tab = 'boards' | 'faults' | 'events' | 'report' | 'settings';
+type Tab = 'boards' | 'faults' | 'jobs' | 'events' | 'report' | 'settings';
 
 export function BoardsPage() {
   const { school, schoolId, me, can } = useAuth();
@@ -865,6 +866,7 @@ export function BoardsPage() {
             [
               ['boards', 'Tahtalar', true],
               ['faults', 'Arızalar', canFaults],
+              ['jobs', 'Kurulumlar', manager],
               ['events', 'Kayıtlar', manager],
               ['report', 'Rapor', manager],
               ['settings', 'Ayarlar', manager],
@@ -881,6 +883,7 @@ export function BoardsPage() {
       )}
 
       {tab === 'faults' && canFaults && <FaultList onChanged={() => void refresh()} />}
+      {tab === 'jobs' && manager && <BoardJobs floors={floors} />}
 
       {tab === 'boards' && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">

@@ -1360,6 +1360,43 @@ export const lessonPreps = pgTable(
   (t) => [index('lesson_preps_user_idx').on(t.userId, t.date, t.periodNo)],
 );
 
+/**
+ * Tahtalara toplu kurulum ve ayar (tasarım 2A): katalogdan bir seçim (program, Wi-Fi, ana sayfa, kısayol). Wi-Fi şifresi
+ * şifreli saklanır ve bütün tahtalar bitirince silinir. Tahta kurulumu kilitliyken ve ders dışındayken yapar.
+ */
+export const boardJobs = pgTable(
+  'board_jobs',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    kind: text('kind').$type<'app' | 'wifi' | 'homepage' | 'shortcut'>().notNull(),
+    params: jsonb('params').$type<Record<string, string>>().notNull(),
+    /** Listede görünen kısa açıklama (ör. "GeoGebra", "Okul-WiFi"); şifre içermez */
+    label: text('label').notNull(),
+    /** Hedef: bütün tahtalar (null) ya da bir kat */
+    floor: text('floor'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('board_jobs_school_idx').on(t.schoolId, t.createdAt)],
+);
+
+export const boardJobResults = pgTable(
+  'board_job_results',
+  {
+    jobId: uuid('job_id')
+      .notNull()
+      .references(() => boardJobs.id, { onDelete: 'cascade' }),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    status: text('status').$type<'pending' | 'done' | 'failed'>().notNull().default('pending'),
+    error: text('error'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.jobId, t.boardId] }), index('board_job_results_board_idx').on(t.boardId, t.status)],
+);
+
 export const boardFaults = pgTable(
   'board_faults',
   {
