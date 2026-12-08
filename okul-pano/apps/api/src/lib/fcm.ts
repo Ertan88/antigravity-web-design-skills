@@ -62,6 +62,29 @@ export interface FcmMessage {
  */
 export async function sendFcm(sa: ServiceAccount, tokens: readonly string[], msg: FcmMessage, fetchFn: typeof fetch = fetch): Promise<{ gone: string[] }> {
   if (!tokens.length) return { gone: [] };
+  return sendFcmRaw(sa, tokens, (token) => ({
+    token,
+    notification: { title: msg.title, body: msg.body },
+    data: msg.data,
+    android: {
+      priority: 'HIGH',
+      notification: msg.android
+        ? { channel_id: msg.android.channel, sound: 'okul_yayin', icon: msg.android.icon, color: msg.android.color }
+        : { channel_id: 'okul-yayin', sound: 'okul_yayin' },
+    },
+  }), fetchFn);
+}
+
+/**
+ * Sessiz (görünmeyen) ileti: yalnızca veri taşır, telefonda bildirim çıkmaz. Uygulama kapalıyken de telefondaki
+ * arka plan görevi çalışır (ör. tatil ilan edilince o günün nöbet hatırlatmaları silinir).
+ */
+export async function sendFcmData(sa: ServiceAccount, tokens: readonly string[], data: Record<string, string>, fetchFn: typeof fetch = fetch): Promise<{ gone: string[] }> {
+  if (!tokens.length) return { gone: [] };
+  return sendFcmRaw(sa, tokens, (token) => ({ token, data, android: { priority: 'HIGH' } }), fetchFn);
+}
+
+async function sendFcmRaw(sa: ServiceAccount, tokens: readonly string[], build: (token: string) => Record<string, unknown>, fetchFn: typeof fetch): Promise<{ gone: string[] }> {
   const auth = await accessToken(sa, fetchFn);
   const url = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`;
   const gone: string[] = [];
@@ -70,19 +93,7 @@ export async function sendFcm(sa: ServiceAccount, tokens: readonly string[], msg
       const res = await fetchFn(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${auth}` },
-        body: JSON.stringify({
-          message: {
-            token,
-            notification: { title: msg.title, body: msg.body },
-            data: msg.data,
-            android: {
-              priority: 'HIGH',
-              notification: msg.android
-                ? { channel_id: msg.android.channel, sound: 'okul_yayin', icon: msg.android.icon, color: msg.android.color }
-                : { channel_id: 'okul-yayin', sound: 'okul_yayin' },
-            },
-          },
-        }),
+        body: JSON.stringify({ message: build(token) }),
         signal: AbortSignal.timeout(10_000),
       });
       if (res.ok) return;

@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { sentData, sentPushes } from '../src/lib/push.ts';
 import { holidayMessage } from '../src/routes/holidays.ts';
 import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from './helpers.ts';
 
@@ -8,7 +9,7 @@ let owner: ReturnType<typeof client>;
 const path = (p: string) => `/api/schools/${schoolId}/${p}`;
 
 beforeAll(async () => {
-  t = await createTestApp();
+  t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
   const res = await root.post('/api/platform/schools', { name: 'Kar Ortaokulu', slug: 'kar', ownerEmail: 'mudur@kar.local', ownerName: 'Müdür', ownerPassword: 'Kar2026!x' });
   expectStatus(res, 201);
@@ -31,6 +32,18 @@ describe('Okulun tatili (ör. kar tatili)', () => {
       ['2026-01-05', 'Kar tatili'],
       ['2026-01-06', 'Kar tatili'],
     ]);
+  });
+
+  it('ileri tarih: üyelere görünen bildirim ve hatırlatmaları silen sessiz ileti gider', async () => {
+    expectStatus(await owner.post(path('members'), { email: 'ogretmen@kar.local', fullName: 'Ayşe YILMAZ', password: 'KarOgr2026!', role: 'editor', permissions: [] }), 201);
+    const teacher = client(t.app, (await login(t.app, 'ogretmen@kar.local', 'KarOgr2026!')).token);
+    expectStatus(await teacher.post('/api/me/push-tokens', { token: 'ExponentPushToken[karOgretmen1]', platform: 'android' }), 204);
+    const res = await owner.post(path('holidays'), { date: '2099-01-05', end: '2099-01-06', name: 'Kar tatili', notify: true });
+    expectStatus(res, 201);
+    expect(res.json().notified).toBe(1);
+    await vi.waitFor(() => expect(sentData.filter((d) => d.to.includes('ExponentPushToken[karOgretmen1]'))).toHaveLength(1));
+    expect(sentData.find((d) => d.to.includes('ExponentPushToken[karOgretmen1]'))?.data).toMatchObject({ type: 'school-holiday', dates: '2099-01-05,2099-01-06' });
+    await vi.waitFor(() => expect(sentPushes.some((p) => p.to.includes('ExponentPushToken[karOgretmen1]') && p.message.title === 'Kar tatili')).toBe(true));
   });
 
   it('bitiş başlangıçtan önce ya da 31 günden uzun olamaz', async () => {

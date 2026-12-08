@@ -6,7 +6,7 @@ import { audit, schoolGuard, UUID_RE } from '../context.ts';
 import type { DB } from '../db/client.ts';
 import { academicCalendars, lessonCovers, schoolHolidays, schools, transportDuties } from '../db/schema.ts';
 import { badRequest, notFound, parse } from '../lib/errors.ts';
-import { schoolMembers, tell } from '../lib/push.ts';
+import { schoolMembers, sendDataToUsers, tell } from '../lib/push.ts';
 import { MONTH_RE, monthRange } from '../lib/months.ts';
 
 type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
@@ -160,6 +160,8 @@ export async function holidayRoutes(app: FastifyInstance) {
         to: '/tatil-takvimi',
         url: '/tatiller',
       });
+      // Uygulamayı açmayan öğretmen: telefondaki arka plan görevi bu günlerin nöbet hatırlatmalarını ve alarmlarını siler
+      sendDataToUsers(app.deps, to, { type: 'school-holiday', dates: ahead.join(',') });
     }
     return reply.status(201).send({ date: body.date, end, name: body.name, days: dates.length, notified });
   });

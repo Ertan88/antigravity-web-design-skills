@@ -94,6 +94,8 @@ export interface Reminder {
   title: string;
   body: string;
   url: string;
+  /** Hatırlatmanın ait olduğu nöbet günü (akşamdan hatırlatma bir önceki gün çalar): tatil ilan edilince bu güne göre silinir */
+  day?: string;
   /** Nöbet sabahı tam ekran alarm olarak çalacaksa (yalnızca Android) */
   alarm?: { headline: string; place: string; note: string; until: Date };
 }
@@ -153,13 +155,13 @@ export function buildReminders(me: MeToday, duties: MyDuties, s: ReminderSetting
     const what = mine.length ? area : 'Taşımalı görev';
 
     if (s.evening.on)
-      out.push({ at: at(prevDate(d.date), s.evening.time), title: 'Yarın nöbetçisiniz', body: `${DAY_NAMES[d.weekday]} · ${what}${withWho}`, url: '/nobet' });
+      out.push({ at: at(prevDate(d.date), s.evening.time), title: 'Yarın nöbetçisiniz', body: `${DAY_NAMES[d.weekday]} · ${what}${withWho}`, url: '/nobet', day: d.date });
     if (s.morning.on && mine.length)
       out.push({
         at: at(d.date, s.morning.at ?? addMin(first.start, -s.morning.before)),
         title: `Bugün nöbetçisiniz · ${area}`,
         body: `İlk ders ${first.start}${partners.length ? `. Birlikte: ${partners.join(', ')}` : ''}`,
-        url: '/nobet',
+        url: '/nobet', day: d.date,
         ...(s.morning.alarm
           ? { alarm: { headline: 'Bugün nöbetçisiniz', place: area, note: `İlk ders ${first.start.replace(':', '.')}${partners.length ? ` · Birlikte: ${partners.join(', ')}` : ''}`, until: at(d.date, s.morning.at && s.morning.at >= first.start ? addMin(s.morning.at, 15) : first.start) } }
           : {}),
@@ -167,15 +169,15 @@ export function buildReminders(me: MeToday, duties: MyDuties, s: ReminderSetting
     if (s.breaks.on && mine.length)
       periods.slice(0, -1).forEach((p, i) => {
         const next = periods[i + 1]!;
-        out.push({ at: at(d.date, p.end), title: `Teneffüs · nöbet yeriniz ${area}`, body: `${atClock(next.start)} ${next.no}. ders başlar`, url: '/nobet' });
+        out.push({ at: at(d.date, p.end), title: `Teneffüs · nöbet yeriniz ${area}`, body: `${atClock(next.start)} ${next.no}. ders başlar`, url: '/nobet', day: d.date });
       });
     if (s.transport.on && transport) {
       // Öğle arası: günün en uzun arası (panodaki hesapla aynı)
       const lunchAt = lunchIndex(periods, me.lunchThresholdMin);
-      if (lunchAt > 0) out.push({ at: at(d.date, addMin(periods[lunchAt - 1]!.end, -10)), title: 'Öğle nöbeti 10 dk sonra', body: 'Taşımalı öğrencilerin öğle yemeği', url: '/nobet' });
-      out.push({ at: at(d.date, addMin(last.end, -10)), title: 'Servis nöbeti 10 dk sonra', body: `Son ders ${atClock(last.end)} biter · taşımalı öğrencilerin uğurlanması`, url: '/nobet' });
+      if (lunchAt > 0) out.push({ at: at(d.date, addMin(periods[lunchAt - 1]!.end, -10)), title: 'Öğle nöbeti 10 dk sonra', body: 'Taşımalı öğrencilerin öğle yemeği', url: '/nobet', day: d.date });
+      out.push({ at: at(d.date, addMin(last.end, -10)), title: 'Servis nöbeti 10 dk sonra', body: `Son ders ${atClock(last.end)} biter · taşımalı öğrencilerin uğurlanması`, url: '/nobet', day: d.date });
     }
-    if (s.logbook.on && mine.length) out.push({ at: at(d.date, s.logbook.time ?? addMin(last.end, 2)), title: 'Nöbet defteri', body: 'Nöbet defterini imzalamayı unutmayın', url: '/nobet' });
+    if (s.logbook.on && mine.length) out.push({ at: at(d.date, s.logbook.time ?? addMin(last.end, 2)), title: 'Nöbet defteri', body: 'Nöbet defterini imzalamayı unutmayın', url: '/nobet', day: d.date });
   }
   return out
     .filter((r) => r.at.getTime() > now.getTime() && r.at.getTime() < now.getTime() + 21 * 86400_000)
@@ -193,7 +195,7 @@ export function useDutyReminders(enabled: boolean) {
     const all = buildReminders(me.data, duties.data, settings);
     // Alarm seçiliyse ve telefon destekliyorsa nöbet sabahı tam ekran alarm olarak kurulur (bildirim olarak ayrıca gelmez)
     const alarms: DutyAlarmItem[] = DutyAlarm
-      ? all.flatMap((r) => (r.alarm ? [{ id: `nobet-${r.at.getTime()}`, at: r.at.getTime(), headline: r.alarm.headline, place: r.alarm.place, note: r.alarm.note, until: r.alarm.until.getTime() }] : []))
+      ? all.flatMap((r) => (r.alarm ? [{ id: `nobet-${r.day ?? ''}-${r.at.getTime()}`, at: r.at.getTime(), headline: r.alarm.headline, place: r.alarm.place, note: r.alarm.note, until: r.alarm.until.getTime() }] : []))
       : [];
     void setAlarmGroup('nobet', alarms.map((x) => ({ ...x, footer: 'Okul Yayın · Nöbet sabahı' })));
     void scheduleReminders(DutyAlarm ? all.filter((r) => !r.alarm) : all).catch(() => undefined);

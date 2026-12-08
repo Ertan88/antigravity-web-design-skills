@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Okul Pano mobil uygulaması (öğretmen ve yönetici) — Expo / React Native",
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
@@ -43,6 +43,7 @@
     "expo-splash-screen": "~58.0.11",
     "expo-status-bar": "~58.0.4",
     "expo-system-ui": "~58.0.0",
+    "expo-task-manager": "58.0.13",
     "qrcode-generator": "^2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",

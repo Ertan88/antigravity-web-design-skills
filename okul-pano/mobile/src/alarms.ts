@@ -245,6 +245,32 @@ export async function setAlarmGroup(group: 'nobet' | 'ozel', items: DutyAlarmIte
   }
 }
 
+/**
+ * Tatil ilan edilen günlerin nöbet alarmları (uygulama kapalıyken arka plan görevinden de çağrılır). `userId` verilirse
+ * yalnızca o hesabın alarmları, verilmezse telefondaki bütün hesaplarınki.
+ */
+export async function dropDutyAlarmsOn(dates: readonly string[], userId?: string) {
+  if (!DutyAlarm) return;
+  const days = new Set(dates);
+  const groups = await readGroups();
+  let changed = false;
+  for (const [key, items] of Object.entries(groups)) {
+    if (!key.startsWith('nobet:') || (userId && key !== `nobet:${userId}`)) continue;
+    const kept = items.filter((a) => !days.has(localIso(new Date(a.at))) && ![...days].some((d) => a.id.includes(d)));
+    if (kept.length !== items.length) {
+      groups[key] = kept;
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  await storage.set(GROUPS_KEY, JSON.stringify(groups));
+  try {
+    DutyAlarm.schedule(Object.values(groups).flat());
+  } catch {
+    /* eski uygulama sürümü */
+  }
+}
+
 /** Hesaptan çıkılınca ya da hesap telefondan kaldırılınca: o hesabın alarmları, hatırlatmaları ve kayıtları silinir */
 export async function forgetUserAlarms(userId: string) {
   if (DutyAlarm) {

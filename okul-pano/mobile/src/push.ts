@@ -163,7 +163,7 @@ const REMINDER_CATEGORY: Record<'duty' | 'exam' | 'alarm', PushCategory> = { dut
  * öncekiler silinir. Tür: "duty" (nöbet) ya da "exam" (sınav takvimi). Bildirimde türün simgesi, rengi ve adı
  * (kartın başında, tasarım 1B) görünür; tür kendi kanalından gelir.
  */
-export async function scheduleReminders(items: { at: Date; title: string; body: string; url: string }[], kind: 'duty' | 'exam' | 'alarm' = 'duty'): Promise<boolean> {
+export async function scheduleReminders(items: { at: Date; title: string; body: string; url: string; day?: string }[], kind: 'duty' | 'exam' | 'alarm' = 'duty'): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return false;
@@ -186,7 +186,7 @@ export async function scheduleReminders(items: { at: Date; title: string; body: 
     if (item.at.getTime() <= Date.now()) continue;
     await Notifications.scheduleNotificationAsync({
       // "icon": türün simgesi (expo-notifications'a eklenen düzeltme okur, mobile/patches)
-      content: { title: item.title, body: item.body, subtitle: info.name, color: info.color, sound: SOUND, data: { kind, url: item.url, user, icon: pushIconName(category) } },
+      content: { title: item.title, body: item.body, subtitle: info.name, color: info.color, sound: SOUND, data: { kind, url: item.url, user, icon: pushIconName(category), ...(item.day ? { day: item.day } : {}) } },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.at, channelId: pushChannelId(category) },
     });
   }

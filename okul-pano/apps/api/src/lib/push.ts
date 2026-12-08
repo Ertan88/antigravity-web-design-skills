@@ -3,7 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { AppDeps } from '../context.ts';
 import { memberships, pushTokens, users } from '../db/schema.ts';
 import { PUSH_CATEGORY_INFO, pushCategoryOf, pushChannelId, pushIconName, type Permission } from '@okulpano/shared';
-import { parseServiceAccount, sendFcm } from './fcm.ts';
+import { parseServiceAccount, sendFcm, sendFcmData } from './fcm.ts';
 
 export interface PushMessage {
   /** Bildirim kutusundaki tür: telefonda simge, renk ve kanal buna göre seçilir (@okulpano/shared pushCategories) */
@@ -122,6 +122,47 @@ export async function sendToTokens(deps: Pick<AppDeps, "db" | "env">, tokens: re
     const gone = (json.data ?? []).flatMap((r, idx) => (r.status === 'error' && r.details?.error === 'DeviceNotRegistered' ? [batch[idx]!] : []));
     if (gone.length) await deps.db.delete(pushTokens).where(inArray(pushTokens.token, gone));
   }
+}
+
+/** 'memory' modunda gönderilen sessiz iletiler (testler) */
+export const sentData: { to: string[]; data: Record<string, string> }[] = [];
+
+/**
+ * Kullanıcıların telefonlarına sessiz ileti (bildirim çıkmaz): uygulama kapalıyken de arka plan görevi çalışır.
+ * `userId` her telefona o telefonun hangi hesabı için geldiğini söyler (aynı telefonda birden çok hesap olabilir).
+ */
+export function sendDataToUsers(deps: AppDeps, userIds: readonly string[], data: Record<string, string>): void {
+  const ids = [...new Set(userIds)];
+  if (!ids.length || deps.env.PUSH_URL === 'off') return;
+  void (async () => {
+    const rows = await deps.db.select({ token: pushTokens.token, userId: pushTokens.userId }).from(pushTokens).where(inArray(pushTokens.userId, ids));
+    if (deps.env.PUSH_URL === 'memory') {
+      for (const r of rows) sentData.push({ to: [r.token], data: { ...data, userId: r.userId } });
+      return;
+    }
+    const isExpo = (t: string) => /^Expo(nent)?PushToken\[/.test(t);
+    const sa = parseServiceAccount(deps.env.FIREBASE_SERVICE_ACCOUNT);
+    const gone: string[] = [];
+    for (const r of rows) {
+      const payload = { ...data, userId: r.userId };
+      if (!isExpo(r.token)) {
+        if (sa) gone.push(...(await sendFcmData(sa, [r.token], payload)).gone);
+        continue;
+      }
+      // Expo: başlık ve metin olmayan ileti telefonda görünmez, yalnızca arka plan görevini çalıştırır
+      await fetch(deps.env.PUSH_URL, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          ...(deps.env.PUSH_ACCESS_TOKEN ? { authorization: `Bearer ${deps.env.PUSH_ACCESS_TOKEN}` } : {}),
+        },
+        body: JSON.stringify([{ to: r.token, data: payload, priority: 'high', _contentAvailable: true }]),
+        signal: AbortSignal.timeout(10_000),
+      });
+    }
+    if (gone.length) await deps.db.delete(pushTokens).where(inArray(pushTokens.token, gone));
+  })().catch((err) => console.warn('Sessiz ileti gönderilemedi:', (err as Error).message));
 }
 
 /** Okulda bu yetkiye sahip kullanıcılar (sahip ve yöneticiler her yetkiye sahiptir) */

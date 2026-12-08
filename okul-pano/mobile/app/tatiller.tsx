@@ -5,13 +5,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../src/api.ts';
 import { useAuth, useSchoolPath } from '../src/auth.tsx';
-import { useUpcomingHolidays, type HolidayList } from '../src/data.ts';
+import { useSchoolQuery, useUpcomingHolidays, type HolidayList } from '../src/data.ts';
 import { RangeCalendar } from '../src/rangeCalendar.tsx';
 import { Sheet, SheetScroll } from '../src/sheet.tsx';
 import { addDays, dateSpan, dayTitle, fullDate, localIso } from '../src/day.ts';
 import { Text } from '../src/text.tsx';
 import { colors, radius, tiles } from '../src/theme.ts';
-import { Badge, Button, Card, Chip, Empty, ErrorNote, Field, Loading, Screen, SectionTitle, T, ToggleRow } from '../src/ui.tsx';
+import { Badge, Button, Card, Chip, confirm, DeleteIconButton, Empty, ErrorNote, Field, Loading, Screen, SectionTitle, T, ToggleRow } from '../src/ui.tsx';
 
 const SOURCE = {
   official: { label: 'Resmî', tone: 'danger' },
@@ -20,7 +20,7 @@ const SOURCE = {
 } as const;
 
 type Entry =
-  | { kind: 'holiday'; name: string; start: string; end: string; source: keyof typeof SOURCE }
+  | { kind: 'holiday'; name: string; start: string; end: string; source: keyof typeof SOURCE; ids: string[] }
   | { kind: 'half'; name: string; start: string }
   | { kind: 'bridge'; near: string; start: string };
 
@@ -36,7 +36,8 @@ function group(list: HolidayList['holidays']) {
     if (last && last.source === h.source && groupName(last.name) === groupName(h.name) && addDays(last.end, 1) === h.date) {
       last.end = h.date;
       last.name = groupName(h.name);
-    } else out.push({ kind: 'holiday', name: h.name, start: h.date, end: h.date, source: h.source });
+      if (h.id) last.ids.push(h.id);
+    } else out.push({ kind: 'holiday', name: h.name, start: h.date, end: h.date, source: h.source, ids: h.id ? [h.id] : [] });
   }
   return out;
 }
@@ -64,11 +65,29 @@ const weekdayShort = (iso: string) => dayTitle(iso, { weekday: 'short' }).toLoca
 /** Çalışma takvimi (A): sıradaki tatile geri sayım; altında aylara ayrılmış tatiller, arifeler ve olası köprü günleri */
 export default function Tatiller() {
   const q = useUpcomingHolidays();
-  const { can } = useAuth();
+  const { can, school } = useAuth();
+  const path = useSchoolPath('holidays');
+  const qc = useQueryClient();
+  const canEdit = can('duties.manage');
   const [adding, setAdding] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ ok: boolean; text: string } | null>(null);
   const today = localIso();
-  const holidays = group(q.data?.holidays ?? []);
+  // Son 30 günde okulun eklediği tatiller (ör. dün işlenen kar tatili): yanlışlıkla eklendiyse kaldırılabilsin
+  const past = useSchoolQuery<HolidayList>(`holidays/upcoming?from=${addDays(today, -30)}&days=29`, { enabled: canEdit });
+  const pastOwn = (past.data?.holidays ?? []).filter((h) => h.source === 'school' && h.date < today);
+  const holidays = group([...pastOwn, ...(q.data?.holidays ?? []).filter((h) => !pastOwn.some((p) => p.date === h.date))]);
+  const remove = async (e: Extract<Entry, { kind: 'holiday' }>) => {
+    // Tek kayıt silme (KURALLAR 3.5): ortak onay penceresi
+    const ok = await confirm(`${e.name} kaldırılsın mı?`, 'Bu günler yeniden ders günü sayılır; nöbet çizelgesi ve pano buna göre değişir. Öğretmenlere bildirim gitmez.', 'Kaldır');
+    if (!ok) return;
+    try {
+      for (const id of e.ids) await api(`${path}/${id}`, { method: 'DELETE' });
+      await qc.invalidateQueries({ queryKey: [school?.id] });
+      setDone({ ok: true, text: `${e.name} kaldırıldı.` });
+    } catch (err) {
+      setDone({ ok: false, text: errorText(err, 'Kaldırılamadı') });
+    }
+  };
   const entries: Entry[] = [
     ...holidays,
     ...(q.data?.halfDays ?? []).map((h): Entry => ({ kind: 'half', name: h.name, start: h.date })),
@@ -99,9 +118,9 @@ export default function Tatiller() {
     >
       <ErrorNote error={q.error} />
       {done && (
-        <Card style={{ backgroundColor: colors.successSoft }}>
+        <Card style={{ backgroundColor: done.ok ? colors.successSoft : colors.dangerSoft }}>
           <T weight="700" color={colors.ink}>
-            {done}
+            {done.text}
           </T>
         </Card>
       )}
@@ -119,7 +138,7 @@ export default function Tatiller() {
               <SectionTitle>{monthTitle(m.key)}</SectionTitle>
               <Card style={{ paddingVertical: 4, paddingHorizontal: 10, gap: 0 }}>
                 {m.items.map((e, i) => (
-                  <Row key={`${e.kind}-${e.start}`} entry={e} first={i === 0} />
+                  <Row key={`${e.kind}-${e.start}`} entry={e} first={i === 0} onRemove={canEdit && e.kind === 'holiday' && e.source === 'school' && e.ids.length ? () => void remove(e) : undefined} />
                 ))}
               </Card>
             </View>
@@ -131,7 +150,7 @@ export default function Tatiller() {
           <AddHoliday
             onDone={(text) => {
               setAdding(false);
-              setDone(text);
+              setDone({ ok: true, text });
             }}
           />
         </Sheet>
@@ -260,7 +279,7 @@ function NextHoliday({ name, start, end, today }: { name: string; start: string;
   );
 }
 
-function Row({ entry: e, first }: { entry: Entry; first: boolean }) {
+function Row({ entry: e, first, onRemove }: { entry: Entry; first: boolean; onRemove?: () => void }) {
   const bar = e.kind === 'holiday' ? (e.source === 'official' ? colors.danger : e.source === 'meb' ? colors.success : colors.info) : e.kind === 'half' ? colors.gold : colors.warningBorder;
   const title = e.kind === 'holiday' ? e.name : e.kind === 'half' ? e.name : 'Olası köprü günü';
   const sub =
@@ -287,6 +306,7 @@ function Row({ entry: e, first }: { entry: Entry; first: boolean }) {
         </T>
       </View>
       {e.kind === 'holiday' ? <Badge tone={SOURCE[e.source].tone}>{SOURCE[e.source].label}</Badge> : e.kind === 'half' ? <Badge tone="warning">Yarım gün</Badge> : null}
+      {onRemove && e.kind === 'holiday' && <DeleteIconButton label={`${e.name} tatilini kaldır`} onPress={onRemove} />}
     </View>
   );
 }
