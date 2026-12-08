@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from '@okulpano/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -26,7 +27,7 @@ import { colors } from '../../src/theme.ts';
 import { TimeWheel } from '../../src/wheelPick.tsx';
 import { Button, Card, confirm, Loading, Screen, ToggleRow } from '../../src/ui.tsx';
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = MONTH_NAMES;
 
 type Draft = { time: string; label: string; days: number[]; date: string | null; skipHolidays: boolean; groupId: string | null };
 

@@ -1,4 +1,4 @@
-import { holidayFullName, isHalfDayHoliday, WEEKDAY_NAMES, WEEKDAY_SHORT, errorText } from '@okulpano/shared';
+import { errorText, holidayFullName, isHalfDayHoliday, MONTH_NAMES, WEEKDAY_NAMES, WEEKDAY_SHORT } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Check, Eraser, Loader2 } from '../../components/icons.tsx';
@@ -11,7 +11,7 @@ import { useSchoolPath } from '../../lib/data.ts';
 
 /* ---------- Ay yardımcıları ---------- */
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = MONTH_NAMES;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export const currentMonth = () => {

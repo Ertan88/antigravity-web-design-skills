@@ -1,3 +1,4 @@
+import { MONTH_NAMES, WEEKDAY_NAMES } from '@okulpano/shared/trNames';
 import {
   achievementDesign,
   announcementOnAir,
@@ -761,8 +762,8 @@ function StatusReporter({ auth, status, animations }: { auth: DisplayAuth; statu
   return null;
 }
 
-const DAY_MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const DAY_NAMES = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+const DAY_MONTHS = MONTH_NAMES;
+const DAY_NAMES = WEEKDAY_NAMES;
 
 /** "2026-11-02" -> "2 Kasım Pazartesi" */
 function dayLabel(iso: string): string {

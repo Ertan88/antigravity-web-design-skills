@@ -1,4 +1,4 @@
-import { errorText } from '@okulpano/shared';
+import { errorText, MONTH_NAMES } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -507,7 +507,7 @@ export interface SheetData {
   students: SheetStudent[];
 }
 
-export const MONTH_NAMES = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+export { MONTH_NAMES };
 export const monthName = (m: string) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 export const shiftMonth = (m: string, n: number) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7);
 /** Haftanın günü: 1 Pazartesi … 7 Pazar */

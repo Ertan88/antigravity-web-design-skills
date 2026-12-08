@@ -1,4 +1,4 @@
-import { gradeHue, isWithinWindow, parseYouTubeUrl, slideSeconds, splitSchoolName, youTubeThumbnail, type DisplayAnnouncement, type ExamSlideRow } from '@okulpano/shared/client';
+import { EXAM_KINDS, gradeHue, isWithinWindow, parseYouTubeUrl, slideSeconds, splitSchoolName, youTubeThumbnail, type DisplayAnnouncement, type ExamSlideRow } from '@okulpano/shared/client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { DesignSlide } from '@okulpano/slides';
 import { MegaphoneIcon, SchoolIcon } from './Icons.tsx';
@@ -6,7 +6,6 @@ import { Safe } from './Safe.tsx';
 
 /* ---------- Bugünkü sınavlar slaytı ---------- */
 
-const EXAM_KIND: Record<ExamSlideRow['groups'][number]['kind'], string> = { written: 'Yazılı', practical: 'Uygulama', common: 'Ortak' };
 
 /** Sığmayan slaytta yazı en çok bu kadar küçülür; daha fazlası gerekiyorsa ders saatleri sayfalara bölünür */
 const MIN_EXAM_SCALE = 0.82;
@@ -47,11 +46,11 @@ function ExamRow({ r }: { r: ExamSlideRow }) {
         <div key={s.key} className="exam-slide-subject">
           <div className="exam-slide-name">
             {s.subject}
-            {s.shared && s.shared !== 'written' && <em>{EXAM_KIND[s.shared]}</em>}
+            {s.shared && s.shared !== 'written' && <em>{EXAM_KINDS[s.shared]}</em>}
           </div>
           <div className="exam-slide-badges">
             {s.groups.map((g) => {
-              const note = [!s.shared && g.kind !== 'written' ? EXAM_KIND[g.kind] : null, g.classes].filter(Boolean).join(' · ');
+              const note = [!s.shared && g.kind !== 'written' ? EXAM_KINDS[g.kind] : null, g.classes].filter(Boolean).join(' · ');
               return (
                 <span key={g.key} className="exam-slide-badge" style={{ '--chip-hue': gradeHue(g.label) } as CSSProperties}>
                   {g.label}

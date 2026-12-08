@@ -1,25 +1,4 @@
-import {
-  addIsoDays,
-  bellClassDays,
-  classSetLabel,
-  compareClassNames,
-  dayBells,
-  errorText,
-  isoWeekday,
-  lessonCounts,
-  missingLessonCounts,
-  scheduleLessonCount,
-  schoolDay,
-  schoolLessonCounts,
-  setGapAfter,
-  sortPeriods,
-  WEEKDAY_NAMES,
-  WEEKDAY_SHORT,
-  type DayBell,
-  type Period,
-  type SchoolCalendar,
-  type Shift,
-} from '@okulpano/shared';
+import { addIsoDays, bellClassDays, classSetLabel, compareClassNames, type DayBell, dayBells, errorText, isoWeekday, lessonCounts, missingLessonCounts, MONTH_NAMES, type Period, scheduleLessonCount, type SchoolCalendar, schoolDay, schoolLessonCounts, setGapAfter, type Shift, sortPeriods, WEEKDAY_NAMES, WEEKDAY_SHORT } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -50,7 +29,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const localIso = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 const dayNum = (iso: string) => Number(iso.slice(8, 10));
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = MONTH_NAMES;
 const longDate = (iso: string) => `${dayNum(iso)} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${WEEKDAY_NAMES[isoWeekday(iso)]}`;
 const shiftOfSchedule = (s: Pick<BellScheduleRow, 'shift'>): Shift => (s.shift === 'afternoon' ? 'afternoon' : 'morning');
 

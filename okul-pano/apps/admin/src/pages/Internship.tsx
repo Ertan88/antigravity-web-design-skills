@@ -1,7 +1,7 @@
 import { DateInput } from '../components/pickers.tsx';
 import { SettingsLink } from '../components/SettingsLink.tsx';
 import { classLabel } from '../lib/classLabel.ts';
-import { errorText } from '@okulpano/shared';
+import { errorText, MONTH_NAMES } from "@okulpano/shared";
 import {
   INTERN_HALF_SHORT,
   INTERN_LEGEND,
@@ -153,20 +153,7 @@ interface Sheet {
 }
 
 const WD_SHORT = ["", "Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa"];
-const MONTHS = [
-  "Ocak",
-  "Şubat",
-  "Mart",
-  "Nisan",
-  "Mayıs",
-  "Haziran",
-  "Temmuz",
-  "Ağustos",
-  "Eylül",
-  "Ekim",
-  "Kasım",
-  "Aralık",
-];
+const MONTHS = MONTH_NAMES;
 const monthTitle = (m: string) =>
   `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const dayTitle = (iso: string) =>

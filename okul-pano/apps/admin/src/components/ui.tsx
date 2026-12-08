@@ -1,4 +1,4 @@
-import { WEEKDAY_SHORT } from '@okulpano/shared';
+import { MONTH_NAMES, WEEKDAY_SHORT } from '@okulpano/shared';
 import clsx from 'clsx';
 import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, Pencil, Trash2, X } from './icons.tsx';
 import type { UploadProgress } from '../lib/api.ts';
@@ -755,7 +755,6 @@ export function Td({ children, className }: { children?: ReactNode; className?: 
 
 /* ---------- Ay seçici (bütün panelde tek tip) ---------- */
 
-const MONTH_NAMES = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const ym = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
 const nowMonth = () => {
   const d = new Date();

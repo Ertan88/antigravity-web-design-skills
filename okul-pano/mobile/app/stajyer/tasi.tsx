@@ -1,4 +1,4 @@
-import { errorText, INTERN_END_REASONS, INTERN_END_REASON_KEYS, type InternEndReason } from '@okulpano/shared';
+import { errorText, INTERN_END_REASON_KEYS, INTERN_END_REASONS, type InternEndReason, MONTH_NAMES } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -18,7 +18,7 @@ import { Button, Card, Chip, Screen, T } from '../../src/ui.tsx';
  * Eski ve yeni koordinatöre ve koordinatör müdür yardımcısına bildirim gider (sunucu).
  */
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = MONTH_NAMES;
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dm = (v: string) => `${Number(v.slice(8, 10))} ${MONTHS[Number(v.slice(5, 7)) - 1]}`;
 const dayBefore = (v: string) => {

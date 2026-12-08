@@ -2,6 +2,7 @@ export * from './zodTr.ts';
 export * from './bell.ts';
 export * from './classes.ts';
 export * from './display.ts';
+export { MONTH_NAMES, WEEKDAY_NAMES_SUN } from './trNames.ts';
 export * from './permissions.ts';
 export * from './schemas.ts';
 export * from './schoolName.ts';

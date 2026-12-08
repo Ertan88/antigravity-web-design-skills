@@ -1,5 +1,5 @@
 import { DateInput } from '../../components/pickers.tsx';
-import { compareClassNames, errorText, INTERN_END_REASONS, INTERN_END_REASON_KEYS, type InternEndReason } from '@okulpano/shared';
+import { compareClassNames, errorText, INTERN_END_REASON_KEYS, INTERN_END_REASONS, type InternEndReason, MONTH_NAMES } from '@okulpano/shared';
 import { classLabel } from '../../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -215,7 +215,7 @@ const CODE: Record<string, { text: string; tone: 'red' | 'blue' | 'amber' | 'sla
   R: { text: 'Raporlu', tone: 'amber' },
   H: { text: 'Hasta sevkli', tone: 'amber' },
 };
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = MONTH_NAMES;
 const dm = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 
 /** Öğrencinin penceresi: işletmesi, bu yılın toplamları, işletme dönemleri ve ay ay devamsızlıklar */

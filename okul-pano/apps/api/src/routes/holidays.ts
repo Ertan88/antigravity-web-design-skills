@@ -1,4 +1,4 @@
-import { academicHolidays, academicYearOf, addIsoDays, bridgeDays, canonicalHolidayName, holidayFullName, isHalfDayHoliday, officialHolidays, tidyName, zonedParts } from '@okulpano/shared';
+import { academicHolidays, academicYearOf, addIsoDays, bridgeDays, canonicalHolidayName, holidayFullName, isHalfDayHoliday, MONTH_NAMES, officialHolidays, tidyName, WEEKDAY_NAMES_SUN, zonedParts } from '@okulpano/shared';
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -211,8 +211,8 @@ export async function holidayRoutes(app: FastifyInstance) {
   });
 }
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const MONTHS = MONTH_NAMES;
+const DAYS = WEEKDAY_NAMES_SUN;
 const dayText = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${DAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]}`;
 
 /** Düzenlemede tatilden çıkan günler: "9 Aralık Çarşamba günü okul açıktır; ders ve nöbet vardır." */

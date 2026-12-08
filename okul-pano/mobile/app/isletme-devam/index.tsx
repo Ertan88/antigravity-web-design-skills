@@ -1,3 +1,4 @@
+import { WEEKDAY_NAMES } from '@okulpano/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { classLabel } from '../../src/day.ts';
 import { useEffect, useMemo, useState } from 'react';
@@ -146,7 +147,7 @@ export default function IsletmeDevam() {
   );
 
   return (
-    <Screen title="İşletmede Devam" subtitle={`${monthName(month)} · ${shortDate(date)} ${['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'][isoWeekday(date)]}`} back refreshing={sheet.isRefetching} onRefresh={() => void sheet.refetch()} footer={footer}>
+    <Screen title="İşletmede Devam" subtitle={`${monthName(month)} · ${shortDate(date)} ${WEEKDAY_NAMES[isoWeekday(date)]}`} back refreshing={sheet.isRefetching} onRefresh={() => void sheet.refetch()} footer={footer}>
       {/* Hafta: önceki / sonraki hafta oklarıyla */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Önceki hafta" hitSlop={8} onPress={() => setDate(addDays(date, -7))} style={{ padding: 4 }}>

@@ -1,3 +1,4 @@
+import { WEEKDAY_NAMES_SUN } from './trNames.ts';
 /*
  * İzinli öğretmen bandının cümlesi (web Genel Bakış ve mobil ana sayfa aynı metni kullanır). Devrik cümle yok:
  * "Bugün: Ayşe Yılmaz izinli." + "2 dersi ve 1 nöbet yeri boş."
@@ -21,7 +22,7 @@ export function coverBandText(absentNames: readonly string[], openLessons: numbe
   };
 }
 
-const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'] as const;
+const WEEKDAYS = WEEKDAY_NAMES_SUN;
 
 /** Gösterilen günün adı: "Bugün", "Yarın" ya da (hafta sonu, tatil sonrası) gün adı, ör. "Pazartesi" */
 export function relativeDayWord(date: string, today: string): string {

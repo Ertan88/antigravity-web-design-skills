@@ -1,3 +1,4 @@
+import { MONTH_NAMES, WEEKDAY_NAMES_SUN } from './trNames.ts';
 /**
  * Hazır duyuru şablonları: öğretmen yalnızca metinleri yazar, panoda tasarımlı bir slayt oluşur.
  * Görünüm @okulpano/slides paketinde; burada yalnızca şablonların alanları ve renkleri var
@@ -237,8 +238,8 @@ export function achievementDesign(
 
 /* ---------- Seçicili alanlar: yazı ↔ seçici değeri ---------- */
 
-const TR_MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const TR_DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const TR_MONTHS = MONTH_NAMES;
+const TR_DAYS = WEEKDAY_NAMES_SUN;
 
 /** "2026-11-14" → "14 Kasım 2026 Cumartesi" */
 export function designDateText(iso: string): string {

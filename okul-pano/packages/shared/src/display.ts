@@ -171,5 +171,4 @@ export function weatherInfo(code: number, isDay: boolean): { label: string; icon
   return { label: '—', icon: 'cloud' };
 }
 
-export const WEEKDAY_NAMES = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] as const;
-export const WEEKDAY_SHORT = ['', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] as const;
+export { WEEKDAY_NAMES, WEEKDAY_SHORT } from './trNames.ts';

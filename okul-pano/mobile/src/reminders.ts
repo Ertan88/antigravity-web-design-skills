@@ -1,3 +1,4 @@
+import { WEEKDAY_NAMES } from '@okulpano/shared';
 import { atClock } from '@okulpano/shared/time';
 import { lunchIndex, type Period, type Shift } from '@okulpano/shared/bell';
 import { useEffect, useState } from 'react';
@@ -107,7 +108,7 @@ const addMin = (hm: string, n: number) => {
 /** Telefonun saatiyle (okul saat dilimi telefonla aynı varsayılır) */
 const at = (date: string, hm: string) => new Date(`${date}T${hm}:00`);
 const prevDate = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) - 86400_000).toISOString().slice(0, 10);
-const DAY_NAMES = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+const DAY_NAMES = WEEKDAY_NAMES;
 
 /**
  * İkili öğretimde öğretmenin o günkü vardiyası: o günkü derslerinden (görev dersleri dahil); o gün dersi yoksa haftalık

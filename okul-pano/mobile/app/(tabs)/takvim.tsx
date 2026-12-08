@@ -1,3 +1,4 @@
+import { MONTH_NAMES, WEEKDAY_NAMES_SUN } from '@okulpano/shared';
 import { academicYearLabel, academicYearOf, semesterBreak, type AcademicCalendarData } from '@okulpano/shared/academicCalendar';
 import { breakName, calendarLeaves, type LeafKind } from '@okulpano/shared/calendarLeaves';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -217,8 +218,8 @@ function ReviewCard({ c, deciding, onDecide }: { c: CalendarRow; deciding: boole
 
 /** Onaylı yılın kısa tarih listesi: başlangıç, yarıyıl, bitiş; ara tatiller "Tümü" ile */
 const MONTHS_SHORT = ['', 'OCA', 'ŞUB', 'MAR', 'NİS', 'MAY', 'HAZ', 'TEM', 'AĞU', 'EYL', 'EKİ', 'KAS', 'ARA'];
-const MONTHS = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const MONTHS = ['', ...MONTH_NAMES];
+const WEEKDAYS = WEEKDAY_NAMES_SUN;
 const dm = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7))]}`;
 const wd = (iso: string) => WEEKDAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]!;
 /** "16–20 Kasım", "25 Ocak – 5 Şubat" */

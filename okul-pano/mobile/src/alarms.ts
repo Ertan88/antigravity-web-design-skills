@@ -1,3 +1,4 @@
+import { MONTH_NAMES, WEEKDAY_NAMES } from '@okulpano/shared';
 import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { DutyAlarm, type DutyAlarmItem } from '../modules/duty-alarm/index.ts';
@@ -46,8 +47,8 @@ export interface AlarmStore {
 export type AlarmPlan = Pick<MyAlarm, 'days' | 'date' | 'skipHolidays'>;
 
 export const DAY_SHORT = ['', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-export const DAY_LONG = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+export const DAY_LONG = WEEKDAY_NAMES;
+const MONTHS = MONTH_NAMES;
 
 const KEY = 'okulpano.myAlarms';
 const GROUPS_KEY = 'okulpano.alarmGroups';

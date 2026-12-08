@@ -1,4 +1,4 @@
-import { mondayOf, trDate } from "@okulpano/shared";
+import { mondayOf, MONTH_NAMES, trDate } from "@okulpano/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
@@ -156,7 +156,7 @@ const TYPES: { id: FormType; label: string }[] = [
   { id: "report", label: "Aylık rehberlik raporu" },
 ];
 
-const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const MONTHS = MONTH_NAMES;
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);

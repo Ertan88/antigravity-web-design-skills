@@ -1,11 +1,11 @@
-import { classDisplayName, mainClassProgram, parseClassName } from '@okulpano/shared';
+import { classDisplayName, mainClassProgram, parseClassName, WEEKDAY_NAMES } from '@okulpano/shared';
 import { computeBellStatus, periodLabel, type BellStatus, type Period, type Shift } from '@okulpano/shared/bell';
 import { addIsoDays, classBell, dayBells, isoWeekday, schoolDay, type SchoolCalendar } from '@okulpano/shared/schoolDay';
 import { zonedParts, type ZonedParts, atClock } from '@okulpano/shared/time';
 import type { MeToday } from './data.ts';
 
 export const WEEKDAY_SHORT = ['', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] as const;
-export const WEEKDAY_LONG = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'] as const;
+export const WEEKDAY_LONG = WEEKDAY_NAMES;
 
 export interface TeacherDay {
   now: ZonedParts;

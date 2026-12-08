@@ -1,3 +1,4 @@
+import { ROLES } from '@okulpano/shared';
 import clsx from 'clsx';
 import { useState } from 'react';
 import { confirm } from '../../components/confirm.tsx';
@@ -22,7 +23,6 @@ interface Account {
   memberships: { schoolId: string; schoolName: string; role: 'owner' | 'admin' | 'editor'; soleOwner: boolean }[];
 }
 
-const ROLE: Record<Account['memberships'][number]['role'], string> = { owner: 'Okul müdürü', admin: 'Yönetici', editor: 'Editör' };
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -73,7 +73,7 @@ export function AccountFinderDialog({ open, onClose, onChanged }: { open: boolea
       title: 'Hesap silinsin mi?',
       message: `${account.fullName} · ${account.email}`,
       effects: [
-        ...account.memberships.map((m) => ({ text: `${m.schoolName} okulundaki ${ROLE[m.role].toLocaleLowerCase('tr-TR')} kaydı kalkar` })),
+        ...account.memberships.map((m) => ({ text: `${m.schoolName} okulundaki ${ROLES[m.role].toLocaleLowerCase('tr-TR')} kaydı kalkar` })),
         { text: 'Bu e-posta ve şifreyle giriş yapılamaz; oturumları kapanır' },
         { text: 'Okulların verileri (çizelgeler, duyurular, kayıtlar) olduğu gibi kalır', ok: true },
       ],
@@ -194,7 +194,7 @@ export function AccountFinderDialog({ open, onClose, onChanged }: { open: boolea
                         <div className="text-xs text-slate-500">{m.soleOwner ? 'Okulun tek müdürü: önce müdürlük devredilmeli' : 'Okulda başka bir müdür kaydı da var; bu hesap silinebilir'}</div>
                       )}
                     </div>
-                    <span className={clsx('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold', m.role === 'owner' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700')}>{ROLE[m.role]}</span>
+                    <span className={clsx('shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold', m.role === 'owner' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700')}>{ROLES[m.role]}</span>
                   </div>
                 ))
               ) : (

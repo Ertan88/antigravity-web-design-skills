@@ -1,4 +1,4 @@
-import { errorText, mondayOf, trDate } from '@okulpano/shared';
+import { errorText, mondayOf, MONTH_NAMES, trDate } from '@okulpano/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -31,7 +31,7 @@ const DEFAULT_PREFS: FormPrefs = { paper: 'a5x2', fill: true, topicMode: 'auto',
 
 export const VISIT_DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'];
 const VISIT_SHORT = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu'];
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = MONTH_NAMES;
 
 /** Görev günü: haftada bir gün; seçili güne yeniden dokununca kalkar */
 export function VisitDayPicker({ value, editable, onChange }: { value: number | null; editable: boolean; onChange: (v: number | null) => void }) {

@@ -1,3 +1,4 @@
+import { WEEKDAY_NAMES } from '@okulpano/shared';
 import { normalizeName } from '@okulpano/shared/teachers';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
@@ -38,7 +39,7 @@ export default function Nobet() {
 }
 
 const monthName = (m: string) => new Intl.DateTimeFormat('tr-TR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${m}-15T12:00:00Z`));
-const WEEKDAY_LONG_TR = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+const WEEKDAY_LONG_TR = WEEKDAY_NAMES;
 const WEEKDAY_SHORT_TR = ['', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 /** Ayın çizelgesi girilmemişse son girilen ayınki gösterilir: kullanıcı bilsin */

@@ -1,3 +1,4 @@
+import { MONTH_NAMES, WEEKDAY_NAMES } from './trNames.ts';
 /**
  * MEB eğitim ve öğretim yılı çalışma takvimi: derslerin başlaması, ara tatiller, yarıyıl tatili ve ders yılı sonu.
  * Takvim her yıl haziran ortasından itibaren MEB'in sitesinde duyurulur (kesin tarih yok); sunucu her gün tarar,
@@ -296,8 +297,8 @@ export function isCalendarTitle(title: string, startYear: number): boolean {
   return new RegExp(`${startYear}\\s*[-–/]\\s*${startYear + 1}`).test(t) && /takvim/.test(t);
 }
 
-const NOTICE_MONTHS = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const NOTICE_DAYS = ['', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+const NOTICE_MONTHS = ['', ...MONTH_NAMES];
+const NOTICE_DAYS = WEEKDAY_NAMES;
 
 /**
  * Ders olmayan mesleki çalışma gününde panonun duyurusu. Eylülde: derslerin başladığı ilk gün (tatil ve hafta sonu

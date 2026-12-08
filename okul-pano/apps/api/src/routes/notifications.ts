@@ -1,5 +1,5 @@
 import { isResponsible } from '../lib/responsibility.ts';
-import { schoolFullName, zonedParts, type Permission, type ResponsibilityArea } from '@okulpano/shared';
+import { MONTH_NAMES, type Permission, type ResponsibilityArea, schoolFullName, WEEKDAY_NAMES_SUN, zonedParts } from '@okulpano/shared';
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -27,9 +27,9 @@ export interface PanelNotification {
   schoolId?: string;
 }
 
-const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = MONTH_NAMES;
 
-const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const DAYS = WEEKDAY_NAMES_SUN;
 /** "2026-10-30" -> "30 Ekim Cuma" */
 const dateText = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${DAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]}`;
 

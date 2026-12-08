@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { api } from '../../src/api.ts';
+import { PLANS } from '@okulpano/shared';
 import { splitSchoolName } from '@okulpano/shared/schoolName';
 import { usePlatformSchools, type PlatformSchool } from '../../src/data.ts';
 import { fullDate } from '../../src/day.ts';
@@ -18,7 +19,6 @@ import { Button, Card, Chip, confirm, Empty, ErrorNote, Icon, Loading, Screen, S
  */
 
 type Plan = PlatformSchool['plan'];
-const PLAN: Record<Plan, string> = { trial: 'Deneme', basic: 'Temel', pro: 'Profesyonel' };
 type Filter = 'all' | 'trial' | 'paid' | 'passive';
 
 /** Paket renkleri (açık / koyu tema) */
@@ -96,7 +96,7 @@ function SchoolRow({ s, last, onPress }: { s: PlatformSchool; last: boolean; onP
   const left = s.plan === 'trial' ? daysLeft(s.trialEndsAt) : null;
   const tone = planTone(s.isActive ? s.plan : 'off');
   const parts = nameParts(s);
-  const badge = !s.isActive ? 'Kapalı' : left != null ? `${PLAN[s.plan]} · ${left < 0 ? 'bitti' : `${left} g`}` : PLAN[s.plan];
+  const badge = !s.isActive ? 'Kapalı' : left != null ? `${PLANS[s.plan]} · ${left < 0 ? 'bitti' : `${left} g`}` : PLANS[s.plan];
   return (
     <Pressable
       accessibilityRole="button"

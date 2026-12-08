@@ -1,5 +1,5 @@
 import { DateInput } from '../../components/pickers.tsx';
-import { academicYearOf, calendarLeaves, semesterBreak, type AcademicCalendarData, type LeafKind } from '@okulpano/shared';
+import { type AcademicCalendarData, academicYearOf, calendarLeaves, type LeafKind, MONTH_NAMES, semesterBreak, WEEKDAY_NAMES_SUN } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Check, ExternalLink, Pencil, Plus, RefreshCw, Trash2, X } from '../../components/icons.tsx';
 import clsx from 'clsx';
@@ -82,8 +82,8 @@ function Summary({ data, startYear }: { data: AcademicCalendarData; startYear: n
 }
 
 const MONTHS_SHORT = ['', 'OCA', 'ŞUB', 'MAR', 'NİS', 'MAY', 'HAZ', 'TEM', 'AĞU', 'EYL', 'EKİ', 'KAS', 'ARA'];
-const MONTHS = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const MONTHS = ['', ...MONTH_NAMES];
+const WEEKDAYS = WEEKDAY_NAMES_SUN;
 const dmText = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7))]}`;
 const rangeText = (a: string, b: string) => (a.slice(5, 7) === b.slice(5, 7) ? `${Number(a.slice(8))}–${dmText(b)}` : `${dmText(a)} – ${dmText(b)}`);
 const LEAF_TONE: Record<LeafKind, string> = {

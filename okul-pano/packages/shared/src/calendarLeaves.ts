@@ -1,5 +1,6 @@
 import { semesterBreak, type AcademicCalendarData } from './academicCalendar.ts';
 import { fixedHolidays, officialHolidays } from './holidays.ts';
+import { MONTH_NAMES } from './trNames.ts';
 
 /*
  * MEB takvimi "takvim yaprakları" görünümü (C): eğitim yılının olayları sırayla, iki grupta (1. dönem, 2. dönem).
@@ -25,7 +26,7 @@ export interface CalendarLeaf {
 const DAY = 86400_000;
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
-const MONTHS = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS = ['', ...MONTH_NAMES];
 const dayMonth = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7))]}`;
 const span = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY) + 1;
 

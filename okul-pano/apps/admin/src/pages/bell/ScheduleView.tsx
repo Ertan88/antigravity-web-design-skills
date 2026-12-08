@@ -1,4 +1,4 @@
-import { computeBellStatus, halfDayPeriods, isLessonFree, lunchIndex, parseClock, periodLabel, pickSchedule, sortPeriods, WEEKDAY_NAMES, WEEKDAY_SHORT, atClock, zonedParts, type Period } from '@okulpano/shared';
+import { atClock, computeBellStatus, halfDayPeriods, isLessonFree, lunchIndex, MONTH_NAMES, parseClock, type Period, periodLabel, pickSchedule, sortPeriods, WEEKDAY_NAMES, WEEKDAY_SHORT, zonedParts } from '@okulpano/shared';
 import clsx from 'clsx';
 import { BellRing, CalendarOff, Clock, Coffee, CopyPlus, Pencil, Sunrise, Sunset, Utensils } from '../../components/icons.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -60,7 +60,7 @@ export interface DayContext {
 
 const weekdayOf = (iso: string) => ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
-const DAY_MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const DAY_MONTHS = MONTH_NAMES;
 /** "2026-10-29" -> "29 Ekim" */
 export const shortDate = (iso: string) => `${Number(iso.slice(8))} ${DAY_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 

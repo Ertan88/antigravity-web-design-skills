@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from './trNames.ts';
 /**
  * Resmi ve dini tatiller. Sabit tarihli resmi tatiller her yıl aynıdır; Ramazan ve Kurban bayramları
  * Hicri takvime göre her yıl ~11 gün öne kayar (Diyanet takvimi, 2025–2030).
@@ -124,7 +125,7 @@ export function monthFromText(text: string): { month: number; year: number | nul
   return null;
 }
 
-const MONTH_NAMES = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const MONTHS_1 = ['', ...MONTH_NAMES];
 
 /**
  * Tatilin resmî tam adı: sabit tarihli millî bayram ve günler tarihleriyle anılır
@@ -134,7 +135,7 @@ export function holidayFullName(iso: string, name: string): string {
   name = canonicalHolidayName(iso, name);
   const mmdd = iso.slice(5);
   if (FIXED[mmdd] !== name || mmdd === '01-01' || name.endsWith('Arifesi')) return name;
-  return `${Number(iso.slice(8))} ${MONTH_NAMES[Number(iso.slice(5, 7))]} ${name}`;
+  return `${Number(iso.slice(8))} ${MONTHS_1[Number(iso.slice(5, 7))]} ${name}`;
 }
 
 /** Arife: yarım gün tatil (öğleden sonra); o gün nöbet ve görevler sürer */
