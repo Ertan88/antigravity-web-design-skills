@@ -12,6 +12,7 @@ export const ROUTES: Record<string, string> = {
   'support-revoked': '/okullar',
   'support-expired': '/okullar',
   'meb-calendar': '/takvim',
+  'school-holiday': '/tatiller',
   internship: '/isletme-devam',
   enroll: '/kullanicilar?filtre=onay',
   exam: '/sinav-takvimi',

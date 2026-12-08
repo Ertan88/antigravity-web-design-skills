@@ -17,8 +17,9 @@ const addMonths = (iso: string, n: number) => {
  * Takvimde aralık seçimi (yazı kutusu yok): ilk dokunuş başlangıç, ikincisi bitiş; tek gün için aynı güne iki kez
  * dokunulur. `min` öncesi (geçmiş günler) seçilemez; hafta sonları soluk görünür.
  */
-export function RangeCalendar({ min, start, end, onChange }: { min: string; start: string; end: string; onChange: (start: string, end: string) => void }) {
-  const [month, setMonth] = useState(monthStart(start || min));
+export function RangeCalendar({ min, start, end, onChange, initial }: { min: string; start: string; end: string; onChange: (start: string, end: string) => void; initial?: string }) {
+  // `initial`: takvimin açıldığı ay (ör. geçmiş günler seçilebilse de bu ay açılır)
+  const [month, setMonth] = useState(monthStart(start || initial || min));
   const first = monthStart(month);
   const lead = weekday(first);
   const days: (string | null)[] = [...Array.from({ length: lead }, () => null)];

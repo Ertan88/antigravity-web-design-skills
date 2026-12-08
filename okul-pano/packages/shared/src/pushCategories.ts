@@ -46,6 +46,7 @@ const KIND_CATEGORY: Record<string, PushCategory> = {
   exam: 'takvim',
   'special-day': 'takvim',
   'meb-calendar': 'takvim',
+  'school-holiday': 'takvim',
   owner: 'hesap',
   promotion: 'hesap',
   'support-ticket': 'hesap',

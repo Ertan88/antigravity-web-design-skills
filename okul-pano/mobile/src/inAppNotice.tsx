@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import * as Notifications from 'expo-notifications';
@@ -63,6 +64,16 @@ export function InAppNotices() {
     return () => sub.remove();
   }, [refetch]);
   const { read } = useInboxActions();
+  // Okul tatil ilan edince (ör. kar tatili) program ve nöbetler yeniden alınır: telefondaki nöbet hatırlatmaları
+  // ve alarmlar bu verilerle yeniden kurulduğu için tatil günündekiler iptal olur
+  const qc = useQueryClient();
+  const holidaySeen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = (inbox.data?.items ?? []).filter((i) => i.kind === 'school-holiday' && !i.readAt).map((i) => i.id);
+    const known = holidaySeen.current;
+    holidaySeen.current = new Set([...(known ?? []), ...ids]);
+    if (ids.some((id) => !known?.has(id))) void qc.invalidateQueries();
+  }, [inbox.data, qc]);
   const seen = useRef<Set<string> | null>(null);
   const [queue, setQueue] = useState<Notice[]>([]);
   const notice = queue[0] ?? null;

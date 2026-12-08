@@ -4,7 +4,7 @@ import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE, type AppDeps } from '../context.ts';
-import { classGroups, dutySubstitutions, duties, lessonCovers, schools, teacherLeaves, teachers, transportDuties } from '../db/schema.ts';
+import { classGroups, dutySubstitutions, duties, lessonCovers, schoolHolidays, schools, teacherLeaves, teachers, transportDuties } from '../db/schema.ts';
 import { addDays, dutyDay, monthEnd, weekdayOf } from '../lib/dayinfo.ts';
 import { badRequest, forbidden, notFound, parse } from '../lib/errors.ts';
 import { loadExamContext } from '../lib/examSchedule.ts';
@@ -391,7 +391,11 @@ export async function coverRoutes(app: FastifyInstance) {
 
   /** Öğretmen başına kayıt sayısı (tarih aralığı ve öğretmen isteğe bağlı) */
   async function countBy(table: typeof lessonCovers | typeof transportDuties, schoolId: string, from?: string, to?: string, teacherId?: string) {
-    const where = [eq(table.schoolId, schoolId)];
+    // Okulun sonradan eklediği tatil günleri (ör. kar tatili) sayılmaz: o gün nöbet ve ders yapılmadı
+    const where = [
+      eq(table.schoolId, schoolId),
+      sql`not exists (select 1 from ${schoolHolidays} h where h.school_id = ${table.schoolId} and h.date = ${table.date})`,
+    ];
     if (from) where.push(gte(table.date, from));
     if (to) where.push(lte(table.date, to));
     if (teacherId) where.push(eq(table.teacherId, teacherId));

@@ -4,8 +4,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
 import type { DB } from '../db/client.ts';
-import { academicCalendars, schoolHolidays, schools } from '../db/schema.ts';
+import { academicCalendars, lessonCovers, schoolHolidays, schools, transportDuties } from '../db/schema.ts';
 import { badRequest, notFound, parse } from '../lib/errors.ts';
+import { schoolMembers, tell } from '../lib/push.ts';
 import { MONTH_RE, monthRange } from '../lib/months.ts';
 
 type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
@@ -117,12 +118,50 @@ export async function holidayRoutes(app: FastifyInstance) {
     return upcomingHolidays(db, req.ctx.schoolId, q.from ?? today, q.days);
   });
 
+  /** Seçilen günlere girilmiş taşımalı nöbet ve ders görevlendirmesi kayıtları (tatil olursa istatistiğe sayılmaz) */
+  app.get(`${base}/impact`, write, async (req) => {
+    const q = parse(z.object({ from: z.iso.date(), to: z.iso.date() }), req.query ?? {});
+    const range = (t: typeof transportDuties | typeof lessonCovers) =>
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(t)
+        .where(and(eq(t.schoolId, req.ctx.schoolId), gte(t.date, q.from), lte(t.date, q.to)));
+    const [[transport], [covers]] = await Promise.all([range(transportDuties), range(lessonCovers)]);
+    return { transport: transport?.n ?? 0, covers: covers?.n ?? 0 };
+  });
+
+  /**
+   * Okulun tatili: tek gün ya da aralık (ör. kar tatili, idari izin). Geçmiş gün de işlenebilir (kayıt ve istatistik
+   * için). `notify`: okul üyelerine bildirim gider; yalnızca bugün ve sonrası için (geçmiş gün bildirilmez).
+   */
   app.post(base, write, async (req, reply) => {
-    const body = parse(z.object({ date: z.iso.date(), name: z.string().trim().min(2).max(120) }), req.body);
-    await saveHolidays(db, req.ctx.schoolId, [body]);
-    await audit(req, 'create', 'Tatil', null, `${body.date} · ${body.name}`);
+    const body = parse(
+      z.object({ date: z.iso.date(), end: z.iso.date().optional(), name: z.string().trim().min(2).max(120), notify: z.boolean().optional() }),
+      req.body,
+    );
+    const end = body.end ?? body.date;
+    if (end < body.date) throw badRequest('Bitiş tarihi başlangıçtan önce olamaz.');
+    const dates: string[] = [];
+    for (let d = body.date; d <= end; d = addIsoDays(d, 1)) dates.push(d);
+    if (dates.length > 31) throw badRequest('Tek seferde en çok 31 gün eklenebilir.');
+    await saveHolidays(db, req.ctx.schoolId, dates.map((date) => ({ date, name: body.name })));
+    await audit(req, 'create', 'Tatil', null, `${body.date}${end !== body.date ? ` – ${end}` : ''} · ${body.name}`);
     bus.contentChanged(req.ctx.schoolId);
-    return reply.status(201).send(body);
+    const today = zonedParts(new Date(), req.ctx.school.timezone).isoDate;
+    const ahead = dates.filter((d) => d >= today);
+    let notified = 0;
+    if (body.notify && ahead.length) {
+      const to = (await schoolMembers(app.deps, req.ctx.schoolId)).filter((id) => id !== req.ctx.userId);
+      notified = to.length;
+      await tell(app.deps, req.ctx.schoolId, to, {
+        kind: 'school-holiday',
+        title: body.name,
+        body: holidayMessage(ahead[0]!, ahead[ahead.length - 1]!),
+        to: '/tatil-takvimi',
+        url: '/tatiller',
+      });
+    }
+    return reply.status(201).send({ date: body.date, end, name: body.name, days: dates.length, notified });
   });
 
   app.delete(`${base}/:id`, write, async (req, reply) => {
@@ -137,4 +176,14 @@ export async function holidayRoutes(app: FastifyInstance) {
     bus.contentChanged(req.ctx.schoolId);
     return reply.status(204).send();
   });
+}
+
+const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const dayText = (iso: string) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${DAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]}`;
+
+/** "8 Aralık Salı günü okul tatildir. Ders ve nöbet yoktur." · aralıkta "8 Aralık Salı – 9 Aralık Çarşamba tarihlerinde …" */
+export function holidayMessage(from: string, to: string): string {
+  if (from === to) return `${dayText(from)} günü okul tatildir. Ders ve nöbet yoktur.`;
+  return `${dayText(from)} – ${dayText(to)} tarihlerinde okul tatildir. Bu günlerde ders ve nöbet yoktur.`;
 }

@@ -1,10 +1,17 @@
 import { isLessonFree, SUMMER_BREAK } from '@okulpano/shared/academicCalendar';
+import { errorText } from '@okulpano/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { View } from 'react-native';
+import { api } from '../src/api.ts';
+import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import { useUpcomingHolidays, type HolidayList } from '../src/data.ts';
+import { RangeCalendar } from '../src/rangeCalendar.tsx';
+import { Sheet, SheetScroll } from '../src/sheet.tsx';
 import { addDays, dateSpan, dayTitle, fullDate, localIso } from '../src/day.ts';
 import { Text } from '../src/text.tsx';
 import { colors, radius, tiles } from '../src/theme.ts';
-import { Badge, Card, Empty, ErrorNote, Loading, Screen, SectionTitle, T } from '../src/ui.tsx';
+import { Badge, Button, Card, Chip, Empty, ErrorNote, Field, Loading, Screen, SectionTitle, T, ToggleRow } from '../src/ui.tsx';
 
 const SOURCE = {
   official: { label: 'Resmî', tone: 'danger' },
@@ -57,6 +64,9 @@ const weekdayShort = (iso: string) => dayTitle(iso, { weekday: 'short' }).toLoca
 /** Çalışma takvimi (A): sıradaki tatile geri sayım; altında aylara ayrılmış tatiller, arifeler ve olası köprü günleri */
 export default function Tatiller() {
   const q = useUpcomingHolidays();
+  const { can } = useAuth();
+  const [adding, setAdding] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
   const today = localIso();
   const holidays = group(q.data?.holidays ?? []);
   const entries: Entry[] = [
@@ -74,8 +84,27 @@ export default function Tatiller() {
   }
 
   return (
-    <Screen back title="Çalışma takvimi" refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
+    <Screen
+      back
+      title="Çalışma takvimi"
+      refreshing={q.isRefetching}
+      onRefresh={() => void q.refetch()}
+      footer={
+        can('duties.manage') ? (
+          <Button icon="add" onPress={() => (setDone(null), setAdding(true))}>
+            Tatil ekle
+          </Button>
+        ) : undefined
+      }
+    >
       <ErrorNote error={q.error} />
+      {done && (
+        <Card style={{ backgroundColor: colors.successSoft }}>
+          <T weight="700" color={colors.ink}>
+            {done}
+          </T>
+        </Card>
+      )}
       {q.isLoading ? (
         <Loading />
       ) : !entries.length ? (
@@ -97,7 +126,110 @@ export default function Tatiller() {
           ))}
         </>
       )}
+      {adding && (
+        <Sheet open onClose={() => setAdding(false)}>
+          <AddHoliday
+            onDone={(text) => {
+              setAdding(false);
+              setDone(text);
+            }}
+          />
+        </Sheet>
+      )}
     </Screen>
+  );
+}
+
+const NAMES = ['Kar tatili', 'İdari izin'];
+
+/**
+ * Okulun tatili (ör. kar tatili): tarih aralığı, ad ve isteğe bağlı öğretmen bildirimi. Geçmiş günler de işlenebilir
+ * (son 30 gün; kayıt ve istatistik için), bildirim yalnızca bugün ve sonrası için gider.
+ */
+function AddHoliday({ onDone }: { onDone: (text: string) => void }) {
+  const { school } = useAuth();
+  const path = useSchoolPath('holidays');
+  const qc = useQueryClient();
+  const today = localIso();
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const [preset, setPreset] = useState<string>(NAMES[0]!);
+  const [other, setOther] = useState('');
+  const [notify, setNotify] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const last = end || start;
+  const name = preset === 'other' ? other.trim() : preset;
+  const canNotify = Boolean(start) && last >= today;
+  const impact = useQuery({
+    queryKey: [school?.id, 'holidays', 'impact', start, last],
+    queryFn: () => api<{ transport: number; covers: number }>(`${path}/impact?from=${start}&to=${last}`),
+    enabled: Boolean(start),
+  });
+  const counts = impact.data ? [impact.data.transport && `${impact.data.transport} taşımalı nöbet`, impact.data.covers && `${impact.data.covers} ders görevlendirmesi`].filter(Boolean) : [];
+
+  const save = async () => {
+    if (!start || name.length < 2) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api<{ days: number; notified: number }>(path, { method: 'POST', body: { date: start, ...(last !== start ? { end: last } : {}), name, notify: canNotify && notify } });
+      // Tatil; program, nöbet ve hatırlatmaları etkiler: okulun bütün verileri yenilenir
+      await qc.invalidateQueries({ queryKey: [school?.id] });
+      onDone(res.notified ? `${name} eklendi. ${res.notified} kişiye bildirim gönderildi.` : `${name} eklendi.`);
+    } catch (e) {
+      setError(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SheetScroll contentContainerStyle={{ gap: 12 }}>
+      <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Tatil ekle</Text>
+      <RangeCalendar
+        min={addDays(today, -30)}
+        initial={today}
+        start={start}
+        end={end}
+        onChange={(a, b) => {
+          setStart(a);
+          setEnd(b);
+        }}
+      />
+      <T size={12} color={colors.faint}>
+        {!start ? 'Başlangıç gününe dokunun.' : !end ? 'Bitiş gününe dokunun. Tek gün için aynı güne yeniden dokunun.' : `${dateSpan(start, end)} · ${lengthText(start, end)}`}
+      </T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {NAMES.map((n) => (
+          <Chip key={n} label={n} selected={preset === n} onPress={() => setPreset(n)} />
+        ))}
+        <Chip label="Diğer" selected={preset === 'other'} onPress={() => setPreset('other')} />
+      </View>
+      {preset === 'other' && <Field label="Tatil adı" placeholder="ör. Okul gezisi" value={other} onChangeText={setOther} maxLength={120} />}
+      {canNotify ? (
+        <ToggleRow label="Öğretmenlere bildirim gönder" description="Bildirim gelince telefonlardaki nöbet hatırlatmaları da kaldırılır." value={notify} onChange={setNotify} />
+      ) : start ? (
+        <T size={12.5} color={colors.muted}>
+          Geçmiş günler için bildirim gönderilmez; tatil yalnızca kayıtlara işlenir.
+        </T>
+      ) : null}
+      {counts.length > 0 && (
+        <View style={{ backgroundColor: tiles.sun.bg, borderRadius: radius.md, padding: 12 }}>
+          <T size={12.5} color={tiles.sun.fg}>
+            Bu günlere girilmiş {counts.join(' ve ')} kaydı var. Tatil eklenince bu kayıtlar istatistiklere sayılmaz.
+          </T>
+        </View>
+      )}
+      {error && (
+        <T size={13} color={colors.danger}>
+          {error}
+        </T>
+      )}
+      <Button icon="checkmark" loading={busy} disabled={!start || name.length < 2} onPress={() => void save()}>
+        Kaydet
+      </Button>
+    </SheetScroll>
   );
 }
 
