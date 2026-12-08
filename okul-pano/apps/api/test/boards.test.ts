@@ -23,7 +23,7 @@ const path = (p: string) => `/api/schools/${schoolId}/${p}`;
 const LESSON = '2026-12-02T09:45:00+03:00';
 const BREAK = '2026-12-02T10:15:00+03:00';
 
-const as = (who: string, method: 'GET' | 'POST' | 'DELETE', url: string, now: string, payload?: object) =>
+const as = (who: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, now: string, payload?: object) =>
   t.app.inject({ method, url, headers: { authorization: `Bearer ${tokens[who]}`, 'x-test-now': now }, ...(payload ? { payload } : {}) });
 
 const qrText = (now: string, nonce = `n${Math.random().toString(36).slice(2, 12)}`) => {
@@ -221,8 +221,28 @@ describe('akıllı tahta', () => {
     const cur = (await owner.get(path('boards'))).json()[0];
     expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, volumeMax: 60 }), 200);
     expect((await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().volumeMax).toBe(60);
-    expectStatus(await owner.put(path('boards/positions'), [{ id: boardId, row: 'top', order: 2 }]), 200);
-    expect((await owner.get(path('boards'))).json()[0].planPos).toEqual({ row: 'top', order: 2 });
+    // Kat planı (krokiden): yer adı okulda tek; alan eklenir, tahta yerleşir; alan silinince tahta plandan çıkar
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, placeName: ' A-Kat1-02 ' }), 200);
+    expect((await owner.get(path('boards'))).json()[0].placeName).toBe('A-Kat1-02');
+    const planBody = (imageUrl: string | null = null) => ({
+      areas: [{ key: 'yeni-1', name: 'Ana Bina · Kat 1', building: 'Ana Bina', color: 'indigo', doors: [{ x: 0, y: 50, vertical: true }], imageUrl }],
+      boards: [{ id: boardId, area: 'yeni-1', x: 27, y: 22, vertical: false }],
+    });
+    expectStatus(await owner.put(path('boards/plan'), planBody('/uploads/00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000.png')), 400);
+    expectStatus(await owner.put(path('boards/plan'), { ...planBody(), areas: [{ ...planBody().areas[0], color: 'green' }] }), 400);
+    expectStatus(await as('Ayşe', 'PUT', path('boards/plan'), LESSON, planBody()), 403);
+    expectStatus(await owner.put(path('boards/plan'), planBody()), 200);
+    const areas = (await owner.get(path('boards/plan'))).json();
+    expect(areas).toEqual([expect.objectContaining({ name: 'Ana Bina · Kat 1', building: 'Ana Bina', color: 'indigo', doors: [{ x: 0, y: 50, vertical: true }] })]);
+    expect((await owner.get(path('boards'))).json()[0].plan).toEqual({ areaId: areas[0].id, x: 27, y: 22, vertical: false });
+    // Var olan alan kimliğiyle güncellenir (yeni alan açılmaz)
+    expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, name: 'Ana Bina · Zemin' }], boards: [{ id: boardId, area: areas[0].id, x: 50, y: 80, vertical: true }] }), 200);
+    const again = (await owner.get(path('boards/plan'))).json();
+    expect(again.map((a: { id: string; name: string }) => [a.id, a.name])).toEqual([[areas[0].id, 'Ana Bina · Zemin']]);
+    expectStatus(await owner.put(path('boards/plan'), { areas: [], boards: [] }), 200);
+    expect((await owner.get(path('boards/plan'))).json()).toEqual([]);
+    expect((await owner.get(path('boards'))).json()[0].plan).toBeNull();
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, placeName: null }), 200);
     // Gürültü uyarısı: varsayılan kapalı; okul açınca tahtaya gider, tahtanın ayarından kapatılır
     const plan = async () => (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().noise;
     expect(await plan()).toEqual({ on: false, level: 'mid' });
@@ -645,6 +665,13 @@ describe('akıllı tahta', () => {
     const pair = await owner.post(path('boards/pair'), { code, name: 'Elektrik Atölyesi', kind: 'workshop', roomClassIds: [classId], roomSubjects: ['Fizik'], floor: 'Bahçe' });
     expectStatus(pair, 201);
     expect(pair.json()).toMatchObject({ kind: 'workshop', classGroupId: null, roomClassIds: [classId] });
+    // Yer adı okulda tek (büyük-küçük harf ayrımı yok)
+    const first = (await owner.get(path('boards'))).json().find((x: { id: string }) => x.id !== pair.json().id);
+    expectStatus(await owner.put(path(`boards/${first.id}`), { name: first.name, placeName: 'Elk-01' }), 200);
+    const dup = await owner.put(path(`boards/${pair.json().id}`), { name: 'Elektrik Atölyesi', placeName: 'ELK-01' });
+    expectStatus(dup, 400);
+    expect(dup.json().message).toContain('başka bir tahtada');
+    expectStatus(await owner.put(path(`boards/${first.id}`), { name: first.name, placeName: null }), 200);
     const got = (await t.app.inject({ method: 'GET', url: `/api/board/pairings/${id}`, headers: { 'x-poll-secret': pollSecret } })).json();
     const plan = (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${got.token}`, 'x-test-now': LESSON } })).json();
     // 10-A'nın Fizik dersi 3. ve 4. saatte; 2. saatteki Matematik atölye dersi sayılmaz

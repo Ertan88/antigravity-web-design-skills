@@ -43,3 +43,4 @@ export * from './announcementPlan.ts';
 export * from './turkeyPlaces.ts';
 export * from './boardAccess.ts';
 export * from './boardJobs.ts';
+export * from './boardPlan.ts';

@@ -3,6 +3,26 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (tahta: krokiden kat planı)
+
+Sunucu, web paneli ve mobil 1.52.0. Tahtaya kurulum gerekmez. Denemede uydurma alan adları kullanılabilir.
+
+- [ ] Tahtanın ayarında "Yer adı" alanı var (ör. A-Kat1-02); aynı yer adı başka tahtaya verilince uyarı çıkıyor.
+- [ ] Akıllı tahtalar › Tahtalar › "Kat planı": plan kurulmamışken tahtalar katlarına göre koridorun iki yanına
+  dizilmiş; atölyeler ayrı alanda.
+- [ ] "Planı düzenle": alan ekleniyor (ad, bina, renk), tahtalar sürükleniyor, "Dik yap" ile çevriliyor, giriş
+  ekleniyor ve taşınıyor; "Kaydet" sonrası plan aynı kalıyor.
+- [ ] Kroki resmi yüklenince alanın arkasında soluk görünüyor.
+- [ ] "Alanı sil" onay soruyor; alandaki tahtalar "Yerleştirilmemiş tahtalar"a dönüyor. "Vazgeç" değişiklikleri
+  geri alıyor.
+- [ ] İzlemede kutularda yer adı büyük, altında sınıf ve durum yazıyor; köşedeki nokta durumu gösteriyor (açılan tahta
+  yeşil, arızalı tahta kırmızı).
+- [ ] Kutuya tıklayınca tahtanın kartı açılıyor; Kilitle ve Uzaktan aç çalışıyor.
+- [ ] Geniş ekranda alanlar solda binaya göre listeleniyor, sorunlu sayısı yanında yazıyor.
+- [ ] "Yazdır": koyu başlık şeridinde okul adı, sayfada iki alan; durum yazmıyor. PDF olarak kaydedilebiliyor.
+- [ ] Telefonda Akıllı tahtalar › "Kat planı": alan çipleri ve alanın krokisi; kutuya dokununca alt sayfa açılıyor.
+- [ ] Açık ve koyu temada (web ve telefon) kutular ve yazılar okunuyor.
+
 ## 8 Aralık 2026 (tahta: .deb dosyasından kurma ve doğrulanmış programlar)
 
 Kurulum dosyası: Etkilesimli-tahta-okulyayin-0.18.0.deb (deneme kanalı; sunucu da güncellendi). Yalnızca web paneli.

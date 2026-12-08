@@ -1160,6 +1160,10 @@ export const boards = pgTable(
     noiseOff: boolean('noise_off').notNull().default(false),
     /** Kat planındaki yeri: koridorun üst ya da alt sırası ve sıradaki konumu */
     planPos: jsonb('plan_pos').$type<{ row: 'top' | 'bottom'; order: number } | null>(),
+    /** Yer adı (krokideki kod, ör. "A-Kat1-02"); okulda tektir */
+    placeName: text('place_name'),
+    /** Krokiden plandaki yeri: alan ve alanın yüzdesi olarak kutunun ortası */
+    plan: jsonb('plan').$type<{ areaId: string; x: number; y: number; vertical: boolean } | null>(),
     tokenHash: text('token_hash').unique(),
     /** Karekod imzası ve internetsiz kod anahtarı; şifreli (JWT_SECRET) */
     secret: text('secret'),
@@ -1180,6 +1184,23 @@ export const boards = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [index('boards_school_idx').on(t.schoolId)],
+);
+
+/** Kat planı alanı (bina katı, atölye, laboratuvar): okul tanımlar, tahtalar içine yerleşir */
+export const boardPlanAreas = pgTable(
+  'board_plan_areas',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    name: text('name').notNull(),
+    building: text('building'),
+    color: text('color').notNull().default('indigo'),
+    doors: jsonb('doors').$type<{ x: number; y: number; vertical: boolean }[]>().notNull().default([]),
+    imageUrl: text('image_url'),
+    sort: integer('sort').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index('board_plan_areas_school_idx').on(t.schoolId)],
 );
 
 /** Okul kurulum anahtarı: tahtalar kurulurken kendiliğinden okula bağlanır (7 gün, iptal edilebilir) */

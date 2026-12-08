@@ -1,6 +1,7 @@
 import { BoardJobs } from './BoardJobs.tsx';
-import { BioUnlockCard, CleanSessionsCard, FaultContactsCard, LockLookCard, FaultList, FloorPlan, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
-import { BOARD_FAULT_LABELS, errorText, formalName, sharedRoomLabels, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
+import { PlanView } from './BoardPlan.tsx';
+import { BioUnlockCard, CleanSessionsCard, FaultContactsCard, LockLookCard, FaultList, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
+import { BOARD_FAULT_LABELS, errorText, formalName, sharedRoomLabels, type BoardFaultKind, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -37,6 +38,9 @@ interface Board {
   noiseOff?: boolean;
   openFaults?: BoardFaultKind[];
   planPos?: { row: 'top' | 'bottom'; order: number } | null;
+  /** Yer adı (krokideki kod) ve kat planındaki yeri */
+  placeName?: string | null;
+  plan?: PlanSpot | null;
   lastSeenAt: string | null;
   agentVersion: string | null;
   /** Kanalın son sürümü (bilinmiyorsa null) */
@@ -61,7 +65,7 @@ interface BoardOptions {
   classSubjects?: Record<string, string[]>;
 }
 
-type FormValue = { name: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta'; volumeMax: number | null; noiseOff: boolean };
+type FormValue = { name: string; placeName: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta'; volumeMax: number | null; noiseOff: boolean };
 
 const chip = (on: boolean) => clsx('inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors', on ? 'border-ink bg-ink text-surface' : 'border-slate-200 text-slate-600 hover:border-slate-400');
 
@@ -271,6 +275,9 @@ function BoardForm({ value, onChange, classes, options }: { value: FormValue; on
               ))}
             </Select>
           )}
+        </Field>
+        <Field label="Yer adı" help="Krokideki kodu (ör. A-Kat1-02). Kat planında büyük yazar; boşsa sınıf adı yazar.">
+          {(id) => <Input id={id} value={value.placeName} onChange={(e) => onChange({ ...value, placeName: e.target.value })} placeholder="ör. A-Kat1-02" maxLength={30} />}
         </Field>
       </div>
       <Toggle checked={value.breakExempt} onChange={(v) => onChange({ ...value, breakExempt: v })} label="Teneffüste açık kalabilir" description="Ör. kütüphane: ders günü boyunca açık kalır; ders dışında yine kilitlenir." />
@@ -660,7 +667,7 @@ export function BoardsPage() {
   const [floor, setFloor] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Board | null>(null);
-  const empty: FormValue & { code: string } = { code: '', name: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', breakExempt: false, channel: 'stable', volumeMax: null, noiseOff: false };
+  const empty: FormValue & { code: string } = { code: '', name: '', placeName: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', breakExempt: false, channel: 'stable', volumeMax: null, noiseOff: false };
   const [form, setForm] = useState<FormValue & { code: string }>(empty);
   const options = useQuery({ queryKey: [schoolId, 'boards', 'options'], queryFn: () => api<BoardOptions>(`${path}/options`) });
   const [busy, setBusy] = useState(false);
@@ -751,7 +758,7 @@ export function BoardsPage() {
   const [settingsTab, setSettingsTab] = useState<BoardSettingsTab>('open');
   const [fileOpen, setFileOpen] = useState(false);
   const openEdit = (b: Board) => {
-    setForm({ code: '', name: b.needsSetup ? '' : b.name, kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null, noiseOff: b.noiseOff ?? false });
+    setForm({ code: '', name: b.needsSetup ? '' : b.name, placeName: b.placeName ?? '', kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null, noiseOff: b.noiseOff ?? false });
     setError(null);
     setEditing(b);
   };
@@ -773,7 +780,7 @@ export function BoardsPage() {
     }
   };
 
-  const payload = () => ({ name: form.name.trim(), kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel, volumeMax: form.volumeMax, noiseOff: form.noiseOff });
+  const payload = () => ({ name: form.name.trim(), placeName: form.placeName.trim() || null, kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel, volumeMax: form.volumeMax, noiseOff: form.noiseOff });
 
   const save = async () => {
     setBusy(true);
@@ -902,7 +909,7 @@ export function BoardsPage() {
                   <Stat n={counts.offline} label="çevrimdışı" cls="bg-slate-50 text-slate-500 ring-1 ring-slate-200 dark:ring-white/10" />
                   <Stat n={counts.trouble} label="sorunlu" cls={counts.trouble ? 'bg-red-50 text-red-800 ring-1 ring-red-200' : 'bg-orange-50 text-orange-900 ring-1 ring-orange-200'} />
                 </div>
-                {groups.filter((g) => g.key).length > 1 && (
+                {view === 'boxes' && groups.filter((g) => g.key).length > 1 && (
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className={chip(!floor)} onClick={() => setFloor('')}>
                       Bütün okul
@@ -916,18 +923,19 @@ export function BoardsPage() {
                       ))}
                   </div>
                 )}
-                {floors.length > 0 && (
-                  <Segmented
-                    value={view}
-                    onChange={setView}
-                    options={[
-                      { value: 'boxes', label: 'Kutular' },
-                      { value: 'plan', label: 'Kat planı' },
-                    ]}
-                  />
-                )}
+                <Segmented
+                  value={view}
+                  onChange={(v) => {
+                    setView(v);
+                    setFloor('');
+                  }}
+                  options={[
+                    { value: 'boxes', label: 'Kutular' },
+                    { value: 'plan', label: 'Kat planı' },
+                  ]}
+                />
                 {view === 'plan' ? (
-                  <FloorPlan floors={floors.filter((f) => !floor || f === floor)} boards={all.filter((b) => b.kind === 'class')} render={box} onSaved={() => void refresh()} />
+                  <PlanView boards={all} workshopLabel={room.many} manager={manager} detail={box} />
                 ) : shown.map((g) => (
                   <Card key={g.key || 'none'} className="p-5">
                     <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">

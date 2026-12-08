@@ -1,10 +1,10 @@
-import { BOARD_APPS, BOARD_APP_IDS, BOARD_DEB_MAX_MB, BOARD_DEB_MIN_VERSION, BOARD_JOB_INFO, BOARD_PACKAGE_MIN_VERSION, BOARD_PACKAGE_RE, type BoardPackageCheck, classBell, dayBells, BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_APPS, BOARD_APP_IDS, BOARD_DEB_MAX_MB, BOARD_DEB_MIN_VERSION, BOARD_JOB_INFO, BOARD_PACKAGE_MIN_VERSION, BOARD_PACKAGE_RE, type BoardPackageCheck, PLAN_COLOR_KEYS, type PlanColor, classBell, dayBells, BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardCalls, boardDebs, boardJobResults, boardJobs, lessonPreps, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, lessonCovers, memberships, schools, students, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
+import { announcements, boardCalls, boardDebs, boardJobResults, boardJobs, lessonPreps, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boardPlanAreas, boards, classGroups, duties, examSchedule, lessonCovers, memberships, schools, students, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
 import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, matchScanCode, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { debStream, saveDeb } from '../lib/boardDebs.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
@@ -35,6 +35,8 @@ const boardSchema = z.object({
   roomClassIds: z.array(z.uuid()).max(60).optional(),
   roomSubjects: z.array(z.string().trim().min(1).max(80)).max(60).optional(),
   floor: z.string().trim().max(40).nullable().optional(),
+  /** Yer adı (krokideki kod, ör. "A-Kat1-02") */
+  placeName: z.string().trim().max(30).nullable().optional(),
   breakExempt: z.boolean().optional(),
   channel: z.enum(['stable', 'beta']).optional(),
   /** Tahtaya özel ses üst sınırı; null: okulun sınırı */
@@ -623,6 +625,8 @@ export async function boardRoutes(app: FastifyInstance) {
       volumeMax: b.volumeMax ?? null,
       noiseOff: b.noiseOff,
       planPos: b.planPos ?? null,
+      placeName: b.placeName ?? null,
+      plan: b.plan ?? null,
     }));
   }
 
@@ -960,6 +964,18 @@ export async function boardRoutes(app: FastifyInstance) {
     return { code: offlineCode(secret, 'remove', nowFor(req).getTime()) };
   });
 
+  /** Yer adı okulda tektir (büyük-küçük harf ayrımı yok); boşsa null */
+  async function placeNameFor(req: FastifyRequest, raw: string | null | undefined, selfId: string | null) {
+    const name = raw?.trim().replace(/\s+/g, ' ') || null;
+    if (!name) return null;
+    const same = await db
+      .select({ id: boards.id })
+      .from(boards)
+      .where(and(eq(boards.schoolId, req.ctx.schoolId), sql`lower(${boards.placeName}) = ${name.toLocaleLowerCase('tr')}`));
+    if (same.some((x) => x.id !== selfId)) throw badRequest(`“${name}” yer adı başka bir tahtada kullanılıyor.`);
+    return name;
+  }
+
   /** Tahtada görünen 6 haneli kodla eşleştirme */
   app.post(`${base}/pair`, manage, async (req, reply) => {
     const body = parse(boardSchema.extend({ code: z.string().trim().toUpperCase().length(6, 'Tahtadaki 6 haneli kodu girin.') }), req.body);
@@ -967,7 +983,7 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!pairing) throw badRequest('Kod bulunamadı ya da süresi doldu. Tahtadaki güncel kodu girin.');
     const [board] = await db
       .insert(boards)
-      .values({ schoolId: req.ctx.schoolId, ...placeOf(body), name: body.name, floor: body.floor || null, breakExempt: body.breakExempt ?? false, channel: body.channel ?? 'stable' })
+      .values({ schoolId: req.ctx.schoolId, ...placeOf(body), name: body.name, floor: body.floor || null, placeName: await placeNameFor(req, body.placeName, null), breakExempt: body.breakExempt ?? false, channel: body.channel ?? 'stable' })
       .returning();
     await db.update(boardPairings).set({ boardId: board!.id }).where(eq(boardPairings.id, pairing.id));
     await audit(req, 'create', 'Akıllı tahta', board!.id, board!.name);
@@ -984,6 +1000,7 @@ export async function boardRoutes(app: FastifyInstance) {
         needsSetup: false,
         ...(body.kind !== undefined || body.classGroupId !== undefined ? placeOf(body) : {}),
         ...(body.floor !== undefined ? { floor: body.floor || null } : {}),
+        ...(body.placeName !== undefined ? { placeName: await placeNameFor(req, body.placeName, b.id) } : {}),
         ...(body.breakExempt !== undefined ? { breakExempt: body.breakExempt } : {}),
         ...(body.channel !== undefined ? { channel: body.channel } : {}),
         ...(body.volumeMax !== undefined ? { volumeMax: body.volumeMax } : {}),
@@ -1164,15 +1181,71 @@ export async function boardRoutes(app: FastifyInstance) {
     return { ok: true, delivered: boardHub.isOnline(b.id) };
   });
 
-  /** Kat planı: tahtaların koridordaki yeri (üst / alt sıra ve sırası); sürükle bırakla toplu kaydedilir */
-  app.put(`${base}/positions`, manage, async (req) => {
-    const list = parse(z.array(z.object({ id: z.uuid(), row: z.enum(['top', 'bottom']).nullable(), order: z.number().int().min(0).max(200) })).max(500), req.body);
-    for (const p of list) {
-      await db
-        .update(boards)
-        .set({ planPos: p.row ? { row: p.row, order: p.order } : null })
-        .where(and(eq(boards.id, p.id), eq(boards.schoolId, req.ctx.schoolId)));
+  /** Kat planı (krokiden): okulun alanları; tahtaların yeri tahta listesinde (plan) */
+  app.get(`${base}/plan`, member, async (req) => {
+    const rows = await db.select().from(boardPlanAreas).where(eq(boardPlanAreas.schoolId, req.ctx.schoolId)).orderBy(asc(boardPlanAreas.sort), asc(boardPlanAreas.createdAt));
+    return rows.map((a) => ({ id: a.id, name: a.name, building: a.building, color: (PLAN_COLOR_KEYS as string[]).includes(a.color) ? a.color : 'indigo', doors: a.doors ?? [], imageUrl: a.imageUrl, sort: a.sort }));
+  });
+
+  const pct = z.number().min(0).max(100);
+  const planSchema = z.object({
+    areas: z
+      .array(
+        z.object({
+          /** Var olan alanın kimliği ya da yeni alan için geçici anahtar */
+          key: z.string().min(1).max(60),
+          name: z.string().trim().min(1, 'Alana bir ad verin.').max(60),
+          building: z.string().trim().max(40).nullable().optional(),
+          color: z.enum(PLAN_COLOR_KEYS as [PlanColor, ...PlanColor[]]),
+          doors: z.array(z.object({ x: pct, y: pct, vertical: z.boolean() })).max(6),
+          imageUrl: z.string().max(300).nullable().optional(),
+        }),
+      )
+      .max(80),
+    boards: z.array(z.object({ id: z.uuid(), area: z.string().min(1).max(60).nullable(), x: pct, y: pct, vertical: z.boolean() })).max(600),
+  });
+
+  /** Planı bütünüyle kaydeder: listede olmayan alanlar silinir, tahtaların yeri yazılır */
+  app.put(`${base}/plan`, manage, async (req) => {
+    const body = parse(planSchema, req.body);
+    const school = req.ctx.schoolId;
+    const keys = new Set<string>();
+    for (const a of body.areas) {
+      if (keys.has(a.key)) throw badRequest('Plan geçersiz.');
+      keys.add(a.key);
+      if (a.imageUrl && parseUploadUrl(a.imageUrl)?.schoolId !== school) throw badRequest('Kroki resmi geçersiz.');
     }
+    const existing = await db.select({ id: boardPlanAreas.id }).from(boardPlanAreas).where(eq(boardPlanAreas.schoolId, school));
+    const own = new Set(existing.map((a) => a.id));
+    const mine = await db.select({ id: boards.id }).from(boards).where(eq(boards.schoolId, school));
+    const myBoards = new Set(mine.map((b) => b.id));
+    await db.transaction(async (tx) => {
+      const idOf = new Map<string, string>();
+      for (const [i, a] of body.areas.entries()) {
+        const values = { name: a.name, building: a.building?.trim() || null, color: a.color, doors: a.doors, imageUrl: a.imageUrl || null, sort: i };
+        if (own.has(a.key)) {
+          await tx.update(boardPlanAreas).set(values).where(eq(boardPlanAreas.id, a.key));
+          idOf.set(a.key, a.key);
+        } else {
+          const [row] = await tx.insert(boardPlanAreas).values({ schoolId: school, ...values }).returning({ id: boardPlanAreas.id });
+          idOf.set(a.key, row!.id);
+        }
+      }
+      const kept = [...idOf.values()];
+      await tx.delete(boardPlanAreas).where(and(eq(boardPlanAreas.schoolId, school), kept.length ? sql`${boardPlanAreas.id} not in (${sql.join(kept.map((k) => sql`${k}::uuid`), sql`, `)})` : sql`true`));
+      const placed = new Set<string>();
+      for (const p of body.boards) {
+        if (!myBoards.has(p.id) || placed.has(p.id)) continue;
+        const area = p.area ? idOf.get(p.area) : undefined;
+        if (!area) continue;
+        placed.add(p.id);
+        await tx.update(boards).set({ plan: { areaId: area, x: p.x, y: p.y, vertical: p.vertical } }).where(eq(boards.id, p.id));
+      }
+      // Listede olmayan tahtalar plandan çıkar (Plana yerleştirilmemiş)
+      const ids = [...placed];
+      await tx.update(boards).set({ plan: null }).where(and(eq(boards.schoolId, school), ids.length ? sql`${boards.id} not in (${sql.join(ids.map((k) => sql`${k}::uuid`), sql`, `)})` : sql`true`));
+    });
+    await audit(req, 'update', 'Kat planı', null, `${body.areas.length} alan`);
     return { ok: true };
   });
 

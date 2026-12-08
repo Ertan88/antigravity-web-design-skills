@@ -102,7 +102,16 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - **Kullanım raporu** (Akıllı tahtalar › Rapor): dakikada bir ders saatindeki tahtalar için ders dakikası ve açık dakika
   sayılır, açılışta açılma sayısı artar. Kişi bilgisi içermeyen bu günlük özet öğretim yılı boyunca saklanır (1 Eylül'de
   silinir); kimin açtığını gösteren kayıtlar yine 30 günde silinir. Tahta tahta oran, gün × ders saati ısı haritası, Excel.
-- **Kat planı:** Tahtalar sekmesinde "Kat planı"; her katta koridorun üst ve alt sırası, sürükle bırakla yerleşir.
+- **Kat planı (krokiden):** Tahtalar sekmesinde "Kat planı". Okul alanları (bina katı, atölye, laboratuvar) kendisi
+  tanımlar: ad, bina, renk (yeşil ve kırmızı yok; durum noktalarıyla karışmasın), girişler ve isteğe bağlı kroki resmi
+  (arkada soluk). Tahtalar alanın içinde sürüklenir, dik ya da yatay çevrilir; konum alanın yüzdesi olarak saklanır
+  (`board_plan_areas`, `boards.plan`). Alan tanımlanmamış okulda tahtalar katlarına göre kendiliğinden koridorun iki
+  yanına dizilir (eski `planPos` sırası korunur); atölyeler ayrı alanda. Kutuda büyük yazı tahtanın **yer adı**
+  (tahta ayarında, okulda tek; ör. "A-Kat1-02"), altında sınıf ve durum; durum köşedeki noktadır (sorunlu, sınav,
+  açık, çevrimdışı, kilitli). Web: solda alanlar binaya göre (geniş ekranda), sağda seçilen alan; kutuya tıklayınca
+  tahtanın kartı (Kilitle, Uzaktan aç, menü) açılır. "Yazdır": koyu başlık şeridi (okul adı türüyle), sayfada iki alan,
+  yalnızca yer adları. Telefon: alan çipleri ve tek alan; kutuya dokununca tahtanın alt sayfası. Düzenleme yalnızca
+  webde, tahta yönetimi yetkisiyle. "Kat" ayarı (nöbetçi kuralı) plan alanından ayrıdır.
 - **Kurcalama bildirimi:** art arda yanlış kod, kaldırma koduyla silme ve kilit ekranının kapatılması idareye bildirilir
   (tahta başına saatte bir). Kilit ekranı çalışmıyor ve kilitlenmedi durumları da bildirilir.
 

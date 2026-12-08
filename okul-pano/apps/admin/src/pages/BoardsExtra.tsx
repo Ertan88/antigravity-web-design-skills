@@ -2,7 +2,7 @@ import { Slider } from '../components/numberControls.tsx';
 import { BOARD_FAULT_LABELS, errorText, type BoardDevice, type BoardFaultChecks, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { ChevronDown, Copy, FileSpreadsheet, RefreshCw, Search, Tool, X } from '../components/icons.tsx';
 import { confirm } from '../components/confirm.tsx';
 import { useToast } from '../components/Toast.tsx';
@@ -14,8 +14,8 @@ import { SettingsLink } from '../components/SettingsLink.tsx';
 import { ImageUpload } from '../components/ImageUpload.tsx';
 
 /*
- * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı ve gürültü uyarısı (Ayarlar), kullanım raporu (Rapor sekmesi) ve kat planı
- * (Tahtalar sekmesinde "Kat planı" görünümü).
+ * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı ve gürültü uyarısı (Ayarlar), kullanım raporu (Rapor sekmesi).
+ * Kat planı: BoardPlan.tsx.
  */
 
 /* ---------------- Ses üst sınırı ---------------- */
@@ -832,78 +832,6 @@ function Tile({ n, label, cls }: { n: string; label: string; cls: string }) {
     <div className={clsx('rounded-2xl px-4 py-3', cls)}>
       <div className="text-2xl font-extrabold tabular-nums">{n}</div>
       <div className="text-xs font-bold">{label}</div>
-    </div>
-  );
-}
-
-/* ---------------- Kat planı (basit ızgara) ---------------- */
-
-export interface PlanBoard {
-  id: string;
-  floor: string | null;
-  planPos?: { row: 'top' | 'bottom'; order: number } | null;
-}
-
-/**
- * Her kat: koridorun üst ve alt sırası. Tahtalar sürükle bırakla yerleşir (yerleşmemişler altta bekler); kutunun
- * rengi canlı durumdur, tıklayınca tahtanın ayarı açılır.
- */
-export function FloorPlan<B extends PlanBoard>({ floors, boards, render, onSaved }: { floors: string[]; boards: B[]; render: (b: B) => ReactNode; onSaved: () => void }) {
-  const path = useSchoolPath('boards');
-  const toast = useToast();
-  const [drag, setDrag] = useState<string | null>(null);
-  const rowOf = (floor: string, row: 'top' | 'bottom') =>
-    boards.filter((b) => b.floor === floor && b.planPos?.row === row).sort((a, b) => (a.planPos!.order ?? 0) - (b.planPos!.order ?? 0));
-  const move = async (floor: string, row: 'top' | 'bottom' | null, before: string | null) => {
-    if (!drag) return;
-    const moving = boards.find((b) => b.id === drag);
-    setDrag(null);
-    if (!moving || moving.floor !== floor) return toast.error('Tahta yalnızca kendi katında yerleşir.');
-    const updates: { id: string; row: 'top' | 'bottom' | null; order: number }[] = [];
-    if (row) {
-      const list = rowOf(floor, row).filter((b) => b.id !== moving.id);
-      const at = before ? Math.max(0, list.findIndex((b) => b.id === before)) : list.length;
-      list.splice(at, 0, moving);
-      list.forEach((b, i) => updates.push({ id: b.id, row, order: i }));
-    } else updates.push({ id: moving.id, row: null, order: 0 });
-    try {
-      await api(`${path}/positions`, { method: 'PUT', body: updates });
-      onSaved();
-    } catch (e) {
-      toast.error(errorText(e, 'Kaydedilemedi'));
-    }
-  };
-  const cell = (b: B) => (
-    <div key={b.id} draggable onDragStart={() => setDrag(b.id)} onDragEnd={() => setDrag(null)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.stopPropagation(), void move(b.floor ?? '', b.planPos?.row ?? null, b.id))} className={clsx('w-36 shrink-0 cursor-grab', drag === b.id && 'opacity-40')}>
-      {render(b)}
-    </div>
-  );
-  const row = (floor: string, r: 'top' | 'bottom') => (
-    <div onDragOver={(e) => e.preventDefault()} onDrop={() => void move(floor, r, null)} className={clsx('flex min-h-24 gap-2 overflow-x-auto rounded-2xl p-2 ring-1 ring-dashed ring-slate-200', drag && 'ring-brand-400')}>
-      {rowOf(floor, r).map(cell)}
-      {!rowOf(floor, r).length && <span className="m-auto text-xs text-slate-400">Tahtayı buraya sürükleyin</span>}
-    </div>
-  );
-  return (
-    <div className="space-y-5">
-      {floors.map((f) => {
-        const waiting = boards.filter((b) => b.floor === f && !b.planPos);
-        return (
-          <Card key={f} className="p-5">
-            <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">{f.toLocaleUpperCase('tr-TR')}</h2>
-            {row(f, 'top')}
-            <div className="my-2 rounded-xl bg-slate-100 py-2 text-center text-[11px] font-bold tracking-widest text-slate-400">KORİDOR</div>
-            {row(f, 'bottom')}
-            {waiting.length > 0 && (
-              <div className="mt-3" onDragOver={(e) => e.preventDefault()} onDrop={() => void move(f, null, null)}>
-                <div className="mb-1.5 text-xs font-bold text-slate-500">Yerleştirilmemiş: sürükleyip koridorun bir yanına bırakın</div>
-                <div className="flex flex-wrap gap-2">{waiting.map(cell)}</div>
-              </div>
-            )}
-          </Card>
-        );
-      })}
-      {!floors.length && <Card className="p-5 text-sm text-slate-500">Kat planı için tahtaların katı seçilmeli (tahtanın ayarından).</Card>}
     </div>
   );
 }

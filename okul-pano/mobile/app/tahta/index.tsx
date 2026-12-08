@@ -11,11 +11,12 @@ import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { FilePanel } from '../../src/boardFiles.tsx';
 import { SendPanel } from '../../src/boardLink.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
+import { PlanPanel, type PlanRow } from '../../src/boardPlan.tsx';
 import { ExamPanel, isTrouble, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles } from '../../src/theme.ts';
-import { Banner, Button, Card, Chip, confirm, Empty, ErrorNote, Icon, Loading, Screen, T } from '../../src/ui.tsx';
+import { Banner, Button, Card, Chip, confirm, Empty, ErrorNote, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
  * Akıllı tahtalar (mobil): kat kat tahtaların durumu; nöbetçi ve idare açar ya da kilitler. Teneffüste bütün tahtalar
@@ -71,6 +72,7 @@ function TahtaListesi() {
   const qc = useQueryClient();
   const base = useSchoolPath('boards');
   const [floor, setFloor] = useState<string | null>(null);
+  const [view, setView] = useState<'list' | 'plan'>('list');
   const [open, setOpen] = useState<BoardRow | null>(null);
   const [result, setResult] = useState<UnlockResult | null>(null);
   const [exam, setExam] = useState(false);
@@ -169,6 +171,36 @@ function TahtaListesi() {
               Sınıfa çağrı
             </Button>
           )}
+          <Segmented
+            options={[
+              { value: 'list', label: 'Liste' },
+              { value: 'plan', label: 'Kat planı' },
+            ]}
+            value={view}
+            onChange={(v) => {
+              setView(v);
+              setFloor(null);
+            }}
+          />
+          {error && view === 'plan' && (
+            <T size={13} color={colors.danger}>
+              {error}
+            </T>
+          )}
+          {view === 'plan' ? (
+            <PlanPanel
+              boards={all as PlanRow[]}
+              workshopLabel={room.many}
+              onBox={(b) => {
+                setResult(null);
+                setExam(false);
+                setFileFor(false);
+                setError(null);
+                setOpen(b);
+              }}
+            />
+          ) : (
+            <>
           {(floors.length > 0 || hasWorkshop) && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
               <Chip label="Bütün okul" selected={!floor} onPress={() => setFloor(null)} />
@@ -212,6 +244,8 @@ function TahtaListesi() {
               );
             })}
           </Card>
+            </>
+          )}
         </>
       )}
       {sendAll && (
@@ -242,7 +276,7 @@ function TahtaListesi() {
             <View style={{ gap: 12 }}>
               <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{open.name}</Text>
               <T size={13} color={colors.muted}>
-                {[open.className, open.floor, toneOf(open).label, open.unlocked?.by ? `açan: ${open.unlocked.by}` : null].filter(Boolean).join(' · ')}
+                {[(open as PlanRow).placeName, open.className, open.floor, toneOf(open).label, open.unlocked?.by ? `açan: ${open.unlocked.by}` : null].filter(Boolean).join(' · ')}
               </T>
               {error && (
                 <T size={13} color={colors.danger}>
