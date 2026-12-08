@@ -3,6 +3,16 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (telefon: sayfa başlıkları tek standart)
+
+Mobil 1.54.0.
+
+- [ ] Ana sayfa dışındaki bütün sayfaların başlığı açık petrol tonlu şeritte: alt menüdeki sekmeler (Duyurular,
+  Ders programı, Takvim), alt sayfalar (Akıllı tahtalar, Genel ayarlar) ve Menü'den açılan sayfalar aynı görünüyor.
+- [ ] Ana sayfanın renkli karşılama alanı değişmemiş; acil durum ekranı kendi renginde.
+- [ ] Başlıktaki "Yeni" gibi ana düğmeler petrol yeşili; geri düğmesi şeridin içinde okunuyor.
+- [ ] Koyu temada şerit sayfadan ayrışıyor, başlık ve alt yazı okunuyor; durum çubuğundaki saat ve simgeler görünüyor.
+
 ## 8 Aralık 2026 (telefon: tam ekran kat planı)
 
 Mobil 1.53.0 (yeni APK gerekir; ekran yönü modülü eklendi).

@@ -48,6 +48,13 @@ const LIGHT = {
   elevatedBorder: '#e7e3dc',
   /** Üst katmanın arkasındaki karartma */
   scrim: 'rgba(28,25,23,0.45)',
+  /** Sayfa başlığı şeridi (ana sayfa dışındaki bütün sayfalar, tasarım C): açık petrol tonu */
+  band: '#dcecec',
+  bandInk: '#0b4a50',
+  bandMuted: 'rgba(11,74,80,0.74)',
+  bandBorder: '#c5dfe0',
+  /** Şeritteki geri düğmesinin zemini */
+  bandButton: 'rgba(255,255,255,0.7)',
 };
 
 export type Palette = Record<keyof typeof LIGHT, string>;
@@ -86,6 +93,11 @@ const DARK: Palette = {
   elevated: '#2b2723',
   elevatedBorder: '#4a443d',
   scrim: 'rgba(0,0,0,0.7)',
+  band: '#16302f',
+  bandInk: '#cfe9ea',
+  bandMuted: 'rgba(207,233,234,0.72)',
+  bandBorder: '#22433f',
+  bandButton: 'rgba(255,255,255,0.08)',
 };
 
 export const colors: Palette = { ...LIGHT };

@@ -178,6 +178,9 @@ kalır; burada tekrarlanmaz.
 - Tek dokunuşla kayıt değiştiren düğmeler (uzat, görevlendir, sil) yanlışlıkla basılmaya karşı onay ya da geri alma
   sunar.
 - Acil durum düğmesi yalnızca ana sayfanın başlığındadır; diğer sayfalarda yoktur.
+- Mobilde ana sayfa dışındaki bütün sayfaların başlığı aynı açık petrol tonlu şeritte durur (sekme sayfası, alt
+  sayfa ve Menü'den açılan sayfa aynı görünür). Şerit ortak `Screen` bileşenindedir; sayfalar kendi başlık rengini
+  vermez. Ana sayfanın renkli karşılama alanı ve acil durum ekranı bunun dışındadır. Renkler `colors.band*`.
 - Mobil Menü'de satırların altında açıklama yazılmaz; yalnızca sayı ya da durum gibi değişen bilgi (rozet) gösterilir.
   Hesabım ve Bildirimler menüde yer almaz: Bildirimler ana sayfadaki zil simgesinden, Hesabım menünün üstündeki ad
   kartından açılır.

@@ -161,6 +161,8 @@ export const TabBarInset = createContext(0);
 export const heroTop = () => (dark ? '#123f44' : '#0E5E66');
 /** Renkli başlık şeridinin içi: düğmeler ve başlık düğmeleri beyaz/saydam çizilir */
 const OnHero = createContext(false);
+/** Açık petrol tonlu başlık şeridinin içi: ana düğme petrol yeşili */
+const OnBand = createContext(false);
 
 export function Screen({
   title,
@@ -199,6 +201,7 @@ export function Screen({
 }) {
   const bg = tone === 'danger' ? colors.dangerTint : colors.bg;
   const tabInset = useContext(TabBarInset);
+  const insets = useSafeAreaInsets();
   // Kaydırma konumu saklanır; tema değişince ekran yeniden kurulduğunda aynı yere dönülür
   const path = useScrollKey();
   // Ekran açılınca ya da sekmeye geri dönülünce alt menü yeniden görünür (başka ekranda kaydırırken gizlenmiş
@@ -263,9 +266,9 @@ export function Screen({
     onRefresh?.();
     setTimeout(() => !sawRefresh.current && setPulled(false), 600);
   };
-  // Alt menüdeki sekme sayfalarında başlık sabit petrol yeşili şeritte durur (tasarım B); alt sayfalar ve Menü'den
-  // açılan sekmeler (geri düğmeli) beyaz başlıkla açılır. Acil durum ekranı kendi renginde kalır.
-  const strip = Boolean(title && !back && tabInset > 0 && tone !== 'danger' && !topColor);
+  // Ana sayfa dışındaki bütün sayfalarda başlık açık petrol tonlu şeritte durur (tasarım C): sekme sayfası, alt sayfa
+  // ve Menü'den açılan sayfa aynı görünür. Ana sayfanın kendi renkli alanı (topColor) ve acil durum ekranı dışında.
+  const band = Boolean((title || back) && tone !== 'danger' && !topColor);
   const chain = useFieldChain(() => scroller.current?.getInnerViewRef?.() ?? null);
   const body = (
     <FieldChainContext.Provider value={chain}>
@@ -275,39 +278,31 @@ export function Screen({
     </FieldChainContext.Provider>
   );
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: strip ? heroTop() : (topColor ?? bg) }]} edges={['top', 'left', 'right']}>
-      {strip && (
-        <OnHero.Provider value>
-          {focused && <StatusBar style="light" />}
-          <View style={[styles.header, { paddingBottom: 14 }]}>
-            <View style={{ flex: 1, minWidth: 0, paddingLeft: space.xs }}>
-              <Text style={[styles.title, { color: '#ffffff' }]} numberOfLines={1} accessibilityRole="header">
-                {title}
-              </Text>
-              {subtitle ? typeof subtitle === 'string' ? <Text style={[styles.subtitle, { color: 'rgba(255,255,255,0.78)' }]}>{subtitle}</Text> : subtitle : null}
+    <SafeAreaView style={[styles.screen, { backgroundColor: topColor ?? bg }]} edges={['left', 'right']}>
+      {(title || back) && (
+        <OnBand.Provider value={band}>
+          {band && focused && <StatusBar style={dark ? 'light' : 'dark'} />}
+          <View style={band ? { backgroundColor: colors.band, borderBottomWidth: 1, borderBottomColor: colors.bandBorder, paddingTop: insets.top } : { paddingTop: insets.top }}>
+            <View style={[styles.header, band && { paddingBottom: 12 }]}>
+              {back && (
+                <Pressable accessibilityRole="button" accessibilityLabel={backIcon === 'close' ? 'Kapat' : 'Geri'} onPress={() => (onBack ? onBack() : tabInset > 0 && goTabBack() ? undefined : router.canGoBack() ? router.back() : router.replace('/'))} style={[styles.iconButton, band && { backgroundColor: colors.bandButton, borderColor: colors.bandBorder }]}>
+                  <Icon name={backIcon} size={22} color={band ? colors.bandInk : colors.ink} />
+                </Pressable>
+              )}
+              <View style={{ flex: 1, minWidth: 0, paddingLeft: back ? 0 : space.xs }}>
+                {title && (
+                  <Text style={[back ? styles.titleSmall : styles.title, band && { color: colors.bandInk }]} numberOfLines={1} accessibilityRole="header">
+                    {title}
+                  </Text>
+                )}
+                {subtitle ? typeof subtitle === 'string' ? <Text style={[styles.subtitle, band && { color: colors.bandMuted }]}>{subtitle}</Text> : subtitle : null}
+              </View>
+              {right}
             </View>
-            {right}
           </View>
-        </OnHero.Provider>
+        </OnBand.Provider>
       )}
-      {(title || back) && !strip && (
-        <View style={styles.header}>
-          {back && (
-            <Pressable accessibilityRole="button" accessibilityLabel={backIcon === 'close' ? 'Kapat' : 'Geri'} onPress={() => (onBack ? onBack() : tabInset > 0 && goTabBack() ? undefined : router.canGoBack() ? router.back() : router.replace('/'))} style={styles.iconButton}>
-              <Icon name={backIcon} size={22} />
-            </Pressable>
-          )}
-          <View style={{ flex: 1, minWidth: 0, paddingLeft: back ? 0 : space.xs }}>
-            {title && (
-              <Text style={back ? styles.titleSmall : styles.title} numberOfLines={1} accessibilityRole="header">
-                {title}
-              </Text>
-            )}
-            {subtitle ? typeof subtitle === 'string' ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle : null}
-          </View>
-          {right}
-        </View>
-      )}
+      {!(title || back) && <View style={{ height: insets.top }} />}
       {/* Klavye açılınca içerik kısalır (Android kenardan kenara çizimde pencere küçülmez) ve odaktaki kutu görünür kalır */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} enabled={Platform.OS !== 'web'}>
       {scroll ? (
@@ -338,14 +333,14 @@ export function Screen({
             contentH.current = h;
             tryRestore();
           }}
-          contentContainerStyle={{ paddingBottom: 32 + (footer ? 0 : tabInset) + (fab ? 72 : 0), flexGrow: 1, backgroundColor: topColor || strip ? bg : undefined }}
+          contentContainerStyle={{ paddingBottom: 32 + (footer ? 0 : tabInset) + (fab ? 72 : 0), flexGrow: 1, backgroundColor: topColor ? bg : undefined }}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={pulled} onRefresh={pull} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
         >
           {body}
         </ScrollView>
       ) : (
-        <View style={{ flex: 1, paddingBottom: footer ? 0 : tabInset, backgroundColor: strip ? bg : undefined }}>{body}</View>
+        <View style={{ flex: 1, paddingBottom: footer ? 0 : tabInset, backgroundColor: topColor ? bg : undefined }}>{body}</View>
       )}
       {fab}
       {footer && (
@@ -417,7 +412,8 @@ export function Button({
 }) {
   // Renkli başlık şeridinde ana düğme beyaz, ikincil düğme saydam
   const onHero = useContext(OnHero);
-  const v = onHero && variant === 'primary' ? { bg: '#ffffff', fg: heroTop(), border: '#ffffff' } : onHero && variant === 'secondary' ? { bg: 'rgba(255,255,255,0.14)', fg: '#ffffff', border: 'rgba(255,255,255,0.22)' } : BUTTONS[variant];
+  const onBand = useContext(OnBand);
+  const v = onBand && variant === 'primary' ? { bg: colors.brand, fg: dark ? '#10201f' : '#ffffff', border: colors.brand } : onHero && variant === 'primary' ? { bg: '#ffffff', fg: heroTop(), border: '#ffffff' } : onHero && variant === 'secondary' ? { bg: 'rgba(255,255,255,0.14)', fg: '#ffffff', border: 'rgba(255,255,255,0.22)' } : BUTTONS[variant];
   const h = size === 'sm' ? 40 : size === 'lg' ? 56 : 52;
   return (
     <Pressable
