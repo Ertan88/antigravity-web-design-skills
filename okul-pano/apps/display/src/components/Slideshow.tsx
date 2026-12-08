@@ -2,6 +2,7 @@ import { gradeHue, isWithinWindow, parseYouTubeUrl, slideSeconds, splitSchoolNam
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { DesignSlide } from '@okulpano/slides';
 import { MegaphoneIcon, SchoolIcon } from './Icons.tsx';
+import { Safe } from './Safe.tsx';
 
 /* ---------- Bugünkü sınavlar slaytı ---------- */
 
@@ -444,6 +445,8 @@ export function Slideshow({ announcements, now, defaultDurationSec, maxDurationS
   return (
     <section className={`card slideshow ${full ? 'slideshow-full' : ''}`}>
       <div className={`slide slide-${slide.kind}`} key={key}>
+        {/* Bozulan slayt kendi süresince boş kalır; sonraki slaytta yeniden denenir */}
+        <Safe>
         {slide.kind === 'exams' ? (
           <ExamSlide title={slide.title} rows={slide.examRows ?? []} durationSec={duration} />
         ) : slide.kind === 'design' && slide.design ? (
@@ -475,6 +478,7 @@ export function Slideshow({ announcements, now, defaultDurationSec, maxDurationS
             </div>
           </>
         )}
+        </Safe>
       </div>
       {count > 1 && (
         <div className="slide-dots" aria-hidden="true">

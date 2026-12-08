@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { appView, schoolFullName } from '@okulpano/shared';
 import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, ChevronDown, Mail, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, MonitorSmartphone, Presentation, School, Sun, X } from './icons.tsx';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.tsx';
 import { useInternshipAccess, useList, useSchool, type ClassGroup } from '../lib/data.ts';
 import { setClassNames } from '../lib/classLabel.ts';
@@ -13,6 +13,7 @@ import { useTheme } from '../lib/theme.ts';
 import { AccountSwitchButton } from './AccountSwitch.tsx';
 import { BrandMark, BrandName } from './Brand.tsx';
 import { EmergencyBanner, EmergencyButton } from './Emergency.tsx';
+import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { WelcomeDialog } from './Onboarding.tsx';
 import { TrialBanner } from './TrialBanner.tsx';
 import { NotificationBell } from './Notifications.tsx';
@@ -335,6 +336,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 export function Layout() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   useEffect(() => setOpen(false), [location.pathname]);
   // Öğretmen görünümündeki kişi telefonda uygulamanın web sürümüne (/app) geçer (kural mobil uygulamayla ortak: appView).
   // Bilgisayarda herkes panelde kalır: öğretmenin Genel Bakış'ı (Bugünüm), gözlem, kadro ve ders programı paneldedir.
@@ -396,9 +398,12 @@ export function Layout() {
       </div>
 
       <main className="mx-auto w-full max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <Suspense fallback={<Spinner />}>
-          <Outlet />
-        </Suspense>
+        {/* Bozulan sayfa yalnızca kendi alanında hata kartı gösterir; menü ve üst bar yerinde kalır */}
+        <ErrorBoundary resetKey={location.pathname} home={location.pathname === '/' ? undefined : () => navigate('/')}>
+          <Suspense fallback={<Spinner />}>
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </main>
       <WelcomeDialog />
     </div>

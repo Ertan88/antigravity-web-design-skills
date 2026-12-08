@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { dropPreviewParams, embedded, resolveAuth, saveDeviceToken, suspendDeviceToken, type DisplayAuth } from './api.ts';
 import { Board } from './Board.tsx';
 import { PreviewBadge } from './components/PreviewBadge.tsx';
+import { RootSafe } from './components/Safe.tsx';
 import { Pairing } from './Pairing.tsx';
 
 /** Fare 3 saniye kıpırdamazsa imleç gizlenir (TV'de ekranın ortasında kalmasın); oynayınca geri gelir */
@@ -101,7 +102,9 @@ export function App() {
   if (!auth) return <Pairing onPaired={onPaired} onRestored={onRestored} />;
   return (
     <>
-      <Board key={auth.token} auth={auth} onUnauthorized={onUnauthorized} />
+      <RootSafe>
+        <Board key={auth.token} auth={auth} onUnauthorized={onUnauthorized} />
+      </RootSafe>
       {auth.preview && <PreviewBadge token={auth.token} onExpired={leavePreview} />}
     </>
   );

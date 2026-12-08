@@ -301,6 +301,12 @@ Zayıf TV işlemcilerinde edinilen dersler:
   son görülmeyi 10 dakikada bir yazar (`lib/quietHours.ts`). Yeni bir dakikalık iş eklenirse aynı kural uygulanır.
 - `/api/health` veritabanını da sınar (`select 1`, 3 sn); veritabanı yanıt vermezse 503 döner. Uyanık tutma işi ve
   barındırma sağlık denetimi böylece veritabanı sorununu da görür.
+- **Hata sınırı:** Panoda hata kartı gösterilmez. Bozulan slayt kendi süresince, bozulan kart, üst bar ya da kayan yazı
+  kendi alanında boş kalır; düzen kaymaz (`display/src/components/Safe.tsx`). Panonun tamamı çökerse 15 saniye sonra
+  kendiliğinden yeniden yüklenir. Yeni bölüm eklenirse `Safe` ile sarılır.
+- Panelde bozulan sayfa yalnızca kendi alanında "Bu sayfa açılamadı" kartı gösterir; menü ve üst bar yerinde kalır.
+  Yeni sürümden sonra açık kalan sekme eski sayfa dosyasını bulamazsa panel bir kez kendiliğinden yenilenir
+  (`admin/src/components/ErrorBoundary.tsx`).
 
 ---
 

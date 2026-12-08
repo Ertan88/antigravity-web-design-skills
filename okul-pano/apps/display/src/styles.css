@@ -3690,3 +3690,15 @@ body.cursor-hidden * {
   line-height: 1.4;
   text-align: center;
 }
+
+/* Pano çökerse kısa süre görünen yazı (Safe.tsx RootSafe); 15 saniye sonra sayfa yeniden yüklenir */
+.pano-restart {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  color: rgba(255, 255, 255, 0.55);
+  font: 600 22px/1.4 'Inter Variable', system-ui, sans-serif;
+}

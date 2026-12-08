@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App.tsx';
 import { ToastProvider } from './components/Toast.tsx';
 import { ConfirmHost } from './components/confirm.tsx';
+import { ErrorBoundary, reloadOnce } from './components/ErrorBoundary.tsx';
 import { ApiError } from './lib/api.ts';
 import { AuthProvider } from './lib/auth.tsx';
 import { applyTheme, currentTheme } from './lib/theme.ts';
@@ -17,6 +18,10 @@ import './index.css';
 applyTheme(currentTheme());
 // Telefonda liste tabloları kart olarak gösterilir (masaüstü değişmez)
 startResponsiveTables();
+// Yeni sürümden sonra eski sekme sayfa dosyasını bulamazsa panel bir kez kendiliğinden yenilenir
+window.addEventListener('vite:preloadError', (e) => {
+  if (reloadOnce()) e.preventDefault();
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,7 +38,10 @@ createRoot(document.getElementById('root')!).render(
       <ToastProvider>
         <AuthProvider>
           <BrowserRouter basename="/admin">
-            <App />
+            {/* Menünün dışında (giriş ekranı, menünün kendisi) oluşan hatalar için son güvence */}
+            <ErrorBoundary>
+              <App />
+            </ErrorBoundary>
             <ConfirmHost />
           </BrowserRouter>
         </AuthProvider>

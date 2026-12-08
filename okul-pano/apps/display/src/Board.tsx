@@ -63,8 +63,9 @@ import { Screensaver } from './components/Screensaver.tsx';
 import { Slideshow } from './components/Slideshow.tsx';
 import { Stage, STAGE_H, STAGE_W } from './components/Stage.tsx';
 import { Ticker, type TickerEntry } from './components/Ticker.tsx';
+import { Safe } from './components/Safe.tsx';
 import { useClock, useDisplayData, useNightlyReload, useStatusReport, useWeather } from './hooks.ts';
-import { useCallback, useEffect, useState } from 'react';
+import { isValidElement, useCallback, useEffect, useState } from 'react';
 
 const NATIONAL_DAYS = new Set(['10-29', '04-23', '05-19', '08-30']);
 /** "Ekim 2026" */
@@ -480,8 +481,12 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
         return true;
     }
   };
-  const leftCards = layout.left.map(renderItem).filter(Boolean);
-  const rightCards = layout.right.map(renderItem).filter(Boolean);
+  // Bozulan kart yalnızca kendisi kaybolur; sütun ve diğer kartlar çalışmaya devam eder
+  const safeCard = (node: ReactNode, i: number) => (
+    <Safe key={isValidElement(node) && node.key != null ? node.key : i}>{node}</Safe>
+  );
+  const leftCards = layout.left.map(renderItem).filter(Boolean).map(safeCard);
+  const rightCards = layout.right.map(renderItem).filter(Boolean).map(safeCard);
 
   const mourning = today.monthDay === '11-10';
   const silenceMinute = mourning && today.hour === 9 && (today.minute === 5 || today.minute === 6);
@@ -597,7 +602,8 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
   }
 
   const slideshow = (full: boolean) => (
-    <Slideshow
+    <Safe fallback={<section className={`card slideshow ${full ? 'slideshow-full' : ''}`} />}>
+      <Slideshow
       announcements={slides}
       now={now}
       defaultDurationSec={s.slideDurationSec}
@@ -611,7 +617,8 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
       paused={remote.paused}
       follow={remote.follow}
       onShow={onShow}
-    />
+      />
+    </Safe>
   );
   const time = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: school.timezone }).format(now);
   const overlays = (
@@ -656,7 +663,8 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
   return (
     <Stage className={classes} style={themeVars} width={stageW} height={stageH}>
       {reporter}
-        {powerKick}
+      {powerKick}
+      <Safe fallback={<header className="header" />}>
       <Header
         schoolName={school.name}
         schoolType={s.schoolType}
@@ -671,6 +679,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
         specialId={special?.id}
         showWeatherAlert={s.showWeatherAlert}
       />
+      </Safe>
       {special && <SpecialMark id={special.id} className="special-mark-bg" />}
 
       <main className="body">
@@ -681,7 +690,9 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
         {rightCards.length > 0 && <aside className="col col-right">{rightCards}</aside>}
       </main>
 
-      <Ticker items={ticker.length ? ticker : [`${schoolFullName(school.name, s.schoolType)} · İyi dersler dileriz`]} speed={s.tickerSpeed} />
+      <Safe fallback={<footer className="footer" />}>
+        <Ticker items={ticker.length ? ticker : [`${schoolFullName(school.name, s.schoolType)} · İyi dersler dileriz`]} speed={s.tickerSpeed} />
+      </Safe>
 
       {overlays}
 

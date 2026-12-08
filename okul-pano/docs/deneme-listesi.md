@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (hata sınırı: panel ve pano)
+- [ ] Panel: bir sayfa açılmazsa menü ve üst bar yerinde kalıyor, sayfa alanında "Bu sayfa açılamadı" kartı çıkıyor
+      (açık ve koyu temada, telefonda).
+- [ ] Kartta "Sayfayı yenile" sayfayı yeniliyor; "Genel Bakış" ana sayfaya götürüyor; menüden başka sayfaya geçince kart kalkıyor.
+- [ ] Panel açıkken yeni sürüm yayımlanınca başka sayfaya geçmek beyaz ekran bırakmıyor (panel bir kez kendiliğinden yenileniyor).
+- [ ] Pano her zamanki gibi açılıyor; üst bar, sütunlar, duyurular ve kayan yazı yerinde.
+
 ## 8 Aralık 2026 (web: platform yöneticisinin diğer sayfaları, Abonelikler düzeninde)
 
 Yalnızca web paneli; sunucu ve mobil değişmedi. Her sayfa açık ve koyu temada, telefonda da denenir.
