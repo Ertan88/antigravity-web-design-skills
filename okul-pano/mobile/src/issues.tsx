@@ -2,7 +2,7 @@ import type { IssueCategory, IssueMessage } from '@okulpano/shared/issues';
 import { View } from 'react-native';
 import type { IconName } from './icons.tsx';
 import { Text } from './text.tsx';
-import { colors, tiles, type TileTone } from './theme.ts';
+import { colors, tiles, type TileTone, font } from './theme.ts';
 
 /*
  * Okul sorunları ve destek talepleri için ortak mobil parçalar: kategori simgeleri, durum rozetleri, yazışma.
@@ -32,7 +32,7 @@ export function StatusPill({ status }: { status: string }) {
   const s = STATUS_LOOK[status] ?? STATUS_LOOK.new!;
   return (
     <View style={{ backgroundColor: s.bg, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
-      <Text style={{ fontSize: 11.5, fontWeight: '800', color: s.fg }}>{s.label}</Text>
+      <Text style={{ fontSize: font.xs, fontWeight: '800', color: s.fg }}>{s.label}</Text>
     </View>
   );
 }
@@ -54,7 +54,7 @@ export function ThreadView({ messages }: { messages: IssueMessage[] }) {
     <View style={{ gap: 8 }}>
       {messages.map((m) =>
         m.system ? (
-          <Text key={m.id} style={{ textAlign: 'center', fontSize: 11.5, color: colors.faint }}>
+          <Text key={m.id} style={{ textAlign: 'center', fontSize: font.xs, color: colors.faint }}>
             {m.body} · {timeText(m.at)}
           </Text>
         ) : (
@@ -76,7 +76,7 @@ export function ThreadView({ messages }: { messages: IssueMessage[] }) {
             <Text style={{ fontSize: 10.5, fontWeight: '700', color: m.mine ? colors.onPrimary : colors.muted, opacity: 0.75, marginBottom: 2 }}>
               {m.userName} · {timeText(m.at)}
             </Text>
-            <Text style={{ fontSize: 14, lineHeight: 20, color: m.mine ? colors.onPrimary : colors.ink }}>{m.body}</Text>
+            <Text style={{ fontSize: font.md, lineHeight: 20, color: m.mine ? colors.onPrimary : colors.ink }}>{m.body}</Text>
           </View>
         ),
       )}

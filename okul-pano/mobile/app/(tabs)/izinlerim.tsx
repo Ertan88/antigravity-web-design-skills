@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useMyLeaves } from '../../src/data.ts';
 import { dayTitle } from '../../src/day.ts';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Badge, Button, Card, Empty, Loading, Screen, T } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
 
@@ -54,7 +54,7 @@ export default function Izinlerim() {
                       : `${dayTitle(l.startDate, { day: 'numeric', month: 'long', year: 'numeric' })} – ${dayTitle(l.endDate, { day: 'numeric', month: 'long', year: 'numeric' })}`}
                   </T>
                   {l.note ? (
-                    <T size={13} color={colors.muted} lines={1}>
+                    <T size={font.md} color={colors.muted} lines={1}>
                       {l.note}
                     </T>
                   ) : null}

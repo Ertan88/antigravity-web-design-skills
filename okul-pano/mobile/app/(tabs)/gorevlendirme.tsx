@@ -7,7 +7,7 @@ import { Pressable, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { addDays, dayTitle } from '../../src/day.ts';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Text } from '../../src/text.tsx';
 import { Badge, Button, Card, confirm, DeleteIconButton, Empty, ErrorNote, Loading, Screen, T } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
@@ -45,7 +45,7 @@ function Candidates({ list, busy, onPick, freeTag = false }: { list: Candidate[]
   const [all, setAll] = useState(false);
   if (!list.length)
     return (
-      <T size={13} color={colors.danger} weight="700">
+      <T size={font.md} color={colors.danger} weight="700">
         {freeTag ? 'Okulda olup bu saatte boş olan öğretmen yok.' : 'Görevlendirilebilecek başka nöbetçi yok.'}
       </T>
     );
@@ -72,7 +72,7 @@ function Candidates({ list, busy, onPick, freeTag = false }: { list: Candidate[]
             opacity: busy ? 0.5 : pressed ? 0.75 : 1,
           })}
         >
-          <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.ink }}>{c.fullName}</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.ink }}>{c.fullName}</Text>
           {c.onDuty ? (
             <Text style={[tagStyle, { color: '#ffffff', backgroundColor: colors.brand }]}>NÖBETÇİ</Text>
           ) : (
@@ -82,7 +82,7 @@ function Candidates({ list, busy, onPick, freeTag = false }: { list: Candidate[]
       ))}
       {!all && list.length > 6 && (
         <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
-          <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.info }}>+{list.length - 6} öğretmen daha</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.info }}>+{list.length - 6} öğretmen daha</Text>
         </Pressable>
       )}
     </View>
@@ -129,7 +129,7 @@ export default function Gorevlendirme() {
       {shown && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Button variant="secondary" size="sm" icon="chevron-back" accessibilityLabel="Önceki gün" onPress={() => setDate(addDays(shown, -1))} />
-          <T size={16} weight="800" style={{ flex: 1, textAlign: 'center' }}>
+          <T size={font.lg} weight="800" style={{ flex: 1, textAlign: 'center' }}>
             {d && ['Bugün', 'Yarın'].includes(relativeDayWord(shown, d.today)) ? `${relativeDayWord(shown, d.today)} · ` : ''}
             {dayTitle(shown)}
           </T>
@@ -151,12 +151,12 @@ export default function Gorevlendirme() {
         <>
           <Card style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <T size={16} weight="800">
+              <T size={font.lg} weight="800">
                 Boş kalanlar
               </T>
               {open > 0 ? <Badge tone="danger">{`${open} boş`}</Badge> : <Badge tone="success">hepsi atandı</Badge>}
             </View>
-            <T size={13} color={colors.muted}>
+            <T size={font.md} color={colors.muted}>
               İzinli: {d.absent.map((a) => a.fullName).join(', ')}. Derse o gün okulda olup o saatte boş olan öğretmenler önerilir; nöbetçiler öndedir. Boş nöbet yeri yalnızca bilgi olarak yazar.
             </T>
           </Card>
@@ -164,10 +164,10 @@ export default function Gorevlendirme() {
             <Card key={`${l.periodNo}-${l.classGroupId}`} tone={l.cover ? 'default' : 'warning'} style={{ gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <T size={15.5} weight="800">
+                  <T size={font.base} weight="800">
                     {l.periodNo}. ders{l.start ? ` · ${l.start}` : ''} · {classLabel(l.className)}
                   </T>
-                  <T size={13} color={colors.muted}>
+                  <T size={font.md} color={colors.muted}>
                     {l.subject} · {l.absentName} yerine
                   </T>
                 </View>
@@ -179,7 +179,7 @@ export default function Gorevlendirme() {
                 )}
               </View>
               {l.cover ? (
-                <T size={14} weight="800" color={colors.success}>
+                <T size={font.md} weight="800" color={colors.success}>
                   ✓ {l.cover.fullName} girecek
                 </T>
               ) : (
@@ -191,10 +191,10 @@ export default function Gorevlendirme() {
             <Card key={x.dutyId} tone={x.substitute ? 'default' : 'warning'} style={{ gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <T size={15.5} weight="800">
+                  <T size={font.base} weight="800">
                     Nöbet yeri · {x.area}
                   </T>
-                  <T size={13} color={colors.muted}>
+                  <T size={font.md} color={colors.muted}>
                     {x.absentName} yerine
                   </T>
                 </View>
@@ -206,11 +206,11 @@ export default function Gorevlendirme() {
                 )}
               </View>
               {x.substitute ? (
-                <T size={14} weight="800" color={colors.success}>
+                <T size={font.md} weight="800" color={colors.success}>
                   ✓ {x.substitute.teacherName}
                 </T>
               ) : (
-                <T size={13.5} weight="700" color={colors.danger}>
+                <T size={font.md} weight="700" color={colors.danger}>
                   Nöbet yeri boş. Nöbetçiye ikinci nöbet verilmediği için görevlendirme yapılmaz.
                 </T>
               )}

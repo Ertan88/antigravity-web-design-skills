@@ -61,7 +61,7 @@ export function bellTone(special: boolean) {
 
 export function BellTag({ bell, className }: { bell: Pick<FlowBell, 'special' | 'scheduleName'>; className?: string }) {
   return (
-    <span className={clsx('inline-block shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap', bellTone(bell.special), className)}>
+    <span className={clsx('inline-block shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold whitespace-nowrap', bellTone(bell.special), className)}>
       {bell.scheduleName ?? 'Zil'}
     </span>
   );
@@ -221,7 +221,7 @@ export function DayFlow({
                 {gapNow && ' · şu an'}
               </span>
               {gap !== baseGap && (
-                <span className="rounded-full bg-tile-rose px-2 py-0.5 text-[11px] font-bold text-tile-rose-ink">
+                <span className="rounded-full bg-tile-rose px-2 py-0.5 text-2xs font-bold text-tile-rose-ink">
                   <Hand className="mr-0.5 inline size-3" />
                   {gap > baseGap ? '+' : ''}
                   {gap - baseGap} dk
@@ -265,7 +265,7 @@ export function DayFlow({
                 <span className="text-xs text-slate-400">{p.end}</span>
               </>
             )}
-            {moved && <span className="text-[11px] text-slate-400 line-through">{orig.start}</span>}
+            {moved && <span className="text-2xs text-slate-400 line-through">{orig.start}</span>}
           </span>
           <span className="relative flex justify-center">
             <span className="absolute inset-y-0 w-0.5 bg-slate-200" />
@@ -296,9 +296,9 @@ export function DayFlow({
               )}
             </span>
             {active ? (
-              <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">Şu an · {Math.ceil((live as { remainingSec: number }).remainingSec / 60)} dk</span>
+              <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-2xs font-semibold">Şu an · {Math.ceil((live as { remainingSec: number }).remainingSec / 60)} dk</span>
             ) : moved ? (
-              <span className="shrink-0 rounded-full bg-tile-rose px-2 py-0.5 text-[11px] font-bold text-tile-rose-ink">
+              <span className="shrink-0 rounded-full bg-tile-rose px-2 py-0.5 text-2xs font-bold text-tile-rose-ink">
                 <Hand className="mr-0.5 inline size-3" />
                 elle
               </span>
@@ -645,9 +645,9 @@ export function WeekStrip({
                       <BellTag bell={b} />
                     </span>
                   ))}
-                {d.halfDay && <span className="rounded-full bg-tile-sun px-2 py-0.5 text-[11px] font-bold text-tile-sun-ink">Arife · yarım gün</span>}
+                {d.halfDay && <span className="rounded-full bg-tile-sun px-2 py-0.5 text-2xs font-bold text-tile-sun-ink">Arife · yarım gün</span>}
                 {manual && (
-                  <span className="rounded-full bg-tile-rose px-2 py-0.5 text-[11px] font-bold text-tile-rose-ink">
+                  <span className="rounded-full bg-tile-rose px-2 py-0.5 text-2xs font-bold text-tile-rose-ink">
                     <Hand className="mr-0.5 inline size-3" />
                     elle değiştirildi
                   </span>

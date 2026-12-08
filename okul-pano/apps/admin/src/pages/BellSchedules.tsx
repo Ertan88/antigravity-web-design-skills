@@ -221,7 +221,7 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
                     <button
                       type="button"
                       onClick={() => insertAfter(i)}
-                      className="ml-auto rounded-lg border border-dashed border-current/30 bg-surface/60 px-2 py-0.5 text-[11px] font-bold opacity-80 hover:opacity-100"
+                      className="ml-auto rounded-lg border border-dashed border-current/30 bg-surface/60 px-2 py-0.5 text-2xs font-bold opacity-80 hover:opacity-100"
                     >
                       + Araya ders
                     </button>
@@ -675,11 +675,11 @@ export function BellSchedules() {
                           </div>
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             {used.map((d) => (
-                              <span key={d} className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                              <span key={d} className="rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-bold text-slate-600">
                                 {d}
                               </span>
                             ))}
-                            {!used.length && <span className="text-[11px] text-slate-400">Bu hafta çalmıyor</span>}
+                            {!used.length && <span className="text-2xs text-slate-400">Bu hafta çalmıyor</span>}
                             {editable && (
                               <span className="ml-auto flex items-center gap-1.5">
                                 <EditButton onClick={() => openEditor(s)} />

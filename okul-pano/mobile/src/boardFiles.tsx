@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { uploadFile } from './api.ts';
 import { useAuth } from './auth.tsx';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Button, Card, Chip, DeleteIconButton, T } from './ui.tsx';
 
 /*
@@ -76,8 +76,8 @@ export function FilePanel({ boardId, boardName, floors, onClose }: { boardId?: s
   return (
     <Card style={{ gap: 12, paddingVertical: 18 }}>
       <View style={{ gap: 2 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Dosya gönder</Text>
-        <T size={12.5} color={colors.muted}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Dosya gönder</Text>
+        <T size={font.sm} color={colors.muted}>
           {boardName ? `${boardName} · tahta açıkken sağ altta görünür` : 'Bütün okula ya da bir kata; kapalı tahtalar açılınca alır'}
         </T>
       </View>
@@ -94,13 +94,13 @@ export function FilePanel({ boardId, boardName, floors, onClose }: { boardId?: s
         return (
           <View key={`${it.uri}${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 10 }}>
             <View style={{ width: 40, height: 48, borderRadius: 8, backgroundColor: COLORS[ext] ?? '#64748b', alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 11 }}>{ext.toUpperCase().slice(0, 4)}</Text>
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: font.xs }}>{ext.toUpperCase().slice(0, 4)}</Text>
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <T size={14} weight="700" lines={1}>
+              <T size={font.md} weight="700" lines={1}>
                 {it.name}
               </T>
-              <T size={12} color={it.state === 'error' ? colors.danger : it.state === 'done' ? colors.success : colors.muted} lines={2}>
+              <T size={font.sm} color={it.state === 'error' ? colors.danger : it.state === 'done' ? colors.success : colors.muted} lines={2}>
                 {it.state === 'error' ? it.error : it.state === 'done' ? 'Gönderildi' : it.state === 'sending' ? `Yükleniyor · %${it.percent}` : mb(it.size)}
               </T>
               {it.state === 'sending' && (
@@ -114,12 +114,12 @@ export function FilePanel({ boardId, boardName, floors, onClose }: { boardId?: s
         );
       })}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
       {done && (
-        <T size={13} color={colors.success} weight="700">
+        <T size={font.md} color={colors.success} weight="700">
           {done}
         </T>
       )}

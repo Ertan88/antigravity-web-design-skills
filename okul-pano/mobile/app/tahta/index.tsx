@@ -15,7 +15,7 @@ import { PlanPanel, type PlanRow } from '../../src/boardPlan.tsx';
 import { ExamPanel, isTrouble, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors, tiles } from '../../src/theme.ts';
+import { colors, tiles, font } from '../../src/theme.ts';
 import { Banner, Button, Card, Chip, confirm, Empty, ErrorNote, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
@@ -46,7 +46,7 @@ function Cell({ n, label, bg, fg }: { n: number; label: string; bg: string; fg: 
   return (
     <View style={{ flex: 1, borderRadius: 14, paddingVertical: 10, alignItems: 'center', backgroundColor: bg }}>
       <Text style={{ fontSize: 22, fontWeight: '800', color: fg }}>{n}</Text>
-      <Text style={{ fontSize: 11.5, fontWeight: '700', color: fg }}>{label}</Text>
+      <Text style={{ fontSize: font.xs, fontWeight: '700', color: fg }}>{label}</Text>
     </View>
   );
 }
@@ -183,7 +183,7 @@ function TahtaListesi() {
             }}
           />
           {error && view === 'plan' && (
-            <T size={13} color={colors.danger}>
+            <T size={font.md} color={colors.danger}>
               {error}
             </T>
           )}
@@ -212,7 +212,7 @@ function TahtaListesi() {
             </ScrollView>
           )}
           {error && (
-            <T size={13} color={colors.danger}>
+            <T size={font.md} color={colors.danger}>
               {error}
             </T>
           )}
@@ -229,17 +229,17 @@ function TahtaListesi() {
                 >
                   <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.dot }} />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
+                    <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
                       {b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}
                     </Text>
                     {b.unlocked?.by && !b.exam ? (
-                      <T size={12} color={colors.muted} lines={1}>
+                      <T size={font.sm} color={colors.muted} lines={1}>
                         {b.unlocked.by}
                       </T>
                     ) : null}
                   </View>
                   <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99, backgroundColor: t.bg }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: t.fg }}>{t.label}</Text>
+                    <Text style={{ fontSize: font.sm, fontWeight: '800', color: t.fg }}>{t.label}</Text>
                   </View>
                 </Pressable>
               );
@@ -275,12 +275,12 @@ function TahtaListesi() {
             />
           ) : (
             <View style={{ gap: 12 }}>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{open.name}</Text>
-              <T size={13} color={colors.muted}>
+              <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{open.name}</Text>
+              <T size={font.md} color={colors.muted}>
                 {[(open as PlanRow).placeName, open.className, open.floor, toneOf(open).label, open.unlocked?.by ? `açan: ${open.unlocked.by}` : null].filter(Boolean).join(' · ')}
               </T>
               {error && (
-                <T size={13} color={colors.danger}>
+                <T size={font.md} color={colors.danger}>
                   {error}
                 </T>
               )}
@@ -301,7 +301,7 @@ function TahtaListesi() {
                   Uzaktan aç
                 </Button>
               )}
-              <T size={12} color={colors.faint}>
+              <T size={font.sm} color={colors.faint}>
                 Uzaktan açma yalnızca ders saatinde ve sınıfa girdiğinizde kullanılmalıdır; tahta dersin sonunda kendiliğinden kilitlenir.
               </T>
               <BoardAdmin

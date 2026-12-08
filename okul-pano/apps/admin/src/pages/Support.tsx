@@ -29,7 +29,7 @@ function TicketTable({ rows, onOpen, platform }: { rows: SupportTicket[]; onOpen
   return (
     <div className="overflow-hidden rounded-3xl bg-surface ring-1 ring-slate-200/70">
       <table className="rt-cards min-w-full text-sm">
-        <thead className="text-left text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+        <thead className="text-left text-2xs font-bold tracking-wide text-slate-400 uppercase">
           <tr>
             <th className="px-4 py-2.5">Tür</th>
             <th className="px-3 py-2.5">Konu</th>

@@ -20,7 +20,7 @@ import { useTeachers } from '../../src/data.ts';
 import { timeAgo } from '../../src/day.ts';
 import { AccessResult, TeacherPicker } from '../../src/members.tsx';
 import { ROLE_BADGE, STATUS_BADGE, usePeople } from '../../src/people.ts';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Avatar, Badge, Button, Card, Chip, Choice, confirm, Empty, ErrorNote, Field, Loading, Screen, SectionTitle, T, ToggleRow } from '../../src/ui.tsx';
 
 /** Kişi ekranı (paneldeki kişi kartı): hesap durumu ve işlemleri, rol, görevler, diğer yetkiler, kadro bağı */
@@ -104,10 +104,10 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Avatar name={p.fullName} size={48} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <T weight="800" size={16}>
+            <T weight="800" size={font.lg}>
               {p.fullName}
             </T>
-            <T size={12.5} color={colors.muted} lines={1}>
+            <T size={font.sm} color={colors.muted} lines={1}>
               {p.email ?? 'E-posta yok'}
             </T>
           </View>
@@ -115,7 +115,7 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Badge tone={STATUS_BADGE[st.tone]}>{st.label}</Badge>
-          <T size={12.5} color={colors.muted} style={{ flex: 1 }}>
+          <T size={font.sm} color={colors.muted} style={{ flex: 1 }}>
             {p.status === 'account' && m
               ? m.lastLoginAt
                 ? `son giriş ${timeAgo(m.lastLoginAt)}`
@@ -161,7 +161,7 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
           {m.role === 'owner' ? (
             <Card>
               <T weight="700">{PERSON_ROLES.owner.label}</T>
-              <T size={12.5} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Bütün bölümleri düzenler. Müdürlüğü devretmek için web panelinde Kişiler ve Yetkiler'de kendi kartınızı açın.
               </T>
             </Card>
@@ -181,7 +181,7 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
           ) : (
             <Card>
               <T weight="700">{PERSON_ROLES[p.role].label}</T>
-              <T size={12.5} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 {isMe ? 'Kendi rolünüzü değiştiremezsiniz.' : m.role === 'admin' ? 'Müdür yardımcısını yalnızca okul müdürü değiştirir.' : 'Bu kişinin rolünü değiştirme yetkiniz yok.'}
               </T>
             </Card>
@@ -192,7 +192,7 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
             <>
               <SectionTitle>Görevler</SectionTitle>
               <Card style={{ gap: 10 }}>
-                <T size={12.5} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   Düzenleyebileceği bölümler
                 </T>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -218,11 +218,11 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
                   })}
                 </View>
                 {partial.length > 0 && (
-                  <T size={12} color={colors.warning}>
+                  <T size={font.sm} color={colors.warning}>
                     “Kısmen”: eski seçimden paketin bir bölümü verilmiş. Dokunursanız paketin tamamı verilir.
                   </T>
                 )}
-                <T size={12.5} weight="800" color={colors.muted} style={{ marginTop: 4 }}>
+                <T size={font.sm} weight="800" color={colors.muted} style={{ marginTop: 4 }}>
                   DİĞER YETKİLER
                 </T>
                 {EXTRA_PERMISSIONS.filter((e) => grantable(e.key) || perms.includes(e.key)).map((e) => (
@@ -285,11 +285,11 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
                   onChange={(t) => void run('teacher', () => api(`${ctx.membersPath}/${m.id}/teacher`, { method: 'PUT', body: { teacherId: t } }))}
                 />
                 {!m.teacherId && (
-                  <T size={12.5} weight="700" color={colors.warning}>
+                  <T size={font.sm} weight="700" color={colors.warning}>
                     Kadro kaydıyla eşleşmedi. Ders ya da nöbeti varsa kaydını seçin.
                   </T>
                 )}
-                <T size={12.5} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   Hesap, kadroda aynı adla kayıtlı öğretmenle kendiliğinden bağlanır; ders programı ve nöbetleri görünür. Ad farklı yazılmışsa ya da aynı adda iki kayıt varsa buradan seçin.
                 </T>
               </Card>
@@ -372,7 +372,7 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
       )}
 
       {!m && p.status !== 'pending' && ctx.full && (
-        <T size={12.5} color={colors.muted}>
+        <T size={font.sm} color={colors.muted}>
           Rol ve görevler hesap açıldıktan sonra burada verilir. Önerilen rol: {PERSON_ROLES[p.role].label}.
         </T>
       )}
@@ -390,7 +390,7 @@ function Promotion({ p, ctx, busy, run }: { p: Person; ctx: ReturnType<typeof us
   if (myRole === 'owner') {
     return (
       <Card tone="warning" style={{ gap: 10 }}>
-        <T size={13.5}>
+        <T size={font.md}>
           {m.promotionRequest!.byName}, {p.fullName} kişisinin Müdür yardımcısı yapılmasını öneriyor.
         </T>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -406,7 +406,7 @@ function Promotion({ p, ctx, busy, run }: { p: Person; ctx: ReturnType<typeof us
   }
   return m.promotionRequest ? (
     <View style={{ gap: 6 }}>
-      <T size={12.5} color={colors.warning} weight="700">
+      <T size={font.sm} color={colors.warning} weight="700">
         Müdür yardımcısı önerisi müdürün onayını bekliyor.
       </T>
       <Button size="sm" variant="secondary" onPress={() => void run('promote-no', () => api(path, { method: 'DELETE' }))}>

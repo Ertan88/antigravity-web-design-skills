@@ -35,14 +35,14 @@ import { useList, useSchool, useSchoolPath, type Teacher } from '../lib/data.ts'
  */
 
 export const CATEGORY_STYLE: Record<IssueCategory, { icon: AppIcon; cls: string }> = {
-  repair: { icon: Tool, cls: 'bg-orange-100 text-orange-800 dark:bg-[#3d2412] dark:text-[#fed7aa]' },
-  cleaning: { icon: Spray, cls: 'bg-green-100 text-green-800 dark:bg-[#10301e] dark:text-[#bbf7d0]' },
-  heating: { icon: Temperature, cls: 'bg-rose-100 text-rose-800 dark:bg-[#3e1422] dark:text-[#fecdd3]' },
-  electric: { icon: Bolt, cls: 'bg-amber-100 text-amber-800 dark:bg-[#3a300c] dark:text-[#fde68a]' },
-  it: { icon: Wifi, cls: 'bg-sky-100 text-sky-800 dark:bg-[#0d2c3f] dark:text-[#bae6fd]' },
-  security: { icon: ShieldCheck, cls: 'bg-violet-100 text-violet-800 dark:bg-[#2b2240] dark:text-[#ddd6fe]' },
-  water: { icon: Droplet, cls: 'bg-cyan-100 text-cyan-800 dark:bg-[#0b2f36] dark:text-[#a5f3fc]' },
-  furniture: { icon: Desk, cls: 'bg-stone-200 text-stone-700 dark:bg-[#2e2a26] dark:text-[#e7e5e4]' },
+  repair: { icon: Tool, cls: 'bg-orange-100 text-orange-800 dark:bg-tile-peach dark:text-tile-peach-ink' },
+  cleaning: { icon: Spray, cls: 'bg-green-100 text-green-800 dark:bg-tile-mint dark:text-tile-mint-ink' },
+  heating: { icon: Temperature, cls: 'bg-rose-100 text-rose-800 dark:bg-tile-rose dark:text-tile-rose-ink' },
+  electric: { icon: Bolt, cls: 'bg-amber-100 text-amber-800 dark:bg-tile-sun dark:text-tile-sun-ink' },
+  it: { icon: Wifi, cls: 'bg-sky-100 text-sky-800 dark:bg-tile-sky dark:text-tile-sky-ink' },
+  security: { icon: ShieldCheck, cls: 'bg-violet-100 text-violet-800 dark:bg-night-violet dark:text-tile-lilac-ink' },
+  water: { icon: Droplet, cls: 'bg-cyan-100 text-cyan-800 dark:bg-night-teal dark:text-cyan-800' },
+  furniture: { icon: Desk, cls: 'bg-stone-200 text-stone-700 dark:bg-night-stone-raised dark:text-night-stone-ink' },
   other: { icon: Dots, cls: 'bg-slate-100 text-slate-700' },
 };
 
@@ -50,7 +50,7 @@ const STATUS_TONE: Record<IssueStatus, 'red' | 'amber' | 'green'> = { new: 'red'
 
 export function CategoryPill({ category }: { category: IssueCategory }) {
   const s = CATEGORY_STYLE[category];
-  return <span className={clsx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold', s.cls)}>{ISSUE_CATEGORIES[category]}</span>;
+  return <span className={clsx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-bold', s.cls)}>{ISSUE_CATEGORIES[category]}</span>;
 }
 
 const ago = (iso: string) => {
@@ -71,7 +71,7 @@ export function Thread({ messages }: { messages: IssueMessage[] }) {
           </div>
         ) : (
           <div key={m.id} className={clsx('max-w-[85%] rounded-2xl px-3 py-2 text-sm', m.mine ? 'ml-auto rounded-br-md bg-brand-600 text-white' : 'rounded-bl-md bg-slate-100 text-ink')}>
-            <div className="text-[11px] font-bold opacity-70">
+            <div className="text-2xs font-bold opacity-70">
               {m.userName} · {ago(m.at)}
             </div>
             <div className="whitespace-pre-wrap">{m.body}</div>

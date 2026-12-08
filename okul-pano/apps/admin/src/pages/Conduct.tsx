@@ -157,7 +157,7 @@ function DayStrip({ value, onChange }: { value: string | null; onChange: (d: str
   const past = value && value !== today ? value : null;
   if (past)
     return (
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm font-extrabold text-amber-800 dark:bg-[#3a2812] dark:text-[#f0a55a]">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm font-extrabold text-amber-800 dark:bg-night-orange dark:text-night-orange-ink">
         <span>Geçmiş tarih: {longFmt.format(utc(past))}</span>
         <button type="button" className="underline underline-offset-2" onClick={() => onChange(null)}>
           Bugüne dön
@@ -189,7 +189,7 @@ function GroupedRows<T extends { group: ConductGroup }>({ items, render }: { ite
         .filter((x) => x.list.length)
         .map(({ g, list }) => (
           <div key={g}>
-            <div className="mb-1.5 text-[11px] font-extrabold tracking-wider text-slate-500">{CONDUCT_GROUPS[g].toLocaleUpperCase("tr-TR")}</div>
+            <div className="mb-1.5 text-2xs font-extrabold tracking-wider text-slate-500">{CONDUCT_GROUPS[g].toLocaleUpperCase("tr-TR")}</div>
             <div className="flex flex-wrap gap-1.5">{list.map(render)}</div>
           </div>
         ))}
@@ -841,7 +841,7 @@ export function MonthStudent() {
                         </span>
                       </span>
                     </button>
-                    <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-extrabold">
+                    <div className="mt-3 flex flex-wrap gap-1.5 text-2xs font-extrabold">
                       <span className={clsx('rounded-lg px-2 py-0.5', first ? 'bg-white/10 text-emerald-300' : 'bg-tile-mint text-tile-mint-ink')}>
                         +{c.plus} / −{c.minus}
                       </span>

@@ -132,7 +132,7 @@ export function PeopleTab({
                       </div>
                       <div className="w-28 shrink-0 text-right">
                         <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
-                        {p.member?.promotionRequest && <div className="mt-1 text-[11px] font-semibold text-amber-700">Öneri bekliyor</div>}
+                        {p.member?.promotionRequest && <div className="mt-1 text-2xs font-semibold text-amber-700">Öneri bekliyor</div>}
                       </div>
                       <button
                         type="button"

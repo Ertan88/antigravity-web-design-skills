@@ -143,7 +143,7 @@ export function LayoutEditor({ value, onChange, disabled }: { value: BoardLayout
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-ink">{MODULE_LABELS[m]}</span>
-          {HINTS[m] && <span className="block truncate text-[11px] text-slate-400">{HINTS[m]}</span>}
+          {HINTS[m] && <span className="block truncate text-2xs text-slate-400">{HINTS[m]}</span>}
         </span>
         {!disabled && <span className="flex shrink-0 items-center pointer-fine:hidden pointer-fine:group-hover:flex">{controls}</span>}
       </div>
@@ -171,7 +171,7 @@ export function LayoutEditor({ value, onChange, disabled }: { value: BoardLayout
           drop(col, over?.col === col ? over.index : items.length);
         }}
       >
-        <div className="px-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">{col === 'left' ? 'Sol sütun' : 'Sağ sütun'}</div>
+        <div className="px-1 text-2xs font-semibold tracking-wider text-slate-400 uppercase">{col === 'left' ? 'Sol sütun' : 'Sağ sütun'}</div>
         {items.map((item, i) => {
           const common = (
             <>
@@ -197,7 +197,7 @@ export function LayoutEditor({ value, onChange, disabled }: { value: BoardLayout
               {Array.isArray(item) ? (
                 // Birleşik kart: içindekiler panoda aynı yerde sırayla döner
                 <div className="rounded-2xl bg-brand-50/60 p-1.5 ring-1 ring-brand-200">
-                  <div className="flex items-center gap-1.5 px-1.5 pt-0.5 pb-1.5 text-[11px] font-semibold text-brand-700">
+                  <div className="flex items-center gap-1.5 px-1.5 pt-0.5 pb-1.5 text-2xs font-semibold text-brand-700">
                     <Layers className="size-3.5" /> <span title="İçeriği olan kartlar panoda aynı yerde sırayla döner">Birleşik kart</span>
                     {!disabled && <span className="ml-auto flex">{common}</span>}
                   </div>
@@ -221,7 +221,7 @@ export function LayoutEditor({ value, onChange, disabled }: { value: BoardLayout
                   <button
                     type="button"
                     onClick={() => merge(col, i)}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-slate-400 transition hover:bg-brand-50 hover:text-brand-700"
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-semibold text-slate-400 transition hover:bg-brand-50 hover:text-brand-700"
                     title="İki kart tek yerde sırayla dönsün"
                   >
                     <Link2 className="size-3" /> Alttakiyle birleştir
@@ -252,7 +252,7 @@ export function LayoutEditor({ value, onChange, disabled }: { value: BoardLayout
         İpucu: çok kart açınca alan daralır. İlgili kartları (ör. izinli öğretmenler + doğum günleri, başarılar + haftanın kitabı) aradaki “Alttakiyle birleştir” ile tek kartta toplayın; panoda aynı yerde 12 saniyede bir sırayla döner, içeriği olmayan atlanır.
       </p>
       <div className="rounded-2xl p-3 ring-1 ring-slate-200 ring-dashed">
-        <div className="mb-2 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Panoda gösterilmeyen kartlar</div>
+        <div className="mb-2 text-2xs font-semibold tracking-wider text-slate-400 uppercase">Panoda gösterilmeyen kartlar</div>
         {hidden.length ? (
           <div className="flex flex-wrap gap-2">
             {hidden.map((m) => {

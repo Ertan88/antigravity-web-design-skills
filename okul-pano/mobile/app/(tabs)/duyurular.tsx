@@ -12,7 +12,7 @@ import { timeAgo } from '../../src/day.ts';
 import { AnnouncementPreview } from '../../src/preview.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Toggle, Badge, Button, Card, confirm, DeleteIconButton, Empty, Icon, Loading, Screen, Segmented, T, type IconName } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
 
@@ -101,7 +101,7 @@ function Row({ a, sub, badge, onPress }: { a: Announcement; sub: string; badge?:
           <T weight="700" lines={1}>
             {titleOf(a)}
           </T>
-          <T size={12} color={colors.muted} lines={2}>
+          <T size={font.sm} color={colors.muted} lines={2}>
             {sub}
           </T>
           {badge && (
@@ -119,7 +119,7 @@ function Section({ title, count, right, children }: { title: string; count: numb
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 }}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 }}>
           {title} <Text style={{ color: colors.muted, fontWeight: '700' }}>· {count}</Text>
         </Text>
         {right}
@@ -154,7 +154,7 @@ function Drafts({ list }: { list: AnnouncementDraft[] }) {
                 <T weight="700" lines={2}>
                   {title}
                 </T>
-                <T size={12} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   {KIND[x.kind ?? 'design']} · "{STEPS[Math.min(3, d.step)]}" adımında kaldı · {timeAgo(d.updatedAt)}
                 </T>
               </View>
@@ -194,7 +194,7 @@ function ActionSheet({ a, canAct, onClose, onToggle, onDelete }: { a: Announceme
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderTopWidth: 1, borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
     >
       <Icon name={icon} size={20} color={tone === 'danger' ? colors.danger : colors.ink} />
-      <Text style={{ fontSize: 15, fontWeight: '700', color: tone === 'danger' ? colors.danger : colors.ink }}>{label}</Text>
+      <Text style={{ fontSize: font.base, fontWeight: '700', color: tone === 'danger' ? colors.danger : colors.ink }}>{label}</Text>
     </Pressable>
   );
   return (
@@ -204,26 +204,26 @@ function ActionSheet({ a, canAct, onClose, onToggle, onDelete }: { a: Announceme
           <AnnouncementPreview kind={a.kind} title={a.title} body={a.body} imageUrl={a.imageUrl} design={a.design} youtubeUrl={a.youtubeUrl} height={150} />
         </View>
         <View style={{ gap: 4 }}>
-          <T size={16} weight="800" lines={2}>
+          <T size={font.lg} weight="800" lines={2}>
             {titleOf(a)}
           </T>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Badge tone={st.tone}>{st.label}</Badge>
             {a.createdBy !== me?.user.id && a.createdByName ? (
-              <T size={12.5} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Giren: {a.createdByName}
               </T>
             ) : null}
           </View>
           {a.approvalStatus === 'rejected' && a.reviewNote ? (
-            <T size={13} color={colors.danger}>
+            <T size={font.md} color={colors.danger}>
               Düzeltme notu: {a.reviewNote}
             </T>
           ) : null}
         </View>
         {canAct && a.approvalStatus === 'approved' && p !== 'expired' && (
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider }}>
-            <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink }}>Panolarda yayında</Text>
+            <Text style={{ flex: 1, fontSize: font.base, fontWeight: '700', color: colors.ink }}>Panolarda yayında</Text>
             <Toggle value={a.isActive} onValueChange={(v) => onToggle(a, v)} accessibilityLabel="Panolarda yayında" />
           </View>
         )}
@@ -265,7 +265,7 @@ function OnAir({ list }: { list: Announcement[] }) {
             <View style={{ borderRadius: 14, overflow: 'hidden' }}>
               <AnnouncementPreview kind={open.kind} title={open.title} body={open.body} imageUrl={open.imageUrl} design={open.design} youtubeUrl={open.youtubeUrl} height={200} />
             </View>
-            <T size={17} weight="800">
+            <T size={font.lg} weight="800">
               {titleOf(open)}
             </T>
             {open.body ? <T color={colors.muted}>{open.body}</T> : null}
@@ -401,7 +401,7 @@ export default function Duyurular() {
                     <T weight="700" style={{ flex: 1 }}>
                       {othersPending.length} duyuru onayınızı bekliyor
                     </T>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: colors.brand }}>Onaylar'da incele ›</Text>
+                    <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.brand }}>Onaylar'da incele ›</Text>
                   </Card>
                 </Pressable>
               )}
@@ -424,7 +424,7 @@ export default function Duyurular() {
               right={
                 byPhase('live').length > 1 ? (
                   <Pressable accessibilityRole="button" onPress={() => setSorting((x) => !x)} hitSlop={8}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: colors.brand }}>{sorting ? 'Bitti' : 'Sırala'}</Text>
+                    <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.brand }}>{sorting ? 'Bitti' : 'Sırala'}</Text>
                   </Pressable>
                 ) : undefined
               }
@@ -463,7 +463,7 @@ export default function Duyurular() {
                       <T weight="700" lines={1}>
                         {titleOf(a)}
                       </T>
-                      <T size={12} color={colors.muted} lines={2}>
+                      <T size={font.sm} color={colors.muted} lines={2}>
                         {sub(a)}
                       </T>
                     </Pressable>
@@ -493,7 +493,7 @@ export default function Duyurular() {
               count={byPhase('expired').length}
               right={
                 <Pressable accessibilityRole="button" onPress={() => setShowExpired((x) => !x)} hitSlop={8}>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.brand }}>{showExpired ? 'Gizle' : 'Göster ›'}</Text>
+                  <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.brand }}>{showExpired ? 'Gizle' : 'Göster ›'}</Text>
                 </Pressable>
               }
             >

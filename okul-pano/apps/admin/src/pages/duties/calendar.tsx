@@ -82,7 +82,7 @@ function WeekendCell({ day }: { day: DayInfo }) {
         <span className="font-bold text-slate-400 tabular-nums">{day.day}</span>
         <span className="text-xs font-medium text-slate-400">{WEEKDAY_SHORT[day.weekday]}</span>
       </div>
-      <div className="flex flex-1 items-center justify-center py-2 text-center text-[11px] leading-tight font-semibold text-slate-400">Hafta sonu</div>
+      <div className="flex flex-1 items-center justify-center py-2 text-center text-2xs leading-tight font-semibold text-slate-400">Hafta sonu</div>
     </li>
   );
 }
@@ -99,7 +99,7 @@ export function MonthGrid({ month, children }: { month: string; children: (day: 
     <div className="p-3 sm:p-4">
       <div className={clsx('hidden gap-2 pb-1.5 lg:grid', WEEK_COLUMNS)}>
         {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-          <span key={d} className={clsx('truncate px-1 text-[11px] font-semibold tracking-wider uppercase', d > 5 ? 'text-slate-400' : 'text-slate-500')}>
+          <span key={d} className={clsx('truncate px-1 text-2xs font-semibold tracking-wider uppercase', d > 5 ? 'text-slate-400' : 'text-slate-500')}>
             {d > 5 ? WEEKDAY_SHORT[d] : WEEKDAY_NAMES[d]}
           </span>
         ))}
@@ -158,7 +158,7 @@ export function DayShell({
         <span className={clsx('text-xs font-medium', isToday ? (tone === 'teal' ? 'text-teal-700' : 'text-amber-700') : 'text-slate-500')}>
           {isToday ? 'Bugün' : WEEKDAY_SHORT[day.weekday]}
         </span>
-        {halfDay && <span className="min-w-0 text-[11px] leading-tight font-semibold text-rose-600">{halfDay.name}</span>}
+        {halfDay && <span className="min-w-0 text-2xs leading-tight font-semibold text-rose-600">{halfDay.name}</span>}
         {aside && <span className="ml-auto">{aside}</span>}
       </div>
       {fullDay &&
@@ -174,7 +174,7 @@ export function DayShell({
             </span>
           </div>
         ) : (
-          <div className="mb-1.5 rounded-lg bg-rose-100 px-2 py-1 text-[11px] leading-tight font-semibold text-rose-700">{fullName}</div>
+          <div className="mb-1.5 rounded-lg bg-rose-100 px-2 py-1 text-2xs leading-tight font-semibold text-rose-700">{fullName}</div>
         ))}
       {children}
     </li>
@@ -207,7 +207,7 @@ export function SaveMark({ state }: { state: 'idle' | 'saving' | 'saved' }) {
 }
 
 export const fieldClass =
-  'h-9 w-full min-w-0 rounded-xl border-0 bg-surface px-2 text-[13px] font-medium text-ink ring-1 ring-slate-200 transition placeholder:text-slate-400 hover:ring-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:bg-transparent disabled:ring-transparent';
+  'h-9 w-full min-w-0 rounded-xl border-0 bg-surface px-2 text-xs-plus font-medium text-ink ring-1 ring-slate-200 transition placeholder:text-slate-400 hover:ring-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:bg-transparent disabled:ring-transparent';
 
 /* ---------- Nöbetçi müdür yardımcısı ---------- */
 

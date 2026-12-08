@@ -81,13 +81,13 @@ const CHOICE_TONE: Record<Choice['kind'], string> = {
 const TONE: Record<ConfirmTone, { tile: string; button: string; icon: AppIcon }> = {
   neutral: { tile: 'bg-slate-100 text-ink', button: 'bg-brand-600 text-white hover:bg-brand-500', icon: CircleAlert },
   warning: {
-    tile: 'bg-amber-100 text-amber-700 dark:bg-[#3b2a0c] dark:text-[#fbbf24]',
-    button: 'bg-amber-600 text-white hover:bg-amber-500 dark:bg-[#f59e0b] dark:text-[#1c1206]',
+    tile: 'bg-amber-100 text-amber-700 dark:bg-night-amber dark:text-night-amber-ink',
+    button: 'bg-amber-600 text-white hover:bg-amber-500 dark:bg-night-amber-solid dark:text-night-amber-on',
     icon: AlertTriangle,
   },
   danger: {
-    tile: 'bg-rose-100 text-rose-600 dark:bg-[#3e1422] dark:text-[#fb7185]',
-    button: 'bg-rose-600 text-white hover:bg-rose-500 dark:bg-[#fb7185] dark:text-[#1d0a10] dark:hover:bg-[#fda4af]',
+    tile: 'bg-rose-100 text-rose-600 dark:bg-tile-rose dark:text-night-rose-solid',
+    button: 'bg-rose-600 text-white hover:bg-rose-500 dark:bg-night-rose-solid dark:text-night-rose-on dark:hover:bg-rose-700',
     icon: Trash2,
   },
 };
@@ -134,9 +134,9 @@ export function HoldButton({ label, onDone, tone, disabled }: { label: string; o
   };
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
-  const fill = tone === 'danger' ? 'bg-rose-600 dark:bg-[#fb7185]' : tone === 'warning' ? 'bg-amber-600' : 'bg-brand-600';
-  const soft = tone === 'danger' ? 'bg-rose-100 text-rose-700 dark:bg-[#3e1422] dark:text-[#fb7185]' : tone === 'warning' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-ink';
-  const onFill = tone === 'danger' ? 'text-white dark:text-[#1d0a10]' : 'text-white';
+  const fill = tone === 'danger' ? 'bg-rose-600 dark:bg-night-rose-solid' : tone === 'warning' ? 'bg-amber-600' : 'bg-brand-600';
+  const soft = tone === 'danger' ? 'bg-rose-100 text-rose-700 dark:bg-tile-rose dark:text-night-rose-solid' : tone === 'warning' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-ink';
+  const onFill = tone === 'danger' ? 'text-white dark:text-night-rose-on' : 'text-white';
   const pct = `${Math.round(p * 100)}%`;
   return (
     <button
@@ -223,7 +223,7 @@ export function ConfirmHost() {
                     <span
                       className={clsx(
                         'mt-px grid size-5 shrink-0 place-items-center rounded-full',
-                        e.ok ? 'bg-emerald-100 text-emerald-600 dark:bg-[#14301f] dark:text-[#4ade80]' : 'bg-rose-100 text-rose-600 dark:bg-[#3e1422] dark:text-[#fb7185]',
+                        e.ok ? 'bg-emerald-100 text-emerald-600 dark:bg-tile-mint dark:text-night-green-ink' : 'bg-rose-100 text-rose-600 dark:bg-tile-rose dark:text-night-rose-solid',
                       )}
                     >
                       {e.ok ? <Check className="size-3" strokeWidth={3} /> : <X className="size-3" strokeWidth={3} />}

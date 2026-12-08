@@ -6,7 +6,7 @@ import { useAnnouncements, useMeToday, type Announcement } from './data.ts';
 import { QuickAdd } from './quick.tsx';
 import { LiveLesson } from './lesson.tsx';
 import { DayBanner, NotificationsButton, TodayDutyCard } from './teacher.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Badge, BentoRow, Card, Empty, HomeHeader, ListRow, Loading, Screen, SectionTitle, T, Tile } from './ui.tsx';
 import { WebAppStrips } from './webStrips.tsx';
 
@@ -78,7 +78,7 @@ export function EditorHome() {
       {isTeacher && today.data && <TodayDutyCard data={today.data} />}
 
       <Card style={{ gap: 8, backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.borderStrong }}>
-        <T size={13} weight="700" color={colors.muted}>
+        <T size={font.md} weight="700" color={colors.muted}>
           Yetkileriniz (okul yöneticisi verdi)
         </T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -88,7 +88,7 @@ export function EditorHome() {
             </Badge>
           ))}
         </View>
-        <T size={12} color={colors.muted}>
+        <T size={font.sm} color={colors.muted}>
           Alt menü bu yetkilere göre oluşur.
           {school && can('announcements.manage') && !can('announcements.approve') ? ' Duyurularınız yayına girmeden önce onaya gidebilir.' : ''}
         </T>

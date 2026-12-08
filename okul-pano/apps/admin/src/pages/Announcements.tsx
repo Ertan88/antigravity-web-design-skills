@@ -163,7 +163,7 @@ export function Announcements() {
                   <span className="flex items-center gap-1.5">
                     Taslaklar
                     {draftCount > 0 && (
-                      <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] leading-5 font-extrabold text-white" aria-label={`${draftCount} taslak`}>
+                      <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-2xs leading-5 font-extrabold text-white" aria-label={`${draftCount} taslak`}>
                         {draftCount}
                       </span>
                     )}

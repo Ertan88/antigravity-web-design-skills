@@ -50,6 +50,62 @@
   /* Üst katman (pencere, onay penceresi, açılır menü, bildirim kutusu): koyu temada kartlardan belirgin açık */
   --color-elevated: #ffffff;
   --color-ink: #1c1917;
+  /*
+   * Tek amaçlı renkler: panelde köşeli parantezle yazılan sabit renklerin adları (değerleri değişmedi).
+   * Temaya göre değişmezler; "night-*" yalnızca koyu temada (dark:) kullanılır. Sayfalarda [#...] yazılmaz.
+   */
+  --color-petrol: #0e5e66;
+  --color-petrol-glow: #5cc2c9;
+  --color-logo-gold: #f5b83d;
+  --color-alarm: #dc2626;
+  --color-alarm-deep: #b91c1c;
+  --color-alarm-dim: #c53030;
+  --color-go: #16a34a;
+  --color-go-dim: #22a55a;
+  --color-pure-white: #ffffff;
+  --color-amber-strong: #d97706;
+  --color-fixed-sun: #fde68a;
+  --color-fixed-sun-ink: #713f12;
+  --color-fixed-mint: #bbf7d0;
+  --color-fixed-mint-ink: #14532d;
+  --color-fixed-sky: #bae6fd;
+  --color-fixed-sky-ink: #0c4a6e;
+  --color-board-night: #1c2130;
+  --color-screen-ink: #e2e8f0;
+  --color-night-base: #161412;
+  --color-night-stone: #26231f;
+  --color-night-stone-raised: #2e2a26;
+  --color-night-stone-line: #a8a29e;
+  --color-night-stone-ink: #e7e5e4;
+  --color-night-stone-soft-ink: #d6d1c8;
+  --color-night-amber: #3b2a0c;
+  --color-night-amber-deep: #2e2208;
+  --color-night-amber-raised: #5a430c;
+  --color-night-amber-line: #b45309;
+  --color-night-amber-ink: #fbbf24;
+  --color-night-amber-solid: #f59e0b;
+  --color-night-amber-on: #1c1206;
+  --color-night-orange: #3a2812;
+  --color-night-orange-raised: #5a2a10;
+  --color-night-orange-line: #c2410c;
+  --color-night-orange-ink: #f0a55a;
+  --color-night-rose-solid: #fb7185;
+  --color-night-rose-on: #1d0a10;
+  --color-night-green-raised: #123d2c;
+  --color-night-green-line: #1f6b4d;
+  --color-night-green-ink: #4ade80;
+  --color-night-violet: #2b2240;
+  --color-night-violet-raised: #3b2a6b;
+  --color-night-violet-line: #7c3aed;
+  --color-night-sky-raised: #0c3a5a;
+  --color-night-sky-line: #38bdf8;
+  --color-night-teal: #0b2f36;
+  --color-night-teal-raised: #134e4a;
+  --color-night-teal-line: #0f766e;
+  /* Yazı boyutu: köşeli parantezli px yerine (değerler aynı) */
+  --text-3xs: 10px;
+  --text-2xs: 11px;
+  --text-xs-plus: 13px;
   --radius-xl: 0.875rem;
   --radius-2xl: 1.25rem;
   --radius-3xl: 1.625rem;

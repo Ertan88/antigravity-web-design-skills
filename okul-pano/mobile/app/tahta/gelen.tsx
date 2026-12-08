@@ -6,7 +6,7 @@ import { useSchoolPath } from '../../src/auth.tsx';
 import { useOutbox, type OutboxFile } from '../../src/boards.tsx';
 import { shareFile } from '../../src/download.ts';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, confirm, DeleteIconButton, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -69,8 +69,8 @@ export default function TahtadanGelen() {
       ) : !q.data?.length ? (
         <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 28 }}>
           <Icon name="download-outline" size={28} color={colors.muted} />
-          <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink }}>Gelen dosya yok</Text>
-          <T size={13} color={colors.muted} style={{ textAlign: 'center' }}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Gelen dosya yok</Text>
+          <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
             Tahtada sağ alttaki "Telefona gönder" ile bu derste kaydettiğiniz dosyaları buraya gönderebilirsiniz.
           </T>
         </Card>
@@ -79,10 +79,10 @@ export default function TahtadanGelen() {
           {q.data.map((f) => (
             <Card key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={2} style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>
+                <Text numberOfLines={2} style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>
                   {f.name}
                 </Text>
-                <T size={12} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   {`${f.boardName} · ${time(f.createdAt)} · ${size(f.size)}`}
                 </T>
               </View>
@@ -92,13 +92,13 @@ export default function TahtadanGelen() {
               <DeleteIconButton label={`${f.name} dosyasını sil`} disabled={Boolean(busy)} onPress={() => void remove(f)} />
             </Card>
           ))}
-          <T size={12} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Dosyalar 24 saat sonra kendiliğinden silinir. "Kaydet" ile telefonunuza, Drive'a ya da e-postaya kaydedin.
           </T>
         </ScrollView>
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Sheet, SheetScroll } from './sheet.tsx';
 import { TimeField } from './timePick.tsx';
 import { centeredText, Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Button, Chip, Field, Icon, T } from './ui.tsx';
 
 /** Zil düzeni (web ile aynı kayıt) */
@@ -83,10 +83,10 @@ export function Stepper({ label, value, onChange, step = 5, min = 0, max = 600, 
   );
   return (
     <View style={{ flex: 1, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 8, gap: 4 }}>
-      <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.faint }}>{label}</Text>
+      <Text style={{ fontSize: font.xs, fontWeight: '600', color: colors.faint }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {btn(-step, 'remove', 'azalt')}
-        <Text style={{ fontSize: (display ?? '').length > 8 ? 13 : 16, fontWeight: '800', color: colors.ink, textAlign: 'center', flexShrink: 1 }} numberOfLines={1}>
+        <Text style={{ fontSize: (display ?? '').length > 8 ? font.md : font.lg, fontWeight: '800', color: colors.ink, textAlign: 'center', flexShrink: 1 }} numberOfLines={1}>
           {display ?? `${value}${suffix}`}
         </Text>
         {btn(step, 'add', 'artır')}
@@ -127,27 +127,27 @@ export function PeriodList({ periods, lunchThresholdMin, onPeriod, gapControls, 
               style={{ flexDirection: 'row', alignItems: 'center', gap: 9, opacity: past ? 0.5 : 1 }}
             >
               <View style={{ width: 46 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.ink }}>{p.start}</Text>
+                <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{p.start}</Text>
                 <Text style={{ fontSize: 10.5, fontWeight: '600', color: colors.faint }}>{p.end}</Text>
               </View>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, backgroundColor: now ? colors.primary : elevated ? colors.card : colors.primarySoft, borderWidth: elevated && !now ? 1 : 0, borderColor: colors.borderStrong }}>
-                <Text style={{ fontSize: 13.5, fontWeight: '700', color: now ? colors.onPrimary : colors.ink }}>{p.no}. Ders</Text>
-                <Text style={{ fontSize: 11.5, fontWeight: '600', color: now ? colors.onPrimary : colors.subtle }}>{note?.(p) ?? `${toMin(p.end) - toMin(p.start)} dk`}</Text>
+                <Text style={{ fontSize: font.md, fontWeight: '700', color: now ? colors.onPrimary : colors.ink }}>{p.no}. Ders</Text>
+                <Text style={{ fontSize: font.xs, fontWeight: '600', color: now ? colors.onPrimary : colors.subtle }}>{note?.(p) ?? `${toMin(p.end) - toMin(p.start)} dk`}</Text>
               </View>
             </Pressable>
             {next && (
               <View style={{ marginLeft: 55, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2, backgroundColor: lunch ? colors.goldSoft : colors.successSoft }}>
                 {gapControls && (
                   <Pressable accessibilityRole="button" accessibilityLabel={`${p.no}. dersten sonraki arayı 5 dakika kısalt`} disabled={gap < 5} hitSlop={8} onPress={() => gapControls(p.no, -5)}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: lunch ? colors.gold : colors.success, opacity: gap < 5 ? 0.4 : 1 }}>−5</Text>
+                    <Text style={{ fontSize: font.sm, fontWeight: '800', color: lunch ? colors.gold : colors.success, opacity: gap < 5 ? 0.4 : 1 }}>−5</Text>
                   </Pressable>
                 )}
-                <Text style={{ fontSize: 11, fontWeight: '700', color: lunch ? colors.gold : colors.success }}>
+                <Text style={{ fontSize: font.xs, fontWeight: '700', color: lunch ? colors.gold : colors.success }}>
                   {lunch ? 'Öğle arası' : 'Teneffüs'} · {gap} dk
                 </Text>
                 {gapControls && (
                   <Pressable accessibilityRole="button" accessibilityLabel={`${p.no}. dersten sonraki arayı 5 dakika uzat`} hitSlop={8} onPress={() => gapControls(p.no, 5)}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: lunch ? colors.gold : colors.success }}>+5</Text>
+                    <Text style={{ fontSize: font.sm, fontWeight: '800', color: lunch ? colors.gold : colors.success }}>+5</Text>
                   </Pressable>
                 )}
               </View>
@@ -169,7 +169,7 @@ export function PeriodSheet({ period, onClose, onApply }: { period: Period | nul
   return (
     <Sheet open={Boolean(period)} onClose={onClose}>
       <View style={{ gap: 12 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{p.no}. Ders</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{p.no}. Ders</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ flex: 1 }}>
             <TimeField label="Başlangıç" value={p.start} bells={false} onChange={(v) => v && setP({ ...p, start: v, end: fmt(toMin(v) + len) })} />
@@ -178,7 +178,7 @@ export function PeriodSheet({ period, onClose, onApply }: { period: Period | nul
             <TimeField label="Bitiş" value={p.end} bells={false} onChange={(v) => v && toMin(v) >= toMin(p.start) + 5 && setP({ ...p, end: v })} />
           </View>
         </View>
-        <T size={12} color={colors.muted}>
+        <T size={font.sm} color={colors.muted}>
           Başlangıç değişince ders süresi ({len} dk) korunur; bitişle süre değişir.
         </T>
         <Chip icon={carry ? 'checkmark' : undefined} selected={carry} label="Sonraki dersleri de kaydır" onPress={() => setCarry((x) => !x)} />
@@ -287,9 +287,9 @@ export function ScheduleEditorSheet({ open, title, initial, classes, shift, dual
     <>
       <Sheet open={open && !editing} onClose={onClose}>
         <SheetScroll contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{title}</Text>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{title}</Text>
           <Field label="Ad" value={v.name} onChangeText={(name) => setV({ ...v, name })} placeholder="8 derslik gün" maxLength={60} />
-          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Kuraldan oluştur</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Kuraldan oluştur</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <TimeField label="İlk ders" value={rule.firstStart} bells={false} onChange={(v) => v && changeRule({ firstStart: v })} />
@@ -304,15 +304,15 @@ export function ScheduleEditorSheet({ open, title, initial, classes, shift, dual
             <Stepper label="Öğle arası (sonra)" value={rule.lunchAfter} step={1} min={0} max={rule.count - 1} suffix="" display={rule.lunchAfter ? `${rule.lunchAfter}. dersten` : 'yok'} onChange={(lunchAfter) => changeRule({ lunchAfter })} />
             <Stepper label="Öğle süresi" value={rule.lunchMin} min={20} max={120} onChange={(lunchMin) => changeRule({ lunchMin })} />
           </View>
-          <T size={12} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Bir değeri değiştirince saatler yeniden hesaplanır. Tek bir saati düzeltmek için aşağıdaki derse dokunun.
           </T>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Saatler</Text>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: colors.ink }}>{ps.length ? `${ps[0]!.start}–${ps.at(-1)!.end}` : '—'}</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Saatler</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{ps.length ? `${ps[0]!.start}–${ps.at(-1)!.end}` : '—'}</Text>
           </View>
           <PeriodList elevated periods={ps} lunchThresholdMin={lunchThresholdMin} onPeriod={setEditing} note={(p) => (p.no === ps[0]?.no ? 'dokun: düzelt' : null)} />
-          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Nerede çalsın</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Nerede çalsın</Text>
           <View style={{ gap: 6 }}>
             {(
               [
@@ -332,8 +332,8 @@ export function ScheduleEditorSheet({ open, title, initial, classes, shift, dual
                 >
                   <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: on ? 6 : 2, borderColor: on ? colors.primary : colors.subtle }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.ink }}>{label}</Text>
-                    <Text style={{ fontSize: 11.5, color: colors.faint }}>{help}</Text>
+                    <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{label}</Text>
+                    <Text style={{ fontSize: font.xs, color: colors.faint }}>{help}</Text>
                   </View>
                 </Pressable>
               );
@@ -349,7 +349,7 @@ export function ScheduleEditorSheet({ open, title, initial, classes, shift, dual
           )}
           {scope !== 'auto' && (
             <>
-              <Text style={{ fontSize: 12, fontWeight: '800', color: colors.faint }}>{scope === 'classes' ? 'GÜNLER (boşsa o sınıfların her günü)' : 'GÜNLER'}</Text>
+              <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.faint }}>{scope === 'classes' ? 'GÜNLER (boşsa o sınıfların her günü)' : 'GÜNLER'}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {[1, 2, 3, 4, 5, 6, 7].map((d) => {
                   const on = v.weekdays.includes(d);

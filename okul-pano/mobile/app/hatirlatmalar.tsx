@@ -8,7 +8,7 @@ import { useReminderSettings, type ReminderSettings } from '../src/reminders.ts'
 import { TimePickSheet } from '../src/timePick.tsx';
 import { DutyAlarm } from '../modules/duty-alarm/index.ts';
 import { Text } from '../src/text.tsx';
-import { colors, tiles, type TileTone } from '../src/theme.ts';
+import { colors, tiles, type TileTone, font } from '../src/theme.ts';
 import { Toggle, Badge, Card, Icon, Label, ListRow, Loading, Screen, T, type IconName } from '../src/ui.tsx';
 
 /*
@@ -152,12 +152,12 @@ export default function Hatirlatmalar() {
               <View key={a.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink, flexShrink: 1 }} numberOfLines={1}>
+                    <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.ink, flexShrink: 1 }} numberOfLines={1}>
                       {a.fullName}
                     </Text>
                     <AccountKind kind={a.kind} />
                   </View>
-                  <T size={12.5} color={colors.muted} lines={1}>
+                  <T size={font.sm} color={colors.muted} lines={1}>
                     {!a.refresh ? 'Oturum kapalı: bildirim için bu hesaba bir kez şifreyle girin' : otherOn[a.userId] === false ? 'Bildirimleri bu telefona gelmiyor' : 'Bildirimleri bu telefona da gelir'}
                   </T>
                 </View>
@@ -171,7 +171,7 @@ export default function Hatirlatmalar() {
             ))}
           </Card>
           {otherError && (
-            <T size={13} color={colors.danger}>
+            <T size={font.md} color={colors.danger}>
               {otherError}
             </T>
           )}
@@ -191,7 +191,7 @@ export default function Hatirlatmalar() {
               onPress={press}
               style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: sel ? colors.ink : colors.border, backgroundColor: sel ? colors.ink : colors.card }}
             >
-              <Text style={{ fontSize: 12.5, fontWeight: '700', color: sel ? colors.onPrimary : colors.muted }}>{label}</Text>
+              <Text style={{ fontSize: font.sm, fontWeight: '700', color: sel ? colors.onPrimary : colors.muted }}>{label}</Text>
             </Pressable>
           );
           return (
@@ -201,8 +201,8 @@ export default function Hatirlatmalar() {
                   <Icon name={r.icon} size={21} color={tiles[r.tone].fg} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink }}>{r.title}</Text>
-                  <Text style={{ fontSize: 12.5, color: colors.faint, marginTop: 1, lineHeight: 17 }}>{r.text}</Text>
+                  <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.ink }}>{r.title}</Text>
+                  <Text style={{ fontSize: font.sm, color: colors.faint, marginTop: 1, lineHeight: 17 }}>{r.text}</Text>
                 </View>
                 <Toggle
                   accessibilityLabel={r.title}
@@ -220,14 +220,14 @@ export default function Hatirlatmalar() {
                 <View style={{ paddingLeft: 54, gap: 6 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }}>Alarm gibi çalsın</Text>
-                      <Text style={{ fontSize: 12, color: colors.faint, lineHeight: 16 }}>Kilit ekranında tam ekran açılır, sessizde de 1 dakika çalar</Text>
+                      <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.ink }}>Alarm gibi çalsın</Text>
+                      <Text style={{ fontSize: font.sm, color: colors.faint, lineHeight: 16 }}>Kilit ekranında tam ekran açılır, sessizde de 1 dakika çalar</Text>
                     </View>
                     <Toggle accessibilityLabel="Alarm gibi çalsın" value={s.morning.alarm} onValueChange={(v) => void setAlarm(v)} />
                   </View>
                   {s.morning.alarm && alarmPerm && (!alarmPerm.exact || !alarmPerm.full) && (
                     <Pressable accessibilityRole="button" onPress={() => (alarmPerm.exact ? DutyAlarm!.openFullScreenSettings() : DutyAlarm!.openExactSettings())}>
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.warning, lineHeight: 17 }}>
+                      <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.warning, lineHeight: 17 }}>
                         {alarmPerm.exact ? 'Tam ekran için izin verin: "Tam ekran bildirimler" › Okul Yayın' : 'Saatinde çalması için izin verin: "Alarmlar ve hatırlatıcılar" › Okul Yayın'}
                       </Text>
                     </Pressable>
@@ -250,12 +250,12 @@ export default function Hatirlatmalar() {
           setPicking(null);
         }}
       />
-      <T size={12.5} color={colors.faint} style={{ lineHeight: 18 }}>
+      <T size={font.sm} color={colors.faint} style={{ lineHeight: 18 }}>
         Değişiklik bildirimleri her zaman açıktır: yerinize birisi görevlendirildiğinde, size yeni görev verildiğinde ya da nöbet çizelgesi değiştiğinde haber verilir.
         Hatırlatmalar bu telefonda kurulur; internet olmasa da gelir.
       </T>
       {Platform.OS === 'web' && (
-        <T size={13} color={colors.muted}>
+        <T size={font.md} color={colors.muted}>
           Hatırlatmalar telefondaki Okul Yayın uygulamasında çalışır.
         </T>
       )}

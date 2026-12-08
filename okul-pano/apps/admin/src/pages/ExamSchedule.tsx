@@ -39,9 +39,9 @@ interface Options {
 }
 
 const KIND_TONE: Record<ExamKind, string> = {
-  written: 'bg-violet-100 text-violet-800 dark:bg-[#2b2240] dark:text-[#ddd6fe]',
-  common: 'bg-sky-100 text-sky-800 dark:bg-[#0d2c3f] dark:text-[#bae6fd]',
-  practical: 'bg-amber-100 text-amber-800 dark:bg-[#3a2a0c] dark:text-[#fde68a]',
+  written: 'bg-violet-100 text-violet-800 dark:bg-night-violet dark:text-tile-lilac-ink',
+  common: 'bg-sky-100 text-sky-800 dark:bg-tile-sky dark:text-tile-sky-ink',
+  practical: 'bg-amber-100 text-amber-800 dark:bg-night-amber dark:text-tile-sun-ink',
 };
 
 const DAY = 86400_000;
@@ -55,7 +55,7 @@ const fmtDay = (iso: string, opts: Intl.DateTimeFormatOptions = { weekday: 'long
   new Intl.DateTimeFormat('tr-TR', { ...opts, timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
 
 function KindPill({ kind }: { kind: ExamKind }) {
-  return <span className={clsx('rounded-full px-2 py-0.5 text-[11px] font-bold', KIND_TONE[kind])}>{EXAM_KINDS[kind]}</span>;
+  return <span className={clsx('rounded-full px-2 py-0.5 text-2xs font-bold', KIND_TONE[kind])}>{EXAM_KINDS[kind]}</span>;
 }
 
 function WarnIcon({ warnings }: { warnings: string[] }) {
@@ -288,7 +288,7 @@ function ExamList({ exams, today, onOpen }: { exams: ScheduledExam[]; today: str
             {d === today && <Badge tone="blue">Bugün</Badge>}
           </h2>
           <table className="rt-cards min-w-full text-sm">
-            <thead className="text-left text-[11px] font-bold tracking-wide text-slate-400 uppercase">
+            <thead className="text-left text-2xs font-bold tracking-wide text-slate-400 uppercase">
               <tr>
                 <th className="w-28 px-5 py-2">Ders saati</th>
                 <th className="w-24 px-3 py-2">Sınıf</th>
@@ -430,7 +430,7 @@ function ExamGrid({
           <tr>
             <th className="w-32" />
             {days.map((d) => (
-              <th key={d} className="px-1 pb-1 text-left text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+              <th key={d} className="px-1 pb-1 text-left text-2xs font-bold tracking-wide text-slate-500 uppercase">
                 {fmtDay(d, { weekday: 'short', day: 'numeric' })}
               </th>
             ))}
@@ -447,7 +447,7 @@ function ExamGrid({
                   <th className="pr-2 text-left align-middle">
                     <span className="block truncate text-sm font-extrabold text-ink">{single ? lv.classes[0]!.name : lv.label}</span>
                     {!single && (
-                      <button type="button" aria-expanded={isOpen} onClick={() => toggle(lv.key)} className="text-[11px] font-semibold text-slate-400 hover:text-ink">
+                      <button type="button" aria-expanded={isOpen} onClick={() => toggle(lv.key)} className="text-2xs font-semibold text-slate-400 hover:text-ink">
                         {isOpen ? 'şubeleri kapat ▴' : 'şubeleri aç ▾'}
                       </button>
                     )}
@@ -507,7 +507,7 @@ function ExamGrid({
                 {isOpen &&
                   lv.classes.map((c) => (
                     <tr key={c.id}>
-                      <th className="pr-2 pl-3 text-left text-[13px] font-bold text-slate-500">
+                      <th className="pr-2 pl-3 text-left text-xs-plus font-bold text-slate-500">
                         <span className="mr-1 text-slate-400">↳</span>
                         {classLabel(c.name)}
                       </th>
@@ -551,7 +551,7 @@ function ExamGrid({
 }
 
 /** Sınav ekle / düzenle: kaydedilince saat, gözetmen ve uyarılar sunucudan hesaplanmış döner */
-const chip = 'h-8 rounded-full px-3 text-[13px] font-bold transition-colors';
+const chip = 'h-8 rounded-full px-3 text-xs-plus font-bold transition-colors';
 const chipOn = 'bg-ink text-surface';
 const chipOff = 'bg-surface text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100';
 
@@ -875,7 +875,7 @@ function ExamImportDialog({ file, onClose }: { file: File | null; onClose: () =>
 
   const step = (n: number, label: string, state: 'done' | 'on' | 'off') => (
     <span className={clsx('flex items-center gap-1.5 text-xs font-bold', state === 'off' ? 'text-slate-400' : 'text-ink')}>
-      <span className={clsx('grid size-5 place-items-center rounded-full text-[10px]', state === 'done' ? 'bg-emerald-600 text-white' : state === 'on' ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-500')}>
+      <span className={clsx('grid size-5 place-items-center rounded-full text-3xs', state === 'done' ? 'bg-emerald-600 text-white' : state === 'on' ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-500')}>
         {state === 'done' ? <CheckCircle2 className="size-3.5" /> : n}
       </span>
       {label}
@@ -917,22 +917,22 @@ function ExamImportDialog({ file, onClose }: { file: File | null; onClose: () =>
       {p && (
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-emerald-800 dark:bg-[#123d2c] dark:text-[#bbf7d0]">
+            <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-emerald-800 dark:bg-night-green-raised dark:text-tile-mint-ink">
               <div className="text-2xl font-extrabold">{p.totals.ok}</div>
               <div className="text-xs font-bold">hazır</div>
             </div>
-            <div className="rounded-2xl bg-amber-50 px-4 py-3 text-amber-800 dark:bg-[#3a2a0c] dark:text-[#fde68a]">
+            <div className="rounded-2xl bg-amber-50 px-4 py-3 text-amber-800 dark:bg-night-amber dark:text-tile-sun-ink">
               <div className="text-2xl font-extrabold">{p.totals.warn}</div>
               <div className="text-xs font-bold">kaydedilir, kontrol edin</div>
             </div>
-            <div className="rounded-2xl bg-rose-50 px-4 py-3 text-rose-800 dark:bg-[#3e1422] dark:text-[#fecdd3]">
+            <div className="rounded-2xl bg-rose-50 px-4 py-3 text-rose-800 dark:bg-tile-rose dark:text-tile-rose-ink">
               <div className="text-2xl font-extrabold">{p.totals.error}</div>
               <div className="text-xs font-bold">kaydedilmeyecek</div>
             </div>
           </div>
           {p.totals.update > 0 && <Alert tone="blue">{p.totals.update} satır var olan bir sınavın yerini alacak (aynı gün, ders saati ve sınıf).</Alert>}
           {p.errors.length > 0 && (
-            <details className="rounded-xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-200 dark:bg-[#3e1422] dark:text-[#fecdd3]" open>
+            <details className="rounded-xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-200 dark:bg-tile-rose dark:text-tile-rose-ink" open>
               <summary className="flex cursor-pointer items-center gap-2 font-semibold">
                 <X className="size-4" /> {p.errors.length} satır kaydedilmeyecek
               </summary>
@@ -948,7 +948,7 @@ function ExamImportDialog({ file, onClose }: { file: File | null; onClose: () =>
           {p.rows.length > 0 && (
             <div className="max-h-96 overflow-auto rounded-xl ring-1 ring-slate-200">
               <table className="rt-scroll min-w-full text-sm">
-                <thead className="sticky top-0 bg-slate-50 text-left text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                <thead className="sticky top-0 bg-slate-50 text-left text-2xs font-bold tracking-wide text-slate-500 uppercase">
                   <tr>
                     <th className="px-3 py-2" />
                     <th className="px-3 py-2">Tarih</th>

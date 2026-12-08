@@ -143,7 +143,7 @@ function Calendar({ value, min, max, onPick }: { value: string | null; min?: str
               aria-label={longFmt.format(utc(d))}
               onClick={() => onPick(d)}
               className={clsx(
-                'h-8 rounded-lg text-[13px] font-bold transition',
+                'h-8 rounded-lg text-xs-plus font-bold transition',
                 on ? 'bg-ink text-surface' : off ? 'cursor-default text-slate-300' : wd >= 5 ? 'text-slate-400 hover:bg-slate-100' : 'hover:bg-slate-100',
                 d === today && !on && 'ring-1 ring-ink',
               )}
@@ -410,7 +410,7 @@ export function TimeInput({
                   setH(Number(s.slice(0, 2)));
                   setM(Number(s.slice(3, 5)));
                 }}
-                className={clsx('rounded-full px-2 py-1 text-[11px] font-extrabold tabular-nums', s === cur ? 'bg-ink text-surface' : 'bg-slate-100 hover:bg-slate-200')}
+                className={clsx('rounded-full px-2 py-1 text-2xs font-extrabold tabular-nums', s === cur ? 'bg-ink text-surface' : 'bg-slate-100 hover:bg-slate-200')}
               >
                 {s}
               </button>

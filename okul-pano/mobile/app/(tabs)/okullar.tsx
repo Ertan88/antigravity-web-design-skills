@@ -9,7 +9,7 @@ import { fullDate } from '../../src/day.ts';
 import { useOpenSchool } from '../../src/platform.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors, dark, radius } from '../../src/theme.ts';
+import { colors, dark, radius, font } from '../../src/theme.ts';
 import { Button, Card, Chip, confirm, Empty, ErrorNote, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
@@ -59,7 +59,7 @@ export default function Abonelikler() {
     <Screen title="Abonelikler" subtitle={schools.data ? `${all.length} okul · ${active.length} etkin · ${screens} pano` : undefined} refreshing={schools.isRefetching} onRefresh={() => void schools.refetch()}>
       <View style={{ height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 }}>
         <Icon name="search" size={16} color={colors.faint} />
-        <TextInput value={q} onChangeText={setQ} placeholder="Okul adı ya da il" placeholderTextColor={colors.subtle} style={{ flex: 1, fontSize: 14, color: colors.ink, paddingVertical: 0 }} accessibilityLabel="Okul ara" />
+        <TextInput value={q} onChangeText={setQ} placeholder="Okul adı ya da il" placeholderTextColor={colors.subtle} style={{ flex: 1, fontSize: font.md, color: colors.ink, paddingVertical: 0 }} accessibilityLabel="Okul ara" />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6 }}>
         {(
@@ -105,23 +105,23 @@ function SchoolRow({ s, last, onPress }: { s: PlatformSchool; last: boolean; onP
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
     >
       <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: planTone(s.plan).bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontSize: 14, fontWeight: '800', color: planTone(s.plan).fg }}>{initials(s.name)}</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '800', color: planTone(s.plan).fg }}>{initials(s.name)}</Text>
       </View>
       {/* Ad tam görünsün diye paket rozeti alt satırda */}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.ink, lineHeight: 19 }} numberOfLines={2}>
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink, lineHeight: 19 }} numberOfLines={2}>
           {parts.name}
         </Text>
         {parts.type && (
-          <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.muted }} numberOfLines={2}>
+          <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.muted }} numberOfLines={2}>
             {parts.type}
           </Text>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 }}>
           <View style={{ paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: tone.bg }}>
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: left != null && left < 7 && s.isActive ? (dark ? '#fecaca' : '#b91c1c') : tone.fg }}>{badge}</Text>
+            <Text style={{ fontSize: font.xs, fontWeight: '800', color: left != null && left < 7 && s.isActive ? (dark ? '#fecaca' : '#b91c1c') : tone.fg }}>{badge}</Text>
           </View>
-          <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '600', color: colors.faint }} numberOfLines={1}>
+          <Text style={{ flex: 1, fontSize: font.sm, fontWeight: '600', color: colors.faint }} numberOfLines={1}>
             {[s.city, `${s.screenCount}/${s.maxScreens} pano`, s.member ? 'üyesiniz' : null].filter(Boolean).join(' · ')}
           </Text>
         </View>
@@ -145,7 +145,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
   const dirty = plan !== s.plan || maxScreens !== s.maxScreens;
   const tone = planTone(s.plan);
   const label = (t: string) => (
-    <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>{t}</Text>
+    <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>{t}</Text>
   );
   const save = async () => {
     await patch.mutateAsync({ ...(plan !== s.plan ? { plan } : {}), ...(maxScreens !== s.maxScreens ? { maxScreens } : {}) });
@@ -156,22 +156,22 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
       <View style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ width: 46, height: 46, borderRadius: 13, backgroundColor: tone.bg, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: tone.fg }}>{initials(s.name)}</Text>
+            <Text style={{ fontSize: font.base, fontWeight: '800', color: tone.fg }}>{initials(s.name)}</Text>
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{nameParts(s).name}</Text>
+            <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{nameParts(s).name}</Text>
             {nameParts(s).type && (
-              <T size={13} weight="700" color={colors.muted}>
+              <T size={font.md} weight="700" color={colors.muted}>
                 {nameParts(s).type}
               </T>
             )}
-            <T size={12.5} color={colors.faint}>
+            <T size={font.sm} color={colors.faint}>
               {[s.city, `kayıt ${fullDate(s.createdAt).replace(/\s\S+$/, '')}`, `${s.screenCount}/${s.maxScreens} pano`].filter(Boolean).join(' · ')}
             </T>
           </View>
         </View>
         {!s.isActive && (
-          <T size={13} color={colors.danger} weight="700">
+          <T size={font.md} color={colors.danger} weight="700">
             Abonelik kapalı: panolar ve panel girişi durdu, veriler duruyor.
           </T>
         )}
@@ -193,7 +193,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1 }}>
               {label('Deneme')}
-              <T size={14} weight="800" color={left != null && left < 7 ? colors.danger : colors.ink}>
+              <T size={font.md} weight="800" color={left != null && left < 7 ? colors.danger : colors.ink}>
                 {s.trialEndsAt ? (left != null && left < 0 ? `${fullDate(s.trialEndsAt).replace(/\s\S+$/, '')} bitti` : `${fullDate(s.trialEndsAt).replace(/\s\S+$/, '')} · ${left} gün`) : 'Bitiş tarihi yok'}
               </T>
             </View>
@@ -208,7 +208,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1 }}>
             {label('Pano sınırı')}
-            <T size={12.5} color={colors.faint}>
+            <T size={font.sm} color={colors.faint}>
               {s.screenCount} pano kullanılıyor
             </T>
           </View>
@@ -216,7 +216,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
             <Pressable accessibilityRole="button" accessibilityLabel="Pano sınırını azalt" disabled={maxScreens <= Math.max(1, s.screenCount)} onPress={() => setMaxScreens((n) => n - 1)} style={{ paddingHorizontal: 15, paddingVertical: 9, backgroundColor: colors.primarySoft, opacity: maxScreens <= Math.max(1, s.screenCount) ? 0.4 : 1 }}>
               <Icon name="remove" size={18} strokeWidth={2.4} color={colors.ink} />
             </Pressable>
-            <Text style={{ minWidth: 48, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.ink }}>{maxScreens}</Text>
+            <Text style={{ minWidth: 48, textAlign: 'center', fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{maxScreens}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Pano sınırını artır" disabled={maxScreens >= 500} onPress={() => setMaxScreens((n) => n + 1)} style={{ paddingHorizontal: 15, paddingVertical: 9, backgroundColor: colors.primarySoft }}>
               <Icon name="add" size={18} strokeWidth={2.4} color={colors.ink} />
             </Pressable>
@@ -224,7 +224,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
         </View>
 
         {!s.member && s.supportAccessUntil && Date.parse(s.supportAccessUntil) > Date.now() && (
-          <T size={12.5} color={colors.success} weight="700">
+          <T size={font.sm} color={colors.success} weight="700">
             Destek erişimi {fullDate(s.supportAccessUntil)} tarihine kadar açık
           </T>
         )}
@@ -248,7 +248,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
         <View style={{ marginTop: 6, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 14, gap: 8 }}>
           {s.isActive ? (
             <>
-              <T size={12.5} color={colors.faint}>
+              <T size={font.sm} color={colors.faint}>
                 Abonelik kapatılınca okulun panoları ve panel girişi durur. Veriler silinmez; abonelik yeniden başlatılınca her şey kaldığı yerden devam eder.
               </T>
               <Button

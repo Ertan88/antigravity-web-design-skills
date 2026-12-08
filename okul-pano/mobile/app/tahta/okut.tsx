@@ -13,7 +13,7 @@ import { setLastResult } from '../../src/lastBoard.ts';
 import { codeFromQr } from '../../src/pair.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { centeredText, Text, TextInput } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Empty, Icon, Screen, T, type IconName } from '../../src/ui.tsx';
 
 // Okuma ekranı her temada koyudur (kamera görüntüsü öne çıksın)
@@ -133,7 +133,7 @@ export default function TahtaOkut() {
         <View style={{ paddingHorizontal: 20, paddingBottom: 18, gap: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 16, borderRadius: 20, backgroundColor: 'rgba(12,17,30,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }}>
             {busy ? <ActivityIndicator color={GOLD} /> : <Icon name={error ? 'warning-outline' : 'qr-code-outline'} size={24} color={error ? '#fb7185' : GOLD} />}
-            <Text style={{ flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', lineHeight: 21, color: error ? '#fecdd3' : '#fff' }}>
+            <Text style={{ flex: 1, textAlign: 'center', fontSize: font.base, fontWeight: '700', lineHeight: 21, color: error ? '#fecdd3' : '#fff' }}>
               {busy ? 'Tahta açılıyor…' : (error ?? 'Tahtanın kilit ekranındaki karekodu çerçeveye getirin')}
             </Text>
           </View>
@@ -226,7 +226,7 @@ function DarkPill({ icon, label, onPress, on }: { icon: IconName; label: string;
       })}
     >
       <Icon name={icon} size={22} color={on ? GOLD : '#fff'} />
-      <Text style={{ fontSize: 17, fontWeight: '800', color: '#fff' }}>{label}</Text>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: '#fff' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -254,8 +254,8 @@ function CodeSheet({ open, onClose, onSend }: { open: boolean; onClose: () => vo
   return (
     <Sheet open={open} onClose={onClose}>
       <View style={{ gap: 12 }}>
-        <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink }}>Tahtadaki sayıyı yazın</Text>
-        <T size={13.5} color={colors.muted}>
+        <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink }}>Tahtadaki sayıyı yazın</Text>
+        <T size={font.md} color={colors.muted}>
           Sayı, tahtanın kilit ekranında karekodun altındadır ve 30 saniyede bir değişir.
         </T>
         <TextInput
@@ -270,7 +270,7 @@ function CodeSheet({ open, onClose, onSend }: { open: boolean; onClose: () => vo
           style={{ ...centeredText(32), fontWeight: '800', letterSpacing: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 16, paddingVertical: 14, color: colors.ink, backgroundColor: colors.card }}
         />
         {error && (
-          <T size={13} color={colors.danger} weight="600">
+          <T size={font.md} color={colors.danger} weight="600">
             {error}
           </T>
         )}

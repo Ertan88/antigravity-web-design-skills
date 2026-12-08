@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { api, session } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Banner, Button, Card, Field, Screen, T } from '../../src/ui.tsx';
 
 /**
@@ -53,7 +53,7 @@ export default function HesapAyir() {
       footer={
         <>
           {error && (
-            <T size={13} weight="600" color={colors.danger} style={{ textAlign: 'center' }}>
+            <T size={font.md} weight="600" color={colors.danger} style={{ textAlign: 'center' }}>
               {error}
             </T>
           )}
@@ -77,7 +77,7 @@ export default function HesapAyir() {
       <Card style={{ gap: 12 }}>
         <Field label="Bu hesabın mevcut şifresi" value={current} onChangeText={setCurrent} secureTextEntry autoComplete="current-password" />
       </Card>
-      <T size={12.5} color={colors.faint}>
+      <T size={font.sm} color={colors.faint}>
         Ayırdıktan sonra iki hesap da bu telefonda kayıtlı olur. Menü › Hesap değiştir ile şifre sormadan geçersiniz.
       </T>
     </Screen>

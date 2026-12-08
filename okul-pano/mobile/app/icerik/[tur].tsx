@@ -14,7 +14,7 @@ import { absoluteUrl, api, uploadImage, type UploadProgress } from '../../src/ap
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useSchoolQuery } from '../../src/data.ts';
 import { clock, fullDate, localIso } from '../../src/day.ts';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { AddFab, Badge, Button, Card, Choice, confirm, Empty, ErrorNote, Field, Loading, Screen, T, ToggleRow, UploadBar, type IconName } from '../../src/ui.tsx';
 
 type Row = Record<string, unknown> & { id: string; isActive?: boolean };
@@ -210,7 +210,7 @@ export default function Icerik() {
                   <T weight="700" lines={2}>
                     {kind.rowTitle(r)}
                   </T>
-                  <T size={13} color={colors.muted} lines={2}>
+                  <T size={font.md} color={colors.muted} lines={2}>
                     {kind.rowSubtitle(r)}
                   </T>
                 </View>
@@ -268,10 +268,10 @@ function ViewSheet({ kind, row, onClose }: { kind: Kind; row: Row; onClose: () =
             accessibilityIgnoresInvertColors
           />
         )}
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{kind.rowTitle(row)}</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{kind.rowTitle(row)}</Text>
         {shown.map((f) => (
           <View key={f.key} style={{ gap: 2 }}>
-            <T size={12.5} weight="700" color={colors.faint}>
+            <T size={font.sm} weight="700" color={colors.faint}>
               {f.label}
             </T>
             <T>{value(f)}</T>
@@ -367,7 +367,7 @@ function Editor({ kind, row, path, onDone }: { kind: Kind; row: Row | null; path
       footer={
         <>
           {error && (
-            <T size={13} weight="600" color={colors.danger} style={{ textAlign: 'center' }}>
+            <T size={font.md} weight="600" color={colors.danger} style={{ textAlign: 'center' }}>
               {error}
             </T>
           )}

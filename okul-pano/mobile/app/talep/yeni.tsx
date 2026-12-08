@@ -10,7 +10,7 @@ import { api, uploadImage, type UploadProgress } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { KIND_LOOK } from '../../src/support.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors, tiles } from '../../src/theme.ts';
+import { colors, tiles, font } from '../../src/theme.ts';
 import { Button, Chip, Field, Icon, Screen, T, UploadBar } from '../../src/ui.tsx';
 
 /** Yeni destek talebi: tür, konu, açıklama, ilgili bölüm ve isteğe bağlı ekran görüntüsü */
@@ -90,14 +90,14 @@ export default function YeniTalep() {
               <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={look.icon} size={20} color={t.fg} />
               </View>
-              <Text style={{ fontSize: 13, fontWeight: '700', color: colors.ink }}>{SUPPORT_KINDS[k]}</Text>
+              <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.ink }}>{SUPPORT_KINDS[k]}</Text>
             </Pressable>
           );
         })}
       </View>
       <Field label="Konu" value={subject} onChangeText={setSubject} maxLength={120} placeholder="Kısaca ne oldu?" />
       <Field label="Açıklama" value={body} onChangeText={setBody} maxLength={4000} multiline placeholder="Ne yaptınız, ne bekliyordunuz, ne oldu?" style={{ minHeight: 110, textAlignVertical: 'top' }} />
-      <T size={12} weight="800" color={colors.muted}>
+      <T size={font.sm} weight="800" color={colors.muted}>
         İLGİLİ BÖLÜM
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -119,11 +119,11 @@ export default function YeniTalep() {
           Ekran görüntüsü ekle
         </Button>
       )}
-      <T size={12} color={colors.faint}>
+      <T size={font.sm} color={colors.faint}>
         Ekran görüntüsünde öğrenci adı ya da kişisel bilgi görünmesin.
       </T>
       {error && (
-        <T size={13} color={colors.danger} weight="600">
+        <T size={font.md} color={colors.danger} weight="600">
           {error}
         </T>
       )}

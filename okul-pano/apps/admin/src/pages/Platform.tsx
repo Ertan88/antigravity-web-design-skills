@@ -476,7 +476,7 @@ function SchoolCard({ s, onOpen, menu }: { s: Row; onOpen: () => void; menu: Rea
 function Box({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
     <div className="min-w-0 rounded-2xl bg-slate-100/70 px-2.5 py-2 dark:bg-white/5">
-      <div className="text-[11px] font-semibold text-slate-500">{label}</div>
+      <div className="text-2xs font-semibold text-slate-500">{label}</div>
       <div className={clsx('truncate text-sm font-bold', warn ? 'text-amber-700 dark:text-amber-300' : 'text-ink')} title={value}>
         {value}
       </div>

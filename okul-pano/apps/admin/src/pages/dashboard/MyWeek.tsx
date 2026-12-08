@@ -69,7 +69,7 @@ export function WeeklyProgram({ lessons }: { lessons: MeToday['lessons'] }) {
                   {at(d, no).map((l, i) => (
                     <div key={i} className="rounded-lg bg-tile-sky px-2 py-1 text-tile-sky-ink">
                       <div className="text-xs font-extrabold">{l.className}</div>
-                      <div className="truncate text-[11px] font-medium">{l.subject}</div>
+                      <div className="truncate text-2xs font-medium">{l.subject}</div>
                     </div>
                   ))}
                 </td>

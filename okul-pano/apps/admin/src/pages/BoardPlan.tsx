@@ -201,7 +201,7 @@ export function PlanView<B extends PlanBoard>({ boards, workshopLabel, manager, 
         <nav aria-label="Alanlar" className="flex gap-1 overflow-x-auto rounded-2xl bg-surface p-1.5 ring-1 ring-slate-200 2xl:block 2xl:space-y-0.5 2xl:overflow-visible">
           {groups.map((g) => (
             <div key={g.name} className="contents 2xl:block">
-              {groups.length > 1 && <div className="hidden px-2.5 pb-0.5 pt-2 text-[11px] font-bold tracking-wide text-slate-500 2xl:block">{g.name.toLocaleUpperCase('tr')}</div>}
+              {groups.length > 1 && <div className="hidden px-2.5 pb-0.5 pt-2 text-2xs font-bold tracking-wide text-slate-500 2xl:block">{g.name.toLocaleUpperCase('tr')}</div>}
               {g.areas.map((a) => {
                 const n = troubleIn(a);
                 return (
@@ -274,7 +274,7 @@ function PrintPlan({ built, byId }: { built: BuiltArea[]; byId: Map<string, Plan
       }`}</style>
       {pages.map((p, i) => (
         <div key={i} className="page space-y-4">
-          <div className="flex items-center gap-3 rounded-xl bg-[#1c2130] px-4 py-3 text-white">
+          <div className="flex items-center gap-3 rounded-xl bg-board-night px-4 py-3 text-white">
             <span className="h-9 w-1 rounded bg-indigo-400" />
             <div className="min-w-0">
               <div className="text-base font-extrabold">{name.toLocaleUpperCase('tr')}</div>
@@ -283,7 +283,7 @@ function PrintPlan({ built, byId }: { built: BuiltArea[]; byId: Map<string, Plan
                 {p.building !== OTHER && <span className="text-slate-300"> · {p.building}</span>}
               </div>
             </div>
-            <div className="ml-auto flex items-center gap-4 text-[11px] text-slate-200">
+            <div className="ml-auto flex items-center gap-4 text-2xs text-slate-200">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-3 w-5 rounded-sm border-2 border-indigo-300" /> Etkileşimli tahta
               </span>

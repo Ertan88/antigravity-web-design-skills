@@ -10,7 +10,7 @@ import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useBoards } from '../../src/boards.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors, dark } from '../../src/theme.ts';
+import { colors, dark, font } from '../../src/theme.ts';
 import { Button, Card, Chip, ErrorNote, Field, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
@@ -34,7 +34,7 @@ const levelOf = (name: string) => gradeLabel(name);
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card style={{ gap: 10, borderRadius: 22 }}>
-      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>{title}</Text>
+      <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>{title}</Text>
       {children}
     </Card>
   );
@@ -65,7 +65,7 @@ function ClassPicker({ classes, selected, onToggle, single }: { classes: { id: s
               onPress={() => setLevel(l)}
               style={{ minWidth: 54, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, alignItems: 'center', backgroundColor: on ? colors.brand : dark ? 'rgba(255,255,255,0.08)' : '#f1f0ee' }}
             >
-              <Text style={{ fontWeight: '800', fontSize: 14, color: on ? (dark ? '#0b1220' : '#fff') : colors.muted }}>
+              <Text style={{ fontWeight: '800', fontSize: font.md, color: on ? (dark ? '#0b1220' : '#fff') : colors.muted }}>
                 {l}
                 {n && !single ? ` · ${n}` : ''}
               </Text>
@@ -182,7 +182,7 @@ export default function TahtaBagla() {
                   <Chip key={f} label={f} selected={floor === f} onPress={() => setFloor(floor === f ? null : f)} />
                 ))}
               </View>
-              <T size={12} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 O katın nöbetçisi tahtayı açıp kilitleyebilir.
               </T>
             </Section>
@@ -202,12 +202,12 @@ export default function TahtaBagla() {
                     <Chip key={x} label={x} icon={roomSubjects.includes(x) ? 'checkmark' : undefined} selected={roomSubjects.includes(x)} onPress={() => setRoomSubjects(toggle(roomSubjects, x))} />
                   ))}
                 </View>
-                <T size={12} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   O saatte bu derslerden biri varsa tahtada dersi ve öğretmeni yazar.
                 </T>
               </>
             ) : (
-              <T size={12.5} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Önce kullanan sınıfları seçin; o sınıfların dersleri burada listelenir.
               </T>
             )}
@@ -229,7 +229,7 @@ export default function TahtaBagla() {
         </Section>
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}

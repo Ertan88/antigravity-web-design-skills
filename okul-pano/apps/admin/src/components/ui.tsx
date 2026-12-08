@@ -366,7 +366,7 @@ export function Select({
             {options.map((o, i) => (
               <Fragment key={`${o.group ?? ''}|${o.value}|${i}`}>
                 {o.group !== null && o.group !== options[i - 1]?.group && (
-                  <div className="px-3 pt-2 pb-1 text-[11px] font-extrabold tracking-wide text-slate-500">{o.group.toLocaleUpperCase('tr-TR')}</div>
+                  <div className="px-3 pt-2 pb-1 text-2xs font-extrabold tracking-wide text-slate-500">{o.group.toLocaleUpperCase('tr-TR')}</div>
                 )}
                 <div
                   data-i={i}
@@ -419,12 +419,12 @@ export function Toggle({
         className={clsx(
           'relative mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-out',
           // Açık: yeşil, kapalı: kırmızı (koyu temada biraz daha yumuşak tonlar; renk ölçeği dönüşümünden etkilenmez)
-          checked ? 'bg-[#16a34a] dark:bg-[#22a55a]' : 'bg-[#dc2626] dark:bg-[#c53030]',
+          checked ? 'bg-go dark:bg-go-dim' : 'bg-alarm dark:bg-alarm-dim',
         )}
       >
         <span
           className={clsx(
-            'absolute top-0.5 left-0.5 size-5 rounded-full bg-[#ffffff] shadow transition-transform duration-200 ease-out',
+            'absolute top-0.5 left-0.5 size-5 rounded-full bg-pure-white shadow transition-transform duration-200 ease-out',
             checked && 'translate-x-5',
           )}
         />
@@ -505,7 +505,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
           </div>
         )}
         <div className="min-w-0">
-          {nav?.group && <div className="mb-0.5 text-[13px] font-semibold text-slate-500">{nav.group}</div>}
+          {nav?.group && <div className="mb-0.5 text-xs-plus font-semibold text-slate-500">{nav.group}</div>}
           <h1 className="text-[28px] leading-tight font-extrabold tracking-[-0.03em] text-ink sm:text-[32px]">{title}</h1>
           {description && <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-500">{description}</p>}
         </div>

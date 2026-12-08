@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { maskEmail } from './accounts.ts';
 import { membershipLabel, useAuth } from './auth.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Avatar, Badge, Card, T } from './ui.tsx';
 
 /**
@@ -19,7 +19,7 @@ export function AccountCard() {
         <T weight="800" lines={1}>
           {me.user.fullName}
         </T>
-        <T size={13} color={colors.muted} lines={1}>
+        <T size={font.md} color={colors.muted} lines={1}>
           {maskEmail(me.user.email)}
         </T>
       </View>

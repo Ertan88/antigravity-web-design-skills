@@ -10,7 +10,7 @@ import { api, uploadImage, type UploadProgress } from '../src/api.ts';
 import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import { CATEGORY_LOOK } from '../src/issues.tsx';
 import { Text } from '../src/text.tsx';
-import { colors, tiles } from '../src/theme.ts';
+import { colors, tiles, font } from '../src/theme.ts';
 import { Button, Field, Icon, Screen, T, UploadBar } from '../src/ui.tsx';
 
 /** Sorun bildir: kategori, yer, açıklama, isteğe bağlı fotoğraf ve "Acil"; kategori sorumlusuna (yoksa bütün idareye) gider */
@@ -78,11 +78,11 @@ export default function SorunBildir() {
     >
       <View style={{ flexDirection: 'row', gap: 8, backgroundColor: colors.dangerTint, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: colors.dangerBorder }}>
         <Icon name="alert-triangle" size={17} color={colors.danger} />
-        <T size={12.5} color={colors.danger} style={{ flex: 1 }}>
+        <T size={font.sm} color={colors.danger} style={{ flex: 1 }}>
           Acil durumda (yangın, yaralanma, kavga) telefonla arayın ya da Acil durum düğmesini kullanın; bu form geç görülebilir.
         </T>
       </View>
-      <T size={12} weight="800" color={colors.muted}>
+      <T size={font.sm} weight="800" color={colors.muted}>
         NE İLE İLGİLİ?
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -101,7 +101,7 @@ export default function SorunBildir() {
               <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={look.icon} size={20} color={t.fg} />
               </View>
-              <Text style={{ fontSize: 11.5, fontWeight: '700', color: colors.ink, textAlign: 'center' }} numberOfLines={2}>
+              <Text style={{ fontSize: font.xs, fontWeight: '700', color: colors.ink, textAlign: 'center' }} numberOfLines={2}>
                 {ISSUE_CATEGORIES[k]}
               </Text>
             </Pressable>
@@ -125,7 +125,7 @@ export default function SorunBildir() {
           style={{ height: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: 999, backgroundColor: urgent ? colors.danger : colors.card, borderWidth: 1, borderColor: urgent ? colors.danger : colors.dangerBorder }}
         >
           <Icon name="alert-triangle" size={16} color={urgent ? '#fff' : colors.danger} />
-          <Text style={{ fontSize: 14, fontWeight: '700', color: urgent ? '#fff' : colors.danger }}>Acil</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '700', color: urgent ? '#fff' : colors.danger }}>Acil</Text>
         </Pressable>
       </View>
       {preview && (
@@ -136,11 +136,11 @@ export default function SorunBildir() {
           </Pressable>
         </View>
       )}
-      <T size={12} color={colors.faint}>
+      <T size={font.sm} color={colors.faint}>
         Fotoğrafta öğrenci yüzü ya da kişisel bilgi olmasın. Fotoğraflar sorun çözüldükten 90 gün sonra silinir.
       </T>
       {error && (
-        <T size={13} color={colors.danger} weight="600">
+        <T size={font.md} color={colors.danger} weight="600">
           {error}
         </T>
       )}

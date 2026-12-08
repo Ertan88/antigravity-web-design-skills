@@ -166,7 +166,7 @@ export function ScreenFormatDialog({ screen, onClose }: { screen: Screen | null;
                     >
                       <span className="block text-sm font-semibold text-ink">
                         {a.label}
-                        {a.value === 'auto' && <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-px text-[10.5px] font-bold text-emerald-700 dark:bg-[#14301f] dark:text-[#4ade80]">önerilen</span>}
+                        {a.value === 'auto' && <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-px text-[10.5px] font-bold text-emerald-700 dark:bg-tile-mint dark:text-night-green-ink">önerilen</span>}
                       </span>
                       <span className="mt-0.5 block text-xs text-slate-500">{a.description}</span>
                     </button>

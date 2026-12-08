@@ -11,7 +11,7 @@ import { BackupCard } from '../../src/backup.tsx';
 import { SettingsTab } from '../../src/internshipManage.tsx';
 import { SETTINGS_CATEGORIES, type SettingsCategory } from '../../src/settingsCategories.ts';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Badge, Button, Card, confirm, Field, ListRow, Loading, Screen, T, ToggleRow } from '../../src/ui.tsx';
 
 /*
@@ -156,7 +156,7 @@ export default function AyarKategorisi() {
             <WebRow title="Okul sorunları sorumluları" text="Her sorun kategorisinde bildirimi alan idareci" />
             <WebRow title="Görev → hesap rolü" text="Hesap açılırken göreve göre önerilen rol" last />
           </Card>
-          <T size={12.5} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Bu ayarlar uzun tablolar olduğu için web panelindeki Genel Ayarlar › Görev dağılımı sekmesinden düzenlenir.
           </T>
         </>
@@ -173,7 +173,7 @@ export default function AyarKategorisi() {
           </Card>
           <View style={{ gap: 4 }}>
             <TimeField label="Arifede son zil" value={s.halfDayEnd ?? '13:00'} bells={false} onChange={(t) => t && set({ halfDayEnd: t })} />
-            <T size={12} color={colors.faint}>
+            <T size={font.sm} color={colors.faint}>
               Kamuda arife 13:00'ten itibaren tatildir.
             </T>
           </View>
@@ -226,7 +226,7 @@ export default function AyarKategorisi() {
         </>
       ) : null}
       {error && (
-        <Text style={{ fontSize: 13, color: colors.danger }}>{error}</Text>
+        <Text style={{ fontSize: font.md, color: colors.danger }}>{error}</Text>
       )}
     </Screen>
   );

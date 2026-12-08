@@ -136,7 +136,7 @@ function Leaves({ data, startYear }: { data: AcademicCalendarData; startYear: nu
                     <li key={l.key} className={`flex items-center gap-3 py-2 ${past ? 'opacity-60' : ''}`}>
                       <div className={`flex w-12 shrink-0 flex-col items-center rounded-xl py-1 ${LEAF_TONE[l.kind]}`}>
                         <span className="text-lg leading-tight font-extrabold">{Number(l.start.slice(8))}</span>
-                        <span className="text-[10px] font-extrabold">{MONTHS_SHORT[Number(l.start.slice(5, 7))]}</span>
+                        <span className="text-3xs font-extrabold">{MONTHS_SHORT[Number(l.start.slice(5, 7))]}</span>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-ink">

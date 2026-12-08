@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useConductClasses, useConductReport, type ConductBand } from '../src/data.ts';
 import { Text } from '../src/text.tsx';
-import { colors, radius, tiles } from '../src/theme.ts';
+import { colors, radius, tiles, font } from '../src/theme.ts';
 import { Avatar, BentoRow, Card, Empty, ErrorNote, Loading, Screen, Segmented, T, Tile } from '../src/ui.tsx';
 
 function BandPill({ band }: { band: ConductBand }) {
@@ -23,7 +23,7 @@ function BandPill({ band }: { band: ConductBand }) {
     >
       <Text
         style={{
-          fontSize: 11.5,
+          fontSize: font.xs,
           fontWeight: '800',
           color: t ? t.fg : band === 'mid' ? colors.ink : colors.faint,
         }}
@@ -75,7 +75,7 @@ export default function Donem() {
         ]}
       />
       {r && r.mine && r.hasOwn === false && (
-        <T size={13} color={colors.muted}>
+        <T size={font.md} color={colors.muted}>
           Bu dönem gözlem kaydınız yok. Bütün öğretmenlerin kayıtlarını görmek için "Tüm öğretmenler"i seçin.
         </T>
       )}
@@ -100,7 +100,7 @@ export default function Donem() {
             >
               <Text
                 style={{
-                  fontSize: 13.5,
+                  fontSize: font.md,
                   fontWeight: '800',
                   color: on ? colors.onPrimary : colors.ink,
                 }}
@@ -143,7 +143,7 @@ export default function Donem() {
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text
                       style={{
-                        fontSize: 14.5,
+                        fontSize: font.base,
                         fontWeight: '800',
                         color: colors.ink,
                       }}
@@ -153,7 +153,7 @@ export default function Donem() {
                     </Text>
                     <Text
                       style={{
-                        fontSize: 12,
+                        fontSize: font.sm,
                         color: colors.faint,
                         fontWeight: '600',
                       }}
@@ -172,7 +172,7 @@ export default function Donem() {
             <Empty icon="people-outline" title="Bu sınıfta öğrenci yok" />
           )}
           <Card>
-            <T size={12.5} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               Not önerisi değildir. Eksisi artısından fazla olan gelişime açık; artıları en az {CONDUCT_MIN_TEACHERS} öğretmenden gelen ve sınıfın üst %{Math.round(CONDUCT_HIGH_SHARE * 100)}'unda olan
               yüksek; diğerleri orta. Excel dosyasını panelden indirebilirsiniz.
             </T>

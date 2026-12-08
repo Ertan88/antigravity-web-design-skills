@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useInternshipAccess, useSchoolQuery } from '../../src/data.ts';
 import { FillSheet, fmtDays, letter, LegendBand, monthName, MONTH_NAMES, SendSheet, shiftMonth, TONE, useScopeView, type PendingMark, type SheetData, type SheetDay } from '../../src/intern.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors, radius } from '../../src/theme.ts';
+import { colors, radius, font } from '../../src/theme.ts';
 import { Button, Chip, Empty, ErrorNote, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
@@ -99,7 +99,7 @@ export default function AylikCizelge() {
       <LegendBand />
       <ErrorNote error={sheet.error} />
       {notice && (
-        <T size={13} color={colors.success} weight="700">
+        <T size={font.md} color={colors.success} weight="700">
           {notice}
         </T>
       )}
@@ -125,12 +125,12 @@ export default function AylikCizelge() {
           return (
             <View key={w.key} style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: current ? colors.info : colors.border, padding: 10, gap: 6 }}>
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: shown }} onPress={() => toggle(w.key)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '800', color: colors.ink }}>
+                <Text style={{ flex: 1, fontSize: font.sm, fontWeight: '800', color: colors.ink }}>
                   {range(w)}
                   {current ? <Text style={{ color: colors.info }}> · bu hafta</Text> : null}
                 </Text>
                 {!shown && (
-                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: unchecked ? colors.warning : colors.muted }}>
+                  <Text style={{ fontSize: font.xs, fontWeight: '700', color: unchecked ? colors.warning : colors.muted }}>
                     {[absent ? `${fmtDays(absent)} gün devamsızlık` : null, unchecked ? `${fmtDays(unchecked)} gün kontrol edilmedi` : null].filter(Boolean).join(' · ') || (work ? 'Tamam' : 'Tatil ya da okulda')}
                   </Text>
                 )}
@@ -151,7 +151,7 @@ export default function AylikCizelge() {
                   </View>
                   {rows.map((s) => (
                     <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Text style={{ width: NAME_W, fontSize: 11.5, fontWeight: '700', color: colors.ink, paddingRight: 4 }} numberOfLines={1}>
+                      <Text style={{ width: NAME_W, fontSize: font.xs, fontWeight: '700', color: colors.ink, paddingRight: 4 }} numberOfLines={1}>
                         {s.fullName}
                       </Text>
                       {[1, 2, 3, 4, 5].map((wd) => {
@@ -188,23 +188,23 @@ export default function AylikCizelge() {
       {d && rows.length > 0 && (
         <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 10, gap: 4 }}>
           <View style={{ flexDirection: 'row' }}>
-            <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '800', color: colors.ink }}>Ay toplamı</Text>
+            <Text style={{ flex: 1, fontSize: font.sm, fontWeight: '800', color: colors.ink }}>Ay toplamı</Text>
             <Text style={{ width: 64, textAlign: 'center', fontSize: 10, fontWeight: '800', color: colors.faint }}>ÖZÜRLÜ</Text>
             <Text style={{ width: 64, textAlign: 'center', fontSize: 10, fontWeight: '800', color: colors.faint }}>ÖZÜRSÜZ</Text>
           </View>
           {rows.map((s) => (
             <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 3, borderTopWidth: 1, borderTopColor: colors.divider }}>
-              <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: colors.ink }} numberOfLines={1}>
+              <Text style={{ flex: 1, fontSize: font.sm, fontWeight: '700', color: colors.ink }} numberOfLines={1}>
                 {s.fullName}
               </Text>
-              <Text style={{ width: 64, textAlign: 'center', fontSize: 13, fontWeight: '800', color: colors.muted }}>{s.totals.excused ? fmtDays(s.totals.excused) : '–'}</Text>
-              <Text style={{ width: 64, textAlign: 'center', fontSize: 13, fontWeight: '800', color: s.totals.unexcused ? colors.danger : colors.muted }}>{s.totals.unexcused ? fmtDays(s.totals.unexcused) : '–'}</Text>
+              <Text style={{ width: 64, textAlign: 'center', fontSize: font.md, fontWeight: '800', color: colors.muted }}>{s.totals.excused ? fmtDays(s.totals.excused) : '–'}</Text>
+              <Text style={{ width: 64, textAlign: 'center', fontSize: font.md, fontWeight: '800', color: s.totals.unexcused ? colors.danger : colors.muted }}>{s.totals.unexcused ? fmtDays(s.totals.unexcused) : '–'}</Text>
             </View>
           ))}
         </View>
       )}
       {d && (
-        <T size={12} color={colors.faint}>
+        <T size={font.sm} color={colors.faint}>
           Çizelge yalnızca gösterir. İşaretlemek için güne dokunun; gün ekranı o günle açılır.
         </T>
       )}

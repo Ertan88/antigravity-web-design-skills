@@ -62,12 +62,12 @@ const TILE = {
 function Stat({ icon, label, value, hint, to, tone }: { icon: ReactNode; label: string; value: ReactNode; hint?: ReactNode; to?: string; tone: keyof typeof TILE }) {
   const body = (
     <div className={clsx('group relative flex h-full min-h-36 flex-col rounded-3xl p-5 transition-transform hover:-translate-y-0.5', TILE[tone])}>
-      <div className="flex items-center gap-2 text-[13px] font-bold opacity-75">
+      <div className="flex items-center gap-2 text-xs-plus font-bold opacity-75">
         {icon}
         {label}
       </div>
       <div className="mt-auto pt-4 text-[44px] leading-none font-extrabold tracking-[-0.04em] tabular-nums">{value}</div>
-      {hint && <div className="mt-2 text-[13px] font-bold">{hint}</div>}
+      {hint && <div className="mt-2 text-xs-plus font-bold">{hint}</div>}
       {to && (
         <span className="absolute top-4 right-4 flex size-8 items-center justify-center rounded-full bg-white/50 transition group-hover:bg-white/80 dark:bg-white/10">
           <ArrowUpRight className="size-4" />

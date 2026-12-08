@@ -6,7 +6,7 @@ import { api } from './api.ts';
 import { membershipLabel, useAuth } from './auth.tsx';
 import { usePlatformSchools, useSignups } from './data.ts';
 import { fullDate, timeAgo } from './day.ts';
-import { colors, tiles, type TileTone } from './theme.ts';
+import { colors, tiles, type TileTone, font } from './theme.ts';
 import { Glass, HomeHero, IconChip, Lift, heroTop } from './hero.tsx';
 import { NotificationsButton } from './teacher.tsx';
 import { Button, Card, Empty, ErrorNote, ListRow, Loading, Screen, SectionTitle, T, type IconName } from './ui.tsx';
@@ -145,11 +145,11 @@ function SchoolsGlass({ list, trials }: { list: { isActive: boolean; plan: strin
     <Glass onPress={() => router.push('/okullar')} label={`${active.length} etkin okul, ${screens} pano`} style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <View>
-          <Text style={{ fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.74)' }}>Etkin okul</Text>
+          <Text style={{ fontSize: font.sm, fontWeight: '600', color: 'rgba(255,255,255,0.74)' }}>Etkin okul</Text>
           <Text style={{ fontSize: 36, lineHeight: 40, fontWeight: '800', letterSpacing: -1, color: '#fff', fontVariant: ['tabular-nums'] }}>{active.length}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.74)' }}>Pano</Text>
+          <Text style={{ fontSize: font.sm, fontWeight: '600', color: 'rgba(255,255,255,0.74)' }}>Pano</Text>
           <Text style={{ fontSize: 22, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] }}>{screens}</Text>
         </View>
       </View>
@@ -162,8 +162,8 @@ function SchoolsGlass({ list, trials }: { list: { isActive: boolean; plan: strin
         {parts.map((p) => (
           <View key={p.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.color }} />
-            <Text style={{ fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.88)' }}>{p.label}</Text>
-            <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] }}>{p.n}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '600', color: 'rgba(255,255,255,0.88)' }}>{p.label}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '800', color: '#fff', fontVariant: ['tabular-nums'] }}>{p.n}</Text>
           </View>
         ))}
       </View>
@@ -183,7 +183,7 @@ function StatCard({ icon, tone, value, caption, onPress, warn }: { icon: IconNam
     >
       <IconChip name={icon} bg={tiles[tone].bg} fg={tiles[tone].fg} size={34} />
       <Text style={{ fontSize: 26, lineHeight: 30, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] }}>{value}</Text>
-      <Text style={{ fontSize: 12.5, fontWeight: warn ? '700' : '500', color: warn ? colors.warning : colors.muted }} numberOfLines={2}>
+      <Text style={{ fontSize: font.sm, fontWeight: warn ? '700' : '500', color: warn ? colors.warning : colors.muted }} numberOfLines={2}>
         {caption}
       </Text>
     </Pressable>
@@ -219,11 +219,11 @@ export function SignupList() {
         waiting.map((s) => (
           <Card key={s.id} style={{ gap: 6 }}>
             <T weight="700">{s.schoolName}</T>
-            <T size={13} color={colors.muted}>
+            <T size={font.md} color={colors.muted}>
               {s.ownerName} · {s.email}
               {s.city ? ` · ${s.city}` : ''} · {timeAgo(s.createdAt)}
             </T>
-            <T size={12} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               E-postasını doğrulamadı. Elle onaylarsanız okul açılır, başvuran kendi şifresiyle girer.
             </T>
             <Button size="sm" variant="secondary" icon="checkmark" loading={approve.isPending && approve.variables === s.id} onPress={() => approve.mutate(s.id)}>

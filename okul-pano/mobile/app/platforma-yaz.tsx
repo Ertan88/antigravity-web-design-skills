@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { api } from '../src/api.ts';
 import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import { TicketRow } from '../src/support.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Button, Empty, ErrorNote, Loading, Screen, T } from '../src/ui.tsx';
 
 /**
@@ -50,7 +50,7 @@ export default function PlatformaYaz() {
       ) : (
         <Empty icon="lifebuoy" title="Henüz talebiniz yok" text="Yanıt geldiğinde telefonunuza ve bildirim kutunuza düşer." />
       )}
-      <T size={12} color={colors.faint}>
+      <T size={font.sm} color={colors.faint}>
         {manager ? 'Talepler okulunuzun bütün yöneticilerine görünür.' : 'Talepleriniz yalnızca size ve Okul Yayın ekibine görünür.'}
       </T>
     </Screen>

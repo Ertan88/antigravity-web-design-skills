@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Sheet } from './sheet.tsx';
 import { centeredText, Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Button, Icon, styles } from './ui.tsx';
 
 const WEEK = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
@@ -63,19 +63,19 @@ export function DatePickSheet({
   return (
     <Sheet open={open} onClose={onClose}>
       <View style={{ gap: 12 }}>
-        {title ? <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{title}</Text> : null}
+        {title ? <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{title}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Önceki ay" onPress={() => shift(-1)} hitSlop={10} style={{ padding: 6 }}>
             <Icon name="chevron-back" size={22} />
           </Pressable>
-          <Text style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '800', color: colors.ink }}>{monthFmt.format(month)}</Text>
+          <Text style={{ flex: 1, textAlign: 'center', fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{monthFmt.format(month)}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Sonraki ay" onPress={() => shift(1)} hitSlop={10} style={{ padding: 6 }}>
             <Icon name="chevron-forward" size={22} />
           </Pressable>
         </View>
         <View style={{ flexDirection: 'row' }}>
           {WEEK.map((d) => (
-            <Text key={d} style={{ flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: colors.faint }}>
+            <Text key={d} style={{ flex: 1, textAlign: 'center', fontSize: font.sm, fontWeight: '700', color: colors.faint }}>
               {d}
             </Text>
           ))}
@@ -113,7 +113,7 @@ export function DatePickSheet({
             );
           })}
         </View>
-        {hint ? <Text style={{ fontSize: 12, color: colors.faint }}>{hint}</Text> : null}
+        {hint ? <Text style={{ fontSize: font.sm, color: colors.faint }}>{hint}</Text> : null}
         {pickLabel ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button variant="secondary" style={{ flex: 1 }} onPress={onClose}>
@@ -150,7 +150,7 @@ export function DateField({ label, value, onChange, min, max, clearable, placeho
         onPress={() => setOpen(true)}
         style={[styles.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
       >
-        <Text style={{ fontSize: 16, fontWeight: '700', color: valid ? colors.ink : colors.subtle }} numberOfLines={1}>
+        <Text style={{ fontSize: font.lg, fontWeight: '700', color: valid ? colors.ink : colors.subtle }} numberOfLines={1}>
           {valid ? longFmt.format(dateOf(valid)) : placeholder}
         </Text>
         {clearable && valid ? (

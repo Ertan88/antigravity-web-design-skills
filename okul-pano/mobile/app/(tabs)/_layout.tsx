@@ -16,7 +16,7 @@ import { api } from "../../src/api.ts";
 import { lastBoard, rememberBoard } from "../../src/lastBoard.ts";
 import { confirm } from "../../src/ui.tsx";
 import { useAcademicCalendars, useControlCenter, useInbox } from "../../src/data.ts";
-import { colors, dark } from "../../src/theme.ts";
+import { colors, dark, font } from "../../src/theme.ts";
 import { Animated, Keyboard, Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { useChromeHidden } from "../../src/scrollChrome.ts";
 import { Icon, TabBarInset, type IconName } from "../../src/ui.tsx";
@@ -151,7 +151,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
     <Animated.View pointerEvents={hidden ? "none" : "box-none"} style={{ position: "absolute", left: 0, right: 0, bottom, alignItems: "center", transform: [{ translateY: slide }] }}>
       {hint && (
         <View style={{ marginBottom: 8, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.elevatedBorder }}>
-          <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>{hint}</Text>
+          <Text style={{ fontSize: font.sm, fontWeight: "700", color: colors.ink }}>{hint}</Text>
         </View>
       )}
       {/* Zemin ve gölgesi çizimle: Android'de yarı saydam zemine düşen kutu gölgesi köşeli bir çerçeve gibi görünüyordu */}
@@ -444,7 +444,7 @@ export default function TabsLayout() {
           tabBarLabel: () => (
             <Text
               style={{
-                fontSize: 11,
+                fontSize: font.xs,
                 fontWeight: "700",
                 color: colors.danger,
                 marginTop: 3,

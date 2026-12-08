@@ -43,4 +43,38 @@ export default tseslint.config(
     files: ['mobile/**/*.{js,ts,tsx}'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
+  {
+    // Tasarım belirteçleri (KURALLAR 3.7): telefonda 11–21 arası yazı boyutu yalnızca `font` ölçeğinden gelir
+    files: ['mobile/app/**/*.tsx', 'mobile/src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Property[key.name='fontSize'] Literal[value>=11][value<=21]",
+          message: 'Yazı boyutu ölçekten gelir: font.xs, font.sm, font.md, font.base, font.lg, font.xl (src/theme.ts).',
+        },
+        {
+          selector: "JSXOpeningElement[name.name='T'] > JSXAttribute[name.name='size'] Literal[value>=11][value<=21]",
+          message: 'Yazı boyutu ölçekten gelir: <T size={font.md}> (src/theme.ts).',
+        },
+      ],
+    },
+  },
+  {
+    // Tasarım belirteçleri (KURALLAR 3.7): panelde köşeli parantezle renk ve 10/11/13 px yazı boyutu yazılmaz
+    files: ['apps/admin/src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Literal[value=/\\[#[0-9a-fA-F]{3,8}\\]/], TemplateElement[value.raw=/\\[#[0-9a-fA-F]{3,8}\\]/]',
+          message: 'Sabit renk yerine index.css içindeki renk adı kullanılır (ör. bg-tile-sun, dark:bg-night-amber).',
+        },
+        {
+          selector: 'Literal[value=/text-\\[(10|11|13)px\\]/], TemplateElement[value.raw=/text-\\[(10|11|13)px\\]/]',
+          message: 'text-[10px], text-[11px], text-[13px] yerine text-3xs, text-2xs, text-xs-plus kullanılır.',
+        },
+      ],
+    },
+  },
 );

@@ -5,7 +5,7 @@ import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import { useMeToday } from './data.ts';
 import { Sheet } from './sheet.tsx';
 import { Text } from './text.tsx';
-import { colors, dark } from './theme.ts';
+import { colors, dark, font } from './theme.ts';
 import { Button, Icon, styles } from './ui.tsx';
 
 /*
@@ -94,7 +94,7 @@ export function TimePickSheet({ open, title, value, onPick, onClose, bells = tru
   return (
     <Sheet open={open} onClose={onClose}>
       <View style={{ gap: 10 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{title}</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{title}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
           {part(two(h), mode === 'hour', () => setMode('hour'))}
           <Text style={{ fontSize: 40, fontWeight: '800', color: colors.ink }}>:</Text>
@@ -116,14 +116,14 @@ export function TimePickSheet({ open, title, value, onPick, onClose, bells = tru
                   }}
                   style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99, backgroundColor: on ? colors.primary : colors.primarySoft }}
                 >
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{s}</Text>
+                  <Text style={{ fontSize: font.sm, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{s}</Text>
                 </Pressable>
               );
             })}
           </View>
         )}
         <Dial mode={mode} value={mode === 'hour' ? h : m} onChange={mode === 'hour' ? setH : setM} onDone={() => mode === 'hour' && setMode('minute')} />
-        {starts.length > 0 && <Text style={{ fontSize: 12, color: colors.faint, textAlign: 'center' }}>Üstteki saatler okulun ders başları</Text>}
+        {starts.length > 0 && <Text style={{ fontSize: font.sm, color: colors.faint, textAlign: 'center' }}>Üstteki saatler okulun ders başları</Text>}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button variant="secondary" onPress={onClose}>
             Vazgeç
@@ -149,7 +149,7 @@ export function TimeField({ label, value, onChange, placeholder = 'Seçin', clea
         onPress={() => setOpen(true)}
         style={[styles.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
       >
-        <Text style={{ fontSize: 16, fontWeight: '700', color: value ? colors.ink : colors.subtle, fontVariant: ['tabular-nums'] }}>{value ?? placeholder}</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '700', color: value ? colors.ink : colors.subtle, fontVariant: ['tabular-nums'] }}>{value ?? placeholder}</Text>
         {clearable && value ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`${label} temizle`} hitSlop={10} onPress={() => onChange(null)}>
             <Icon name="close" size={18} color={colors.faint} />

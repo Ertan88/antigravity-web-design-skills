@@ -11,7 +11,7 @@ import { useSchoolQuery } from './data.ts';
 import { rememberBoard } from './lastBoard.ts';
 import { userStorage } from './storage.ts';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Button, Card, Chip, Field, Icon, Loading, T } from './ui.tsx';
 
 /*
@@ -165,7 +165,7 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
       <View style={{ gap: 10 }}>
         <BoardHero center tone="amber" pill={left > 0 ? 'SINAV SÜRÜYOR' : 'SÜRE DOLDU'} big={mmss(left)} sub={`${exam.title ? `${exam.title} · ` : ''}Bitiş ${hhmm(exam.until)}${exam.by ? ` · ${exam.by}` : ''}`} />
         {error && (
-          <T size={13} color={colors.danger}>
+          <T size={font.md} color={colors.danger}>
             {error}
           </T>
         )}
@@ -184,7 +184,7 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
             </Button>
           </>
         ) : (
-          <T size={12.5} color={colors.faint}>
+          <T size={font.sm} color={colors.faint}>
             Sınavı başlatan öğretmen, nöbetçi ya da idare bitirir.
           </T>
         )}
@@ -213,8 +213,8 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
   return (
     <Card style={{ gap: 12, paddingVertical: 18 }}>
       <View style={{ gap: 2 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Sınav sayacı</Text>
-        <T size={12.5} color={colors.muted}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Sınav sayacı</Text>
+        <T size={font.sm} color={colors.muted}>
           {boardName} · sayaç açıkken tahtaya dokunulamaz
         </T>
       </View>
@@ -249,7 +249,7 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
         </Button>
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
@@ -297,8 +297,8 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
     return (
       <Card style={{ gap: 10, alignItems: 'center', paddingVertical: 22 }}>
         <Text style={{ fontSize: 40 }}>🔒</Text>
-        <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{result.board} açılmadı</Text>
-        <T size={14} color={colors.muted} style={{ textAlign: 'center' }}>
+        <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{result.board} açılmadı</Text>
+        <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
           {result.reason}
         </T>
         <Button variant="secondary" onPress={onDone} style={{ alignSelf: 'stretch' }}>
@@ -313,27 +313,27 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
     <Card style={{ gap: 12, paddingVertical: 20 }}>
       <View style={{ alignItems: 'center', gap: 6 }}>
         <Text style={{ fontSize: 40 }}>🔓</Text>
-        <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{result.board} açıldı</Text>
-        <T size={14} color={colors.muted} style={{ textAlign: 'center' }}>
+        <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{result.board} açıldı</Text>
+        <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
           {until ? `${hhmm(until)}'e kadar açık; zil çalınca kendiliğinden kilitlenir.` : ''}
         </T>
-        <T size={12.5} color={colors.faint} style={{ textAlign: 'center' }}>
+        <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
           {WHY[result.as]}
         </T>
       </View>
       {result.offlineCode && (
         <View style={{ backgroundColor: colors.warningSoft, borderRadius: 16, padding: 14, gap: 6, alignItems: 'center' }}>
-          <T size={13} weight="700" color={colors.warning}>
+          <T size={font.md} weight="700" color={colors.warning}>
             Tahta internete bağlı değil. Tahtada “İnternet yoksa: kod gir”e dokunup bu kodu yazın:
           </T>
           <Text style={{ fontSize: 34, fontWeight: '800', letterSpacing: 6, color: colors.ink }}>{result.offlineCode}</Text>
-          <T size={12} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Kod 30 saniye geçerlidir.
           </T>
         </View>
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
@@ -435,12 +435,12 @@ function VoiceRecorder({ floor, onSent }: { floor: string | null; onSent: (msg: 
       >
         <Icon name="mic-outline" size={36} color="#fff" />
       </Pressable>
-      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>{recording ? `Kaydediliyor · ${secs} sn` : uri ? 'Kayıt hazır' : 'Basılı tutun, konuşun'}</Text>
-      <T size={12} color={colors.faint}>
+      <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{recording ? `Kaydediliyor · ${secs} sn` : uri ? 'Kayıt hazır' : 'Basılı tutun, konuşun'}</Text>
+      <T size={font.sm} color={colors.faint}>
         En çok 30 saniye. Tahtalarda bir kez çalar.
       </T>
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
@@ -483,8 +483,8 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
   return (
     <View style={{ gap: 12 }}>
       <View style={{ gap: 2 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Tahtalara anons</Text>
-        <T size={12.5} color={colors.muted}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Tahtalara anons</Text>
+        <T size={font.sm} color={colors.muted}>
           {mode === 'voice' ? 'Sesli: kaydınız tahtalarda bir kez çalar.' : full ? 'Tam ekran: tahtayı 60 saniye kaplar.' : 'Üstte bant: dersi bölmez, 20 saniye sonra kalkar.'}
         </T>
       </View>
@@ -519,12 +519,12 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
         </>
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
       {sent && (
-        <T size={13} color={colors.success} weight="700">
+        <T size={font.md} color={colors.success} weight="700">
           {sent}
         </T>
       )}

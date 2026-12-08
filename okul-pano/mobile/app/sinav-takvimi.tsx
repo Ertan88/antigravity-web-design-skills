@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useExamSchedule, useMeToday, useNow } from '../src/data.ts';
 import { dayTitle, localIso } from '../src/day.ts';
-import { colors, tiles, type TileTone } from '../src/theme.ts';
+import { colors, tiles, type TileTone, font } from '../src/theme.ts';
 import { Text } from '../src/text.tsx';
 import { Card, Chip, Empty, ErrorNote, Icon, Loading, Screen, Segmented, T } from '../src/ui.tsx';
 
@@ -114,14 +114,14 @@ export default function SinavTakvimi() {
               <Icon name="chevron-back" size={18} color={colors.ink} />
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => setWeekStart(null)} style={{ paddingHorizontal: 14, height: 40, borderRadius: 20, justifyContent: 'center', backgroundColor: monday === mondayOf(today) ? colors.primary : colors.card, borderWidth: 1, borderColor: monday === mondayOf(today) ? colors.primary : colors.border }}>
-              <T size={13} weight="700" color={monday === mondayOf(today) ? colors.onPrimary : colors.ink}>
+              <T size={font.md} weight="700" color={monday === mondayOf(today) ? colors.onPrimary : colors.ink}>
                 Bu hafta
               </T>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Sonraki hafta" onPress={() => setWeekStart(addDays(monday, 7))} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
               <Icon name="chevron-forward" size={18} color={colors.ink} />
             </Pressable>
-            <T size={13.5} weight="700" color={colors.muted} style={{ flex: 1 }} lines={1}>
+            <T size={font.md} weight="700" color={colors.muted} style={{ flex: 1 }} lines={1}>
               {weekLabel}
             </T>
           </View>
@@ -138,10 +138,10 @@ export default function SinavTakvimi() {
               return (
                 <View key={d} style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.divider }}>
                   <View style={{ width: 48 }}>
-                    <T size={14} weight="800" color={dayGroups.length ? colors.ink : colors.subtle}>
+                    <T size={font.md} weight="800" color={dayGroups.length ? colors.ink : colors.subtle}>
                       {SHORT[weekday(d)]}
                     </T>
-                    <T size={11.5} color={d === today ? colors.danger : colors.faint} weight={d === today ? '700' : '400'}>
+                    <T size={font.xs} color={d === today ? colors.danger : colors.faint} weight={d === today ? '700' : '400'}>
                       {d === today ? 'Bugün' : Number(d.slice(8, 10))}
                     </T>
                   </View>
@@ -168,20 +168,20 @@ export default function SinavTakvimi() {
                             style={({ pressed }) => ({ backgroundColor: t.bg, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 7, opacity: pressed ? 0.7 : 1 })}
                           >
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                              <T size={14} weight="800" color={t.fg} style={{ flex: 1 }} lines={2}>
+                              <T size={font.md} weight="800" color={t.fg} style={{ flex: 1 }} lines={2}>
                                 {first.subject}
                               </T>
                               {mine && <Icon name="person" size={14} color={t.fg} />}
                               {g.items.some((x) => x.warnings.length > 0) && <Icon name="warning-outline" size={14} color={colors.warning} />}
                             </View>
-                            <T size={12} weight="600" color={t.fg} style={{ opacity: 0.85 }}>
+                            <T size={font.sm} weight="600" color={t.fg} style={{ opacity: 0.85 }}>
                               {g.samePeriod ? `${first.periodNo}. ders` : examGroupPeriods(g)} · {multi ? sections.join(', ') : `Yalnız ${g.classNames[0]}`}
                             </T>
                           </Pressable>
                         );
                       })
                     ) : (
-                      <T size={13.5} color={colors.subtle} style={{ paddingTop: 2 }}>
+                      <T size={font.md} color={colors.subtle} style={{ paddingTop: 2 }}>
                         Sınav yok
                       </T>
                     )}
@@ -190,7 +190,7 @@ export default function SinavTakvimi() {
               );
             })}
           </Card>
-          <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
+          <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
             Bir sınava dokununca o günün listesi açılır.
           </T>
             </>
@@ -209,7 +209,7 @@ export default function SinavTakvimi() {
               {classes.length ? (
                 classes.map(([id, name]) => <Chip key={id} label={name} selected={classId === id} onPress={() => setClassId(classId === id ? null : id)} />)
               ) : (
-                <T size={13} color={colors.faint}>
+                <T size={font.md} color={colors.faint}>
                   Sınavı olan sınıf yok
                 </T>
               )}
@@ -228,10 +228,10 @@ export default function SinavTakvimi() {
                   onPress={() => setPicked(d)}
                   style={{ width: 52, paddingVertical: 8, borderRadius: 16, alignItems: 'center', backgroundColor: on ? colors.primary : colors.card, borderWidth: 1, borderColor: on ? colors.primary : colors.border }}
                 >
-                  <T size={11} weight="700" color={on ? colors.onPrimary : colors.muted}>
+                  <T size={font.xs} weight="700" color={on ? colors.onPrimary : colors.muted}>
                     {d === today ? 'Bugün' : SHORT[weekday(d)]}
                   </T>
-                  <T size={18} weight="800" color={on ? colors.onPrimary : colors.ink}>
+                  <T size={font.lg} weight="800" color={on ? colors.onPrimary : colors.ink}>
                     {Number(d.slice(8, 10))}
                   </T>
                   <View style={{ width: 6, height: 6, borderRadius: 3, marginTop: 2, backgroundColor: examDays.has(d) ? (on ? colors.onPrimary : colors.danger) : 'transparent' }} />
@@ -240,7 +240,7 @@ export default function SinavTakvimi() {
             })}
           </ScrollView>
 
-          <T size={15} weight="800" color={colors.ink} style={{ marginTop: 4 }}>
+          <T size={font.base} weight="800" color={colors.ink} style={{ marginTop: 4 }}>
             {dayTitle(selected)}
           </T>
           <Card style={{ paddingVertical: 4, gap: 0 }}>
@@ -258,7 +258,7 @@ export default function SinavTakvimi() {
           </Card>
 
           {later.length > 0 && (
-            <T size={12.5} color={colors.faint} style={{ textAlign: 'center' }}>
+            <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
               4 haftadan sonra {later.length} sınav daha var.
             </T>
           )}
@@ -293,18 +293,18 @@ function GroupRow({ group: g, teacherId, first }: { group: ExamGroup<ScheduledEx
     <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: colors.divider }}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, opacity: pressed ? 0.7 : 1 })}>
         <View style={{ width: 58 }}>
-          <T size={13.5} weight="800">
+          <T size={font.md} weight="800">
             {g.samePeriod ? `${e.periodNo}. ders` : 'Şubeye göre'}
           </T>
-          <T size={11.5} color={colors.faint}>
+          <T size={font.xs} color={colors.faint}>
             {g.samePeriod ? (clocks.length === 1 ? clocks[0] : 'şubeye göre') : examGroupPeriods(g)}
           </T>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T size={14.5} weight="800" lines={2}>
+          <T size={font.base} weight="800" lines={2}>
             {e.subject}
           </T>
-          <T size={12.5} color={colors.muted} lines={2}>
+          <T size={font.sm} color={colors.muted} lines={2}>
             {mine.length > 0 && <Me>{`Sizin: ${mine.map((x) => labelOf(x)).join(', ')}`}</Me>}
             {mine.length > 0 ? ' · ' : ''}
             {g.label}
@@ -335,37 +335,37 @@ function ExamRow({ exam: e, teacherId, first, sub }: { exam: ScheduledExam; teac
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: first ? 0 : 1, borderTopColor: colors.divider }}>
       <View style={{ width: 58 }}>
-        <T size={13.5} weight="800">
+        <T size={font.md} weight="800">
           {e.periodNo}. ders
         </T>
-        <T size={11.5} color={colors.faint}>
+        <T size={font.xs} color={colors.faint}>
           {e.start ?? '—'}
         </T>
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
         {/* Başlıkta ders adı; sınıf adı altında (şube satırında yalnızca sınıf) */}
-        <T size={14.5} weight="800" lines={2}>
+        <T size={font.base} weight="800" lines={2}>
           {sub ? labelOf(e) : e.subject}
         </T>
         {!sub && (
-          <T size={12.5} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             {labelOf(e)}
           </T>
         )}
         {/* Gözetmenler alt alta; her satır "Gözetmen:" ile başlar, adlar aynı hizada */}
         {proctors.length ? (
           proctors.map((p) => (
-            <T key={p.teacherId} size={12.5} color={colors.muted}>
+            <T key={p.teacherId} size={font.sm} color={colors.muted}>
               Gözetmen: {p.teacherId === teacherId ? <Me>{`${p.fullName} (siz)`}</Me> : p.fullName}
             </T>
           ))
         ) : (
-          <T size={12.5} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Gözetmen belirlenmedi
           </T>
         )}
         {(r.subject || e.note) && (
-          <T size={12.5} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             {r.subject && !r.proctor && <Me>Dersinizin sınavı</Me>}
             {r.subject && r.proctor ? 'Dersiniz' : ''}
             {r.subject && e.note ? ' · ' : ''}

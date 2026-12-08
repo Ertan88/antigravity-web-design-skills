@@ -8,7 +8,7 @@ import { Text } from '../../src/text.tsx';
 import { api } from '../../src/api.ts';
 import { useAcademicCalendars, type CalendarRow } from '../../src/data.ts';
 import { dateSpan, fullDate, timeAgo } from '../../src/day.ts';
-import { colors, tiles, type TileTone } from '../../src/theme.ts';
+import { colors, tiles, type TileTone, font } from '../../src/theme.ts';
 import { Badge, Button, Card, Empty, ErrorNote, Loading, Screen, T } from '../../src/ui.tsx';
 
 const SOURCE = { meb: 'MEB duyurusundan', manual: 'Elle girildi', builtin: 'Kurulum verisi' } as const;
@@ -111,7 +111,7 @@ export default function Takvim() {
           {missingNext && (
             <Card style={{ gap: 8 }}>
               <T weight="800">{academicYearLabel(current + 1).replace('-', '–')} takvimi henüz yok</T>
-              <T size={13} color={colors.muted}>
+              <T size={font.md} color={colors.muted}>
                 MEB takvimi genellikle haziran ortasından itibaren duyurur; sistem her gün kendiliğinden tarar.
               </T>
               <Button size="sm" variant="secondary" icon="refresh" loading={scan.isPending && scan.variables === current + 1} onPress={() => scan.mutate(current + 1)}>
@@ -129,7 +129,7 @@ export default function Takvim() {
           )}
         </>
       )}
-      <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
+      <T size={font.sm} color={colors.muted} style={{ textAlign: 'center' }}>
         Takvimi elle düzeltmek için yönetim panelinde MEB Çalışma Takvimi sayfasını kullanın.
       </T>
     </Screen>
@@ -142,17 +142,17 @@ function NowCard({ data, startYear, t }: { data: AcademicCalendarData; startYear
   const pct = Math.round(n.progress * 100);
   return (
     <View style={{ backgroundColor: tiles.ink.bg, borderRadius: 22, padding: 16, gap: 4 }}>
-      <Text style={{ fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.75)' }}>
+      <Text style={{ fontSize: font.md, fontWeight: '700', color: 'rgba(255,255,255,0.75)' }}>
         {`Şu an · ${academicYearLabel(startYear).replace('-', '–')}`}
       </Text>
       <Text style={{ fontSize: 22, fontWeight: '800', color: '#fff' }}>{n.title}</Text>
-      <Text style={{ fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>
+      <Text style={{ fontSize: font.md, fontWeight: '600', color: 'rgba(255,255,255,0.85)' }}>
         {n.until ? `Bitiş: ${fullDate(n.until)}` : ''}
       </Text>
       <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden', marginTop: 10 }}>
         <View style={{ width: `${pct}%`, height: '100%', backgroundColor: '#fde68a' }} />
       </View>
-      <Text style={{ fontSize: 11.5, fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>{`Ders yılının %${pct}'i geçti`}</Text>
+      <Text style={{ fontSize: font.xs, fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>{`Ders yılının %${pct}'i geçti`}</Text>
     </View>
   );
 }
@@ -173,7 +173,7 @@ function ReviewCard({ c, deciding, onDecide }: { c: CalendarRow; deciding: boole
         </T>
         <Badge tone="warning">{before ? `${changed.length} fark` : 'Yeni'}</Badge>
       </View>
-      <T size={12} color={colors.muted}>
+      <T size={font.sm} color={colors.muted}>
         {c.pending ? `MEB duyurusundan · ${timeAgo(c.pending.foundAt)} bulundu` : SOURCE[c.source]}
       </T>
       <View>
@@ -182,15 +182,15 @@ function ReviewCard({ c, deciding, onDecide }: { c: CalendarRow; deciding: boole
           const diff = before && old !== r.value;
           return (
             <View key={r.key} style={{ paddingVertical: 7, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, gap: 1 }}>
-              <T size={12} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 {r.label}
               </T>
               {diff && old ? (
-                <T size={12.5} color={colors.subtle} style={{ textDecorationLine: 'line-through' }}>
+                <T size={font.sm} color={colors.subtle} style={{ textDecorationLine: 'line-through' }}>
                   {old}
                 </T>
               ) : null}
-              <T size={13.5} weight={diff ? '800' : '600'} color={diff ? colors.warning : colors.ink}>
+              <T size={font.md} weight={diff ? '800' : '600'} color={diff ? colors.warning : colors.ink}>
                 {r.value}
               </T>
             </View>
@@ -245,7 +245,7 @@ function DatesCard({ c, scanning, onScan }: { c: CalendarRow; scanning: boolean;
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <T weight="800" size={16} style={{ flex: 1 }}>
+        <T weight="800" size={font.lg} style={{ flex: 1 }}>
           {`${c.label.replace('-', '–')} takvimi`}
         </T>
         <Badge tone="success">Onaylandı</Badge>
@@ -253,13 +253,13 @@ function DatesCard({ c, scanning, onScan }: { c: CalendarRow; scanning: boolean;
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {LEGEND.map((l) => (
           <View key={l.kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: tiles[TONE[l.kind]].bg, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: tiles[TONE[l.kind]].fg }}>{l.label}</Text>
+            <Text style={{ fontSize: font.xs, fontWeight: '800', color: tiles[TONE[l.kind]].fg }}>{l.label}</Text>
           </View>
         ))}
       </View>
       {([1, 2] as const).map((g) => (
         <Card key={g} style={{ paddingVertical: 6, gap: 0 }}>
-          <T size={14} weight="800" color={colors.muted} style={{ paddingTop: 6, paddingBottom: 2 }}>
+          <T size={font.md} weight="800" color={colors.muted} style={{ paddingTop: 6, paddingBottom: 2 }}>
             {g === 1 ? '1. dönem' : '2. dönem'}
           </T>
           {leaves
@@ -279,18 +279,18 @@ function DatesCard({ c, scanning, onScan }: { c: CalendarRow; scanning: boolean;
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, opacity: past ? 0.6 : 1 }}
                 >
                   <View style={{ width: 52, borderRadius: 12, paddingVertical: 6, alignItems: 'center', backgroundColor: tone.bg }}>
-                    <Text style={{ fontSize: 19, fontWeight: '800', lineHeight: 21, color: tone.fg }}>{Number(l.start.slice(8))}</Text>
+                    <Text style={{ fontSize: font.xl, fontWeight: '800', lineHeight: 21, color: tone.fg }}>{Number(l.start.slice(8))}</Text>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: tone.fg }}>{MONTHS_SHORT[Number(l.start.slice(5, 7))]}</Text>
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <T weight="800" size={14.5}>
+                      <T weight="800" size={font.base}>
                         {l.name}
                       </T>
                       {now && <Badge tone="success">Şu an</Badge>}
                       {isNext && <Badge tone="primary">{nextIn === 1 ? 'Yarın' : `${nextIn} gün sonra`}</Badge>}
                     </View>
-                    <T size={12.5} color={colors.muted}>
+                    <T size={font.sm} color={colors.muted}>
                       {sub}
                     </T>
                   </View>
@@ -300,7 +300,7 @@ function DatesCard({ c, scanning, onScan }: { c: CalendarRow; scanning: boolean;
         </Card>
       ))}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <T size={11.5} color={colors.faint} style={{ flex: 1 }}>
+        <T size={font.xs} color={colors.faint} style={{ flex: 1 }}>
           {`${SOURCE[c.source]}${c.checkedAt ? ` · son tarama ${timeAgo(c.checkedAt)}` : ''}`}
         </T>
         <Button size="sm" variant="ghost" icon="refresh" loading={scanning} onPress={onScan}>

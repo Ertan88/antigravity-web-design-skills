@@ -7,7 +7,7 @@ import { Image, View } from 'react-native';
 import { absoluteUrl, api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
 import { StatusPill, ThreadView } from '../../src/issues.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, ErrorNote, Field, Loading, Screen, T } from '../../src/ui.tsx';
 
 /** Destek talebi yazışması. ?p=1: platform yöneticisi görünümü (yanıt yazar, çözüldü olarak kapatır) */
@@ -71,7 +71,7 @@ export default function Talep() {
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
-            <T size={12.5} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               {platform ? `${t.schoolName} · ${t.userName}` : `Gönderen: ${t.userName}`}
             </T>
           </View>
@@ -91,13 +91,13 @@ export default function Talep() {
           </View>
         )}
         {!platform && t.status === 'resolved' ? (
-          <T size={12} color={colors.muted} style={{ marginTop: 8 }}>
+          <T size={font.sm} color={colors.muted} style={{ marginTop: 8 }}>
             Talep kapatıldı. Yeniden yazarsanız yeniden açılır.
           </T>
         ) : null}
       </Card>
       {error && (
-        <T size={13} color={colors.danger} weight="600">
+        <T size={font.md} color={colors.danger} weight="600">
           {error}
         </T>
       )}

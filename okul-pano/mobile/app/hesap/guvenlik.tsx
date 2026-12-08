@@ -8,7 +8,7 @@ import { api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
 import { timeAgo } from '../../src/day.ts';
 import { SECURITY_KEY, useSecurity } from '../../src/security.ts';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Badge, Banner, Button, Card, ErrorNote, ListRow, Loading, Screen, SectionTitle, T, confirm } from '../../src/ui.tsx';
 
 /** Güvenlik sayfası (eski bağlantılar ve bildirimler için): içerik Hesabım'daki ile aynı */
@@ -76,7 +76,7 @@ export function SecurityContent() {
                     <T weight="700">{s.device}</T>
                     {s.current && <Badge tone="success">Bu cihaz</Badge>}
                   </View>
-                  <T size={13} color={colors.muted}>
+                  <T size={font.md} color={colors.muted}>
                     {s.current ? 'Şu an kullanılıyor' : `Son kullanım: ${timeAgo(s.lastUsedAt)}`}
                   </T>
                 </View>
@@ -105,13 +105,13 @@ export function SecurityContent() {
             >
               Diğer bütün cihazlardan çık
             </Button>
-            <T size={12} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               Konum ve internet adresi tutulmaz; cihaz adı tarayıcı ya da uygulama bilgisinden çıkarılır.
             </T>
           </View>
         )}
         {message && (
-          <T size={13} weight="600" color={colors.danger}>
+          <T size={font.md} weight="600" color={colors.danger}>
             {message}
           </T>
         )}

@@ -12,7 +12,7 @@ export function SettingsLink({ tab, label, className }: { tab: SettingsTab; labe
   return (
     <Link
       to={`/ayarlar?sekme=${tab}`}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-slate-600 ring-1 ring-slate-200 transition-colors hover:bg-slate-100 hover:text-ink dark:ring-white/15 dark:hover:bg-white/10 ${className ?? ''}`}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs-plus font-semibold text-slate-600 ring-1 ring-slate-200 transition-colors hover:bg-slate-100 hover:text-ink dark:ring-white/15 dark:hover:bg-white/10 ${className ?? ''}`}
     >
       <Settings2 className="size-3.5" />
       {label}

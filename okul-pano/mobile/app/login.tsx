@@ -9,7 +9,7 @@ import { AccountRow } from '../src/accountsSheet.tsx';
 import { switchAllowed } from '../src/accounts.ts';
 import { Sheet } from '../src/sheet.tsx';
 // Marka kutusu temadan bağımsızdır (koyu turkuaz); üzerindeki etiketler her iki temada açık pastel renklerle
-import { colors, LIGHT_TILES, type TileTone } from '../src/theme.ts';
+import { colors, LIGHT_TILES, type TileTone, font } from '../src/theme.ts';
 import { Button, Card, Field, Icon, Screen, T, ToggleRow, type IconName } from '../src/ui.tsx';
 
 const FEATURES: { label: string; icon: IconName; tone: TileTone }[] = [
@@ -82,7 +82,7 @@ export default function Login() {
         <View style={{ backgroundColor: '#0E5E66', borderRadius: 28, padding: 22, gap: 14, overflow: 'hidden' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Image source={require('../assets/icon.png')} style={{ width: 40, height: 40, borderRadius: 12 }} accessibilityIgnoresInvertColors />
-            <Text style={{ fontSize: 21, fontWeight: '800', letterSpacing: -0.6, color: '#fff' }}>
+            <Text style={{ fontSize: font.xl, fontWeight: '800', letterSpacing: -0.6, color: '#fff' }}>
               okul<Text style={{ color: '#F5B83D' }}>yayın</Text>
             </Text>
           </View>
@@ -94,7 +94,7 @@ export default function Login() {
             {FEATURES.map((f) => (
               <View key={f.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: LIGHT_TILES[f.tone].bg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
                 <Icon name={f.icon} size={13} color={LIGHT_TILES[f.tone].fg} />
-                <Text style={{ fontSize: 12, fontWeight: '800', color: LIGHT_TILES[f.tone].fg }}>{f.label}</Text>
+                <Text style={{ fontSize: font.sm, fontWeight: '800', color: LIGHT_TILES[f.tone].fg }}>{f.label}</Text>
               </View>
             ))}
           </View>
@@ -103,10 +103,10 @@ export default function Login() {
         {mfaToken ? (
           <Card style={{ gap: 14 }}>
             <View style={{ gap: 2 }}>
-              <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink }} accessibilityRole="header">
+              <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink }} accessibilityRole="header">
                 {useRecovery ? 'Yedek kod' : 'Doğrulama kodu'}
               </Text>
-              <T color={colors.muted} size={13.5}>
+              <T color={colors.muted} size={font.md}>
                 {useRecovery ? 'Kurulumda aldığınız yedek kodlardan birini girin. Her biri bir kez çalışır.' : 'Doğrulayıcı uygulamadaki 6 haneli kodu girin.'}
               </T>
             </View>
@@ -126,7 +126,7 @@ export default function Login() {
             />
             <ToggleRow label="Bu telefonu 30 gün hatırla" description="Başkasıyla ortak kullandığınız cihazda açmayın." value={remember} onChange={setRemember} />
             {error && (
-              <T color={colors.danger} weight="600" size={14}>
+              <T color={colors.danger} weight="600" size={font.md}>
                 {error}
               </T>
             )}
@@ -135,12 +135,12 @@ export default function Login() {
             </Button>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { setUseRecovery((v) => !v); setCode(''); setError(null); }}>
-                <T weight="700" size={14} color={colors.muted} style={{ textDecorationLine: 'underline' }}>
+                <T weight="700" size={font.md} color={colors.muted} style={{ textDecorationLine: 'underline' }}>
                   {useRecovery ? 'Doğrulayıcı kodu kullan' : 'Yedek kod kullan'}
                 </T>
               </Pressable>
               <Pressable accessibilityRole="button" hitSlop={10} onPress={() => { setMfaToken(null); setCode(''); setUseRecovery(false); setError(null); }}>
-                <T weight="700" size={14} color={colors.muted} style={{ textDecorationLine: 'underline' }}>
+                <T weight="700" size={font.md} color={colors.muted} style={{ textDecorationLine: 'underline' }}>
                   Geri dön
                 </T>
               </Pressable>
@@ -149,10 +149,10 @@ export default function Login() {
         ) : (
         <Card style={{ gap: 14 }}>
           <View style={{ gap: 2 }}>
-            <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink }} accessibilityRole="header">
+            <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink }} accessibilityRole="header">
               Giriş yapın
             </Text>
-            <T color={colors.muted} size={13.5}>
+            <T color={colors.muted} size={font.md}>
               Okulunuzun verdiği e-posta ve şifreyle.
             </T>
           </View>
@@ -201,7 +201,7 @@ export default function Login() {
             </Pressable>
           </View>
           {error && (
-            <T color={colors.danger} weight="600" size={14}>
+            <T color={colors.danger} weight="600" size={font.md}>
               {error}
             </T>
           )}
@@ -231,7 +231,7 @@ export default function Login() {
           </Button>
         )}
         <Sheet open={accountsOpen} onClose={() => setAccountsOpen(false)}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink, marginBottom: 8 }}>Kayıtlı hesaplar</Text>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, marginBottom: 8 }}>Kayıtlı hesaplar</Text>
           <View style={{ gap: 4 }}>
             {accounts.map((a) => (
               <AccountRow
@@ -263,14 +263,14 @@ export default function Login() {
         <View style={{ alignItems: 'center', gap: 2 }}>
           {Boolean(server.trim()) && (
             <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`${normalizeServer(server)}/admin/kayit`)} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 }}>
-              <Text style={{ color: colors.muted, fontSize: 13 }}>
+              <Text style={{ color: colors.muted, fontSize: font.md }}>
                 Okulunuz için hesap yok mu? <Text style={{ color: colors.ink, fontWeight: '700' }}>Ücretsiz deneyin</Text>
               </Text>
             </Pressable>
           )}
           {!editServer && (
             <Pressable accessibilityRole="button" onPress={() => setEditServer(true)} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 }}>
-              <Text style={{ color: colors.faint, fontSize: 12.5 }}>Farklı sunucu</Text>
+              <Text style={{ color: colors.faint, fontSize: font.sm }}>Farklı sunucu</Text>
             </Pressable>
           )}
         </View>

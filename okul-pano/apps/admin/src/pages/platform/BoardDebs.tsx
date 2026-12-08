@@ -196,7 +196,7 @@ export function BoardDebsPage() {
 function Box({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="min-w-0 rounded-2xl bg-slate-100/70 px-2.5 py-2 dark:bg-white/5">
-      <div className="text-[11px] font-semibold text-slate-500">{label}</div>
+      <div className="text-2xs font-semibold text-slate-500">{label}</div>
       <div className={clsx('truncate text-sm font-bold text-ink', mono && 'font-mono text-xs')} title={value}>
         {value}
       </div>

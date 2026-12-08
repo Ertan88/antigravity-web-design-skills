@@ -94,8 +94,8 @@ export function DutiesTab({ people, membersPath, refresh }: { people: Person[]; 
       <Avatar name={p.fullName} className="size-8" />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold text-ink">{p.fullName}</div>
-        {p.member?.promotionRequest && <div className="text-[11px] text-amber-700">Müdür yardımcısı önerisi bekliyor</div>}
-        {partial && <div className="text-[11px] text-amber-700">Kısmen (eski seçim) · kişi kartından tamamlanır</div>}
+        {p.member?.promotionRequest && <div className="text-2xs text-amber-700">Müdür yardımcısı önerisi bekliyor</div>}
+        {partial && <div className="text-2xs text-amber-700">Kısmen (eski seçim) · kişi kartından tamamlanır</div>}
       </div>
       {removable && (
         <button type="button" aria-label={`${p.fullName} çıkar`} disabled={busy === p.key} onClick={() => void removeFrom(t, p)} className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-ink">

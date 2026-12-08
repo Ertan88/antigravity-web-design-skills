@@ -292,7 +292,7 @@ export function FaultList({ onChanged }: { onChanged: () => void }) {
                       <div className="grid gap-1.5 rounded-xl border border-slate-200 px-3 py-2.5 sm:grid-cols-2 dark:border-white/10">
                         {checks.map((c) => (
                           <div key={c.label} className="flex items-center gap-2 text-xs">
-                            <span className={clsx('flex size-5 items-center justify-center rounded-full text-[11px] font-extrabold', LEVEL_DOT[c.level])}>{LEVEL_MARK[c.level]}</span>
+                            <span className={clsx('flex size-5 items-center justify-center rounded-full text-2xs font-extrabold', LEVEL_DOT[c.level])}>{LEVEL_MARK[c.level]}</span>
                             <span className="font-bold">{c.label}</span>
                             <span className="text-slate-500 dark:text-slate-400">{c.value}</span>
                           </div>
@@ -585,7 +585,7 @@ export function LockLookCard() {
                   void save({ boardLockTheme: t.key });
                 }}
                 aria-pressed={theme === t.key && !picking}
-                className={clsx('flex w-16 flex-col items-center gap-1 rounded-xl p-1 text-[11px] font-semibold', theme === t.key && !picking ? 'ring-2 ring-brand-500' : 'ring-1 ring-slate-200 hover:ring-slate-300 dark:ring-white/10')}
+                className={clsx('flex w-16 flex-col items-center gap-1 rounded-xl p-1 text-2xs font-semibold', theme === t.key && !picking ? 'ring-2 ring-brand-500' : 'ring-1 ring-slate-200 hover:ring-slate-300 dark:ring-white/10')}
               >
                 <span className="block h-9 w-full rounded-lg" style={{ background: t.css }} />
                 {t.label}
@@ -596,7 +596,7 @@ export function LockLookCard() {
               disabled={busy || !school.data}
               onClick={() => (img ? void save({ boardLockTheme: 'image' }) : setPicking(true))}
               aria-pressed={imageMode}
-              className={clsx('flex w-16 flex-col items-center gap-1 rounded-xl p-1 text-[11px] font-semibold', imageMode ? 'ring-2 ring-brand-500' : 'ring-1 ring-slate-200 hover:ring-slate-300 dark:ring-white/10')}
+              className={clsx('flex w-16 flex-col items-center gap-1 rounded-xl p-1 text-2xs font-semibold', imageMode ? 'ring-2 ring-brand-500' : 'ring-1 ring-slate-200 hover:ring-slate-300 dark:ring-white/10')}
             >
               <span className="grid h-9 w-full place-items-center rounded-lg bg-slate-100 text-slate-500 dark:bg-white/10" style={img ? { background: `url("${img}") center / cover` } : undefined}>
                 {img ? '' : '+'}

@@ -9,7 +9,7 @@ import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { localIso } from '../../src/day.ts';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Chip, confirm, DeleteIconButton, Empty, ErrorNote, Field, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
@@ -143,16 +143,16 @@ export default function DersHazirla() {
       </ScrollView>
       <ErrorNote error={q.error} />
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
       {fresh && fresh.items.length > 0 && (
         <Card tone="primary" style={{ gap: 8 }}>
-          <T size={14} weight="800">
+          <T size={font.md} weight="800">
             {`${fresh.periodNo}. ders · ${fresh.className} için eklendi`}
           </T>
-          <T size={13} color={colors.muted}>
+          <T size={font.md} color={colors.muted}>
             {fresh.items.map((i) => (i.kind === 'link' ? 'bağlantı' : i.name)).join(' · ')}
           </T>
           {twins.map((l) => (
@@ -172,10 +172,10 @@ export default function DersHazirla() {
             <View key={keyOf(l)} style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 8, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+                  <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
                     {`${l.periodNo}. ders · ${l.className}`}
                   </Text>
-                  <T size={12.5} color={colors.muted} lines={1}>
+                  <T size={font.sm} color={colors.muted} lines={1}>
                     {`${l.subject} · ${l.start.replace(':', '.')}`}
                   </T>
                 </View>
@@ -188,17 +188,17 @@ export default function DersHazirla() {
                   }}
                   style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: l.items.length ? colors.primarySoft : colors.card, borderWidth: 1, borderColor: l.items.length ? colors.primarySoft : colors.borderStrong, opacity: pressed ? 0.7 : 1 })}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: l.items.length ? colors.primary : colors.ink }}>{l.items.length ? `${l.items.length} içerik` : 'İçerik ekle'}</Text>
+                  <Text style={{ fontSize: font.md, fontWeight: '800', color: l.items.length ? colors.primary : colors.ink }}>{l.items.length ? `${l.items.length} içerik` : 'İçerik ekle'}</Text>
                 </Pressable>
               </View>
               {l.items.map((it) => (
                 <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Icon name={it.kind === 'link' ? 'link' : 'paperclip'} size={16} color={colors.muted} />
-                  <T size={13} lines={1} style={{ flex: 1 }}>
+                  <T size={font.md} lines={1} style={{ flex: 1 }}>
                     {it.name}
                   </T>
                   {it.sent ? (
-                    <T size={12} color={colors.faint}>
+                    <T size={font.sm} color={colors.faint}>
                       tahtaya gitti
                     </T>
                   ) : (
@@ -213,7 +213,7 @@ export default function DersHazirla() {
       <Sheet open={Boolean(adding)} onClose={() => setAdding(null)}>
         {adding && (
           <View style={{ gap: 12 }}>
-            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{`${adding.periodNo}. ders · ${adding.className}`}</Text>
+            <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{`${adding.periodNo}. ders · ${adding.className}`}</Text>
             <Segmented
               options={[
                 { value: 'file', label: 'Dosya' },
@@ -235,11 +235,11 @@ export default function DersHazirla() {
               </>
             )}
             {error && (
-              <T size={13} color={colors.danger}>
+              <T size={font.md} color={colors.danger}>
                 {error}
               </T>
             )}
-            <T size={12} color={colors.faint}>
+            <T size={font.sm} color={colors.faint}>
               Kart yalnızca bu dersi siz açınca çıkar. İçerik ders gününün sonunda silinir.
             </T>
           </View>

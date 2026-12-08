@@ -5,7 +5,7 @@ import { Pressable, ScrollView, Share, View } from 'react-native';
 import { useAuth } from './auth.tsx';
 import { Sheet } from './sheet.tsx';
 import { Text, TextInput } from './text.tsx';
-import { colors, radius } from './theme.ts';
+import { colors, radius, font } from './theme.ts';
 import { Button, Card, Icon, T } from './ui.tsx';
 
 /* Kişiler ve yetkiler: öğretmen kaydı seçimi ve giriş bilgileri/davet sonucu (ekranlar app/kullanicilar, app/kullanici/[id], app/hesap-ac) */
@@ -37,26 +37,26 @@ export function TeacherPicker({ value, teachers, onChange, disabled }: { value: 
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.card, paddingHorizontal: 14, opacity: disabled ? 0.5 : 1 }}
       >
         <Icon name="school-outline" size={18} color={colors.muted} />
-        <Text style={{ flex: 1, fontSize: 15, color: current ? colors.ink : colors.subtle }} numberOfLines={1}>
+        <Text style={{ flex: 1, fontSize: font.base, color: current ? colors.ink : colors.subtle }} numberOfLines={1}>
           {current?.fullName ?? 'Öğretmen değil'}
         </Text>
         <Icon name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
       <Sheet open={open} onClose={() => setOpen(false)}>
-        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>Öğretmen kaydı</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Öğretmen kaydı</Text>
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder="Ad soyad ara"
           placeholderTextColor={colors.subtle}
-          style={{ marginTop: 10, height: 46, flexShrink: 0, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 14, fontSize: 15, color: colors.ink, backgroundColor: colors.card }}
+          style={{ marginTop: 10, height: 46, flexShrink: 0, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 14, fontSize: font.base, color: colors.ink, backgroundColor: colors.card }}
         />
         <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 8, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
           {[{ id: null as string | null, fullName: 'Öğretmen değil' }, ...list].map((t) => {
             const on = t.id === value;
             return (
               <Pressable key={t.id ?? '_'} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => pick(t.id)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
-                <Text style={{ flex: 1, fontSize: 15, fontWeight: on ? '800' : '500', color: t.id ? colors.ink : colors.muted }}>{t.fullName}</Text>
+                <Text style={{ flex: 1, fontSize: font.base, fontWeight: on ? '800' : '500', color: t.id ? colors.ink : colors.muted }}>{t.fullName}</Text>
                 {on && <Icon name="checkmark" size={18} color={colors.primary} />}
               </Pressable>
             );
@@ -77,10 +77,10 @@ export function AccessResult({ kind, fullName, email, secret, emailed, onDone }:
       : `Merhaba ${fullName},\n\n${school ? schoolFullName(school.name, school.schoolType) : ''} sizi Okulyayın'a davet etti. Şifrenizi belirlemek için bağlantıyı açın (7 gün geçerli):\n${secret}\n\nMobil uygulamaya da aynı e-posta ve şifreyle girebilirsiniz.`;
   return (
     <Card style={{ gap: 10 }}>
-      <T weight="800" size={16}>
+      <T weight="800" size={font.lg}>
         {kind === 'password' ? 'Giriş bilgileri' : 'Davet'}
       </T>
-      <T size={13.5} color={emailed ? colors.success : colors.muted} weight={emailed ? '600' : '400'}>
+      <T size={font.md} color={emailed ? colors.success : colors.muted} weight={emailed ? '600' : '400'}>
         {emailed
           ? `${kind === 'password' ? 'Giriş bilgileri' : 'Davet'} ${email} adresine e-postayla gönderildi.`
           : kind === 'password'
@@ -89,8 +89,8 @@ export function AccessResult({ kind, fullName, email, secret, emailed, onDone }:
       </T>
       {kind === 'password' && (
         <View style={{ backgroundColor: colors.bg, borderRadius: radius.md, padding: 12, gap: 2 }}>
-          <T size={13.5}>E-posta: {email}</T>
-          <T size={13.5} weight="800">
+          <T size={font.md}>E-posta: {email}</T>
+          <T size={font.md} weight="800">
             Şifre: {secret}
           </T>
         </View>

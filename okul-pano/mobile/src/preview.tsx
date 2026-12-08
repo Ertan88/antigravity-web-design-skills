@@ -5,6 +5,7 @@ import { Text } from './text.tsx';
 import { absoluteUrl } from './api.ts';
 import type { Announcement } from './data.ts';
 import { Icon } from './ui.tsx';
+import { font } from './theme.ts';
 
 /** Panodaki slaytın küçük önizlemesi (şablonlu duyuru, fotoğraflı duyuru ya da düz metin) */
 export function AnnouncementPreview({
@@ -28,7 +29,7 @@ export function AnnouncementPreview({
           </View>
         </View>
         <View style={{ padding: 10, backgroundColor: 'rgba(0,0,0,0.45)' }}>
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }} numberOfLines={2}>
+          <Text style={{ color: '#fff', fontSize: font.base, fontWeight: '800' }} numberOfLines={2}>
             {title}
           </Text>
         </View>
@@ -54,12 +55,12 @@ export function AnnouncementPreview({
           <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.6, color: p.from }}>{t.kicker.toLocaleUpperCase('tr-TR')}</Text>
         </View>
         <View style={{ gap: 2 }}>
-          <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', lineHeight: 23 }} numberOfLines={2}>
+          <Text style={{ color: '#fff', fontSize: font.xl, fontWeight: '800', lineHeight: 23 }} numberOfLines={2}>
             {head}
           </Text>
-          {sub ? <Text style={{ color: p.accent, fontSize: 14, fontWeight: '700' }}>{sub}</Text> : null}
+          {sub ? <Text style={{ color: p.accent, fontSize: font.md, fontWeight: '700' }}>{sub}</Text> : null}
           {info.length > 0 && (
-            <Text style={{ color: '#fff', opacity: 0.85, fontSize: 12 }} numberOfLines={1}>
+            <Text style={{ color: '#fff', opacity: 0.85, fontSize: font.sm }} numberOfLines={1}>
               {info.join(' · ')}
             </Text>
           )}
@@ -71,11 +72,11 @@ export function AnnouncementPreview({
   return (
     <View style={{ height, backgroundColor: '#0d4f66', padding: 14, justifyContent: 'center', gap: 6 }}>
       <Icon name="megaphone-outline" size={26} color="#fff" />
-      <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }} numberOfLines={2}>
+      <Text style={{ color: '#fff', fontSize: font.lg, fontWeight: '800' }} numberOfLines={2}>
         {title}
       </Text>
       {body ? (
-        <Text style={{ color: '#fff', opacity: 0.85, fontSize: 13 }} numberOfLines={2}>
+        <Text style={{ color: '#fff', opacity: 0.85, fontSize: font.md }} numberOfLines={2}>
           {body}
         </Text>
       ) : null}

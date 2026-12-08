@@ -8,7 +8,7 @@ import { absoluteUrl, api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { CATEGORY_LOOK, StatusPill, ThreadView, tileOf, timeText } from '../../src/issues.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Chip, ErrorNote, Field, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 
 /** Sorun ayrıntısı: fotoğraf, durum, yazışma; idareci durumu ve sorumluyu değiştirir */
@@ -82,10 +82,10 @@ export default function SorunDetay() {
             <Icon name={CATEGORY_LOOK[r.category].icon} size={22} color={t.fg} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <T size={15} weight="800">
+            <T size={font.base} weight="800">
               {r.location}
             </T>
-            <T size={12} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               {r.reporterName} · {timeText(r.createdAt)}
             </T>
           </View>
@@ -96,12 +96,12 @@ export default function SorunDetay() {
           ) : null}
           <StatusPill status={r.status} />
         </View>
-        <T size={14} style={{ marginTop: 10, lineHeight: 20 }}>
+        <T size={font.md} style={{ marginTop: 10, lineHeight: 20 }}>
           {r.description}
         </T>
         {r.photoUrl ? <Image source={{ uri: absoluteUrl(r.photoUrl)! }} style={{ width: '100%', height: 200, borderRadius: 14, marginTop: 10 }} resizeMode="cover" accessibilityLabel="Sorunun fotoğrafı" /> : null}
         {!manager && r.assigneeName && !r.canUpdate ? (
-          <T size={12.5} color={colors.muted} style={{ marginTop: 8 }}>
+          <T size={font.sm} color={colors.muted} style={{ marginTop: 8 }}>
             Sorumlu: {r.assigneeName}
           </T>
         ) : null}
@@ -109,7 +109,7 @@ export default function SorunDetay() {
 
       {(manager || r.canUpdate) && (
         <Card>
-          <T size={12} weight="800" color={colors.muted}>
+          <T size={font.sm} weight="800" color={colors.muted}>
             DURUM
           </T>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
@@ -130,7 +130,7 @@ export default function SorunDetay() {
           </View>
           {manager ? (
             <>
-              <T size={12} weight="800" color={colors.muted} style={{ marginTop: 14 }}>
+              <T size={font.sm} weight="800" color={colors.muted} style={{ marginTop: 14 }}>
                 SORUMLU
               </T>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
@@ -141,7 +141,7 @@ export default function SorunDetay() {
               </View>
             </>
           ) : r.assigneeName ? (
-            <T size={12.5} color={colors.muted} style={{ marginTop: 10 }}>
+            <T size={font.sm} color={colors.muted} style={{ marginTop: 10 }}>
               Sorumlu: {r.assigneeName}
             </T>
           ) : null}
@@ -149,11 +149,11 @@ export default function SorunDetay() {
       )}
 
       {error && (
-        <T size={13} color={colors.danger} weight="600">
+        <T size={font.md} color={colors.danger} weight="600">
           {error}
         </T>
       )}
-      <T size={12} weight="800" color={colors.muted}>
+      <T size={font.sm} weight="800" color={colors.muted}>
         YAZIŞMA
       </T>
       {r.messages?.length ? <ThreadView messages={r.messages} /> : <T color={colors.muted}>Henüz yazışma yok.</T>}

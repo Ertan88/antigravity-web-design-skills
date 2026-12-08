@@ -2,7 +2,7 @@ import { errorText } from '@okulpano/shared';
 import { useState } from 'react';
 import { api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Field, Screen, SectionTitle, T } from '../../src/ui.tsx';
 import { View } from 'react-native';
 import { SecurityContent } from './guvenlik.tsx';
@@ -61,7 +61,7 @@ export default function Profil() {
         />
       )}
       {message && (
-        <T size={13} weight="600" color={message.ok ? colors.success : colors.danger} style={{ textAlign: 'center' }}>
+        <T size={font.md} weight="600" color={message.ok ? colors.success : colors.danger} style={{ textAlign: 'center' }}>
           {message.text}
         </T>
       )}

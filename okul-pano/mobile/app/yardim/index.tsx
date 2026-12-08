@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Linking, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Card, ListRow, Screen, SectionTitle, T } from '../../src/ui.tsx';
 import { Text } from '../../src/text.tsx';
 
@@ -63,12 +63,12 @@ export default function Yardim() {
       <View style={{ gap: 6 }}>
         <SectionTitle>Hakkında</SectionTitle>
         <Card style={{ gap: 6 }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>Okul Yayın</Text>
-          <T size={13.5} color={colors.muted}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Okul Yayın</Text>
+          <T size={font.md} color={colors.muted}>
             Okulun dijital panoları, duyuruları, nöbet ve ders programı, izinler, gözlem ve akıllı tahtaları tek yerden yöneten okul uygulaması.
           </T>
           {version ? (
-            <T size={13} weight="700" color={colors.muted}>
+            <T size={font.md} weight="700" color={colors.muted}>
               Sürüm {version}
             </T>
           ) : null}

@@ -6,7 +6,7 @@ import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
 import { Sheet } from './sheet.tsx';
 import { centeredText, Text } from './text.tsx';
-import { colors, dark } from './theme.ts';
+import { colors, dark, font } from './theme.ts';
 import { Button, Field, Icon, T } from './ui.tsx';
 
 /*
@@ -93,7 +93,7 @@ export function LegendBand() {
             <View style={{ minWidth: 18, height: 18, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: t.bg, borderWidth: t.border ? 1 : 0, borderColor: t.border }}>
               <Text style={[centeredText(10.5), { fontWeight: '800', color: t.fg }]}>{k}</Text>
             </View>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted }}>{text}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.muted }}>{text}</Text>
           </View>
         );
       })}
@@ -154,11 +154,11 @@ export function useMarks() {
 export function UndoBar({ label, onUndo }: { label: string; onUndo: () => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.ink, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14 }}>
-      <Text style={{ flex: 1, color: colors.bg, fontSize: 13, fontWeight: '700' }} numberOfLines={2}>
+      <Text style={{ flex: 1, color: colors.bg, fontSize: font.md, fontWeight: '700' }} numberOfLines={2}>
         {label}
       </Text>
       <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={8} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)' }}>
-        <Text style={{ color: colors.bg, fontWeight: '800', fontSize: 13 }}>Geri al</Text>
+        <Text style={{ color: colors.bg, fontWeight: '800', fontSize: font.md }}>Geri al</Text>
       </Pressable>
     </View>
   );
@@ -192,8 +192,8 @@ export function ReportSheet({ student, from, onClose, onSaved }: { student: { id
   };
   return (
     <Sheet open onClose={onClose}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{student.fullName} · birkaç gün</Text>
-      <T size={12.5} color={colors.faint} style={{ marginTop: 4 }}>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{student.fullName} · birkaç gün</Text>
+      <T size={font.sm} color={colors.faint} style={{ marginTop: 4 }}>
         Seçilen günler tam gün işaretlenir. Aradaki okul günleri, hafta sonu ve tatiller atlanır.
       </T>
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
@@ -208,7 +208,7 @@ export function ReportSheet({ student, from, onClose, onSaved }: { student: { id
               onPress={() => setCode(c.code)}
               style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 10, borderWidth: on ? 2 : 1, borderColor: on ? colors.ink : colors.border, backgroundColor: on ? t.bg : colors.card }}
             >
-              <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? t.fg : colors.muted }}>{c.label}</Text>
+              <Text style={{ fontSize: font.sm, fontWeight: '800', color: on ? t.fg : colors.muted }}>{c.label}</Text>
             </Pressable>
           );
         })}
@@ -216,18 +216,18 @@ export function ReportSheet({ student, from, onClose, onSaved }: { student: { id
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, alignSelf: 'center' }}>
         <Button variant="secondary" icon="remove" accessibilityLabel="Bir gün azalt" onPress={() => setDays((n) => Math.max(1, n - 1))} disabled={days <= 1} style={{ width: 56 }} />
         <View style={{ alignItems: 'center', minWidth: 110 }}>
-          <Text style={{ fontSize: 28, fontWeight: '800', color: colors.ink }}>{days}</Text>
-          <T size={12} color={colors.faint}>
+          <Text style={{ fontSize: font.xxl, fontWeight: '800', color: colors.ink }}>{days}</Text>
+          <T size={font.sm} color={colors.faint}>
             takvim günü
           </T>
         </View>
         <Button variant="secondary" icon="add" accessibilityLabel="Bir gün artır" onPress={() => setDays((n) => Math.min(31, n + 1))} disabled={days >= 31} style={{ width: 56 }} />
       </View>
-      <T size={14} weight="700" style={{ textAlign: 'center', marginTop: 10 }}>
+      <T size={font.md} weight="700" style={{ textAlign: 'center', marginTop: 10 }}>
         {days === 1 ? shortDate(from) : `${shortDate(from)} – ${shortDate(until)}`}
       </T>
       {error && (
-        <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+        <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
           {error}
         </T>
       )}
@@ -263,8 +263,8 @@ export function PendingStrip({ rows, onPress }: { rows: PendingMark[]; onPress: 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: dark ? '#2e2208' : '#fef3c7', borderWidth: 1, borderColor: dark ? '#b45309' : '#fcd34d', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 }}>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 13.5, fontWeight: '800', color: ink }}>{days(rows.length / 2)} günlük devamsızlık gönderilmedi</Text>
-        <Text style={{ fontSize: 11.5, color: ink }}>{students} öğrenci · müdür yardımcısına henüz gitmedi</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '800', color: ink }}>{days(rows.length / 2)} günlük devamsızlık gönderilmedi</Text>
+        <Text style={{ fontSize: font.xs, color: ink }}>{students} öğrenci · müdür yardımcısına henüz gitmedi</Text>
       </View>
       <Button size="sm" onPress={onPress}>
         Gönder…
@@ -305,8 +305,8 @@ export function SendSheet({ rows, onClose, onSent }: { rows: PendingMark[]; onCl
   };
   return (
     <Sheet open onClose={onClose}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>Müdür yardımcısına gönder</Text>
-      <T size={12.5} color={colors.faint} style={{ marginTop: 4 }}>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Müdür yardımcısına gönder</Text>
+      <T size={font.sm} color={colors.faint} style={{ marginTop: 4 }}>
         Kontrol edip göndermek istediklerinizi seçin; seçmedikleriniz sonra gönderilmek üzere bekler.
       </T>
       <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 300, marginTop: 10, flexShrink: 1 }}>
@@ -333,18 +333,18 @@ export function SendSheet({ rows, onClose, onSent }: { rows: PendingMark[]; onCl
                 {on && <Icon name="checkmark" size={16} color={colors.bg} />}
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+                <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
                   {r.fullName}
                 </Text>
                 {r.businessName && (
-                  <Text style={{ fontSize: 11.5, color: colors.faint }} numberOfLines={1}>
+                  <Text style={{ fontSize: font.xs, color: colors.faint }} numberOfLines={1}>
                     {r.businessName}
                   </Text>
                 )}
-                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.ink, marginTop: 1 }}>{when(g.list)}</Text>
+                <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.ink, marginTop: 1 }}>{when(g.list)}</Text>
               </View>
               <View style={{ paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: t.bg }}>
-                <Text style={{ fontSize: 11.5, fontWeight: '800', color: t.fg }}>
+                <Text style={{ fontSize: font.xs, fontWeight: '800', color: t.fg }}>
                   {r.code} · {PENDING_TEXT[r.code]}
                 </Text>
               </View>
@@ -356,7 +356,7 @@ export function SendSheet({ rows, onClose, onSent }: { rows: PendingMark[]; onCl
         <Field label="Not (isteğe bağlı)" value={note} onChangeText={setNote} multiline maxLength={500} placeholder="ör. Veli ile görüşüldü" />
       </View>
       {error && (
-        <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+        <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
           {error}
         </T>
       )}
@@ -432,36 +432,36 @@ export function FillSheet({
   };
   return (
     <Sheet open onClose={onClose}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>Boş günlere X koy</Text>
-      <T size={12.5} color={colors.faint} style={{ marginTop: 4 }}>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Boş günlere X koy</Text>
+      <T size={font.sm} color={colors.faint} style={{ marginTop: 4 }}>
         Önce devamsızlıkları (D, İ, R, H) işaretleyin. Bu işlem yalnızca “?” olan bölümleri X yapar; konan işaretlere dokunmaz.
       </T>
-      <T size={11.5} weight="800" color={colors.faint} style={{ marginTop: 12, marginBottom: 6 }}>
+      <T size={font.xs} weight="800" color={colors.faint} style={{ marginTop: 12, marginBottom: 6 }}>
         HANGİ GÜNLER
       </T>
       <View style={{ gap: 6 }}>
         {RANGES.map((x) => (
           <Pressable key={x.key} accessibilityRole="radio" accessibilityState={{ selected: range === x.key }} onPress={() => setRange(x.key)} style={opt(range === x.key)}>
-            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.ink }}>{x.label}</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.ink }}>{x.label}</Text>
           </Pressable>
         ))}
       </View>
       {businesses.length > 1 && (
         <>
-          <T size={11.5} weight="800" color={colors.faint} style={{ marginTop: 12, marginBottom: 6 }}>
+          <T size={font.xs} weight="800" color={colors.faint} style={{ marginTop: 12, marginBottom: 6 }}>
             HANGİ ÖĞRENCİLER
           </T>
           <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
             {[{ id: '', name: 'Bütün işletmelerim' }, ...businesses].map((b) => (
               <Pressable key={b.id || 'all'} accessibilityRole="radio" accessibilityState={{ selected: biz === b.id }} onPress={() => setBiz(b.id)} style={[opt(biz === b.id), { paddingVertical: 7 }]}>
-                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.ink }}>{b.name}</Text>
+                <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.ink }}>{b.name}</Text>
               </Pressable>
             ))}
           </ScrollView>
         </>
       )}
       {error && (
-        <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+        <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
           {error}
         </T>
       )}

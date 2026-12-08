@@ -7,7 +7,7 @@ import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useAnnouncements, useLeaves, useTeachers, type Announcement, type Leave } from '../../src/data.ts';
 import { dayTitle, timeAgo } from '../../src/day.ts';
 import { AnnouncementPreview } from '../../src/preview.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Empty, Field, Loading, Screen, SectionTitle, T } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
 
@@ -86,10 +86,10 @@ function AnnouncementReview({ a, onDone }: { a: Announcement; onDone: () => Prom
     <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
       <AnnouncementPreview kind={a.kind} title={a.title} body={a.body} imageUrl={a.imageUrl} design={a.design} />
       <View style={{ padding: 14, gap: 10 }}>
-        <T weight="700" size={16}>
+        <T weight="700" size={font.lg}>
           {a.title}
         </T>
-        <T size={13} color={colors.muted}>
+        <T size={font.md} color={colors.muted}>
           {a.createdByName ?? 'Bir kullanıcı'} gönderdi · {timeAgo(a.updatedAt)}
           {a.screenIds?.length ? ` · ${a.screenIds.length} pano` : ' · tüm panolar'}
           {a.schedule?.phase === 'break' ? ' · teneffüslerde' : ''}
@@ -129,14 +129,14 @@ function LeaveReview({ l, name, onDone }: { l: Leave; name: string; onDone: () =
   const range = l.startDate === l.endDate ? dayTitle(l.startDate) : `${dayTitle(l.startDate, { day: 'numeric', month: 'long' })} – ${dayTitle(l.endDate)}`;
   return (
     <Card style={{ gap: 10 }}>
-      <T weight="700" size={16}>
+      <T weight="700" size={font.lg}>
         {name}
       </T>
-      <T size={13} color={colors.muted}>
+      <T size={font.md} color={colors.muted}>
         {range}
         {l.note ? ` · ${l.note}` : ''}
       </T>
-      <T size={12} color={colors.muted}>
+      <T size={font.sm} color={colors.muted}>
         Onaylanınca panoda izinli görünür; nöbeti varsa boş nöbet olarak size hatırlatılır.
       </T>
       {error && <T color={colors.danger}>{error}</T>}

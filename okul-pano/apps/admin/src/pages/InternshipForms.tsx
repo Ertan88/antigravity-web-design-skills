@@ -95,7 +95,7 @@ export function VisitDayPicker({
             disabled={!editable}
             onClick={() => onChange(on ? null : i + 1)}
             className={clsx(
-              "grid size-7 place-items-center rounded-lg border text-[11px] font-extrabold transition-colors",
+              "grid size-7 place-items-center rounded-lg border text-2xs font-extrabold transition-colors",
               on
                 ? "border-ink bg-ink text-surface"
                 : "border-slate-200 bg-surface text-slate-400",

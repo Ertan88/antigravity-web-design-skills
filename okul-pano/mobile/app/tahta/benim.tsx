@@ -12,7 +12,7 @@ import { classLabel } from '../../src/day.ts';
 import { setLastResult } from '../../src/lastBoard.ts';
 import { useSchoolQuery } from '../../src/data.ts';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 
 type MyLesson = { board: { id: string; name: string; className: string | null; kind: 'class' | 'workshop'; periodNo: number | null; until: string; open: boolean } | null };
@@ -65,8 +65,8 @@ export default function TahtaBenim() {
           <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="finger-print" size={30} />
           </View>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{`${title} tahtası kilitli`}</Text>
-          <T size={13.5} color={colors.muted} style={{ textAlign: 'center' }}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{`${title} tahtası kilitli`}</Text>
+          <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
             {`${lesson.periodNo ? `${lesson.periodNo}. dersiniz. ` : ''}Tahtayı parmak izinizle açabilirsiniz.`}
           </T>
         </Card>
@@ -75,8 +75,8 @@ export default function TahtaBenim() {
           <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="qr-code-outline" size={30} />
           </View>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>Henüz açtığınız tahta yok</Text>
-          <T size={13.5} color={colors.muted} style={{ textAlign: 'center' }}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>Henüz açtığınız tahta yok</Text>
+          <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
             Sınıftaki tahtanın kilit ekranındaki karekodu okutun. Tahta açılınca sınav sayacı, dosya gönderme, süre uzatma ve kilitleme buradan yapılır.
           </T>
         </Card>
@@ -91,7 +91,7 @@ export default function TahtaBenim() {
         <BoardTile locked icon="lock-closed-outline" bg={TILE_BG.scan} title="Kilitle" text="Tahtayı hemen kilitler" onPress={() => undefined} />
       </View>
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
@@ -107,7 +107,7 @@ export default function TahtaBenim() {
         Derslerimi hazırla
       </Button>
       {lesson && (
-        <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
+        <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
           Parmak iziyle açma yalnızca kendi dersinizin tahtasında çalışır.
         </T>
       )}

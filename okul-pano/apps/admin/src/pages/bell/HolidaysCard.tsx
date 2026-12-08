@@ -403,7 +403,7 @@ function AcademicYearBox({ canSettings }: { canSettings: boolean }) {
           {canSettings && <SettingsLink tab="takvim" label="Değiştir" />}
         </div>
       </div>
-      <p className="mt-1 text-[11px] text-slate-500">Takvim her yıl haziran ortasından itibaren MEB'in sitesinden otomatik alınır.</p>
+      <p className="mt-1 text-2xs text-slate-500">Takvim her yıl haziran ortasından itibaren MEB'in sitesinden otomatik alınır.</p>
     </div>
   );
 }

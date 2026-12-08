@@ -64,9 +64,9 @@ function CandidateChips({ list, busy, onPick, freeTag = false }: { list: Candida
         >
           {c.fullName}
           {c.onDuty ? (
-            <span className="rounded-md bg-brand-700 px-1.5 py-px text-[10px] font-extrabold tracking-wide text-white">NÖBETÇİ</span>
+            <span className="rounded-md bg-brand-700 px-1.5 py-px text-3xs font-extrabold tracking-wide text-white">NÖBETÇİ</span>
           ) : (
-            freeTag && <span className="rounded-md bg-slate-200 px-1.5 py-px text-[10px] font-extrabold tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-100">DERSİ YOK</span>
+            freeTag && <span className="rounded-md bg-slate-200 px-1.5 py-px text-3xs font-extrabold tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-100">DERSİ YOK</span>
           )}
         </button>
       ))}
@@ -391,7 +391,7 @@ export function MyAssignmentsCard() {
     <div className="grid gap-1.5 rounded-2xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200">
       {rows.map((r) => (
         <p key={r} className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
-          <span className="rounded-md bg-amber-500 px-1.5 py-px text-[10px] font-extrabold tracking-wide text-slate-900">GÖREV</span>
+          <span className="rounded-md bg-amber-500 px-1.5 py-px text-3xs font-extrabold tracking-wide text-slate-900">GÖREV</span>
           <b className="text-amber-800">{word}:</b> {r}
         </p>
       ))}

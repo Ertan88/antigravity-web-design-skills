@@ -7,7 +7,7 @@ import { AccountCard } from '../../src/accountCard.tsx';
 import { adoptAccessToken, api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Banner, Button, Card, Field, Loading, Screen, T } from '../../src/ui.tsx';
 import { useSecurity } from '../../src/security.ts';
 
@@ -71,7 +71,7 @@ export default function Dogrulama() {
         <T color={colors.muted}>Telefonunuz kaybolursa bunlarla girersiniz. Her biri bir kez çalışır ve bir daha gösterilmez; güvenli bir yere kaydedin.</T>
         <Card style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
           {codes.map((c) => (
-            <Text key={c} selectable style={{ width: '50%', fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: colors.ink }}>
+            <Text key={c} selectable style={{ width: '50%', fontFamily: 'monospace', fontSize: font.lg, fontWeight: '700', color: colors.ink }}>
               {c}
             </Text>
           ))}
@@ -90,7 +90,7 @@ export default function Dogrulama() {
           action ? (
             <>
               {error && (
-                <T size={13} weight="600" color={colors.danger} style={{ textAlign: 'center' }}>
+                <T size={font.md} weight="600" color={colors.danger} style={{ textAlign: 'center' }}>
                   {error}
                 </T>
               )}
@@ -131,7 +131,7 @@ export default function Dogrulama() {
               Yeni yedek kodlar
             </Button>
             {mfa.required ? (
-              <T size={12} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Platform hesabında iki adımlı doğrulama kapatılamaz.
               </T>
             ) : (
@@ -154,7 +154,7 @@ export default function Dogrulama() {
       footer={
         <>
           {error && (
-            <T size={13} weight="600" color={colors.danger} style={{ textAlign: 'center' }}>
+            <T size={font.md} weight="600" color={colors.danger} style={{ textAlign: 'center' }}>
               {error}
             </T>
           )}
@@ -190,10 +190,10 @@ export default function Dogrulama() {
             Doğrulayıcı uygulamada aç
           </Button>
           <Card style={{ gap: 6 }}>
-            <T size={12} color={colors.muted} weight="700">
+            <T size={font.sm} color={colors.muted} weight="700">
               ANAHTAR (ELLE GİRMEK İÇİN)
             </T>
-            <Text selectable style={{ fontFamily: 'monospace', fontSize: 15, color: colors.ink }}>
+            <Text selectable style={{ fontFamily: 'monospace', fontSize: font.base, color: colors.ink }}>
               {setup.secret.match(/.{1,4}/g)?.join(' ')}
             </Text>
           </Card>

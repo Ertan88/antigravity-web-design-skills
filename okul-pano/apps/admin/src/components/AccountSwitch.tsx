@@ -113,7 +113,7 @@ export function AccountSwitchButton() {
           </span>
           {toSchool && status.linked && status.schoolName && (
             <>
-              <span className="mt-0.5 block text-[13px] leading-snug font-semibold text-slate-700 dark:text-slate-200">{status.schoolName}</span>
+              <span className="mt-0.5 block text-xs-plus leading-snug font-semibold text-slate-700 dark:text-slate-200">{status.schoolName}</span>
               {(status.title || status.branch) && <span className="block truncate text-xs text-slate-500">{[status.title, status.branch].filter(Boolean).join(' · ')}</span>}
             </>
           )}

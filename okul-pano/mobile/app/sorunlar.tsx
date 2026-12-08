@@ -7,7 +7,7 @@ import { api } from '../src/api.ts';
 import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import { CATEGORY_LOOK, StatusPill, tileOf, timeText } from '../src/issues.tsx';
 import { Text } from '../src/text.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Button, Empty, ErrorNote, Icon, Loading, Screen, Segmented } from '../src/ui.tsx';
 
 /**
@@ -87,10 +87,10 @@ function IssueRow({ issue: r, showStatus }: { issue: SchoolIssue; showStatus: bo
           <Icon name={CATEGORY_LOOK[r.category].icon} size={20} color={t.fg} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+          <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
             {ISSUE_CATEGORIES[r.category]} · {r.location}
           </Text>
-          <Text style={{ fontSize: 12, color: colors.muted }} numberOfLines={1}>
+          <Text style={{ fontSize: font.sm, color: colors.muted }} numberOfLines={1}>
             {r.mine ? '' : `${r.reporterName} · `}
             {timeText(r.createdAt)}
             {r.assigneeName ? ` · ${r.assigneeName}` : ''}
@@ -105,12 +105,12 @@ function IssueRow({ issue: r, showStatus }: { issue: SchoolIssue; showStatus: bo
       </View>
       {r.lastMessage ? (
         <View style={{ backgroundColor: colors.primarySoft, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 6 }}>
-          <Text style={{ fontSize: 12, color: colors.ink }} numberOfLines={2}>
+          <Text style={{ fontSize: font.sm, color: colors.ink }} numberOfLines={2}>
             {r.lastMessage}
           </Text>
         </View>
       ) : (
-        <Text style={{ fontSize: 13, color: colors.muted }} numberOfLines={2}>
+        <Text style={{ fontSize: font.md, color: colors.muted }} numberOfLines={2}>
           {r.description}
         </Text>
       )}

@@ -5,7 +5,7 @@ import { Pressable, Share, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Badge, Button, Card, confirm, Empty, ErrorNote, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 
 /*
@@ -100,12 +100,12 @@ export default function TahtaArizalar() {
     <Screen back title="Arızalar" refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       <ErrorNote error={q.error} />
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
       {note && (
-        <T size={13} color={colors.success}>
+        <T size={font.md} color={colors.success}>
           {note}
         </T>
       )}
@@ -124,14 +124,14 @@ export default function TahtaArizalar() {
             <View key={f.id} style={{ gap: 8, opacity: shut ? 0.55 : 1 }}>
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
+                  <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
                     {f.boardName} · {BOARD_FAULT_LABELS[f.category] ?? f.category}
                   </Text>
-                  <T size={12} color={colors.muted}>
+                  <T size={font.sm} color={colors.muted}>
                     {shut ? `Giderildi · ${when(f.resolvedAt!)}${f.resolvedBy ? ` · ${f.resolvedBy}` : ''}` : `${f.reportedBy ?? 'Bildirildi'} · ${when(f.createdAt)}`}
                   </T>
                   {!shut && f.note ? (
-                    <T size={12} color={colors.muted}>
+                    <T size={font.sm} color={colors.muted}>
                       “{f.note}”
                     </T>
                   ) : null}
@@ -143,16 +143,16 @@ export default function TahtaArizalar() {
                   {f.diagnosis ? (
                     <>
                       <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.warning, backgroundColor: colors.warningSoft, padding: 12, gap: 4 }}>
-                        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.warning }}>Olası neden</Text>
-                        <T size={13.5} color={colors.ink}>
+                        <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.warning }}>Olası neden</Text>
+                        <T size={font.md} color={colors.ink}>
                           {f.diagnosis.cause.text}
                         </T>
                       </View>
                       {service ? (
                         <Card style={{ gap: 8 }}>
                           <View>
-                            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>Servis bilgisi</Text>
-                            <T size={12.5} color={colors.muted}>
+                            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>Servis bilgisi</Text>
+                            <T size={font.sm} color={colors.muted}>
                               {service}
                             </T>
                           </View>
@@ -168,8 +168,8 @@ export default function TahtaArizalar() {
                           onPress={() => setOpen(open === f.id ? null : f.id)}
                           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 14, opacity: pressed ? 0.7 : 1 })}
                         >
-                          <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>Test ayrıntıları</Text>
-                          <T size={12.5} color={colors.muted} style={{ flex: 1 }}>
+                          <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>Test ayrıntıları</Text>
+                          <T size={font.sm} color={colors.muted} style={{ flex: 1 }}>
                             · {summary}
                           </T>
                           <Icon name={open === f.id ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
@@ -187,12 +187,12 @@ export default function TahtaArizalar() {
                                   backgroundColor: c.level === 'ok' ? colors.successSoft : c.level === 'warn' ? colors.warningSoft : c.level === 'bad' ? colors.dangerSoft : colors.divider,
                                 }}
                               >
-                                <Text style={{ fontSize: 12, fontWeight: '800', color: c.level === 'ok' ? colors.success : c.level === 'warn' ? colors.warning : c.level === 'bad' ? colors.danger : colors.muted }}>
+                                <Text style={{ fontSize: font.sm, fontWeight: '800', color: c.level === 'ok' ? colors.success : c.level === 'warn' ? colors.warning : c.level === 'bad' ? colors.danger : colors.muted }}>
                                   {c.level === 'ok' ? '✓' : c.level === 'warn' ? '!' : c.level === 'bad' ? '×' : '?'}
                                 </Text>
                               </View>
-                              <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: colors.ink }}>{c.label}</Text>
-                              <T size={13} color={colors.muted}>
+                              <Text style={{ flex: 1, fontSize: font.md, fontWeight: '700', color: colors.ink }}>{c.label}</Text>
+                              <T size={font.md} color={colors.muted}>
                                 {c.value}
                               </T>
                             </View>
@@ -201,7 +201,7 @@ export default function TahtaArizalar() {
                     </>
                   ) : (
                     <Card>
-                      <T size={13} color={colors.muted}>
+                      <T size={font.md} color={colors.muted}>
                         {f.online && fresh(f)
                           ? 'Tahta kendini test ediyor…'
                           : f.online

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { addDays, dayTitle } from './day.ts';
 import { Text } from './text.tsx';
-import { colors, radius } from './theme.ts';
+import { colors, radius, font } from './theme.ts';
 import { Icon } from './ui.tsx';
 
 const WEEK = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
@@ -38,7 +38,7 @@ export function RangeCalendar({ min, start, end, onChange, initial }: { min: str
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-        <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink }}>{dayTitle(first, { month: 'long', year: 'numeric' })}</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{dayTitle(first, { month: 'long', year: 'numeric' })}</Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {[
             { label: 'Önceki ay', icon: 'chevron-back' as const, n: -1, ok: canPrev },
@@ -59,7 +59,7 @@ export function RangeCalendar({ min, start, end, onChange, initial }: { min: str
       </View>
       <View style={{ flexDirection: 'row' }}>
         {WEEK.map((w) => (
-          <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: 11.5, fontWeight: '800', color: colors.faint }}>
+          <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: font.xs, fontWeight: '800', color: colors.faint }}>
             {w}
           </Text>
         ))}
@@ -94,7 +94,7 @@ export function RangeCalendar({ min, start, end, onChange, initial }: { min: str
                   borderBottomRightRadius: edgeEnd || !edge ? radius.sm : 4,
                 }}
               >
-                <Text style={{ fontSize: 15, fontWeight: edge ? '800' : '700', color: edge ? colors.onPrimary : past ? colors.border : weekend ? colors.subtle : colors.ink }}>
+                <Text style={{ fontSize: font.base, fontWeight: edge ? '800' : '700', color: edge ? colors.onPrimary : past ? colors.border : weekend ? colors.subtle : colors.ink }}>
                   {Number(d.slice(8))}
                 </Text>
               </Pressable>

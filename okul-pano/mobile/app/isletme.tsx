@@ -19,7 +19,7 @@ import { useInternshipAccess, useSchoolQuery } from "../src/data.ts";
 import { CoordinatorsTab, InlineSelect, SearchBox } from "../src/internshipManage.tsx";
 import { Sheet, SheetScroll } from "../src/sheet.tsx";
 import { Text } from "../src/text.tsx";
-import { colors } from "../src/theme.ts";
+import { colors, font } from "../src/theme.ts";
 import {
   Icon,
   Button,
@@ -224,7 +224,7 @@ export default function Isletmelerim() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text
                 style={{
-                  fontSize: 16,
+                  fontSize: font.lg,
                   fontWeight: "800",
                   color: colors.ink,
                 }}
@@ -232,14 +232,14 @@ export default function Isletmelerim() {
               >
                 {b.name}
               </Text>
-              <T size={12.5} color={colors.faint}>
+              <T size={font.sm} color={colors.faint}>
                 {b.students} öğrenci ·{" "}
                 {b.coordinatorName
                   ? `Koordinatör: ${b.coordinatorName}`
                   : "Koordinatör seçilmedi"}
               </T>
               <T
-                size={12.5}
+                size={font.sm}
                 weight="600"
                 color={b.visitWeekday ? colors.muted : colors.warning}
               >
@@ -266,7 +266,7 @@ export default function Isletmelerim() {
               >
                 <Text
                   style={{
-                    fontSize: 12.5,
+                    fontSize: font.sm,
                     fontWeight: "600",
                     color: colors.faint,
                   }}
@@ -344,14 +344,14 @@ export default function Isletmelerim() {
         <>
           {Boolean(unplaced.data?.length) && (
             <Card style={{ gap: 8 }}>
-              <Text style={{ fontSize: 15, fontWeight: "800", color: colors.ink }}>Yerleştirilmeyi bekleyenler · {unplaced.data!.length}</Text>
+              <Text style={{ fontSize: font.base, fontWeight: "800", color: colors.ink }}>Yerleştirilmeyi bekleyenler · {unplaced.data!.length}</Text>
               {unplaced.data!.map((u) => (
                 <View key={u.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 14.5, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
+                    <Text style={{ fontSize: font.base, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
                       {u.fullName}
                     </Text>
-                    <T size={12} color={colors.faint}>
+                    <T size={font.sm} color={colors.faint}>
                       {[u.className, `No ${u.schoolNo}`, u.lastBusinessName, u.endReason && INTERN_END_REASONS[u.endReason as InternEndReason]].filter(Boolean).join(" · ")}
                     </T>
                   </View>
@@ -402,7 +402,7 @@ export default function Isletmelerim() {
           ) : (
           <>
           {manager && access.data?.why && (
-            <T size={12.5} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               {access.data.why === "owner"
                 ? "Okul müdürü olduğunuz için okulun bütün işletmelerini görürsünüz."
                 : access.data.why === "vp"
@@ -447,7 +447,7 @@ export default function Isletmelerim() {
           )}
           <ErrorNote error={list.error} />
           {error && (
-            <T size={13} color={colors.danger}>
+            <T size={font.md} color={colors.danger}>
               {error}
             </T>
           )}
@@ -532,7 +532,7 @@ function InfoRows({ b }: { b: Business }) {
           <Text
             style={{
               width: 112,
-              fontSize: 12.5,
+              fontSize: font.sm,
               fontWeight: "600",
               color: colors.faint,
             }}
@@ -542,7 +542,7 @@ function InfoRows({ b }: { b: Business }) {
           <Text
             style={{
               flex: 1,
-              fontSize: 13.5,
+              fontSize: font.md,
               fontWeight: "600",
               color: !v ? colors.subtle : kind ? colors.info : colors.ink,
             }}
@@ -598,7 +598,7 @@ function InfoSheet({
     <Sheet open onClose={onClose}>
       <Text
         style={{
-          fontSize: 17,
+          fontSize: font.lg,
           fontWeight: "800",
           color: colors.ink,
           marginBottom: 4,
@@ -607,7 +607,7 @@ function InfoSheet({
         {business ? business.name : "İşletme ekle"}
       </Text>
       {!business && (
-        <T size={12.5} color={colors.faint} style={{ marginBottom: 8 }}>
+        <T size={font.sm} color={colors.faint} style={{ marginBottom: 8 }}>
           Alanı öğretmen kadrosundaki branşınızdan gelir; koordinatörü siz
           olursunuz. Öğrencileri Menü › Mesleki eğitim › Öğrenciler ekranındaki “Öğrenci
           ekle” ile ekleyebilirsiniz.
@@ -631,7 +631,7 @@ function InfoSheet({
           />
         ))}
         <View style={{ gap: 6 }}>
-          <T size={13} weight="700" color={colors.muted}>
+          <T size={font.md} weight="700" color={colors.muted}>
             Formları işletme adına imzalayan
           </T>
           <Choice<"contact" | "trainer">
@@ -645,7 +645,7 @@ function InfoSheet({
         </View>
       </SheetScroll>
       {error && (
-        <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+        <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
           {error}
         </T>
       )}

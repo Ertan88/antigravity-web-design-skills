@@ -9,7 +9,7 @@ import { BoardSummaryCard } from './boardCard.tsx';
 import { clock, teacherDay } from './day.ts';
 import { HeroBell, HomeHero, InfoCard, Lift, heroTop } from './hero.tsx';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { QuickAdd } from './quick.tsx';
 import { AssignmentNotice, MyDayCard, NotificationsButton } from './teacher.tsx';
 import { Banner, Card, ErrorNote, Icon, ListRow, Loading, Screen, SectionTitle, type IconName } from './ui.tsx';
@@ -165,11 +165,11 @@ function KpiGrid({ cards }: { cards: StatusCard[] }) {
               style={({ pressed }) => ({ flex: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14, opacity: pressed ? 0.85 : 1 })}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>{c.label}</Text>
+                <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>{c.label}</Text>
                 <Icon name={c.icon} size={18} color={accent(c)} />
               </View>
-              <Text style={{ fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6, color: colors.ink, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
-              <Text style={{ fontSize: 12.5, fontWeight: '700', color: accent(c) }} numberOfLines={1}>
+              <Text style={{ fontSize: font.xxl, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6, color: colors.ink, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
+              <Text style={{ fontSize: font.sm, fontWeight: '700', color: accent(c) }} numberOfLines={1}>
                 {c.caption}
               </Text>
             </Pressable>

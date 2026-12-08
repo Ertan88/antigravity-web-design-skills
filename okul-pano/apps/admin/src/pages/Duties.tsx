@@ -45,7 +45,7 @@ function DayBar({ value, onChange, counts }: { value: number; onChange: (d: numb
             )}
           >
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-[13px] font-semibold sm:text-sm">
+              <span className="truncate text-xs-plus font-semibold sm:text-sm">
                 <span className="sm:hidden">{WEEKDAY_SHORT[d]}</span>
                 <span className="hidden sm:inline">{WEEKDAY_NAMES[d]}</span>
               </span>
@@ -102,7 +102,7 @@ function ViewTabs({
           <t.icon className={clsx('size-4 shrink-0', view === t.value ? 'text-brand-300' : 'text-slate-400')} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">{t.label}</span>
-            <span className={clsx('block text-[11px]', view === t.value ? 'text-white/70' : 'text-slate-400')}>{t.hint}</span>
+            <span className={clsx('block text-2xs', view === t.value ? 'text-white/70' : 'text-slate-400')}>{t.hint}</span>
           </span>
         </button>
       ))}

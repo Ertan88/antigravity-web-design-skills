@@ -7,7 +7,7 @@ import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import { useSchoolQuery } from '../src/data.ts';
 import { Sheet, SheetScroll } from '../src/sheet.tsx';
 import { Text } from '../src/text.tsx';
-import { colors, radius } from '../src/theme.ts';
+import { colors, radius, font } from '../src/theme.ts';
 import { Avatar, Badge, Button, Card, Chip, confirm, EditIconButton, Empty, ErrorNote, Field, Icon, Loading, Screen, T, ToggleRow } from '../src/ui.tsx';
 
 /** Kadrodaki öğretmen (iletişim bilgileri yalnızca kadro ya da kullanıcı yönetimi yetkisi olana dolu gelir) */
@@ -116,10 +116,10 @@ function TeacherRow({ t, last, onEdit }: { t: Teacher; last: boolean; onEdit: ()
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
       <Avatar name={t.fullName} size={40} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: t.isActive ? colors.ink : colors.faint }} numberOfLines={1}>
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: t.isActive ? colors.ink : colors.faint }} numberOfLines={1}>
           {t.fullName}
         </Text>
-        <Text style={{ fontSize: 12.5, color: colors.muted }} numberOfLines={1}>
+        <Text style={{ fontSize: font.sm, color: colors.muted }} numberOfLines={1}>
           {[t.title ?? 'Görev yok', t.branch ?? 'Branş yok'].join(' · ')}
         </Text>
       </View>
@@ -189,8 +189,8 @@ function EditSheet({ teacher, branches, titles, onClose }: { teacher: Teacher | 
 
   return (
     <Sheet open onClose={onClose}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{teacher ? teacher.fullName : 'Öğretmen ekle'}</Text>
-      <T size={12.5} color={colors.faint} style={{ marginBottom: 8 }}>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{teacher ? teacher.fullName : 'Öğretmen ekle'}</Text>
+      <T size={font.sm} color={colors.faint} style={{ marginBottom: 8 }}>
         {teacher ? 'Kadro bilgilerini düzenle' : 'Kadroya yeni öğretmen'}
       </T>
       <SheetScroll style={{ maxHeight: 470 }} contentContainerStyle={{ gap: 10 }}>
@@ -202,7 +202,7 @@ function EditSheet({ teacher, branches, titles, onClose }: { teacher: Teacher | 
         <ToggleRow label="Aktif" description="Pasif öğretmen nöbet, ders programı ve hesap açmada seçilmez." value={form.isActive} onChange={(v) => set('isActive', v)} />
       </SheetScroll>
       {error && (
-        <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+        <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
           {error}
         </T>
       )}
@@ -236,14 +236,14 @@ function OptionPicker({ label, empty, value, options, onChange }: { label: strin
   };
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>{label}</Text>
+      <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>{label}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.name ?? empty}`}
         onPress={() => setOpen((o) => !o)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.card, paddingHorizontal: 14 }}
       >
-        <Text style={{ flex: 1, fontSize: 15, color: current ? colors.ink : colors.subtle }} numberOfLines={1}>
+        <Text style={{ flex: 1, fontSize: font.base, color: current ? colors.ink : colors.subtle }} numberOfLines={1}>
           {current?.name ?? empty}
         </Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
@@ -256,7 +256,7 @@ function OptionPicker({ label, empty, value, options, onChange }: { label: strin
               onChangeText={setQuery}
               placeholder={`${label} ara`}
               placeholderTextColor={colors.subtle}
-              style={{ height: 44, paddingHorizontal: 14, fontSize: 15, color: colors.ink, borderBottomWidth: 1, borderBottomColor: colors.divider, backgroundColor: colors.card }}
+              style={{ height: 44, paddingHorizontal: 14, fontSize: font.base, color: colors.ink, borderBottomWidth: 1, borderBottomColor: colors.divider, backgroundColor: colors.card }}
             />
           )}
           <ScrollView nestedScrollEnabled style={{ maxHeight: 220 }} keyboardShouldPersistTaps="handled">
@@ -270,7 +270,7 @@ function OptionPicker({ label, empty, value, options, onChange }: { label: strin
                   onPress={() => pick(o.id)}
                   style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: colors.divider, backgroundColor: colors.card }}
                 >
-                  <Text style={{ flex: 1, fontSize: 15, fontWeight: on ? '800' : '500', color: o.id ? colors.ink : colors.muted }}>{o.name}</Text>
+                  <Text style={{ flex: 1, fontSize: font.base, fontWeight: on ? '800' : '500', color: o.id ? colors.ink : colors.muted }}>{o.name}</Text>
                   {on && <Icon name="checkmark" size={18} color={colors.primary} />}
                 </Pressable>
               );

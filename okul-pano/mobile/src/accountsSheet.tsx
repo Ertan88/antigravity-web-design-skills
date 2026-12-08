@@ -5,7 +5,7 @@ import { maskEmail, type SavedAccount } from './accounts.ts';
 import { useAuth } from './auth.tsx';
 import { Sheet } from './sheet.tsx';
 import { Text } from './text.tsx';
-import { colors, radius } from './theme.ts';
+import { colors, radius, font } from './theme.ts';
 import { Avatar, confirm, DeleteIconButton, Icon, T } from './ui.tsx';
 
 /** Hesap türü rozeti: platform ve okul hesabı (KVKK: ikisi ayrı hesaptır) */
@@ -13,7 +13,7 @@ export function AccountKind({ kind }: { kind: SavedAccount['kind'] }) {
   const platform = kind === 'platform';
   return (
     <View style={{ backgroundColor: platform ? colors.infoSoft : colors.successSoft, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 }}>
-      <Text style={{ fontSize: 11, fontWeight: '800', color: platform ? colors.info : colors.success }}>{platform ? 'Platform' : 'Okul'}</Text>
+      <Text style={{ fontSize: font.xs, fontWeight: '800', color: platform ? colors.info : colors.success }}>{platform ? 'Platform' : 'Okul'}</Text>
     </View>
   );
 }
@@ -61,28 +61,28 @@ export function AccountRow({
         <Avatar name={a.fullName} size={44} />
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink, flexShrink: 1 }} numberOfLines={1}>
+            <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink, flexShrink: 1 }} numberOfLines={1}>
               {a.fullName}
             </Text>
             <AccountKind kind={a.kind} />
           </View>
-          <T size={12.5} color={colors.muted} lines={1}>
+          <T size={font.sm} color={colors.muted} lines={1}>
             {compact ? maskEmail(a.email) : a.email}
           </T>
           {!compact && a.kind === 'school' && a.detail ? (
-            <T size={12.5} color={colors.faint} lines={2}>
+            <T size={font.sm} color={colors.faint} lines={2}>
               {a.detail}
             </T>
           ) : null}
           {!active && !a.refresh && (
-            <T size={12} weight="700" color={colors.warning}>
+            <T size={font.sm} weight="700" color={colors.warning}>
               Oturum kapalı · şifreyle giriş gerekir
             </T>
           )}
         </View>
         {!active && unread ? (
           <View accessibilityLabel={`${unread} okunmamış bildirim`} style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#fff' }}>{unread > 99 ? '99+' : String(unread)}</Text>
+            <Text style={{ fontSize: font.xs, fontWeight: '800', color: '#fff' }}>{unread > 99 ? '99+' : String(unread)}</Text>
           </View>
         ) : null}
         {active && <Icon name="checkmark" size={20} color={colors.ink} strokeWidth={3} />}
@@ -134,7 +134,7 @@ export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <Sheet open={open} onClose={onClose}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink, marginBottom: 8 }}>Hesaplar</Text>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, marginBottom: 8 }}>Hesaplar</Text>
       <View style={{ gap: 4 }}>
         {list.map((a) => (
           <AccountRow
@@ -164,15 +164,15 @@ export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () =>
           <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.subtle, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="add" size={22} color={colors.muted} />
           </View>
-          <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>Hesap ekle</Text>
+          <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>Hesap ekle</Text>
         </Pressable>
       </View>
       {error && (
-        <T size={13} color={colors.danger} style={{ marginTop: 6 }}>
+        <T size={font.md} color={colors.danger} style={{ marginTop: 6 }}>
           {error}
         </T>
       )}
-      <T size={12} color={colors.faint} style={{ marginTop: 10 }}>
+      <T size={font.sm} color={colors.faint} style={{ marginTop: 10 }}>
         Hesaplar yalnızca bu telefonda kayıtlıdır. Platform ve okul işlemleri birbirine karışmaz. Telefonunuzda ekran kilidi açık olsun.
       </T>
     </Sheet>
@@ -245,7 +245,7 @@ export function SwitchingView({ switching }: { switching: NonNullable<ReturnType
         <SpinRing>
           <Avatar name={switching.fullName} size={72} />
         </SpinRing>
-        <Text style={{ fontSize: 20, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{switching.fullName}</Text>
+        <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{switching.fullName}</Text>
         <AccountKind kind={switching.kind} />
         <T color={colors.muted} style={{ textAlign: 'center' }}>
           {switching.kind === 'platform' ? 'Platform hesabına geçiliyor…' : 'Okul hesabına geçiliyor…'}
@@ -253,15 +253,15 @@ export function SwitchingView({ switching }: { switching: NonNullable<ReturnType
         {/* Okul hesabı: okul adı (türüyle) belirgin, altında ünvan ve branş */}
         {switching.kind === 'school' && switching.school ? (
           <View style={{ alignItems: 'center', gap: 4, marginTop: 4 }}>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{switching.school}</Text>
+            <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{switching.school}</Text>
             {switching.role ? (
-              <T size={15} weight="600" color={colors.muted} style={{ textAlign: 'center' }}>
+              <T size={font.base} weight="600" color={colors.muted} style={{ textAlign: 'center' }}>
                 {switching.role}
               </T>
             ) : null}
           </View>
         ) : switching.kind === 'school' && switching.detail ? (
-          <T size={15} weight="600" color={colors.muted} style={{ textAlign: 'center' }}>
+          <T size={font.base} weight="600" color={colors.muted} style={{ textAlign: 'center' }}>
             {switching.detail}
           </T>
         ) : null}

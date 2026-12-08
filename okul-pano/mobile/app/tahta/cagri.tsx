@@ -7,7 +7,7 @@ import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useBoards } from '../../src/boards.tsx';
 import { classLabel } from '../../src/day.ts';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Badge, Button, Card, Chip, Field, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
@@ -75,7 +75,7 @@ export default function SinifaCagri() {
       {boards.isLoading ? (
         <Loading />
       ) : !classes.length ? (
-        <T size={14} color={colors.muted}>
+        <T size={font.md} color={colors.muted}>
           Akıllı tahtası olan sınıf yok.
         </T>
       ) : (
@@ -102,7 +102,7 @@ export default function SinifaCagri() {
                   <Chip key={p} label={p} selected={place === p.toLocaleLowerCase('tr')} onPress={() => setPlace(p.toLocaleLowerCase('tr'))} />
                 ))}
               </View>
-              <T size={12.5} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Tahtada öğrencinin adı yazmaz. Kartı bütün sınıf görür; ad yalnızca derse giren öğretmene gider.
               </T>
             </>
@@ -110,7 +110,7 @@ export default function SinifaCagri() {
             <Field label="Not" value={note} onChangeText={setNote} multiline maxLength={140} placeholder="Ör. Ders bitince idareye uğrar mısınız?" style={{ minHeight: 72, textAlignVertical: 'top' }} help="Not tahtada görünür; bütün sınıf okur." />
           )}
           {error && (
-            <T size={13} color={colors.danger}>
+            <T size={font.md} color={colors.danger}>
               {error}
             </T>
           )}
@@ -124,10 +124,10 @@ export default function SinifaCagri() {
           {calls.data!.map((c, i) => (
             <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+                <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
                   {c.className ?? 'Sınıf'} · {c.kind === 'student' ? c.text.split(' ')[0] : 'Not'}
                 </Text>
-                <T size={12} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   Gönderildi {hhmm(c.createdAt)}
                   {c.seenAt ? ` · görüldü ${hhmm(c.seenAt)}` : ''}
                 </T>

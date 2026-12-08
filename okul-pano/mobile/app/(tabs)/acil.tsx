@@ -9,7 +9,7 @@ import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useControlCenter } from '../../src/data.ts';
 import { clock } from '../../src/day.ts';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Card, Chip, Field, Icon, Screen, T, ToggleRow } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
 
@@ -66,7 +66,7 @@ export default function Acil() {
     return (
       <Screen back={back} title="Acil durum" tone="danger">
         <Card style={{ backgroundColor: colors.danger, borderColor: colors.danger, gap: 6 }}>
-          <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', letterSpacing: 0.6 }}>UYARI SÜRÜYOR</Text>
+          <Text style={{ color: '#fff', fontSize: font.md, fontWeight: '800', letterSpacing: 0.6 }}>UYARI SÜRÜYOR</Text>
           <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>{EMERGENCY_INFO[active.type].label}</Text>
           <Text style={{ color: '#fff', opacity: 0.9 }}>
             {clock(active.startedAt)} · {active.startedBy ?? ''}
@@ -77,7 +77,7 @@ export default function Acil() {
           <HoldButton label="UYARIYI BİTİR" sub="3 saniye basılı tutun" tone="dark" onComplete={() => void stop()} />
         </View>
         {error && <T color={colors.danger}>{error}</T>}
-        <T size={13} color={colors.muted} style={{ textAlign: 'center' }}>
+        <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
           Bitirince panolar normal görünümüne döner.
         </T>
       </Screen>
@@ -86,7 +86,7 @@ export default function Acil() {
 
   return (
     <Screen back={back} title="Acil durum" tone="danger">
-      <T color={colors.muted} size={14}>
+      <T color={colors.muted} size={font.md}>
         Tür seçin. Bütün panolar anında kırmızı uyarıya geçer ve siren çalar.
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -103,10 +103,10 @@ export default function Acil() {
         <ToggleRow label="Sesli uyarı (siren)" value={sound} onChange={setSound} />
       </Card>
       <Card tone="danger" style={{ gap: 4 }}>
-        <T weight="700" size={13}>
+        <T weight="700" size={font.md}>
           Uyarı başlayınca
         </T>
-        <T size={13} color={colors.muted}>
+        <T size={font.md} color={colors.muted}>
           Tüm panolar · okuldaki herkesin telefonuna bildirim · bitirmek için yine basılı tutulur
         </T>
       </Card>
@@ -151,8 +151,8 @@ function HoldButton({ label, sub, onComplete, tone = 'red' }: { label: string; s
         style={{ width: 172, height: 172, borderRadius: 86, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', gap: 6 }}
       >
         <Icon name="warning" size={36} color="#fff" />
-        <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{holding ? 'TUTMAYA DEVAM' : label}</Text>
-        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600', opacity: 0.9 }}>{sub}</Text>
+        <Text style={{ color: '#fff', fontSize: font.lg, fontWeight: '800' }}>{holding ? 'TUTMAYA DEVAM' : label}</Text>
+        <Text style={{ color: '#fff', fontSize: font.sm, fontWeight: '600', opacity: 0.9 }}>{sub}</Text>
       </Pressable>
     </View>
   );

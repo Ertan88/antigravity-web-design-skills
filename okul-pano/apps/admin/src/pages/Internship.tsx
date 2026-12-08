@@ -168,18 +168,18 @@ const thisMonth = () => {
  * kontrastlı renklerle çizilir: koyu zemin, açık harf.
  */
 export const CELL_CLASS: Record<InternCell, string> = {
-  O: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-[#123d2c] dark:text-[#a7f3d0] dark:border-[#1f6b4d]",
-  X: "bg-white text-slate-700 border-slate-400 dark:bg-[#26231f] dark:text-[#f5f3ef] dark:border-[#a8a29e]",
-  D: "bg-red-500 text-white border-red-500 dark:bg-[#dc2626] dark:text-white dark:border-[#dc2626]",
-  İ: "bg-teal-200 text-teal-900 border-teal-300 dark:bg-[#134e4a] dark:text-[#99f6e4] dark:border-[#0f766e]",
-  R: "bg-violet-200 text-violet-900 border-violet-300 dark:bg-[#3b2a6b] dark:text-[#ddd6fe] dark:border-[#7c3aed]",
-  H: "bg-orange-200 text-orange-900 border-orange-300 dark:bg-[#5a2a10] dark:text-[#fed7aa] dark:border-[#c2410c]",
-  TA: "bg-sky-200 text-sky-900 border-sky-200 dark:bg-[#0c3a5a] dark:text-[#bae6fd] dark:border-[#0c3a5a]",
-  T: "bg-sky-200 text-sky-900 border-sky-700 border-2 dark:bg-[#0c3a5a] dark:text-[#bae6fd] dark:border-[#38bdf8]",
-  K: "bg-amber-200 text-amber-900 border-amber-300 dark:bg-[#5a430c] dark:text-[#fde68a] dark:border-[#b45309]",
-  "?": "bg-white text-slate-400 border-dashed border-slate-300 dark:bg-transparent dark:text-[#d6d1c8] dark:border-[#8a837b]",
+  O: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-night-green-raised dark:text-emerald-800 dark:border-night-green-line",
+  X: "bg-white text-slate-700 border-slate-400 dark:bg-night-stone dark:text-brand-800 dark:border-night-stone-line",
+  D: "bg-red-500 text-white border-red-500 dark:bg-alarm dark:text-white dark:border-alarm",
+  İ: "bg-teal-200 text-teal-900 border-teal-300 dark:bg-night-teal-raised dark:text-teal-800 dark:border-night-teal-line",
+  R: "bg-violet-200 text-violet-900 border-violet-300 dark:bg-night-violet-raised dark:text-tile-lilac-ink dark:border-night-violet-line",
+  H: "bg-orange-200 text-orange-900 border-orange-300 dark:bg-night-orange-raised dark:text-tile-peach-ink dark:border-night-orange-line",
+  TA: "bg-sky-200 text-sky-900 border-sky-200 dark:bg-night-sky-raised dark:text-tile-sky-ink dark:border-night-sky-raised",
+  T: "bg-sky-200 text-sky-900 border-sky-700 border-2 dark:bg-night-sky-raised dark:text-tile-sky-ink dark:border-night-sky-line",
+  K: "bg-amber-200 text-amber-900 border-amber-300 dark:bg-night-amber-raised dark:text-tile-sun-ink dark:border-night-amber-line",
+  "?": "bg-white text-slate-400 border-dashed border-slate-300 dark:bg-transparent dark:text-night-stone-soft-ink dark:border-brand-300",
   W: "border-transparent bg-[repeating-linear-gradient(135deg,var(--color-slate-100)_0_4px,var(--color-slate-200)_4px_8px)]",
-  "": "bg-white border-slate-200 dark:bg-transparent dark:border-[#4d4740]",
+  "": "bg-white border-slate-200 dark:bg-transparent dark:border-slate-300",
 };
 
 /** Kodların açıklaması (çizelgenin altında) */
@@ -191,7 +191,7 @@ export function InternLegend() {
           <span key={l.code} className="flex items-center gap-1.5">
             <b
               className={clsx(
-                "inline-flex h-5 w-6 items-center justify-center rounded border text-[11px] font-extrabold",
+                "inline-flex h-5 w-6 items-center justify-center rounded border text-2xs font-extrabold",
                 CELL_CLASS[l.code],
               )}
             >
@@ -338,7 +338,7 @@ export function InternshipSheet() {
         }
       />
       {Boolean(pending.data?.length) && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 dark:border-[#b45309] dark:bg-[#2e2208] dark:text-[#fde68a]">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 dark:border-night-amber-line dark:bg-night-amber-deep dark:text-tile-sun-ink">
           <span className="size-2.5 rounded-full bg-amber-500" />
           <div className="mr-auto">
             <div className="font-extrabold">
@@ -595,7 +595,7 @@ function SheetTable({
               >
                 <span
                   className={clsx(
-                    "block text-[13px] font-extrabold",
+                    "block text-xs-plus font-extrabold",
                     d.weekday >= 6 ? "text-slate-400" : "text-ink",
                   )}
                 >
@@ -606,14 +606,14 @@ function SheetTable({
             ))}
             <th
               colSpan={2}
-              className="border-b border-slate-200 px-1 pb-1 text-center text-[10px] leading-tight font-extrabold tracking-wide text-slate-600"
+              className="border-b border-slate-200 px-1 pb-1 text-center text-3xs leading-tight font-extrabold tracking-wide text-slate-600"
             >
               TOPLAM
               <br />
               DEVAMSIZLIK
             </th>
           </tr>
-          <tr className="text-[10px] font-extrabold tracking-wide text-slate-500">
+          <tr className="text-3xs font-extrabold tracking-wide text-slate-500">
             <th className="px-1 pt-1">ÖZÜRLÜ</th>
             <th className="px-1 pt-1">ÖZÜRSÜZ</th>
           </tr>
@@ -626,13 +626,13 @@ function SheetTable({
               <td rowSpan={2} className="border-b border-slate-100 px-1.5 text-center font-bold text-slate-400">
                 {i + 1}
               </td>
-              <td className="px-2 pt-1.5 align-bottom text-[13px] font-bold whitespace-nowrap text-slate-500 tabular-nums">
+              <td className="px-2 pt-1.5 align-bottom text-xs-plus font-bold whitespace-nowrap text-slate-500 tabular-nums">
                 {s.schoolNo}
               </td>
-              <td className="px-2 pt-1.5 align-bottom text-[13px] font-bold whitespace-nowrap text-slate-600">
+              <td className="px-2 pt-1.5 align-bottom text-xs-plus font-bold whitespace-nowrap text-slate-600">
                 {s.className ? classLabel(s.className) : "–"}
               </td>
-              <td className="px-2 pt-1.5 align-bottom text-[13px] font-extrabold whitespace-nowrap">
+              <td className="px-2 pt-1.5 align-bottom text-xs-plus font-extrabold whitespace-nowrap">
                 {s.fullName}
               </td>
               <td rowSpan={2} className="border-b border-slate-100 pr-1 text-right text-[9px] leading-[21px] font-bold text-slate-400">
@@ -671,7 +671,7 @@ function SheetTable({
                           })
                         }
                         className={clsx(
-                          "relative my-px flex h-[19px] w-[25px] items-center justify-center rounded border text-[11px] font-extrabold",
+                          "relative my-px flex h-[19px] w-[25px] items-center justify-center rounded border text-2xs font-extrabold",
                           CELL_CLASS[c],
                           can
                             ? "cursor-pointer hover:ring-2 hover:ring-ink/60"
@@ -693,17 +693,17 @@ function SheetTable({
               ))}
               <td
                 rowSpan={2}
-                className="border-b border-slate-100 px-2 text-center text-[13px] font-extrabold text-violet-700 dark:text-violet-300"
+                className="border-b border-slate-100 px-2 text-center text-xs-plus font-extrabold text-violet-700 dark:text-violet-300"
                 title={`İzinli ${formatDays(s.totals.permitted)} · Raporlu ${formatDays(s.totals.report)} · Sevkli ${formatDays(s.totals.referred)}`}
               >
                 {s.totals.excused ? formatDays(s.totals.excused) : "–"}
               </td>
-              <td rowSpan={2} className="border-b border-slate-100 px-2 text-center text-[13px] font-extrabold text-red-600">
+              <td rowSpan={2} className="border-b border-slate-100 px-2 text-center text-xs-plus font-extrabold text-red-600">
                 {s.totals.unexcused ? formatDays(s.totals.unexcused) : "–"}
               </td>
             </tr>
             <tr>
-              <td colSpan={3} className="border-b border-slate-100 px-2 pb-1.5 align-top text-[11px] font-medium whitespace-nowrap text-slate-400">
+              <td colSpan={3} className="border-b border-slate-100 px-2 pb-1.5 align-top text-2xs font-medium whitespace-nowrap text-slate-400">
                 {s.businessName}
               </td>
             </tr>
@@ -925,7 +925,7 @@ function CellMenu({
       >
         <Trash2 className="size-3.5" /> İşareti sil
       </button>
-      <div className="mt-2 text-[11px] leading-snug text-slate-500">
+      <div className="mt-2 text-2xs leading-snug text-slate-500">
         Tıklayınca kaydedilir; yanlış işareti "İşareti sil" ile kaldırın
         (klavyede Backspace). K bu işletmedeki, T bütün öğrencilere işlenir.
         {future

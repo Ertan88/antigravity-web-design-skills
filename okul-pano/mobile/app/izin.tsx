@@ -7,7 +7,7 @@ import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import { useMeToday, useMyLeaves, type Leave } from '../src/data.ts';
 import { addDays, dayTitle } from '../src/day.ts';
 import { Text } from '../src/text.tsx';
-import { colors, tiles, type TileTone } from '../src/theme.ts';
+import { colors, tiles, type TileTone, font } from '../src/theme.ts';
 import { Badge, Button, Card, Choice, confirm, DeleteIconButton, Empty, Field, Icon, Screen, T, type IconName } from '../src/ui.tsx';
 import { RangeCalendar } from '../src/rangeCalendar.tsx';
 
@@ -130,7 +130,7 @@ export default function Izin() {
   const msg = message && (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
       {message.ok ? <Icon name="checkmark" size={15} strokeWidth={2.6} color={colors.success} /> : null}
-      <T size={13} color={message.ok ? colors.success : colors.danger} weight="600" style={{ textAlign: 'center', flexShrink: 1 }}>
+      <T size={font.md} color={message.ok ? colors.success : colors.danger} weight="600" style={{ textAlign: 'center', flexShrink: 1 }}>
         {message.text}
       </T>
     </View>
@@ -145,7 +145,7 @@ export default function Izin() {
           <>
             {valid && (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text numberOfLines={1} style={{ flex: 1, fontSize: 13, fontWeight: '600', color: colors.muted }}>
+                <Text numberOfLines={1} style={{ flex: 1, fontSize: font.md, fontWeight: '600', color: colors.muted }}>
                   {rangeText(valid[0], valid[1])}
                   {kind ? (
                     <Text style={{ fontWeight: '800', color: colors.ink }}> · {kind}</Text>
@@ -153,7 +153,7 @@ export default function Izin() {
                     <Text style={{ color: colors.faint }}> · neden seçilmedi</Text>
                   )}
                 </Text>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{dayCount(valid[0], valid[1])} gün</Text>
+                <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted }}>{dayCount(valid[0], valid[1])} gün</Text>
               </View>
             )}
             {msg}
@@ -180,7 +180,7 @@ export default function Izin() {
         <>
           <View style={{ flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: tiles.sky.bg, backgroundColor: colors.infoSoft }}>
             <Icon name="lock-closed-outline" size={16} color={colors.info} />
-            <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 18, fontWeight: '500', color: colors.info }}>
+            <Text style={{ flex: 1, fontSize: font.sm, lineHeight: 18, fontWeight: '500', color: colors.info }}>
               İzin nedenini yalnızca yöneticiler görür, panoda gösterilmez. Bitmemiş izinlerinizi İzinlerim sekmesinden silebilirsiniz.
             </Text>
           </View>
@@ -208,7 +208,7 @@ export default function Izin() {
                     setMessage(null);
                   }}
                 />
-                <T size={12} color={colors.faint}>
+                <T size={font.sm} color={colors.faint}>
                   {!start ? 'Başlangıç gününe dokunun.' : !end ? 'Bitiş gününe dokunun. Tek gün için aynı güne yeniden dokunun.' : 'Değiştirmek için yeni başlangıç gününe dokunun.'}
                 </T>
               </>
@@ -216,7 +216,7 @@ export default function Izin() {
             {valid && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Icon name="calendar-event" size={17} color={colors.ink} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }}>
+                <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.ink }}>
                   {rangeText(valid[0], valid[1])}
                   {valid[0] !== valid[1] ? ` · ${dayCount(valid[0], valid[1])} gün` : ''}
                 </Text>
@@ -252,7 +252,7 @@ export default function Izin() {
                       <Icon name={k.icon} size={17} color={tiles[k.tone].fg} />
                     </View>
                     {/* Uzun tek kelime (Görevlendirme) dar ekranda kelime ortasından bölünmesin: yazı sığacak kadar küçülür */}
-                    <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: colors.ink }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
+                    <Text style={{ flex: 1, fontSize: font.md, fontWeight: '700', color: colors.ink }} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75}>
                       {k.value}
                     </Text>
                   </Pressable>
@@ -293,7 +293,7 @@ function Tabs<V extends string>({ value, onChange, items }: { value: V; onChange
             onPress={() => onChange(it.value)}
             style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: on ? colors.card : 'transparent' }}
           >
-            <Text style={{ fontSize: 14, fontWeight: '800', color: on ? colors.ink : colors.faint }}>{it.label}</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: on ? colors.ink : colors.faint }}>{it.label}</Text>
           </Pressable>
         );
       })}
@@ -307,10 +307,10 @@ function Step({ no, done, title, hint, children }: { no: number; done: boolean; 
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
         <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: done ? colors.success : colors.ink, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.onPrimary }}>{no}</Text>
+          <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.onPrimary }}>{no}</Text>
         </View>
-        <Text style={{ fontSize: 15.5, fontWeight: '800', color: colors.ink }}>{title}</Text>
-        {hint && <Text style={{ fontSize: 13, fontWeight: '600', color: colors.faint }}>{hint}</Text>}
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>{title}</Text>
+        {hint && <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.faint }}>{hint}</Text>}
       </View>
       {children}
     </Card>
@@ -362,13 +362,13 @@ function LeaveList({
         {(Object.keys(STATUS) as (keyof typeof STATUS)[]).map((s) => (
           <View key={s} style={{ flex: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 13, backgroundColor: colors[STATUS[s].bg] }}>
             <Text style={{ fontSize: 26, fontWeight: '800', color: colors[STATUS[s].fg], lineHeight: 30 }}>{count(s)}</Text>
-            <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors[STATUS[s].fg] }}>{STATUS[s].label}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors[STATUS[s].fg] }}>{STATUS[s].label}</Text>
           </View>
         ))}
       </View>
       {upcoming.length > 0 && <Group title="Yaklaşan" items={upcoming} removable={removable} onRemove={onRemove} />}
       {past.length > 0 && <Group title="Geçmiş" items={past} removable={removable} onRemove={onRemove} faded />}
-      <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
+      <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
         Bitmemiş izinler çöp kutusu düğmesiyle silinebilir; onaylı izin silinirse yöneticiye bildirilir.
       </T>
     </>
@@ -378,7 +378,7 @@ function LeaveList({
 function Group({ title, items, removable, onRemove, faded }: { title: string; items: Leave[]; removable: (l: Leave) => boolean; onRemove: (l: Leave) => void; faded?: boolean }) {
   return (
     <>
-      <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 4 }} accessibilityRole="header">
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, marginTop: 4 }} accessibilityRole="header">
         {title}
       </Text>
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden', opacity: faded ? 0.85 : 1 }}>
@@ -392,11 +392,11 @@ function Group({ title, items, removable, onRemove, faded }: { title: string; it
                 <Icon name={k.icon} size={18} color={tiles[k.tone].fg} />
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text style={{ fontSize: 14.5, fontWeight: '700', color: colors.ink }}>
+                <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.ink }}>
                   {rangeText(l.startDate, l.endDate)}
                   {n > 1 ? ` · ${n} gün` : ''}
                 </Text>
-                <Text style={{ fontSize: 12.5, color: l.note ? colors.muted : colors.subtle }}>{l.note ?? 'Neden belirtilmemiş'}</Text>
+                <Text style={{ fontSize: font.sm, color: l.note ? colors.muted : colors.subtle }}>{l.note ?? 'Neden belirtilmemiş'}</Text>
                 <View style={{ flexDirection: 'row', marginTop: 3 }}>
                   <Badge tone={st.tone}>{st.label}</Badge>
                 </View>

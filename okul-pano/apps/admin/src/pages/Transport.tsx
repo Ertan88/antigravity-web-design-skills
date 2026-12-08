@@ -197,7 +197,7 @@ export function TransportImport({ file, onClose, onSaved }: { file: File | null;
                 {r.teachers.map((t) => (
                   <span key={t.id} className="mr-3 inline-block" title={t.written !== t.fullName ? `Dosyada: ${t.written}` : undefined}>
                     {t.fullName}
-                    {t.written.toLocaleLowerCase('tr-TR') !== t.fullName.toLocaleLowerCase('tr-TR') && <span className="ml-1 text-[11px] text-slate-400">({t.written})</span>}
+                    {t.written.toLocaleLowerCase('tr-TR') !== t.fullName.toLocaleLowerCase('tr-TR') && <span className="ml-1 text-2xs text-slate-400">({t.written})</span>}
                   </span>
                 ))}
                 {r.newTeachers.map((n) => (

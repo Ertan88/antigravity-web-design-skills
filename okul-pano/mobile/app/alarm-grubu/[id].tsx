@@ -6,7 +6,7 @@ import { fillOnceDates, nextAlarm, planOf, turnOn, useMyAlarms, whenText, type A
 import { useUpcomingHolidays } from '../../src/data.ts';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text, TextInput } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Toggle, Button, Card, confirm, EditIconButton, Empty, Loading, Screen, T } from '../../src/ui.tsx';
 
 /**
@@ -88,13 +88,13 @@ export default function AlarmGroupScreen() {
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <GroupBell on={anyOn} name={group.name} onPress={() => setAll(!anyOn)} size={46} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{anyOn ? 'Grup açık' : 'Grup kapalı'}</Text>
-          <T size={13} color={colors.muted} lines={1}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{anyOn ? 'Grup açık' : 'Grup kapalı'}</Text>
+          <T size={font.md} color={colors.muted} lines={1}>
             {next ? `Sıradaki: ${whenText(next.at, now)}` : 'Zile dokunun: hepsi açılır'}
           </T>
         </View>
         <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: anyOn ? colors.brandSoft : colors.primarySoft }}>
-          <Text style={{ fontSize: 13, fontWeight: '800', color: anyOn ? colors.brand : colors.subtle }}>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: anyOn ? colors.brand : colors.subtle }}>
             {onCount}/{items.length}
           </Text>
         </View>
@@ -110,7 +110,7 @@ export default function AlarmGroupScreen() {
             style={{ width: '48%', flexGrow: 1, minHeight: 104, borderRadius: 18, padding: 14, gap: 2, backgroundColor: a.on ? colors.brandSoft : colors.primarySoft, borderWidth: 1, borderColor: a.on ? 'transparent' : colors.border }}
           >
             <Text style={{ fontSize: 27, fontWeight: '800', color: a.on ? colors.brand : colors.subtle, fontVariant: ['tabular-nums'] }}>{a.time}</Text>
-            <T size={12.5} weight="700" color={a.on ? colors.brand : colors.subtle} lines={1}>
+            <T size={font.sm} weight="700" color={a.on ? colors.brand : colors.subtle} lines={1}>
               {a.label || ' '}
             </T>
             <View style={{ flex: 1 }} />
@@ -128,7 +128,7 @@ export default function AlarmGroupScreen() {
       <Button variant="secondary" icon="add" onPress={() => router.push({ pathname: '/alarm/[id]', params: { id: 'yeni', grup: group.id } })}>
         Gruba alarm ekle
       </Button>
-      <T size={12.5} color={colors.faint}>
+      <T size={font.sm} color={colors.faint}>
         Grubun günü bir kez seçilir; bütün alarmlara uygulanır.
       </T>
       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -142,14 +142,14 @@ export default function AlarmGroupScreen() {
 
       <Sheet open={naming !== null} onClose={() => setNaming(null)}>
         <View style={{ gap: 12 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Grubun adı</Text>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Grubun adı</Text>
           <TextInput
             autoFocus
             value={naming ?? ''}
             onChangeText={(v) => setNaming(v.slice(0, 40))}
             placeholder="Grup adı"
             placeholderTextColor={colors.subtle}
-            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: colors.ink, backgroundColor: colors.card }}
+            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: font.base, color: colors.ink, backgroundColor: colors.card }}
           />
           <Button
             disabled={!naming?.trim()}

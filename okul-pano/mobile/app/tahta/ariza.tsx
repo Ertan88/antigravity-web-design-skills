@@ -7,7 +7,7 @@ import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useBoards } from '../../src/boards.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Field, Icon, Loading, Screen, T, type IconName } from '../../src/ui.tsx';
 
 const ICONS: Record<BoardFaultKind, IconName> = {
@@ -62,8 +62,8 @@ export default function TahtaAriza() {
           <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.successSoft, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="checkmark" size={28} color={colors.success} />
           </View>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{done === 'dup' ? 'Bu arıza zaten bildirilmiş' : 'Arıza bildirildi'}</Text>
-          <T size={14} color={colors.muted} style={{ textAlign: 'center' }}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{done === 'dup' ? 'Bu arıza zaten bildirilmiş' : 'Arıza bildirildi'}</Text>
+          <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
             {done === 'dup' ? 'Tahta sorumlusu arızadan haberdar. Giderilince listeden kalkar.' : done === 'tested' ? 'Tahta sorumlusuna iletildi. Tahta kendini test ediyor; sonuç sorumluya gider.' : 'Tahta sorumlusuna iletildi.'}
           </T>
         </Card>
@@ -73,7 +73,7 @@ export default function TahtaAriza() {
   }
   return (
     <Screen back title="Arıza bildir" subtitle={b.name}>
-      <T size={14} weight="700" color={colors.ink}>
+      <T size={font.md} weight="700" color={colors.ink}>
         Sorun ne?
       </T>
       <Card style={{ padding: 0 }}>
@@ -91,7 +91,7 @@ export default function TahtaAriza() {
               <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={ICONS[k]} size={19} color={colors.ink} />
               </View>
-              <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink }}>{BOARD_FAULT_LABELS[k]}</Text>
+              <Text style={{ flex: 1, fontSize: font.base, fontWeight: '700', color: colors.ink }}>{BOARD_FAULT_LABELS[k]}</Text>
               <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? colors.primary : colors.borderStrong }} />
             </Pressable>
           );
@@ -99,7 +99,7 @@ export default function TahtaAriza() {
       </Card>
       <Field label="Açıklama (isteğe bağlı)" value={note} onChangeText={setNote} multiline maxLength={300} placeholder="Ör. Hoparlörden hiç ses gelmiyor." style={{ minHeight: 84, textAlignVertical: 'top' }} />
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}

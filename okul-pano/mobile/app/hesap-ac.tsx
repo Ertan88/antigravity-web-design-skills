@@ -7,7 +7,7 @@ import { useAuth } from '../src/auth.tsx';
 import { usePeople } from '../src/people.ts';
 import { Sheet } from '../src/sheet.tsx';
 import { Text } from '../src/text.tsx';
-import { colors, radius } from '../src/theme.ts';
+import { colors, radius, font } from '../src/theme.ts';
 import { Avatar, Button, Card, Chip, Choice, Empty, ErrorNote, Field, Icon, Loading, Screen, SectionTitle, T } from '../src/ui.tsx';
 
 type Method = 'invite' | 'code' | 'meeting' | 'password';
@@ -167,16 +167,16 @@ export default function HesapAc() {
             <View key={r.key} style={{ paddingVertical: 11, gap: 4, borderBottomWidth: i === results.length - 1 ? 0 : 1, borderBottomColor: colors.border }}>
               <T weight="800">{r.fullName}</T>
               {r.email ? (
-                <T size={12.5} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   {r.email}
                 </T>
               ) : null}
-              <T size={12.5} weight="700" color={r.state === 'error' ? colors.danger : r.state === 'emailed' || r.state === 'existing' ? colors.success : colors.warning}>
+              <T size={font.sm} weight="700" color={r.state === 'error' ? colors.danger : r.state === 'emailed' || r.state === 'existing' ? colors.success : colors.warning}>
                 {r.error ?? label[r.state]}
               </T>
               {r.value && r.state !== 'emailed' && (
                 <View style={{ backgroundColor: colors.bg, borderRadius: radius.md, padding: 10 }}>
-                  <Text selectable style={{ fontSize: r.state === 'code' ? 24 : 12.5, fontWeight: r.state === 'code' ? '800' : '500', letterSpacing: r.state === 'code' ? 3 : 0, textAlign: r.state === 'code' ? 'center' : 'left', color: colors.ink }}>
+                  <Text selectable style={{ fontSize: r.state === 'code' ? 24 : font.sm, fontWeight: r.state === 'code' ? '800' : '500', letterSpacing: r.state === 'code' ? 3 : 0, textAlign: r.state === 'code' ? 'center' : 'left', color: colors.ink }}>
                     {r.value}
                   </Text>
                 </View>
@@ -226,14 +226,14 @@ export default function HesapAc() {
           <SectionTitle>1 · Nasıl giriş yapacaklar</SectionTitle>
           <Choice columns={2} value={method} onChange={setMethod} options={methods} />
           {method === 'invite' && !ctx.mail && (
-            <T size={12.5} color={colors.warning} weight="600">
+            <T size={font.sm} color={colors.warning} weight="600">
               E-posta gönderimi ayarlı değil: davetler oluşturulur, bağlantıları sonraki ekranda paylaşırsınız.
             </T>
           )}
 
           {method === 'meeting' ? (
             <Card>
-              <T size={13.5}>Toplantıda ekrana yansıtın. Öğretmenler kadrodan adını seçer, hesaplar “Onay bekliyor” olarak düşer; Kişiler ve yetkiler ekranından onaylarsınız.</T>
+              <T size={font.md}>Toplantıda ekrana yansıtın. Öğretmenler kadrodan adını seçer, hesaplar “Onay bekliyor” olarak düşer; Kişiler ve yetkiler ekranından onaylarsınız.</T>
             </Card>
           ) : (
             <>
@@ -249,7 +249,7 @@ export default function HesapAc() {
                         <T weight="800" lines={1}>
                           {r.fullName}
                         </T>
-                        <T size={12} color={colors.muted} lines={1}>
+                        <T size={font.sm} color={colors.muted} lines={1}>
                           {r.sub}
                         </T>
                       </View>
@@ -287,7 +287,7 @@ export default function HesapAc() {
               <Button variant="secondary" icon="person-add-outline" onPress={() => setPicking(true)} disabled={!candidates.length}>
                 {candidates.length ? `Kadrodan seç (${rows.filter((r) => r.teacherId).length}/${candidates.length} seçili)` : 'Kadroda hesabı olmayan kalmadı'}
               </Button>
-              <T size={12} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Görevler (duyurular, nöbet…) hesap açıldıktan sonra kişi ekranından verilir. E-posta başka bir okulda kayıtlıysa kişi bu okula eklenir ve kendi şifresiyle girer.
               </T>
             </>
@@ -297,8 +297,8 @@ export default function HesapAc() {
 
       <Sheet open={picking} onClose={() => setPicking(false)}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ flex: 1, fontSize: 17, fontWeight: '800', color: colors.ink }}>Kadrodan seç</Text>
-          <T size={13} weight="700" color={colors.muted}>
+          <Text style={{ flex: 1, fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Kadrodan seç</Text>
+          <T size={font.md} weight="700" color={colors.muted}>
             {`${rows.filter((r) => r.teacherId).length} seçili`}
           </T>
         </View>
@@ -353,10 +353,10 @@ export default function HesapAc() {
                 </View>
                 <Avatar name={p.fullName} size={34} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <T weight="700" size={14.5} lines={1}>
+                  <T weight="700" size={font.base} lines={1}>
                     {p.fullName}
                   </T>
-                  <T size={12} color={colors.muted} lines={1}>
+                  <T size={font.sm} color={colors.muted} lines={1}>
                     {p.email ? `${p.sub} · ${p.email}` : `${p.sub} · e-posta yok`}
                   </T>
                 </View>
@@ -364,7 +364,7 @@ export default function HesapAc() {
             );
           })}
           {!listed.length && (
-            <T size={13.5} color={colors.muted} style={{ textAlign: 'center', padding: 16 }}>
+            <T size={font.md} color={colors.muted} style={{ textAlign: 'center', padding: 16 }}>
               {q ? 'Aramayla eşleşen kişi yok.' : 'Kadroda hesabı olmayan kalmadı.'}
             </T>
           )}

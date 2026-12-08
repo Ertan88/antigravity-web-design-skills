@@ -1,7 +1,7 @@
 import { errorText } from '@okulpano/shared';
 import { useState } from 'react';
 import { changePassword } from '../../src/api.ts';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Field, Screen, T } from '../../src/ui.tsx';
 
 /** Şifre değiştir: diğer cihazlardaki oturumlar kapanır, bu telefon açık kalır */
@@ -37,7 +37,7 @@ export default function Sifre() {
       footer={
         <>
           {message && (
-            <T size={13} weight="600" color={message.ok ? colors.success : colors.danger} style={{ textAlign: 'center' }}>
+            <T size={font.md} weight="600" color={message.ok ? colors.success : colors.danger} style={{ textAlign: 'center' }}>
               {message.text}
             </T>
           )}

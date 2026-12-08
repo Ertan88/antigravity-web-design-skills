@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Text } from './text.tsx';
+import { font } from './theme.ts';
 
 const ARect = Animated.createAnimatedComponent(Rect);
 const ACircle = Animated.createAnimatedComponent(Circle);
@@ -113,11 +114,11 @@ export function BrandSplash({ finishing, onHidden }: { finishing: boolean; onHid
         <Text style={{ marginTop: 4, fontSize: 44, lineHeight: 62, paddingBottom: 2, fontWeight: '800', letterSpacing: -1.6, color: '#FFFFFF', includeFontPadding: false }}>
           okul<Text style={{ color: YELLOW }}>yayın</Text>
         </Text>
-        <Text style={{ marginTop: 8, alignSelf: 'stretch', fontSize: 17, fontWeight: '600', color: '#FFFFFF', opacity: 0.9, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={{ marginTop: 8, alignSelf: 'stretch', fontSize: font.lg, fontWeight: '600', color: '#FFFFFF', opacity: 0.9, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit>
           Okulunuzun Her Anı, Tek Ekranda
         </Text>
       </Animated.View>
-      <Text style={{ marginTop: 28, fontSize: 14, color: '#FFFFFF', opacity: 0.75 }}>Yükleniyor…</Text>
+      <Text style={{ marginTop: 28, fontSize: font.md, color: '#FFFFFF', opacity: 0.75 }}>Yükleniyor…</Text>
       <View
         accessibilityRole="progressbar"
         accessibilityLabel="Yükleniyor"

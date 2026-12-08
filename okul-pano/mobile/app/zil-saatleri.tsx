@@ -8,7 +8,7 @@ import { deriveRule, fromRule, gapMin, PeriodList, ScheduleEditorSheet, type Bel
 import { useSchoolInfo, useSchoolQuery, useUpcomingHolidays, type HolidayList } from '../src/data.ts';
 import { Sheet, SheetScroll } from '../src/sheet.tsx';
 import { Text } from '../src/text.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Button, Card, Chip, confirm, DeleteIconButton, EditIconButton, Empty, Field, Icon, Loading, Screen, Segmented, T } from '../src/ui.tsx';
 
 interface OverrideRow {
@@ -227,13 +227,13 @@ export default function ZilSaatleri() {
         <Loading />
       ) : (
         <>
-          {message && <T size={13} color={colors.muted}>{message}</T>}
+          {message && <T size={font.md} color={colors.muted}>{message}</T>}
 
           {/* Eğitim düzeni: yalnızca ikili öğretimli okulda (sabahçı / öğlenci); tam gün okulda kart yok. İkili öğretim web
               panelin Zil Saatleri sayfasından açılır / kapanır. */}
           {dual && (
             <Card style={{ gap: 10 }}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>Eğitim düzeni · İkili öğretim</Text>
+              <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Eğitim düzeni · İkili öğretim</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {(['morning', 'afternoon'] as const).map((sh) => {
                   const sum = summary(sh);
@@ -250,7 +250,7 @@ export default function ZilSaatleri() {
                       <Text style={{ fontSize: 10.5, fontWeight: '800', color: m ? colors.gold : colors.info }}>
                         {m ? 'SABAHÇI' : 'ÖĞLENCİ'} · {sum.classCount} SINIF
                       </Text>
-                      <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink, marginTop: 2 }}>{sum.range ?? 'Zil yok'}</Text>
+                      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, marginTop: 2 }}>{sum.range ?? 'Zil yok'}</Text>
                       <Text style={{ fontSize: 10.5, color: colors.faint }} numberOfLines={1}>
                         {sum.name ?? (m ? 'Bütün sınıflar' : 'Öğlenci sınıf seçin')}
                       </Text>
@@ -269,11 +269,11 @@ export default function ZilSaatleri() {
           {/* Tatil / arife açıklaması */}
           {sel?.holiday ? (
             <Card tone="warning">
-              <T size={13} weight="700">{`${longDate(sel.date)}: ${sel.holiday}. Zil çalmaz.`}</T>
+              <T size={font.md} weight="700">{`${longDate(sel.date)}: ${sel.holiday}. Zil çalmaz.`}</T>
             </Card>
           ) : sel?.halfDay ? (
             <Card tone="warning">
-              <T size={13} weight="700">{`${longDate(sel.date)} ${sel.halfDay} (yarım gün): son zil ${halfDayEnd}. Bu saatten sonra başlayan dersler yapılmaz.`}</T>
+              <T size={font.md} weight="700">{`${longDate(sel.date)} ${sel.halfDay} (yarım gün): son zil ${halfDayEnd}. Bu saatten sonra başlayan dersler yapılmaz.`}</T>
             </Card>
           ) : null}
 
@@ -282,7 +282,7 @@ export default function ZilSaatleri() {
             <Pressable accessibilityRole="button" accessibilityLabel="Önceki hafta" disabled={weekOffset <= 0} hitSlop={8} onPress={() => setWeekOffset((w) => w - 1)} style={{ opacity: weekOffset <= 0 ? 0.3 : 1, padding: 4 }}>
               <Icon name="chevron-back" size={20} />
             </Pressable>
-            <T size={13} weight="700" color={colors.muted}>{`${dayNum(monday)} ${MONTHS[Number(monday.slice(5, 7)) - 1]} haftası`}</T>
+            <T size={font.md} weight="700" color={colors.muted}>{`${dayNum(monday)} ${MONTHS[Number(monday.slice(5, 7)) - 1]} haftası`}</T>
             <Pressable accessibilityRole="button" accessibilityLabel="Sonraki hafta" disabled={weekOffset >= 8} hitSlop={8} onPress={() => setWeekOffset((w) => w + 1)} style={{ padding: 4 }}>
               <Icon name="chevron-forward" size={20} />
             </Pressable>
@@ -310,7 +310,7 @@ export default function ZilSaatleri() {
                   }}
                 >
                   <Text style={{ fontSize: 10.5, fontWeight: '800', color: on ? colors.onPrimary : colors.faint }}>{WEEKDAY_SHORT[d.weekday]!.toLocaleUpperCase('tr-TR')}</Text>
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{dayNum(d.date)}</Text>
+                  <Text style={{ fontSize: font.base, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{dayNum(d.date)}</Text>
                   <Text style={{ fontSize: 9.5, fontWeight: '700', color: on ? colors.onPrimary : d.holiday ? colors.warning : colors.faint }}>{sub}</Text>
                 </Pressable>
               );
@@ -323,7 +323,7 @@ export default function ZilSaatleri() {
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <T weight="800">{`${WEEKDAY_NAMES[sel.weekday]} · ${mainBell ? nameOf(mainBell) : 'zil yok'}`}</T>
-                  <T size={12} color={colors.faint}>
+                  <T size={font.sm} color={colors.faint}>
                     {mainBell?.periods.length ? `${dual ? (shift === 'afternoon' ? 'Öğlenci' : 'Sabahçı') + ' · ' : ''}${sortPeriods(mainBell.periods)[0]!.start}–${sortPeriods(mainBell.periods).at(-1)!.end}${mainBell.overridden ? ' · bugüne özel saatler' : ''}` : 'Bu gün için zil düzeni yok'}
                   </T>
                 </View>
@@ -348,7 +348,7 @@ export default function ZilSaatleri() {
                     <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: colors.warningSoft }}>
                       <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.warning }}>sınıfa özel</Text>
                     </View>
-                    <T size={13} weight="700">{`${nameOf(b)} · ${classSetLabel((b.classIds ?? []).map((id) => classById.get(id)?.name ?? '').filter(Boolean), allNames)}`}</T>
+                    <T size={font.md} weight="700">{`${nameOf(b)} · ${classSetLabel((b.classIds ?? []).map((id) => classById.get(id)?.name ?? '').filter(Boolean), allNames)}`}</T>
                   </View>
                   <PeriodList periods={b.periods} lunchThresholdMin={lunchThresholdMin} />
                 </View>
@@ -376,7 +376,7 @@ export default function ZilSaatleri() {
                   <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <T weight="800" lines={1}>{s.name}</T>
-                      <T size={11.5} color={colors.faint}>{scheduleScope(s)}</T>
+                      <T size={font.xs} color={colors.faint}>{scheduleScope(s)}</T>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                         {special && (
                           <View style={{ borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1, backgroundColor: colors.warningSoft }}>
@@ -410,7 +410,7 @@ export default function ZilSaatleri() {
               })}
             {editable && missing.length > 0 && (
               <Card tone="warning" style={{ gap: 8, marginTop: 6 }}>
-                <T size={12.5} weight="700">{`Programda ${missing.map((n) => `${n} dersli`).join(', ')} gün var ama düzeni yok. Şimdilik bir büyük düzen kullanılıyor.`}</T>
+                <T size={font.sm} weight="700">{`Programda ${missing.map((n) => `${n} dersli`).join(', ')} gün var ama düzeni yok. Şimdilik bir büyük düzen kullanılıyor.`}</T>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {missing.map((n) => (
                     <Button key={n} size="sm" variant="secondary" icon="add" onPress={() => openNew(n)}>
@@ -426,12 +426,12 @@ export default function ZilSaatleri() {
           {editable && (
             <Card style={{ gap: 4 }}>
               <T weight="800">Elle müdahaleler</T>
-              <T size={12} color={colors.faint}>Yalnızca o gün için değiştirilen saatler</T>
+              <T size={font.sm} color={colors.faint}>Yalnızca o gün için değiştirilen saatler</T>
               {history.map((o) => (
                 <View key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8 }}>
                   <View style={{ flex: 1 }}>
-                    <T size={13.5} weight="800">{longDate(o.date)}</T>
-                    <T size={11.5} color={colors.faint}>
+                    <T size={font.md} weight="800">{longDate(o.date)}</T>
+                    <T size={font.xs} color={colors.faint}>
                       {[o.target.startsWith('school:') ? 'Okul geneli' : (all.find((s) => `schedule:${s.id}` === o.target)?.name ?? 'Silinmiş düzen'), o.note, o.createdByName].filter(Boolean).join(' · ')}
                     </T>
                   </View>
@@ -442,24 +442,24 @@ export default function ZilSaatleri() {
                   )}
                 </View>
               ))}
-              {!history.length && <T size={12.5} color={colors.subtle}>Henüz yok. Bir gün seçip "Bu günü düzenle" ile başlayın.</T>}
+              {!history.length && <T size={font.sm} color={colors.subtle}>Henüz yok. Bir gün seçip "Bu günü düzenle" ile başlayın.</T>}
             </Card>
           )}
 
           {/* Zil hesabına katılmayan sınıflar */}
           <Card style={{ gap: 6 }}>
             <T weight="800">Zil hesabına katılmayan sınıflar</T>
-            <T size={12} color={colors.faint}>Günün ders sayısını belirlemezler (ör. özel eğitim); zil onlar için de aynı çalar.</T>
+            <T size={font.sm} color={colors.faint}>Günün ders sayısını belirlemezler (ör. özel eğitim); zil onlar için de aynı çalar.</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {classList.filter((c) => c.bellExempt).map((c) => (
                 <Chip key={c.id} label={c.name} />
               ))}
-              {!classList.some((c) => c.bellExempt) && <T size={12.5} color={colors.subtle}>Yok.</T>}
+              {!classList.some((c) => c.bellExempt) && <T size={font.sm} color={colors.subtle}>Yok.</T>}
               {editable && <Chip icon="create-outline" label="Düzenle" onPress={() => setPicker('exempt')} />}
             </View>
           </Card>
 
-          <T size={12} color={colors.subtle} style={{ textAlign: 'center' }}>
+          <T size={font.sm} color={colors.subtle} style={{ textAlign: 'center' }}>
             Zil düzenleri web panelindeki Zil Saatleri ile aynıdır; bir yerde yapılan değişiklik öbüründe ve panolarda görünür.
           </T>
         </>
@@ -556,8 +556,8 @@ function DayEditSheet({ open, date, isToday, bell, options, lunchThresholdMin, e
   return (
     <Sheet open={open} onClose={onClose}>
       <SheetScroll contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{`${longDate(date)}${isToday ? ' · bugün' : ''}`}</Text>
-        <T size={12.5} color={colors.faint}>Değişiklik yalnızca bu gün için; ertesi gün düzen geri gelir.</T>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{`${longDate(date)}${isToday ? ' · bugün' : ''}`}</Text>
+        <T size={font.sm} color={colors.faint}>Değişiklik yalnızca bu gün için; ertesi gün düzen geri gelir.</T>
         <Segmented
           value={mode}
           onChange={setMode}
@@ -568,7 +568,7 @@ function DayEditSheet({ open, date, isToday, bell, options, lunchThresholdMin, e
         />
         {mode === 'shift' ? (
           <>
-            <T size={12} color={colors.muted}>Araların yanındaki −5 / +5 ile kaydırın; bir derse dokunursanız o gün iptal olur.</T>
+            <T size={font.sm} color={colors.muted}>Araların yanındaki −5 / +5 ile kaydırın; bir derse dokunursanız o gün iptal olur.</T>
             <PeriodList
               elevated
               periods={periods}
@@ -586,12 +586,12 @@ function DayEditSheet({ open, date, isToday, bell, options, lunchThresholdMin, e
               }}
             />
             {periods.length < base.length && (
-              <T size={12} color={colors.warning}>{`İptal: ${base.filter((p) => !periods.some((x) => x.no === p.no)).map((p) => `${p.no}. ders`).join(', ')}`}</T>
+              <T size={font.sm} color={colors.warning}>{`İptal: ${base.filter((p) => !periods.some((x) => x.no === p.no)).map((p) => `${p.no}. ders`).join(', ')}`}</T>
             )}
           </>
         ) : (
           <View style={{ gap: 6 }}>
-            <T size={12} color={colors.muted}>Seçilen düzenin saatleri yalnızca bu gün çalar.</T>
+            <T size={font.sm} color={colors.muted}>Seçilen düzenin saatleri yalnızca bu gün çalar.</T>
             {options.map((s) => {
               const ps = sortPeriods(s.periods);
               const on = JSON.stringify(ps) === JSON.stringify(sortPeriods(periods));
@@ -605,8 +605,8 @@ function DayEditSheet({ open, date, isToday, bell, options, lunchThresholdMin, e
                 >
                   <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: on ? 6 : 2, borderColor: on ? colors.primary : colors.subtle }} />
                   <View style={{ flex: 1 }}>
-                    <T size={13.5} weight="800">{s.name}</T>
-                    <T size={11.5} color={colors.faint}>{`${ps[0]?.start ?? ''}–${ps.at(-1)?.end ?? ''} · ${ps.length} ders`}</T>
+                    <T size={font.md} weight="800">{s.name}</T>
+                    <T size={font.xs} color={colors.faint}>{`${ps[0]?.start ?? ''}–${ps.at(-1)?.end ?? ''} · ${ps.length} ders`}</T>
                   </View>
                 </Pressable>
               );
@@ -644,7 +644,7 @@ function ClassPickSheet({ open, title, classes, initial, onClose, onSave }: { op
   return (
     <Sheet open={open} onClose={onClose}>
       <SheetScroll contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{title}</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{title}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {sorted.map((c) => {
             const on = picked.has(c.id);

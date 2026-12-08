@@ -26,7 +26,7 @@ import {
 } from '../../src/intern.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors, radius } from '../../src/theme.ts';
+import { colors, radius, font } from '../../src/theme.ts';
 import { Button, Empty, ErrorNote, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
@@ -165,8 +165,8 @@ export default function IsletmeDevam() {
               onPress={() => setDate(iso)}
               style={{ flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: on ? colors.ink : colors.border, backgroundColor: on ? colors.ink : colors.card }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: on ? colors.bg : colors.muted }}>{WD[isoWeekday(iso)]}</Text>
-              <Text style={{ fontSize: 17, fontWeight: '800', color: on ? colors.bg : colors.ink }}>{Number(iso.slice(8))}</Text>
+              <Text style={{ fontSize: font.xs, fontWeight: '700', color: on ? colors.bg : colors.muted }}>{WD[isoWeekday(iso)]}</Text>
+              <Text style={{ fontSize: font.lg, fontWeight: '800', color: on ? colors.bg : colors.ink }}>{Number(iso.slice(8))}</Text>
               <View style={{ width: 6, height: 6, borderRadius: 3, marginTop: 2, backgroundColor: dot ?? 'transparent' }} />
             </Pressable>
           );
@@ -177,18 +177,18 @@ export default function IsletmeDevam() {
       </View>
       {date !== workday(today) && (
         <Pressable accessibilityRole="button" onPress={() => setDate(workday(today))} style={{ alignSelf: 'center' }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.info }}>Bugüne dön</Text>
+          <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.info }}>Bugüne dön</Text>
         </Pressable>
       )}
       {scope.options && <Segmented<'mine' | 'all'> value={scope.value} onChange={scope.setView} options={scope.options} />}
       <ErrorNote error={sheet.error} />
       {marks.error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {marks.error}
         </T>
       )}
       {notice && (
-        <T size={13} color={colors.success} weight="700">
+        <T size={font.md} color={colors.success} weight="700">
           {notice}
         </T>
       )}
@@ -206,10 +206,10 @@ export default function IsletmeDevam() {
             <View key={g.id} style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+                  <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
                     {g.name}
                   </Text>
-                  <Text style={{ fontSize: 11.5, color: colors.faint }}>{g.list.length} öğrenci</Text>
+                  <Text style={{ fontSize: font.xs, color: colors.faint }}>{g.list.length} öğrenci</Text>
                 </View>
                 {empty && (
                   <Button size="sm" variant="secondary" icon="checkmark-done" onPress={() => fillBusiness(g.list, 'X', true, g.name)}>
@@ -230,14 +230,14 @@ export default function IsletmeDevam() {
         })
       )}
       {d && rows.length > 0 && (
-        <T size={12} color={colors.faint}>
+        <T size={font.sm} color={colors.faint}>
           Koda dokununca hemen kaydedilir; seçili koda yeniden dokunmak işareti kaldırır. Devamsızlık, siz “Gönder” deyince müdür yardımcısına gider (turuncu nokta: henüz gönderilmedi).
         </T>
       )}
       {bizMenu && d && (
         <Sheet open onClose={() => setBizMenu(null)}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{bizMenu.name}</Text>
-          <T size={12.5} color={colors.faint} style={{ marginTop: 4 }}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{bizMenu.name}</Text>
+          <T size={font.sm} color={colors.faint} style={{ marginTop: 4 }}>
             {shortDate(date)} · bütün öğrencilere uygulanır; konan işaretlerin yerine geçer. “Geri al” ile dönülür.
           </T>
           <View style={{ gap: 8, marginTop: 12 }}>
@@ -295,14 +295,14 @@ function StudentDay({ s, cells, date, future, busy, onCode, onMore }: { s: Sheet
     <View style={{ gap: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.divider }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${s.fullName} öğrenci sayfası`} onPress={() => router.push(`/stajyer/${s.id}`)} style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
             {s.fullName}
-            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.faint }}> · {s.className ? classLabel(s.className) : s.schoolNo}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.faint }}> · {s.className ? classLabel(s.className) : s.schoolNo}</Text>
           </Text>
         </Pressable>
         {s.editable && (
           <Pressable accessibilityRole="button" onPress={onMore} hitSlop={8}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.info }}>Birkaç gün…</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.info }}>Birkaç gün…</Text>
           </Pressable>
         )}
       </View>
@@ -312,9 +312,9 @@ function StudentDay({ s, cells, date, future, busy, onCode, onMore }: { s: Sheet
         const unsent = s.unsent?.includes(`${date}|${half}`);
         return (
           <View key={half} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={{ width: 54, fontSize: 11, lineHeight: 13, fontWeight: '700', color: colors.muted }}>{HALF_TEXT[half]}</Text>
+            <Text style={{ width: 54, fontSize: font.xs, lineHeight: 13, fontWeight: '700', color: colors.muted }}>{HALF_TEXT[half]}</Text>
             {fixed ? (
-              <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: colors.faint, paddingVertical: 9 }}>{fixed}</Text>
+              <Text style={{ flex: 1, fontSize: font.sm, fontWeight: '700', color: colors.faint, paddingVertical: 9 }}>{fixed}</Text>
             ) : (
               <View style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
                 {[...CODES, ...(c === 'K' || c === 'T' ? [c as Code] : [])].map((code) => {
@@ -341,7 +341,7 @@ function StudentDay({ s, cells, date, future, busy, onCode, onMore }: { s: Sheet
                         opacity: off && !on ? 0.35 : 1,
                       }}
                     >
-                      <Text style={{ fontSize: 15, fontWeight: '800', color: on ? t.fg : colors.muted }}>{code}</Text>
+                      <Text style={{ fontSize: font.base, fontWeight: '800', color: on ? t.fg : colors.muted }}>{code}</Text>
                       {on && unsent && <View style={{ position: 'absolute', top: -3, right: -3, width: 9, height: 9, borderRadius: 5, backgroundColor: '#f59e0b', borderWidth: 1.5, borderColor: colors.card }} />}
                     </Pressable>
                   );

@@ -193,7 +193,7 @@ export function Slider({
     <div className={clsx('pt-7', disabled && 'opacity-60')}>
       <div className="relative h-[34px]">
         <div className="absolute inset-x-0 top-[14px] h-1.5 rounded-full bg-slate-200 dark:bg-white/12" />
-        <div className="absolute top-[14px] left-0 h-1.5 rounded-full bg-[#0e5e66] dark:bg-[#5cc2c9]" style={{ width: at(value) }} />
+        <div className="absolute top-[14px] left-0 h-1.5 rounded-full bg-petrol dark:bg-petrol-glow" style={{ width: at(value) }} />
         <div
           className="pointer-events-none absolute -top-6 -translate-x-1/2 rounded-md bg-ink px-1.5 py-px text-xs font-extrabold whitespace-nowrap text-surface tabular-nums"
           style={{ left: at(value) }}
@@ -215,7 +215,7 @@ export function Slider({
           className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         />
         <div
-          className="pointer-events-none absolute top-[5px] size-6 -translate-x-1/2 rounded-full border-[3px] border-[#0e5e66] bg-surface shadow-[0_1px_4px_rgba(0,0,0,0.25)] peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface dark:border-[#5cc2c9]"
+          className="pointer-events-none absolute top-[5px] size-6 -translate-x-1/2 rounded-full border-[3px] border-petrol bg-surface shadow-[0_1px_4px_rgba(0,0,0,0.25)] peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface dark:border-petrol-glow"
           style={{ left: at(value) }}
         />
       </div>

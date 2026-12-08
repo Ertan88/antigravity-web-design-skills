@@ -5,7 +5,7 @@ import { Pressable } from 'react-native';
 import { api, DEFAULT_SERVER, normalizeServer, session } from '../src/api.ts';
 import { useAuth } from '../src/auth.tsx';
 import { Text } from '../src/text.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Button, Card, Field, Icon, Screen, T } from '../src/ui.tsx';
 
 type Step = 'code' | 'pick' | 'email' | 'finish' | 'pending' | 'done';
@@ -109,7 +109,7 @@ export default function Katil() {
   }, [teachers, q]);
 
   const errorNote = error ? (
-    <T color={colors.danger} weight="600" size={14}>
+    <T color={colors.danger} weight="600" size={font.md}>
       {error}
     </T>
   ) : null;
@@ -122,7 +122,7 @@ export default function Katil() {
 
       {step === 'code' && (
         <Card style={{ gap: 14 }}>
-          <T size={14} color={colors.muted}>
+          <T size={font.md} color={colors.muted}>
             Okul idaresinin ekranında gördüğünüz 8 haneli kodu yazın. Kod 15 dakika geçerlidir ve bir kez kullanılır.
           </T>
           <Field label="Giriş kodu" value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" autoCorrect={false} maxLength={9} placeholder="ABCD-2345" style={{ fontSize: 22, letterSpacing: 4, fontWeight: '800' }} />
@@ -135,7 +135,7 @@ export default function Katil() {
 
       {step === 'pick' && (
         <>
-          <T size={14} color={colors.muted}>
+          <T size={font.md} color={colors.muted}>
             Listeden kendi adınızı seçin. Hesabınız okul idaresi onaylayınca açılır.
           </T>
           <Field label="Adınızı arayın" value={q} onChangeText={setQ} placeholder="ör. Ayşe" />
@@ -149,8 +149,8 @@ export default function Katil() {
                 onPress={() => void pick(t.id)}
                 style={({ pressed }) => ({ paddingVertical: 12, borderBottomWidth: i === list.length - 1 ? 0 : 1, borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 })}
               >
-                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink }}>{t.fullName}</Text>
-                <Text style={{ fontSize: 12.5, color: colors.muted }}>{[t.title, t.branch].filter(Boolean).join(' · ') || ' '}</Text>
+                <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.ink }}>{t.fullName}</Text>
+                <Text style={{ fontSize: font.sm, color: colors.muted }}>{[t.title, t.branch].filter(Boolean).join(' · ') || ' '}</Text>
               </Pressable>
             ))}
             {teachers && !list.length && (
@@ -164,8 +164,8 @@ export default function Katil() {
 
       {step === 'email' && intro && (
         <Card style={{ gap: 14 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Merhaba {intro.fullName}</Text>
-          <T size={14} color={colors.muted}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Merhaba {intro.fullName}</Text>
+          <T size={font.md} color={colors.muted}>
             E-posta adresinizi yazın. Bundan sonra bu e-posta ve belirleyeceğiniz şifreyle giriş yapacaksınız; şifrenizi unutursanız yenileme bağlantısı buraya gelir.
           </T>
           <Field label="E-posta" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
@@ -179,11 +179,11 @@ export default function Katil() {
       {step === 'finish' && intro && (
         <Card style={{ gap: 14 }}>
           {existing ? (
-            <T size={14} color={colors.muted}>
+            <T size={font.md} color={colors.muted}>
               {email} ile kayıtlı bir hesabınız var (ör. başka bir okuldan). O hesabın şifresini yazın; {intro.schoolName} hesabınıza eklenir.
             </T>
           ) : verify ? (
-            <T size={14} color={colors.muted}>
+            <T size={font.md} color={colors.muted}>
               {email} adresine 6 haneli bir doğrulama kodu gönderdik (gelmediyse istenmeyen klasörüne bakın).
             </T>
           ) : null}
@@ -195,7 +195,7 @@ export default function Katil() {
             {intro.kind === 'meeting' ? 'Onaya gönder' : 'Hesabımı aç'}
           </Button>
           <Pressable accessibilityRole="button" onPress={() => setStep('email')} style={{ alignSelf: 'center', padding: 8 }}>
-            <Text style={{ color: colors.muted, fontSize: 13 }}>E-postayı değiştir</Text>
+            <Text style={{ color: colors.muted, fontSize: font.md }}>E-postayı değiştir</Text>
           </Pressable>
         </Card>
       )}
@@ -203,8 +203,8 @@ export default function Katil() {
       {step === 'pending' && (
         <Card style={{ gap: 12, alignItems: 'center' }}>
           <Icon name="time-outline" size={36} color={colors.warning} />
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>Onay bekleniyor</Text>
-          <T size={14} color={colors.muted} style={{ textAlign: 'center' }}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>Onay bekleniyor</Text>
+          <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
             Okul idaresi onaylayınca {email} ve belirlediğiniz şifreyle giriş yapabilirsiniz. Onaylandığında e-postayla da haber veririz.
           </T>
           <Button variant="secondary" onPress={() => router.replace('/login')}>
@@ -216,7 +216,7 @@ export default function Katil() {
       {step === 'done' && (
         <Card style={{ gap: 12, alignItems: 'center' }}>
           <Icon name="checkmark-circle-outline" size={36} color={colors.success} />
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Hesabınız açıldı</Text>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Hesabınız açıldı</Text>
           {errorNote}
         </Card>
       )}

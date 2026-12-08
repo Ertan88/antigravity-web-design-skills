@@ -23,7 +23,7 @@ import {
 import { useUpcomingHolidays } from '../src/data.ts';
 import { Sheet } from '../src/sheet.tsx';
 import { centeredText, Text, TextInput } from '../src/text.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Toggle, Button, Card, confirm, Icon, Loading, Screen, T } from '../src/ui.tsx';
 
 type Row = { kind: 'group'; group: AlarmGroup; items: MyAlarm[]; key: string } | { kind: 'alarm'; alarm: MyAlarm; key: string };
@@ -93,7 +93,7 @@ export default function Alarmlar() {
         title={selected.length ? `${selected.length} alarm seçildi` : 'Alarm seçin'}
         right={
           <Pressable accessibilityRole="button" onPress={() => setSelected(all ? [] : singles.map((a) => a.id))} hitSlop={8}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: colors.muted }}>{all ? 'Seçimi kaldır' : 'Tümünü seç'}</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>{all ? 'Seçimi kaldır' : 'Tümünü seç'}</Text>
           </Pressable>
         }
         footer={
@@ -121,9 +121,9 @@ export default function Alarmlar() {
                 <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: on ? 2 : 1, borderColor: on ? colors.brand : colors.border }}>
                   <Icon name={on ? 'checkbox' : 'square-outline'} size={26} color={on ? colors.brand : colors.subtle} />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    {a.label ? <T size={14} weight="700" lines={1}>{a.label}</T> : null}
+                    {a.label ? <T size={font.md} weight="700" lines={1}>{a.label}</T> : null}
                     <Text style={{ fontSize: 30, fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] }}>{a.time}</Text>
-                    <T size={13} color={colors.muted} lines={1}>
+                    <T size={font.md} color={colors.muted} lines={1}>
                       {repeatText(plan, now)}
                     </T>
                   </View>
@@ -163,10 +163,10 @@ export default function Alarmlar() {
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.warningSoft, borderColor: colors.warningBorder }}>
             <Icon name="warning-outline" size={22} color={colors.warning} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.ink }}>
+              <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>
                 {alarmPerm.perm?.exact ? 'Ekran kapalıyken alarm açılmıyor' : 'Alarm saatinde çalmayabilir'}
               </Text>
-              <T size={12.5} color={colors.muted} style={{ lineHeight: 17 }}>
+              <T size={font.sm} color={colors.muted} style={{ lineHeight: 17 }}>
                 {alarmPerm.perm?.exact
                   ? 'İzin verin: açılan sayfada "Tam ekran bildirimler" › Okul Yayın'
                   : 'İzin verin: açılan sayfada "Alarmlar ve hatırlatıcılar" › Okul Yayın'}
@@ -180,8 +180,8 @@ export default function Alarmlar() {
       {rows.length === 0 ? (
         <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 26 }}>
           <Icon name="alarm" size={28} color={colors.muted} />
-          <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink }}>Henüz alarm yok</Text>
-          <T size={13} color={colors.muted} style={{ textAlign: 'center' }}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Henüz alarm yok</Text>
+          <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
             Sağ üstteki + ile istediğiniz kadar alarm kurabilirsiniz.
           </T>
         </Card>
@@ -205,17 +205,17 @@ export default function Alarmlar() {
                 style={({ pressed }) => ({ flexBasis: '30%', flexGrow: 1, maxWidth: '32%', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center', gap: 8, opacity: pressed ? 0.85 : 1 })}
               >
                 <GroupBell on={on} name={r.group.name} size={46} round onPress={() => setOn(r.items.map((a) => a.id), !on)} />
-                <Text style={{ fontSize: 15, fontWeight: '800', color: on ? colors.brand : colors.ink }} numberOfLines={1}>
+                <Text style={{ fontSize: font.base, fontWeight: '800', color: on ? colors.brand : colors.ink }} numberOfLines={1}>
                   {r.group.name}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                     <Icon name="alarm" size={15} color={on ? colors.brand : colors.muted} />
-                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: on ? colors.brand : colors.muted }}>{onCount}</Text>
+                    <Text style={{ fontSize: font.md, fontWeight: '700', color: on ? colors.brand : colors.muted }}>{onCount}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
                     <Icon name="notifications-off-outline" size={15} color={colors.muted} />
-                    <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.muted }}>{r.items.length - onCount}</Text>
+                    <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>{r.items.length - onCount}</Text>
                   </View>
                 </View>
               </Pressable>
@@ -243,12 +243,12 @@ export default function Alarmlar() {
               >
                 <View style={{ flex: 1, minWidth: 0 }}>
                   {a.label ? (
-                    <T size={14} weight="700" color={active ? colors.ink : colors.subtle} lines={1}>
+                    <T size={font.md} weight="700" color={active ? colors.ink : colors.subtle} lines={1}>
                       {a.label}
                     </T>
                   ) : null}
                   <Text style={{ fontSize: 34, fontWeight: '800', color: active ? colors.ink : colors.subtle, fontVariant: ['tabular-nums'] }}>{a.time}</Text>
-                  <T size={13} color={colors.muted} lines={1}>
+                  <T size={font.md} color={colors.muted} lines={1}>
                     {past ? 'Geçti' : repeatText(plan, now)}
                   </T>
                 </View>
@@ -260,11 +260,11 @@ export default function Alarmlar() {
       )}
 
       {singles.length > 1 && (
-        <T size={12.5} color={colors.faint} style={{ textAlign: 'center' }}>
+        <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
           Gruplamak için bir alarma basılı tutun.
         </T>
       )}
-      <T size={12.5} color={colors.faint} style={{ lineHeight: 18 }}>
+      <T size={font.sm} color={colors.faint} style={{ lineHeight: 18 }}>
         {[
           '"Tatillerde çalmasın" seçilen alarm tatil ve ara tatilde çalmaz (okulun takviminden).',
           DutyAlarm ? 'Alarm kilit ekranında tam ekran açılır, 1 dakika çalar; 10 dakika ertelenebilir.' : Platform.OS === 'ios' ? "iPhone'da alarm bildirim olarak gelir." : null,
@@ -312,28 +312,28 @@ function NextCard({ next, store, now }: { next: { alarm: MyAlarm; at: Date } | n
         {center ? (
           <>
             <Text style={{ ...centeredText(20), fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] }}>{center.big}</Text>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: colors.muted }}>{center.small}</Text>
+            <Text style={{ fontSize: font.xs, fontWeight: '600', color: colors.muted }}>{center.small}</Text>
           </>
         ) : (
           <Icon name="notifications-off-outline" size={28} color={colors.subtle} />
         )}
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.muted }}>Sıradaki alarm</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>Sıradaki alarm</Text>
         {next ? (
           <>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+            <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
               {name}
             </Text>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: colors.brand }}>{`${untilText(next.at, now)} sonra`}</Text>
-            <T size={13} color={colors.muted} lines={1}>
+            <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.brand }}>{`${untilText(next.at, now)} sonra`}</Text>
+            <T size={font.md} color={colors.muted} lines={1}>
               {whenText(next.at, now)}
             </T>
           </>
         ) : (
           <>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Tüm alarmlar kapalı</Text>
-            <T size={13} color={colors.muted}>
+            <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Tüm alarmlar kapalı</Text>
+            <T size={font.md} color={colors.muted}>
               Bir alarmı ya da grubu açınca burada görünür.
             </T>
           </>
@@ -353,29 +353,29 @@ function GroupSheet({ open, count, groups, onClose, onDone }: { open: boolean; c
     <Sheet open={open} onClose={onClose}>
       <View style={{ gap: 12 }}>
         <View>
-          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink }}>Grup oluştur</Text>
-          <T size={13} color={colors.muted}>
+          <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink }}>Grup oluştur</Text>
+          <T size={font.md} color={colors.muted}>
             {`${count} alarm bu grupta toplanır.`}
           </T>
         </View>
         <View style={{ gap: 6 }}>
-          <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.muted }}>Grup adı</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>Grup adı</Text>
           <TextInput
             autoFocus
             value={name}
             onChangeText={(v) => setName(v.slice(0, 40))}
             placeholder="Ör. Nöbet günü"
             placeholderTextColor={colors.subtle}
-            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: colors.ink, backgroundColor: colors.card }}
+            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: font.base, color: colors.ink, backgroundColor: colors.card }}
           />
         </View>
         {groups.length > 0 && (
           <View style={{ gap: 6 }}>
-            <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.muted }}>Ya da var olan gruba ekle</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>Ya da var olan gruba ekle</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {groups.map((g) => (
                 <Pressable key={g.id} accessibilityRole="button" onPress={() => onDone(g)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, backgroundColor: colors.primarySoft }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.muted }}>{g.name}</Text>
+                  <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>{g.name}</Text>
                 </Pressable>
               ))}
             </View>

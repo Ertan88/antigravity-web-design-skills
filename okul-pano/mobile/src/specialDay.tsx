@@ -9,7 +9,7 @@ import { useSchoolInfo } from './data.ts';
 import { localIso } from './day.ts';
 import { storage } from './storage.ts';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Icon } from './ui.tsx';
 
 /*
@@ -90,7 +90,7 @@ export function SpecialDayStrip() {
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: bg, borderRadius: 12, paddingVertical: 7, paddingHorizontal: 12 }}
     >
       <SmallMark art={day.def.art} fg={fg} />
-      <Text style={{ color: fg, fontSize: 11.5, fontWeight: '800', letterSpacing: 1 }} numberOfLines={1}>
+      <Text style={{ color: fg, fontSize: font.xs, fontWeight: '800', letterSpacing: 1 }} numberOfLines={1}>
         {day.strip.toLocaleUpperCase('tr-TR')}
       </Text>
     </View>
@@ -178,11 +178,11 @@ export function SpecialDayPopup() {
             <Icon name="close" size={17} color="#1c1917" />
           </Pressable>
           <View style={{ padding: 20, alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontSize: 21, fontWeight: '800', color: colors.ink, textAlign: 'center', letterSpacing: -0.3 }} accessibilityRole="header">
+            <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink, textAlign: 'center', letterSpacing: -0.3 }} accessibilityRole="header">
               {day.title}
             </Text>
-            <Text style={{ fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center' }}>{day.message}</Text>
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.faint, letterSpacing: 0.6, marginTop: 4, textAlign: 'center' }}>
+            <Text style={{ fontSize: font.md, lineHeight: 21, color: colors.muted, textAlign: 'center' }}>{day.message}</Text>
+            <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.faint, letterSpacing: 0.6, marginTop: 4, textAlign: 'center' }}>
               {day.signature.toLocaleUpperCase('tr-TR')}
             </Text>
             <Pressable
@@ -199,7 +199,7 @@ export function SpecialDayPopup() {
                 opacity: pressed ? 0.85 : 1,
               })}
             >
-              <Text style={{ fontSize: 15, fontWeight: '800', color: celebration ? day.def.colors.fg : colors.ink }}>{celebration ? 'Teşekkürler' : 'Kapat'}</Text>
+              <Text style={{ fontSize: font.base, fontWeight: '800', color: celebration ? day.def.colors.fg : colors.ink }}>{celebration ? 'Teşekkürler' : 'Kapat'}</Text>
             </Pressable>
           </View>
         </View>

@@ -6,7 +6,7 @@ import { inboxRoute } from '../src/inboxRoutes.ts';
 import { timeAgo } from '../src/day.ts';
 import { Sheet } from '../src/sheet.tsx';
 import { Text } from '../src/text.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Badge, Button, Card, confirm, Empty, Icon, ListRow, Loading, Screen, Segmented, T, type IconName } from '../src/ui.tsx';
 
 const ICONS: Record<string, { icon: IconName; tone: 'primary' | 'warning' | 'danger' | 'gold' | 'muted' }> = {
@@ -156,15 +156,15 @@ function Detail({ n, to, onClose, onUnread }: { n: InboxItem; to?: string; onClo
           <Icon name={style.icon} size={22} color={colors.ink} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{n.title}</Text>
-          <T size={12.5} color={colors.faint}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{n.title}</Text>
+          <T size={font.sm} color={colors.faint}>
             {fullTime(n.at)} · {timeAgo(n.at)}
           </T>
         </View>
         {n.resolvedAt && <Badge tone="success">Tamam</Badge>}
       </View>
       <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 360, marginTop: 14 }}>
-        <Text selectable style={{ fontSize: 15, lineHeight: 22, color: colors.ink }}>
+        <Text selectable style={{ fontSize: font.base, lineHeight: 22, color: colors.ink }}>
           {n.body}
         </Text>
       </ScrollView>

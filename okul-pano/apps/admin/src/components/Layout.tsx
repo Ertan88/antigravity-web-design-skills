@@ -166,13 +166,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     }
   };
   return (
-    <div className="relative flex h-full flex-col overflow-hidden border-r border-slate-200 bg-slate-50 text-slate-600 dark:bg-[#161412]">
+    <div className="relative flex h-full flex-col overflow-hidden border-r border-slate-200 bg-slate-50 text-slate-600 dark:bg-night-base">
 
       <div className="relative flex items-center gap-2.5 px-5 pt-5 pb-4">
         <BrandMark className="size-9 shrink-0 drop-shadow-sm" />
         <div className="leading-tight">
           <BrandName className="block text-[17px] font-extrabold tracking-tight text-ink" />
-          <div className="text-[11px] font-medium text-slate-500">Yönetim Paneli</div>
+          <div className="text-2xs font-medium text-slate-500">Yönetim Paneli</div>
         </div>
       </div>
       <div className="relative px-3 pb-4">
@@ -193,7 +193,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       <item.icon className={clsx('size-[18px] shrink-0 transition-colors', isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-600')} />
                       <span className="truncate">{item.label}</span>
                       {item.badge && badges[item.badge] > 0 && (
-                        <span className="ml-auto rounded-full bg-rose-600 px-1.5 py-px text-[11px] font-extrabold text-white tabular-nums">{badges[item.badge]}</span>
+                        <span className="ml-auto rounded-full bg-rose-600 px-1.5 py-px text-2xs font-extrabold text-white tabular-nums">{badges[item.badge]}</span>
                       )}
                     </>
                   )}
@@ -308,7 +308,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   const { pathname } = useLocation();
   const nav = usePageNav(pathname);
   return (
-    <header className="border-b border-slate-200/70 bg-slate-50/80 backdrop-blur-xl dark:bg-[#161412]/80">
+    <header className="border-b border-slate-200/70 bg-slate-50/80 backdrop-blur-xl dark:bg-night-base/80">
       <div className="mx-auto flex h-14 w-full max-w-[1680px] items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-8">
         <button type="button" aria-label="Menüyü aç" className="-ml-1 rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={onMenu}>
           <Menu className="size-5" />
@@ -416,10 +416,10 @@ export function Layout() {
  */
 function PhoneShortcuts() {
   return (
-    <div className="flex items-center gap-2 rounded-2xl bg-[#0E5E66] p-3 text-white">
+    <div className="flex items-center gap-2 rounded-2xl bg-petrol p-3 text-white">
       <MonitorSmartphone className="size-5 shrink-0" />
       <span className="flex-1 text-sm font-extrabold">Telefonda uygulamada daha kolay</span>
-      <a href="/indir" className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-[#0E5E66]">
+      <a href="/indir" className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-petrol">
         <Download className="size-3.5" />
         İndir
       </a>

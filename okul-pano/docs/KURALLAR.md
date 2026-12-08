@@ -251,6 +251,18 @@ Silme, değiştirme ve geri dönüşü olmayan işlemler tek tıkla, fark edilme
 - Tam ad (önekiyle) yalnızca **Ders programı** ve **Sınıflar** sayfalarında görünür. Yeni eklenen her ekran, liste,
   bildirim ve belge bu kurala uyar.
 
+### 3.7 Tasarım belirteçleri (yazı boyutu ve renk)
+
+- **Telefon yazı boyutu** 7 basamaklı ölçekten gelir (`font`, `mobile/src/theme.ts`): `xs` 11, `sm` 12,5, `md` 13,5,
+  `base` 15, `lg` 17, `xl` 20, `xxl` 28. Ekranlarda `fontSize: font.md`, `<T size={font.sm}>` yazılır. 11 altı (takvim
+  hücresi, küçük önizleme) ve 22 üstü (büyük başlık ve sayı) ölçeğin dışındadır. ESLint 11–21 arası sabit boyutu engeller.
+- **Telefon rengi** `colors` ve `tiles` üzerinden gelir. Açık zeminli pastel ya da koyu yazı rengi sabit yazılmaz; sabit
+  renk yalnızca temaya göre değişmeyen bir zeminin (ör. petrol başlık, acil kırmızısı) üstünde kullanılır.
+- **Panel rengi** `apps/admin/src/index.css` içindeki adlarla yazılır (`bg-tile-sun`, `dark:bg-night-amber`,
+  `text-petrol`); `bg-[#...]` yazılmaz. Yeni bir renk gerekiyorsa önce oraya adıyla eklenir.
+- **Panel küçük yazı boyutu:** `text-3xs` (10 px), `text-2xs` (11 px), `text-xs-plus` (13 px). `text-[11px]` gibi
+  yazımları ESLint engeller.
+
 ## 4. Mobil uygulama (Android)
 
 ### 4.1 İzinler ve Google Play politikaları

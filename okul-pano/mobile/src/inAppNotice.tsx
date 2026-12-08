@@ -8,7 +8,7 @@ import { useInbox, useInboxActions, type InboxItem } from './data.ts';
 import { inboxRoute } from './inboxRoutes.ts';
 import { Text } from './text.tsx';
 import { userStorage } from './storage.ts';
-import { colors, radius } from './theme.ts';
+import { colors, radius, font } from './theme.ts';
 import { useThemeMode } from './themeMode.tsx';
 import { Icon, type IconName } from './ui.tsx';
 
@@ -153,17 +153,17 @@ function NoticeView({ notice, onOpen, onClose }: { notice: Notice; onOpen: () =>
         >
           <Icon name="warning" size={24} color="#ffffff" />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ fontSize: 15.5, fontWeight: '800', color: '#ffffff' }} numberOfLines={2}>
+            <Text style={{ fontSize: font.base, fontWeight: '800', color: '#ffffff' }} numberOfLines={2}>
               {title}
             </Text>
             {body ? (
-              <Text style={{ fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.88)' }} numberOfLines={2}>
+              <Text style={{ fontSize: font.sm, fontWeight: '600', color: 'rgba(255,255,255,0.88)' }} numberOfLines={2}>
                 {body}
               </Text>
             ) : null}
           </View>
           <View style={{ backgroundColor: '#ffffff', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 }}>
-            <Text style={{ fontSize: 13, fontWeight: '800', color: EMERGENCY_RED }}>Aç</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: EMERGENCY_RED }}>Aç</Text>
           </View>
         </Pressable>
       </Animated.View>
@@ -201,11 +201,11 @@ function NoticeView({ notice, onOpen, onClose }: { notice: Notice; onOpen: () =>
                   <Icon name={icon} size={21} color={colors.warning} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
+                  <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
                     {title}
                   </Text>
                   {body ? (
-                    <Text style={{ fontSize: 13.5, fontWeight: '600', color: colors.muted, marginTop: 3 }} numberOfLines={4}>
+                    <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted, marginTop: 3 }} numberOfLines={4}>
                       {body}
                     </Text>
                   ) : null}
@@ -217,14 +217,14 @@ function NoticeView({ notice, onOpen, onClose }: { notice: Notice; onOpen: () =>
                   onPress={onOpen}
                   style={({ pressed }) => ({ flex: 1, alignItems: 'center', minHeight: 46, justifyContent: 'center', borderRadius: 14, backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 })}
                 >
-                  <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.onPrimary }}>Aç</Text>
+                  <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.onPrimary }}>Aç</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   onPress={hide}
                   style={({ pressed }) => ({ flex: 1, alignItems: 'center', minHeight: 46, justifyContent: 'center', borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong, opacity: pressed ? 0.8 : 1 })}
                 >
-                  <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.ink }}>Sonra</Text>
+                  <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>Sonra</Text>
                 </Pressable>
               </View>
             </Pressable>
@@ -259,16 +259,16 @@ function NoticeView({ notice, onOpen, onClose }: { notice: Notice; onOpen: () =>
           <Icon name={icon} size={18} color="#1c1917" />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: 14, fontWeight: '800', color: '#ffffff' }} numberOfLines={1}>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: '#ffffff' }} numberOfLines={1}>
             {title}
           </Text>
           {body ? (
-            <Text style={{ fontSize: 12.5, fontWeight: '600', color: 'rgba(255,255,255,0.72)' }} numberOfLines={1}>
+            <Text style={{ fontSize: font.sm, fontWeight: '600', color: 'rgba(255,255,255,0.72)' }} numberOfLines={1}>
               {body}
             </Text>
           ) : null}
         </View>
-        <Text style={{ fontSize: 11.5, fontWeight: '700', color: 'rgba(255,255,255,0.5)' }}>şimdi</Text>
+        <Text style={{ fontSize: font.xs, fontWeight: '700', color: 'rgba(255,255,255,0.5)' }}>şimdi</Text>
       </Pressable>
     </Animated.View>
   );

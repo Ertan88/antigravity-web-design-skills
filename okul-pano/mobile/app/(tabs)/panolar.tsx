@@ -4,7 +4,7 @@ import { useAuth } from '../../src/auth.tsx';
 import { useScreens, type Screen as Board } from '../../src/data.ts';
 import { timeAgo } from '../../src/day.ts';
 import { PairCard } from '../../src/pair.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Card, Empty, ErrorNote, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
 
@@ -50,7 +50,7 @@ function OnlineTag({ online }: { online: boolean }) {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: online ? colors.successSoft : colors.warningSoft }}
     >
       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: fg }} />
-      <T size={11.5} weight="800" color={fg}>
+      <T size={font.xs} weight="800" color={fg}>
         {online ? 'Çevrimiçi' : 'Çevrimdışı'}
       </T>
     </View>
@@ -76,15 +76,15 @@ function BoardRow({ s }: { s: Board }) {
       <Card tone={s.online ? 'default' : 'warning'} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <T weight="700" size={16}>
+            <T weight="700" size={font.lg}>
               {s.name}
             </T>
             <OnlineTag online={s.online} />
           </View>
-          <T size={13} color={s.online ? colors.muted : colors.warning} lines={1}>
+          <T size={font.md} color={s.online ? colors.muted : colors.warning} lines={1}>
             {status}
           </T>
-          <T size={12} color={colors.faint}>
+          <T size={font.sm} color={colors.faint}>
             {MODE_LABEL[s.display.mode]} · {s.display.orientation === 'portrait' ? 'dikey' : 'yatay'}
             {s.location ? ` · ${s.location}` : ''}
           </T>

@@ -86,7 +86,7 @@ export function Login() {
               <div key={f.title} className={`rounded-3xl p-5 ${f.cls}`}>
                 <f.icon className="size-6" />
                 <div className="mt-6 text-base font-extrabold tracking-tight">{f.title}</div>
-                <div className="text-[13px] font-semibold opacity-75">{f.text}</div>
+                <div className="text-xs-plus font-semibold opacity-75">{f.text}</div>
               </div>
             ))}
           </div>

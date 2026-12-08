@@ -13,7 +13,7 @@ import { classLabel, dayTitle, greeting, isGapPeriod, localIso, teacherDay } fro
 import { CoverTag, duration, liveLesson, toMin } from './lesson.tsx';
 import { SpecialDayStrip } from './specialDay.tsx';
 import { Text } from './text.tsx';
-import { colors, dark } from './theme.ts';
+import { colors, dark, font } from './theme.ts';
 import { EmergencyButton, heroTop, Icon, initials, type IconName } from './ui.tsx';
 
 /*
@@ -82,15 +82,15 @@ export function HomeHero({
       <SpecialDayStrip />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: W, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: heroTop(), fontWeight: '800', fontSize: 16 }}>{initials(name)}</Text>
+          <Text style={{ color: heroTop(), fontWeight: '800', fontSize: font.lg }}>{initials(name)}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           {school ? (
-            <Text style={{ fontSize: 13, color: W70, fontWeight: '600' }} numberOfLines={2}>
+            <Text style={{ fontSize: font.md, color: W70, fontWeight: '600' }} numberOfLines={2}>
               {shortSchoolName(school, schoolType)}
             </Text>
           ) : null}
-          <Text style={{ fontSize: 16, color: W, fontWeight: '800', letterSpacing: -0.2 }} numberOfLines={1}>
+          <Text style={{ fontSize: font.lg, color: W, fontWeight: '800', letterSpacing: -0.2 }} numberOfLines={1}>
             {shortTitle(role)}
           </Text>
         </View>
@@ -104,7 +104,7 @@ export function HomeHero({
           {greeting(now.getHours())}
           {first ? `, ${first}` : ''}
         </Text>
-        <Text style={{ fontSize: 15, fontWeight: '600', color: W70 }} numberOfLines={1}>
+        <Text style={{ fontSize: font.base, fontWeight: '600', color: W70 }} numberOfLines={1}>
           {date}
         </Text>
       </View>
@@ -142,7 +142,7 @@ export function HeroRing({ left, center, caption, size = 64 }: { left: number; c
         <Circle cx={c} cy={c} r={r} stroke="rgba(255,255,255,0.22)" strokeWidth={stroke} fill="none" />
         {f > 0 && <Circle cx={c} cy={c} r={r} stroke={W} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${len * f} ${len}`} transform={`rotate(-90 ${c} ${c})`} />}
       </Svg>
-      <Text style={{ fontSize: center.length > 3 ? 15 : 19, lineHeight: 21, fontWeight: '800', color: W }}>{center}</Text>
+      <Text style={{ fontSize: center.length > 3 ? font.base : font.xl, lineHeight: 21, fontWeight: '800', color: W }}>{center}</Text>
       <Text style={{ fontSize: 8.5, lineHeight: 10, fontWeight: '700', color: W70 }}>{caption}</Text>
     </View>
   );
@@ -170,16 +170,16 @@ function HeroRow({ ring, icon, kicker, tag, title, sub }: { ring?: { left: numbe
       {ring ? <HeroRing {...ring} /> : <HeroIcon name={icon ?? 'time-outline'} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '700', color: W70, flexShrink: 1 }} numberOfLines={1}>
+          <Text style={{ fontSize: font.sm, fontWeight: '700', color: W70, flexShrink: 1 }} numberOfLines={1}>
             {kicker}
           </Text>
           {tag && <CoverTag />}
         </View>
-        <Text style={{ fontSize: 21, lineHeight: 27, fontWeight: '800', letterSpacing: -0.4, color: W }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        <Text style={{ fontSize: font.xl, lineHeight: 27, fontWeight: '800', letterSpacing: -0.4, color: W }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
           {title}
         </Text>
         {sub ? (
-          <Text style={{ fontSize: 13, fontWeight: '600', color: W70 }} numberOfLines={2}>
+          <Text style={{ fontSize: font.md, fontWeight: '600', color: W70 }} numberOfLines={2}>
             {sub}
           </Text>
         ) : null}
@@ -300,10 +300,10 @@ export function HeroBell({ data }: { data: MeToday }) {
   return (
     <Glass style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-        <Text style={{ flex: 1, fontSize: 15, fontWeight: '800', color: W }} numberOfLines={1}>
+        <Text style={{ flex: 1, fontSize: font.base, fontWeight: '800', color: W }} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: W70, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+        <Text style={{ fontSize: font.md, fontWeight: '600', color: W70, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
           {right}
         </Text>
       </View>
@@ -366,11 +366,11 @@ export function InfoCard({
     >
       <IconChip name={icon} bg={chip.bg} fg={chip.fg} size={compact ? 34 : 38} />
       <View style={{ flex: compact ? undefined : 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 14.5, fontWeight: '800', color: titleColor ?? colors.ink }} numberOfLines={2}>
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: titleColor ?? colors.ink }} numberOfLines={2}>
           {title}
         </Text>
         {sub ? (
-          <Text style={{ fontSize: 12.5, color: colors.muted, marginTop: 1 }} numberOfLines={compact ? 2 : 3}>
+          <Text style={{ fontSize: font.sm, color: colors.muted, marginTop: 1 }} numberOfLines={compact ? 2 : 3}>
             {sub}
           </Text>
         ) : null}

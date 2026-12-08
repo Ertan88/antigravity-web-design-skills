@@ -9,7 +9,7 @@ import { useSchoolPath } from '../../src/auth.tsx';
 import { useConductStudent, type StudentStatus } from '../../src/data.ts';
 import { clock } from '../../src/day.ts';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { BentoRow, Button, Card, confirm, DeleteIconButton, Empty, ErrorNote, Icon, Loading, Screen, SectionTitle, Segmented, T, Tile } from '../../src/ui.tsx';
 
 const shortStamp = (iso: string) => `${new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' }).format(new Date(iso))} ${clock(iso)}`;
@@ -78,7 +78,7 @@ export default function StudentCard() {
         <Pressable accessibilityRole="button" accessibilityLabel="Önceki ay" onPress={() => setMonth(shift(month, -1))} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
           <Icon name="chevron-back" size={18} />
         </Pressable>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>{monthLabel(month)}</Text>
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>{monthLabel(month)}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Sonraki ay"
@@ -100,10 +100,10 @@ export default function StudentCard() {
                 {d.byCriterion.slice(0, 4).map((c) => (
                   <View key={`${c.label}${c.points}`}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                      <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+                      <Text style={{ color: '#fff', fontSize: font.xs, fontWeight: '600', flex: 1 }} numberOfLines={1}>
                         {c.label}
                       </Text>
-                      <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800' }}>{signed(c.points)}</Text>
+                      <Text style={{ color: '#fff', fontSize: font.xs, fontWeight: '800' }}>{signed(c.points)}</Text>
                     </View>
                     <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.15)', marginTop: 3 }}>
                       <View style={{ width: `${(Math.abs(c.points) / top) * 100}%`, height: 6, borderRadius: 3, backgroundColor: c.points > 0 ? '#fde68a' : '#fb7185' }} />
@@ -118,8 +118,8 @@ export default function StudentCard() {
             </View>
           </BentoRow>
           <Card style={{ gap: 10 }}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>Öğrencinin durumu</Text>
-            <T size={13} color={colors.muted}>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>Öğrencinin durumu</Text>
+            <T size={font.md} color={colors.muted}>
               {d.student.status === 'absent'
                 ? 'İdare "Sürekli devamsız" olarak işaretledi: bütün kullanıcılarda soluk, artı ve eksi verilemez.'
                 : d.student.status === 'left'
@@ -135,14 +135,14 @@ export default function StudentCard() {
               </Button>
             ) : (
               !d.canSetStatus && (
-                <T size={12} color={colors.faint}>
+                <T size={font.sm} color={colors.faint}>
                   Durumu yalnızca idare değiştirebilir.
                 </T>
               )
             )}
             {d.canSetStatus && (
               <>
-                <T size={12} color={colors.faint}>
+                <T size={font.sm} color={colors.faint}>
                   İdare için: bütün kullanıcılarda geçerli
                 </T>
                 <Segmented
@@ -165,16 +165,16 @@ export default function StudentCard() {
                 return (
                   <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: i === d.entries.length - 1 ? 0 : 1, borderBottomColor: colors.divider }}>
                     <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: good ? colors.successSoft : colors.dangerSoft }}>
-                      <Text style={{ fontWeight: '800', fontSize: 13, color: good ? colors.success : colors.danger }}>{signed(e.points)}</Text>
+                      <Text style={{ fontWeight: '800', fontSize: font.md, color: good ? colors.success : colors.danger }}>{signed(e.points)}</Text>
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }}>{e.label}</Text>
-                      <Text style={{ fontSize: 12, color: colors.faint }} numberOfLines={2}>
+                      <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.ink }}>{e.label}</Text>
+                      <Text style={{ fontSize: font.sm, color: colors.faint }} numberOfLines={2}>
                         {e.mine ? 'Siz' : (e.userName ?? 'Bir öğretmen')} · {CONDUCT_GROUPS[e.group]}
                         {e.note ? ` · “${e.note}”` : ''}
                       </Text>
                     </View>
-                    <Text style={{ fontSize: 11, color: colors.faint, fontWeight: '600' }}>{shortStamp(e.createdAt)}</Text>
+                    <Text style={{ fontSize: font.xs, color: colors.faint, fontWeight: '600' }}>{shortStamp(e.createdAt)}</Text>
                     {e.mine && (
                       <DeleteIconButton label="Kaydı sil" onPress={() => void remove(e.id)} />
                     )}
@@ -185,7 +185,7 @@ export default function StudentCard() {
           ) : (
             <Empty icon="clipboard-outline" title="Bu ay kayıt yok" />
           )}
-          <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
+          <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
             Bu bilgileri yalnızca öğretmenler, rehber öğretmenler ve okul idaresi görür; veliler ve pano görmez.
           </T>
         </>

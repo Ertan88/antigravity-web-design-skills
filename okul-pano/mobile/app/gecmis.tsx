@@ -4,7 +4,7 @@ import { api } from '../src/api.ts';
 import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import type { AuditRow } from '../src/data.ts';
 import { clock, fullDate, localIso } from '../src/day.ts';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Card, Empty, ErrorNote, Loading, Screen, SectionTitle, T } from '../src/ui.tsx';
 
 const ACTION: Record<string, string> = { create: 'ekledi', update: 'değiştirdi', delete: 'sildi', approve: 'onayladı', reject: 'düzeltmeye gönderdi' };
@@ -36,15 +36,15 @@ export default function Gecmis() {
             <Card style={{ paddingVertical: 4, gap: 0 }}>
               {rows.map((r, i) => (
                 <View key={r.id} style={{ flexDirection: 'row', gap: 10, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
-                  <T size={13} color={colors.muted} style={{ width: 44, fontVariant: ['tabular-nums'] }}>
+                  <T size={font.md} color={colors.muted} style={{ width: 44, fontVariant: ['tabular-nums'] }}>
                     {clock(r.createdAt)}
                   </T>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <T size={14} weight="600">
+                    <T size={font.md} weight="600">
                       {r.userName ?? 'Sistem'} · {r.entity} {ACTION[r.action] ?? r.action}
                     </T>
                     {r.summary ? (
-                      <T size={13} color={colors.muted} lines={2}>
+                      <T size={font.md} color={colors.muted} lines={2}>
                         {r.summary}
                       </T>
                     ) : null}

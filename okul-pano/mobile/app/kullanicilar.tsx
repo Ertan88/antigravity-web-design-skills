@@ -7,7 +7,7 @@ import { useAuth } from '../src/auth.tsx';
 import { usePeople } from '../src/people.ts';
 import { Sheet } from '../src/sheet.tsx';
 import { Text } from '../src/text.tsx';
-import { colors, radius } from '../src/theme.ts';
+import { colors, radius, font } from '../src/theme.ts';
 import { AddFab, Avatar, Card, Chip, confirm, EditIconButton, Empty, ErrorNote, Field, Icon, Loading, Screen, Segmented, T, type IconName } from '../src/ui.tsx';
 
 type Filter = 'all' | 'none' | 'invited' | 'pending' | 'management';
@@ -77,15 +77,15 @@ export default function Kisiler() {
         <Pressable onPress={() => setFilter('pending')} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: colors.warningSoft, borderRadius: 18, padding: 12 }}>
           <Icon name="time-outline" size={22} color={colors.warning} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>{counts.pending} kişi onay bekliyor</Text>
-            <T size={12.5} color={colors.muted}>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{counts.pending} kişi onay bekliyor</Text>
+            <T size={font.sm} color={colors.muted}>
               Toplantı QR'ı ile hesap açtı; dokunun ve kontrol edin
             </T>
           </View>
         </Pressable>
       )}
       {promotions > 0 && (
-        <T size={13} color={colors.warning} weight="700">
+        <T size={font.md} color={colors.warning} weight="700">
           {promotions} kişi için Müdür yardımcısı önerisi var; kişinin ekranından karar verin.
         </T>
       )}
@@ -147,13 +147,13 @@ function PersonRow({ p, last, onPress }: { p: Person; last: boolean; onPress: ()
         </View>
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
           {p.fullName}
         </Text>
-        <Text style={{ fontSize: 12.5, color: colors.muted }} numberOfLines={1}>
+        <Text style={{ fontSize: font.sm, color: colors.muted }} numberOfLines={1}>
           {shortTitle(p.sub)}
         </Text>
-        {p.member?.promotionRequest && <Text style={{ fontSize: 11, fontWeight: '700', color: colors.warning }}>Öneri bekliyor</Text>}
+        {p.member?.promotionRequest && <Text style={{ fontSize: font.xs, fontWeight: '700', color: colors.warning }}>Öneri bekliyor</Text>}
       </View>
       <EditIconButton label={`${p.fullName} düzenle`} onPress={onPress} />
     </View>
@@ -217,10 +217,10 @@ function Duties({ people, membersPath, refresh }: { people: Person[]; membersPat
     <Card style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
         <View style={{ flex: 1 }}>
-          <T weight="800" size={15.5}>
+          <T weight="800" size={font.base}>
             {title}
           </T>
-          <T size={12.5} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             {text}
           </T>
         </View>
@@ -244,11 +244,11 @@ function Duties({ people, membersPath, refresh }: { people: Person[]; membersPat
             <View key={p.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Avatar name={p.fullName} size={32} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <T weight="700" size={14} lines={1}>
+                <T weight="700" size={font.md} lines={1}>
                   {p.fullName}
                 </T>
                 {(partial || p.member?.promotionRequest) && (
-                  <T size={11.5} color={colors.warning}>
+                  <T size={font.xs} color={colors.warning}>
                     {partial ? 'Kısmen (eski seçim) · kişi ekranından tamamlanır' : 'Müdür yardımcısı önerisi bekliyor'}
                   </T>
                 )}
@@ -262,7 +262,7 @@ function Duties({ people, membersPath, refresh }: { people: Person[]; membersPat
           );
         })
       ) : (
-        <T size={12.5} color={colors.subtle}>
+        <T size={font.sm} color={colors.subtle}>
           Kimse yok · yönetim yapar
         </T>
       )}
@@ -273,7 +273,7 @@ function Duties({ people, membersPath, refresh }: { people: Person[]; membersPat
   return (
     <>
       <ErrorNote error={error} />
-      <T size={12.5} color={colors.muted}>
+      <T size={font.sm} color={colors.muted}>
         Görev yalnızca hesabı olan kişiye verilir.
       </T>
       <Group
@@ -289,9 +289,9 @@ function Duties({ people, membersPath, refresh }: { people: Person[]; membersPat
       ))}
 
       <Sheet open={picking !== null} onClose={() => setPicking(null)}>
-        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{pickTitle}</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{pickTitle}</Text>
         {picking?.kind === 'management' && !iAmOwner && (
-          <T size={12.5} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Seçtiğiniz kişi müdürün onayına gönderilir.
           </T>
         )}
@@ -302,10 +302,10 @@ function Duties({ people, membersPath, refresh }: { people: Person[]; membersPat
               <Pressable key={p.key} accessibilityRole="button" onPress={() => void add(picking, p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
                 <Avatar name={p.fullName} size={34} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <T weight="700" size={14.5} lines={1}>
+                  <T weight="700" size={font.base} lines={1}>
                     {p.fullName}
                   </T>
-                  <T size={12} color={colors.muted} lines={1}>
+                  <T size={font.sm} color={colors.muted} lines={1}>
                     {p.sub}
                   </T>
                 </View>
@@ -313,7 +313,7 @@ function Duties({ people, membersPath, refresh }: { people: Person[]; membersPat
             ))}
           {picking && !candidates(picking).length && (
             <View style={{ padding: 16, borderRadius: radius.md }}>
-              <T size={13.5} color={colors.muted} style={{ textAlign: 'center' }}>
+              <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
                 Eklenebilecek kişi yok.
               </T>
             </View>

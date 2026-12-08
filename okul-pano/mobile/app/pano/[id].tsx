@@ -10,7 +10,7 @@ import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { BoardPreview } from '../../src/BoardPreview';
 import { useScreens } from '../../src/data.ts';
 import { timeAgo } from '../../src/day.ts';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Choice, confirm, Empty, Icon, Loading, Screen, SectionTitle, T, type IconName } from '../../src/ui.tsx';
 
 /** Pano uzaktan kumanda (tasarım 8): canlı önizleme, sonraki / önceki / duraklat, ekran modu, uyut / uyandır */
@@ -108,7 +108,7 @@ export default function PanoKumanda() {
       subtitle={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
           <Icon name="point" size={16} color={s.online ? colors.success : colors.warning} />
-          <T size={12} weight="600" color={s.online ? colors.success : colors.warning}>
+          <T size={font.sm} weight="600" color={s.online ? colors.success : colors.warning}>
             {s.online ? 'Canlı' : `Çevrimdışı · ${s.lastSeenAt ? `son görülme ${timeAgo(s.lastSeenAt)}` : 'hiç bağlanmadı'}`}
           </T>
         </View>
@@ -119,7 +119,7 @@ export default function PanoKumanda() {
       {remote && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <T size={12} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               {live ? (live.sleeping ? 'Uyku modunda' : `Şu an gösterilen · ${live.slideCount ? live.slideIndex + 1 : 0} / ${live.slideCount}`) : 'Pano durumu bekleniyor'}
             </T>
             <T weight="700" lines={1}>
@@ -138,7 +138,7 @@ export default function PanoKumanda() {
         </Card>
       )}
       {message && (
-        <T size={13} color={colors.muted} style={{ textAlign: 'center' }}>
+        <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
           {message}
         </T>
       )}
@@ -173,7 +173,7 @@ export default function PanoKumanda() {
               Tanımla
             </Button>
           </View>
-          <T size={12} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Uyut: pano ertesi sabaha kadar ekran koruyucuda kalır. Uyandır: uyku saatinde de 2 saat açık tutar.
           </T>
         </>

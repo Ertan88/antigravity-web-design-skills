@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { QrCode } from '../src/qr.tsx';
 import { Text } from '../src/text.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Button, Card, Screen, T } from '../src/ui.tsx';
 
 /**
@@ -45,17 +45,17 @@ export default function GirisKodu() {
           </Text>
         ) : null}
         <View style={{ backgroundColor: expired ? colors.dangerSoft : colors.warningSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '800', color: expired ? colors.danger : colors.warning }}>
+          <Text style={{ fontSize: font.sm, fontWeight: '800', color: expired ? colors.danger : colors.warning }}>
             {expired ? 'Süresi doldu' : `${mm}:${ss} ${meeting ? 'daha geçerli' : 'içinde kullanılmalı'}`}
           </Text>
         </View>
-        <T size={13.5} color={colors.muted} style={{ textAlign: 'center', lineHeight: 20 }}>
+        <T size={font.md} color={colors.muted} style={{ textAlign: 'center', lineHeight: 20 }}>
           {meeting
             ? 'Öğretmenler kendi telefonuyla okutur, adını seçer, e-postasını doğrular ve şifresini belirler. Hesaplar siz onaylayınca açılır.'
             : 'Öğretmen kendi telefonuyla bu QR’ı okutur ya da uygulamada “Giriş kodum var”a kodu yazar. Kod bir kez kullanılır.'}
         </T>
       </Card>
-      <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
+      <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
         Ekran bu sayfa açıkken kilitlenmez. Kodu kâğıda yazmayın.
       </T>
     </Screen>

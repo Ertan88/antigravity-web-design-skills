@@ -5,7 +5,7 @@ import { Linking, Pressable, View } from "react-native";
 import { useSchoolQuery } from "../../src/data.ts";
 import { VISIT_DAYS } from "../../src/internshipForms.tsx";
 import { Text } from "../../src/text.tsx";
-import { colors, radius, tiles, type TileTone } from "../../src/theme.ts";
+import { colors, radius, tiles, type TileTone, font } from "../../src/theme.ts";
 import {
   Button,
   Card,
@@ -145,7 +145,7 @@ function TotalTile({
         {days(value)}
       </Text>
       <Text
-        style={{ fontSize: 11.5, fontWeight: "700", color: t.sub }}
+        style={{ fontSize: font.xs, fontWeight: "700", color: t.sub }}
         numberOfLines={1}
       >
         {label}
@@ -241,7 +241,7 @@ export default function InternRecord() {
                   <Text
                     style={{
                       width: 118,
-                      fontSize: 13,
+                      fontSize: font.md,
                       fontWeight: "600",
                       color: colors.faint,
                     }}
@@ -251,7 +251,7 @@ export default function InternRecord() {
                   <Text
                     style={{
                       flex: 1,
-                      fontSize: 13.5,
+                      fontSize: font.md,
                       fontWeight: "800",
                       color: !v
                         ? colors.subtle
@@ -267,12 +267,12 @@ export default function InternRecord() {
             </Card>
           ) : (
             <Card tone="warning">
-              <T size={13.5} weight="700">
+              <T size={font.md} weight="700">
                 {d.periods.some((p) => p.current)
                   ? "Öğrenci şu an başka bir işletmede."
                   : "Öğrenci şu an bir işletmeye bağlı değil."}
               </T>
-              <T size={12.5} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Aşağıda yalnızca sizin işletmenizdeki dönem görünür.
               </T>
             </Card>
@@ -281,7 +281,7 @@ export default function InternRecord() {
           <SectionTitle>Bu öğretim yılı</SectionTitle>
           <Totals t={d.totals} />
           {d.totals.unchecked > 0 && (
-            <T size={12.5} weight="700" color={colors.warning}>
+            <T size={font.sm} weight="700" color={colors.warning}>
               {days(d.totals.unchecked)} gün henüz kontrol edilmedi (İşletmede
               devam çizelgesinde işaretlenmemiş).
             </T>
@@ -302,7 +302,7 @@ export default function InternRecord() {
                     <Text
                       style={{
                         flex: 1,
-                        fontSize: 15,
+                        fontSize: font.base,
                         fontWeight: "800",
                         color: colors.ink,
                       }}
@@ -311,16 +311,16 @@ export default function InternRecord() {
                       {p.businessName}
                     </Text>
                     {p.current && (
-                      <T size={11.5} weight="800" color={colors.success}>
+                      <T size={font.xs} weight="800" color={colors.success}>
                         Şu an
                       </T>
                     )}
                   </View>
-                  <T size={12.5} color={colors.faint}>
+                  <T size={font.sm} color={colors.faint}>
                     {periodText(p, d.yearStart)}
                     {p.endReason && INTERN_END_REASONS[p.endReason as InternEndReason] ? ` · ${INTERN_END_REASONS[p.endReason as InternEndReason]}` : ""}
                   </T>
-                  <T size={12.5} color={colors.muted}>
+                  <T size={font.sm} color={colors.muted}>
                     {p.coordinatorName
                       ? `Koordinatör: ${p.coordinatorName} · `
                       : ""}
@@ -329,7 +329,7 @@ export default function InternRecord() {
                   </T>
                 </Card>
               ))}
-              <T size={12} color={colors.faint}>
+              <T size={font.sm} color={colors.faint}>
                 Aylık devam çizelgesi her işletme için ayrı basılır; öğrencinin
                 o işletmede olmadığı günler “–” ile kapatılır.
               </T>
@@ -348,7 +348,7 @@ export default function InternRecord() {
               <Card key={m} style={{ gap: 0 }}>
                 <Text
                   style={{
-                    fontSize: 14,
+                    fontSize: font.md,
                     fontWeight: "800",
                     color: colors.ink,
                     marginBottom: 4,
@@ -387,7 +387,7 @@ export default function InternRecord() {
                       >
                         <Text
                           style={{
-                            fontSize: 13.5,
+                            fontSize: font.md,
                             fontWeight: "800",
                             color: t.fg,
                           }}
@@ -396,13 +396,13 @@ export default function InternRecord() {
                         </Text>
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ fontSize: 13.5, color: colors.ink }}>
+                        <Text style={{ fontSize: font.md, color: colors.ink }}>
                           <Text style={{ fontWeight: "800" }}>
                             {dayText(e.date)}
                           </Text>
                           {` · ${e.full ? "tam gün" : e.half === "am" ? "öğleden önce" : "öğleden sonra"}`}
                         </Text>
-                        <T size={12} color={colors.faint}>
+                        <T size={font.sm} color={colors.faint}>
                           {c.text} · {e.userName} işaretledi
                           {e.code !== "K" && e.code !== "T"
                             ? e.sent

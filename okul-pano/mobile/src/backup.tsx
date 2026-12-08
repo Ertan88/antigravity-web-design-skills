@@ -5,7 +5,7 @@ import { useSchoolPath } from './auth.tsx';
 import { useSchoolQuery } from './data.ts';
 import { shareFile } from './download.ts';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Badge, Button, Card, T } from './ui.tsx';
 
 /*
@@ -44,25 +44,25 @@ export function BackupCard() {
   return (
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink }}>Okul yedeği</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Okul yedeği</Text>
         {s.locked && <Badge tone="warning">🔒 Ücretli sürümde</Badge>}
       </View>
-      <T size={13} color={colors.muted}>
+      <T size={font.md} color={colors.muted}>
         Okulun bütün kayıtları ve görselleri tek dosyada (ZIP) iner. Dosya kişisel veri içerir, güvenli saklayın. Geri yükleme bilgisayardan, web panelinin Genel Ayarlar sayfasından yapılır.
       </T>
       {s.locked ? (
         <Card tone="warning">
-          <T size={13}>Yedekleme ücretli sürümde kullanılır. Deneme süresince verileriniz sunucuda her gece yedeklenir.</T>
+          <T size={font.md}>Yedekleme ücretli sürümde kullanılır. Deneme süresince verileriniz sunucuda her gece yedeklenir.</T>
         </Card>
       ) : (
         s.lastBackupAt && (
-          <T size={12} color={colors.faint}>
+          <T size={font.sm} color={colors.faint}>
             Son yedek: {when(s.lastBackupAt)}
           </T>
         )
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}

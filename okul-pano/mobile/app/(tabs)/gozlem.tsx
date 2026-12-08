@@ -10,7 +10,7 @@ import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useConductAlerts, useConductClass, useConductClasses, useMeToday, useNow, type ConductCriterion, type ConductGroup } from '../../src/data.ts';
 import { classLabel, teacherDay } from '../../src/day.ts';
 import { Text, TextInput } from '../../src/text.tsx';
-import { colors, radius, tiles } from '../../src/theme.ts';
+import { colors, radius, tiles, font } from '../../src/theme.ts';
 import { Sheet } from '../../src/sheet.tsx';
 import { Avatar, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, T, TabBarInset } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
@@ -110,7 +110,7 @@ export default function Gozlem() {
             onPress={() => setSheet(true)}
             style={{ height: 50, borderRadius: 25, backgroundColor: selected.length ? colors.primary : colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Text style={{ color: selected.length ? colors.onPrimary : colors.faint, fontSize: 15, fontWeight: '800' }}>
+            <Text style={{ color: selected.length ? colors.onPrimary : colors.faint, fontSize: font.base, fontWeight: '800' }}>
               {selected.length ? `${selected.length} öğrenciye puan ver` : 'Öğrencilere dokunarak seçin'}
             </Text>
           </Pressable>
@@ -120,13 +120,13 @@ export default function Gozlem() {
       {/* Sınıf: dersteyken ders programından; "Sınıf değiştir" ile okuldaki her sınıf seçilebilir */}
       <View style={{ backgroundColor: tiles.ink.bg, borderRadius: radius.lg, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ color: tiles.ink.sub, fontSize: 12.5, fontWeight: '700' }}>{isLesson ? `Şu an · ${lesson!.period.no}. ders` : 'Sınıf'}</Text>
+          <Text style={{ color: tiles.ink.sub, fontSize: font.sm, fontWeight: '700' }}>{isLesson ? `Şu an · ${lesson!.period.no}. ders` : 'Sınıf'}</Text>
           <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: -0.6 }} numberOfLines={1}>
             {s ? `${classLabel(s.class.name)}${isLesson ? ` · ${lesson!.subject}` : ''}` : classes.isLoading ? '…' : 'Sınıf seçin'}
           </Text>
         </View>
         <Pressable accessibilityRole="button" onPress={() => setPicking(true)} style={{ backgroundColor: tiles.ink.chip, borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 8 }}>
-          <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '800' }}>Sınıf değiştir</Text>
+          <Text style={{ color: '#fff', fontSize: font.sm, fontWeight: '800' }}>Sınıf değiştir</Text>
         </Pressable>
       </View>
 
@@ -152,7 +152,7 @@ export default function Gozlem() {
           />
           <View style={{ flex: 1, minWidth: 120, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 6 }}>
             <Icon name="search" size={16} color={colors.faint} />
-            <TextInput value={query} onChangeText={setQuery} placeholder="Ad ya da no" placeholderTextColor={colors.subtle} style={{ flex: 1, fontSize: 13.5, color: colors.ink, paddingVertical: 0 }} accessibilityLabel="Öğrenci ara" />
+            <TextInput value={query} onChangeText={setQuery} placeholder="Ad ya da no" placeholderTextColor={colors.subtle} style={{ flex: 1, fontSize: font.md, color: colors.ink, paddingVertical: 0 }} accessibilityLabel="Öğrenci ara" />
           </View>
         </View>
       )}
@@ -190,14 +190,14 @@ export default function Gozlem() {
                 </View>
                 {/* Ad ve soyad ayrı satırda; uzun ad kesilmez, satıra sığacak kadar küçülür */}
                 <View style={{ marginTop: 7 }}>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.ink, lineHeight: 16 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.ink, lineHeight: 16 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {givenName(st.fullName)}
                   </Text>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.ink, lineHeight: 16 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.ink, lineHeight: 16 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {surname(st.fullName)}
                   </Text>
                 </View>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: colors.faint }} numberOfLines={1}>
+                <Text style={{ fontSize: font.xs, fontWeight: '600', color: colors.faint }} numberOfLines={1}>
                   {st.status === 'absent' ? 'Sürekli devamsız (idare)' : st.hidden ? 'Listemde değil' : `No ${st.schoolNo}`}
                 </Text>
               </Pressable>
@@ -206,7 +206,7 @@ export default function Gozlem() {
         </View>
       )}
       {s && s.students.length > 0 && (
-        <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
+        <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
           Öğrenci kartı için öğrenciye basılı tutun.
         </T>
       )}
@@ -265,7 +265,7 @@ function NetChip({ n }: { n: number }) {
   const fg = n > 0 ? colors.success : n < 0 ? colors.danger : colors.faint;
   return (
     <View style={{ backgroundColor: bg, borderRadius: 9, paddingHorizontal: 7, paddingVertical: 2 }}>
-      <Text style={{ color: fg, fontSize: 11, fontWeight: '800' }}>{signed(n)}</Text>
+      <Text style={{ color: fg, fontSize: font.xs, fontWeight: '800' }}>{signed(n)}</Text>
     </View>
   );
 }
@@ -288,7 +288,7 @@ function ToolChip({ label, icon, onPress, dark }: { label: string; icon: Paramet
       })}
     >
       <Icon name={icon} size={16} color={dark ? colors.onPrimary : colors.ink} />
-      <Text style={{ fontSize: 13, fontWeight: '700', color: dark ? colors.onPrimary : colors.ink }}>{label}</Text>
+      <Text style={{ fontSize: font.md, fontWeight: '700', color: dark ? colors.onPrimary : colors.ink }}>{label}</Text>
     </Pressable>
   );
 }
@@ -311,8 +311,8 @@ function ClassPicker({
 }) {
   return (
     <Sheet open={open} onClose={onClose}>
-      <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, marginBottom: 4 }}>Sınıf seçin</Text>
-      <T size={12.5} color={colors.faint}>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, marginBottom: 4 }}>Sınıf seçin</Text>
+      <T size={font.sm} color={colors.faint}>
         Okuldaki her sınıfa puan verebilirsiniz (ör. nöbette koridorda gördüğünüz davranış).
       </T>
       <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 12 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 }}>
@@ -325,7 +325,7 @@ function ClassPicker({
               onPress={() => onPick(c.id)}
               style={{ minWidth: 76, paddingHorizontal: 14, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? colors.primary : colors.primarySoft }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>
+              <Text style={{ fontSize: font.md, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>
                 {classLabel(c.name)}
                 {c.id === lessonClassId ? ' · şimdi' : ''}
               </Text>
@@ -389,10 +389,10 @@ function EntrySheet({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         {names.length === 1 ? <Avatar name={names[0]} size={40} /> : <Icon name="people" size={26} />}
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={{ fontSize: 12, color: colors.faint, fontWeight: '600' }}>
+          <Text style={{ fontSize: font.sm, color: colors.faint, fontWeight: '600' }}>
             {className}
             {net !== null ? ` · bu ay ${signed(net)}` : ''}
           </Text>
@@ -403,7 +403,7 @@ function EntrySheet({
         {!criteria.length && <T color={colors.faint}>Bu sınıfın düzeyi için kriter tanımlanmamış. Okul yönetimi panelden Gözlem Kriterleri'ni eklemeli.</T>}
         {groups.map(({ g, items }) => (
           <View key={g}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted, marginTop: 12, marginBottom: 6 }}>{CONDUCT_GROUPS[g]}</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted, marginTop: 12, marginBottom: 6 }}>{CONDUCT_GROUPS[g]}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {items.map((c) => {
                 const good = c.points > 0;
@@ -423,7 +423,7 @@ function EntrySheet({
                       borderColor: on ? (good ? colors.success : colors.danger) : 'transparent',
                     }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: good ? colors.success : colors.danger }}>
+                    <Text style={{ fontSize: font.md, fontWeight: '700', color: good ? colors.success : colors.danger }}>
                       {signed(c.points)} {c.label}
                     </Text>
                   </Pressable>
@@ -439,16 +439,16 @@ function EntrySheet({
           placeholder={pick?.noteRequired ? 'Not (zorunlu)' : 'Not (isteğe bağlı)'}
           placeholderTextColor={colors.subtle}
           maxLength={200}
-          style={{ marginTop: 14, height: 46, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 14, fontSize: 14.5, color: colors.ink, backgroundColor: colors.card }}
+          style={{ marginTop: 14, height: 46, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 14, fontSize: font.base, color: colors.ink, backgroundColor: colors.card }}
         />
-        {error && <T color={colors.danger} size={13} style={{ marginTop: 8 }}>{error}</T>}
+        {error && <T color={colors.danger} size={font.md} style={{ marginTop: 8 }}>{error}</T>}
         <Pressable
           accessibilityRole="button"
           disabled={!pick || busy}
           onPress={() => void save()}
           style={{ marginTop: 12, height: 50, borderRadius: 25, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', opacity: !pick || busy ? 0.45 : 1 }}
         >
-          <Text style={{ color: colors.onPrimary, fontSize: 15.5, fontWeight: '800' }}>{pick ? 'Kaydet' : 'Kriter seçin'}</Text>
+          <Text style={{ color: colors.onPrimary, fontSize: font.base, fontWeight: '800' }}>{pick ? 'Kaydet' : 'Kriter seçin'}</Text>
         </Pressable>
       </ScrollView>
     </Sheet>
@@ -481,14 +481,14 @@ function DayStrip({ value, onChange }: { value: string | null; onChange: (d: str
     <View style={{ marginTop: 12 }}>
       {past ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12, backgroundColor: colors.warningSoft }}>
-          <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.warning }}>Geçmiş tarih: {longFmt.format(utc(past))}</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.warning }}>Geçmiş tarih: {longFmt.format(utc(past))}</Text>
           <Pressable accessibilityRole="button" onPress={() => onChange(null)} hitSlop={8}>
-            <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.warning, textDecorationLine: 'underline' }}>Bugüne dön</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.warning, textDecorationLine: 'underline' }}>Bugüne dön</Text>
           </Pressable>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '600', color: colors.faint }}>Bugün · {longFmt.format(utc(today))}</Text>
+          <Text style={{ flex: 1, fontSize: font.sm, fontWeight: '600', color: colors.faint }}>Bugün · {longFmt.format(utc(today))}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Geçmiş tarih seç"
@@ -496,7 +496,7 @@ function DayStrip({ value, onChange }: { value: string | null; onChange: (d: str
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.card }}
           >
             <Icon name="calendar-outline" size={15} color={colors.muted} />
-            <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.muted }}>Geçmiş tarih</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.muted }}>Geçmiş tarih</Text>
           </Pressable>
         </View>
       )}
@@ -521,7 +521,7 @@ function DayStrip({ value, onChange }: { value: string | null; onChange: (d: str
 /** Geçmiş gün seçiliyken kriterlerin altında: kaydın hangi güne yazılacağı */
 function PastNote({ day }: { day: string | null }) {
   if (!day) return null;
-  return <Text style={{ marginTop: 10, fontSize: 12.5, fontWeight: '600', color: colors.faint }}>Kayıt {toDate(day)} yazılır.</Text>;
+  return <Text style={{ marginTop: 10, fontSize: font.sm, fontWeight: '600', color: colors.faint }}>Kayıt {toDate(day)} yazılır.</Text>;
 }
 
 function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
@@ -544,11 +544,11 @@ function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
       }}
     >
       <Icon name="checkmark-circle" size={18} color="#4ade80" />
-      <Text style={{ flex: 1, color: '#fff', fontSize: 13, fontWeight: '700' }} numberOfLines={2}>
+      <Text style={{ flex: 1, color: '#fff', fontSize: font.md, fontWeight: '700' }} numberOfLines={2}>
         {text}
       </Text>
       <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={10}>
-        <Text style={{ color: '#fde68a', fontSize: 13.5, fontWeight: '800' }}>Geri al</Text>
+        <Text style={{ color: '#fde68a', fontSize: font.md, fontWeight: '800' }}>Geri al</Text>
       </Pressable>
     </View>
   );

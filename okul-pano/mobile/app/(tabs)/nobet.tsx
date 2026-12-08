@@ -8,7 +8,7 @@ import { useAuth } from '../../src/auth.tsx';
 import { useDutyWeek, useMeToday, useMyDuties, useSchoolQuery, type DutyDay, type MyDuties, type ScheduleStatus } from '../../src/data.ts';
 import { CoverTag } from '../../src/lesson.tsx';
 import { addDays, dayTitle } from '../../src/day.ts';
-import { colors, tiles } from '../../src/theme.ts';
+import { colors, tiles, font } from '../../src/theme.ts';
 import { Badge, Banner, Card, Empty, ErrorNote, heroTop, HolidayCard, Icon, Label, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
 
@@ -95,7 +95,7 @@ function MyDuties() {
       )}
 
       {d.teacher && <TransportStats transport={d.hasTransport} />}
-      <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
+      <T size={font.sm} color={colors.muted} style={{ textAlign: 'center' }}>
         Nöbet günlerinizde ilk dersten 15 dakika önce telefonunuza hatırlatma gelir.
       </T>
     </>
@@ -111,7 +111,7 @@ function CoverCounts() {
   if (!c?.total) return null;
   return (
     <Card style={{ gap: 2, paddingVertical: 12 }}>
-      <T size={13.5}>
+      <T size={font.md}>
         <Text style={{ fontWeight: '800', color: colors.ink }}>{monthName(c.month)}:</Text> izinli yerine {c.monthCount} ders, toplam {c.total} ders.
       </T>
     </Card>
@@ -125,18 +125,18 @@ function TransportStats({ transport }: { transport: boolean }) {
   const box = (n: number, label: string) => (
     <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 16, backgroundColor: tiles.mint.bg }}>
       <Text style={{ fontSize: 24, lineHeight: 28, fontWeight: '800', color: tiles.mint.fg, fontVariant: ['tabular-nums'] }}>{n}</Text>
-      <Text style={{ fontSize: 12.5, fontWeight: '700', color: tiles.mint.fg }}>{label}</Text>
+      <Text style={{ fontSize: font.sm, fontWeight: '700', color: tiles.mint.fg }}>{label}</Text>
     </View>
   );
   return (
     <Card style={{ gap: 10 }}>
-      <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>Taşımalı nöbetlerim</Text>
+      <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>Taşımalı nöbetlerim</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {box(t.month, 'Bu ay')}
         {box(t.term, 'Bu dönem')}
         {box(t.total, 'Toplam')}
       </View>
-      <T size={12} color={colors.muted}>Bugüne kadar tuttuğunuz taşımalı ve öğle yemeği nöbeti günleri.</T>
+      <T size={font.sm} color={colors.muted}>Bugüne kadar tuttuğunuz taşımalı ve öğle yemeği nöbeti günleri.</T>
     </Card>
   );
 }
@@ -183,7 +183,7 @@ function MonthStrip({ data }: { data: MyDuties }) {
             <View style={{ flex: 1, backgroundColor: '#bbf7d0' }} />
           </>
         )}
-        <Text style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, textAlign: 'center', textAlignVertical: 'center', lineHeight: 26, includeFontPadding: false, fontSize: 12.5, fontWeight: '800', color: fg }}>
+        <Text style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, textAlign: 'center', textAlignVertical: 'center', lineHeight: 26, includeFontPadding: false, fontSize: font.sm, fontWeight: '800', color: fg }}>
           {Number(iso.slice(8))}
         </Text>
       </View>
@@ -196,11 +196,11 @@ function MonthStrip({ data }: { data: MyDuties }) {
   ];
   return (
     <View style={{ backgroundColor: ink.bg, borderRadius: 22, padding: 14, gap: 10 }}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: ink.fg }}>{monthName(month)}</Text>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: ink.fg }}>{monthName(month)}</Text>
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {['Pzt', 'Sal', 'Çar', 'Per', 'Cum'].map((w) => (
-            <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '700', color: ink.sub }}>
+            <Text key={w} style={{ flex: 1, textAlign: 'center', fontSize: font.xs, fontWeight: '700', color: ink.sub }}>
               {w}
             </Text>
           ))}
@@ -215,7 +215,7 @@ function MonthStrip({ data }: { data: MyDuties }) {
         {legend.map(([c, label]) => (
           <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: c }} />
-            <Text style={{ fontSize: 12, fontWeight: '800', color: ink.fg }}>{label}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '800', color: ink.fg }}>{label}</Text>
           </View>
         ))}
       </View>
@@ -232,14 +232,14 @@ function MyDutyCard({ day, today, teacherName }: { day: MyDuties['days'][number]
       {/* Solda gün kutusu (bugün petrol yeşili), yanında gün ve nöbet yerleri */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 48, height: 52, borderRadius: 14, backgroundColor: isToday ? heroTop() : tiles.peach.bg, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 19, lineHeight: 22, fontWeight: '800', color: isToday ? '#ffffff' : tiles.peach.fg }}>{Number(day.date.slice(8))}</Text>
-          <Text style={{ fontSize: 11, fontWeight: '700', color: isToday ? 'rgba(255,255,255,0.8)' : tiles.peach.fg }}>{WEEKDAY_SHORT_TR[day.weekday]}</Text>
+          <Text style={{ fontSize: font.xl, lineHeight: 22, fontWeight: '800', color: isToday ? '#ffffff' : tiles.peach.fg }}>{Number(day.date.slice(8))}</Text>
+          <Text style={{ fontSize: font.xs, fontWeight: '700', color: isToday ? 'rgba(255,255,255,0.8)' : tiles.peach.fg }}>{WEEKDAY_SHORT_TR[day.weekday]}</Text>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Label color={isToday ? colors.brand : colors.muted}>{label}</Label>
           {day.duties.map((x) => (
             <View key={x.dutyId} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <T size={18} weight="800" style={{ flex: 1 }}>
+              <T size={font.lg} weight="800" style={{ flex: 1 }}>
                 {x.area}
               </T>
               {x.substituteFor && <CoverTag />}
@@ -254,7 +254,7 @@ function MyDutyCard({ day, today, teacherName }: { day: MyDuties['days'][number]
             {x.substituteFor && <Pill tone="warning">{x.substituteFor} yerine</Pill>}
           </View>
           {x.coveredBy && (
-            <T size={13} color={colors.warning} weight="600">
+            <T size={font.md} color={colors.warning} weight="600">
               İzniniz nedeniyle bu nöbeti {x.coveredBy} tutuyor.
             </T>
           )}
@@ -264,9 +264,9 @@ function MyDutyCard({ day, today, teacherName }: { day: MyDuties['days'][number]
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', backgroundColor: tiles.mint.bg, borderRadius: 14, padding: 12 }}>
           <Icon name="bus-outline" size={18} color={tiles.mint.fg} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: tiles.mint.fg, marginBottom: 2 }}>Taşımalı ve öğle yemeği nöbeti</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: tiles.mint.fg, marginBottom: 2 }}>Taşımalı ve öğle yemeği nöbeti</Text>
             {[teacherName ?? 'Siz', ...day.transport.partners].map((name, i) => (
-              <Text key={`${i}${name}`} style={{ fontSize: 13, fontWeight: i === 0 ? '700' : '600', color: i === 0 ? tiles.mint.fg : tiles.mint.sub }}>
+              <Text key={`${i}${name}`} style={{ fontSize: font.md, fontWeight: i === 0 ? '700' : '600', color: i === 0 ? tiles.mint.fg : tiles.mint.sub }}>
                 {i + 1}. Nöbetçi: {name}
               </Text>
             ))}
@@ -275,7 +275,7 @@ function MyDutyCard({ day, today, teacherName }: { day: MyDuties['days'][number]
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider }}>
         <Icon name="person-circle-outline" size={16} color={colors.muted} />
-        <T size={13} color={colors.muted}>
+        <T size={font.md} color={colors.muted}>
           Nöbetçi Md. Yrd.: <Text style={{ fontWeight: '700', color: day.supervisor ? colors.ink : colors.faint }}>{day.supervisor ?? 'girilmemiş'}</Text>
         </T>
       </View>
@@ -286,7 +286,7 @@ function MyDutyCard({ day, today, teacherName }: { day: MyDuties['days'][number]
 function Pill({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'warning' }) {
   return (
     <View style={{ backgroundColor: tone === 'warning' ? colors.warningSoft : colors.primarySoft, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
-      <Text style={{ fontSize: 12, color: tone === 'warning' ? colors.warning : colors.ink }}>{children}</Text>
+      <Text style={{ fontSize: font.sm, color: tone === 'warning' ? colors.warning : colors.ink }}>{children}</Text>
     </View>
   );
 }
@@ -371,7 +371,7 @@ function AllDuties() {
         <Pressable accessibilityRole="button" accessibilityLabel="Önceki hafta" hitSlop={8} onPress={() => goWeek(-1)} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
           <Icon name="chevron-back" size={18} />
         </Pressable>
-        <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.ink }}>{label}</Text>
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>{label}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Sonraki hafta" hitSlop={8} onPress={() => goWeek(1)} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
           <Icon name="chevron-forward" size={18} />
         </Pressable>
@@ -398,8 +398,8 @@ function AllDuties() {
                 borderColor: on ? colors.primary : hol ? tiles.lilac.bg : isToday ? colors.borderStrong : colors.border,
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '600', color: on ? colors.onPrimary : hol ? tiles.lilac.fg : colors.muted }}>{WEEKDAY_SHORT_TR[d.weekday]}</Text>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: on ? colors.onPrimary : hol ? tiles.lilac.fg : colors.ink }}>{Number(d.date.slice(8))}</Text>
+              <Text style={{ fontSize: font.xs, fontWeight: '600', color: on ? colors.onPrimary : hol ? tiles.lilac.fg : colors.muted }}>{WEEKDAY_SHORT_TR[d.weekday]}</Text>
+              <Text style={{ fontSize: font.lg, fontWeight: '800', color: on ? colors.onPrimary : hol ? tiles.lilac.fg : colors.ink }}>{Number(d.date.slice(8))}</Text>
               <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 2, backgroundColor: isToday ? (on ? colors.onPrimary : colors.primary) : 'transparent' }} />
             </Pressable>
           );
@@ -414,10 +414,10 @@ function AllDuties() {
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Icon name="person-circle-outline" size={22} color={colors.primary} />
               <View style={{ flex: 1 }}>
-                <T size={12.5} color={colors.muted} weight="600">
+                <T size={font.sm} color={colors.muted} weight="600">
                   Nöbetçi Md. Yrd.
                 </T>
-                <T size={15.5} weight="800">
+                <T size={font.base} weight="800">
                   {day.supervisor}
                 </T>
               </View>
@@ -444,13 +444,13 @@ function AllDuties() {
                       key={list[0]!.dutyId}
                       style={{ paddingVertical: 12, paddingHorizontal: 16, marginHorizontal: -16, gap: 3, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, backgroundColor: mine ? tiles.sun.bg : 'transparent' }}
                     >
-                      <T size={15.5} weight="800" color={mine ? tiles.sun.fg : colors.ink}>
+                      <T size={font.base} weight="800" color={mine ? tiles.sun.fg : colors.ink}>
                         {list.map((e) => (e.substitute ? `${e.substitute.teacherName} (yerine)` : e.onLeave ? `${e.teacherName} (izinli)` : e.teacherName)).join(', ')}
                         {mine ? ' · siz' : ''}
                       </T>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         <Icon name="location-outline" size={14} color={mine ? tiles.sun.fg : colors.muted} />
-                        <T size={13} weight="600" color={mine ? tiles.sun.sub : colors.muted}>
+                        <T size={font.md} weight="600" color={mine ? tiles.sun.sub : colors.muted}>
                           {list[0]!.area}
                         </T>
                       </View>
@@ -471,12 +471,12 @@ function GapCard({ gap }: { gap: DutyDay['entries'][number] }) {
   return (
     <Card tone="warning" style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <T size={16} weight="800">
+        <T size={font.lg} weight="800">
           {gap.area}
         </T>
         <Badge tone="warning">BOŞ</Badge>
       </View>
-      <T size={13} color={colors.muted}>
+      <T size={font.md} color={colors.muted}>
         {gap.teacherName} bu gün izinli. Nöbet yeri boş.
       </T>
     </Card>

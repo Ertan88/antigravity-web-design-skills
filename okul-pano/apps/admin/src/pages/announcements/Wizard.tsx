@@ -502,7 +502,7 @@ function WhereWhenStep({ api, defaultDuration, maxDuration, isApprover }: { api:
       )}
 
       <div>
-        <button type="button" aria-expanded={advanced} onClick={() => setAdvanced((x) => !x)} className="text-sm font-bold text-[#0e5e66] hover:underline dark:text-[#5cc2c9]">
+        <button type="button" aria-expanded={advanced} onClick={() => setAdvanced((x) => !x)} className="text-sm font-bold text-petrol hover:underline dark:text-petrol-glow">
           {advanced ? '−' : '＋'} Başlangıç tarihi, gün ve saat sınırı (gelişmiş)
         </button>
         {advanced && (
@@ -611,7 +611,7 @@ export function MiniBoard({ f }: { f: AnnouncementForm }) {
   const bg = f.kind === 'image' ? f.imageUrl : yt ? youTubeThumbnail(yt.id) : null;
   return (
     <div className="self-start rounded-2xl bg-slate-100 p-3">
-      <div className="mb-2 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase">Panoda nasıl görünecek</div>
+      <div className="mb-2 text-2xs font-extrabold tracking-wider text-slate-500 uppercase">Panoda nasıl görünecek</div>
       {/* Pano renkleri temadan bağımsızdır (panonun kendisi gibi) */}
       <div className="grid aspect-video grid-rows-[12%_1fr_9%] gap-1 rounded-lg p-1.5" style={{ background: '#0f172a' }}>
         <div className="flex items-center justify-between rounded px-2 text-[8px] font-bold" style={{ background: '#1e293b', color: '#cbd5e1' }}>
@@ -630,7 +630,7 @@ export function MiniBoard({ f }: { f: AnnouncementForm }) {
                 {bg && <img src={bg} alt="" className="absolute inset-0 size-full object-cover" />}
                 {bg && <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(0,0,0,.7), transparent)' }} />}
                 {f.kind === 'video' && <PlayCircle className="absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 drop-shadow" style={{ color: '#fff' }} />}
-                <b className="relative line-clamp-2 text-[10px] leading-tight">{title}</b>
+                <b className="relative line-clamp-2 text-3xs leading-tight">{title}</b>
                 {f.body && f.kind !== 'video' && <span className="relative line-clamp-2 text-[8px] opacity-85">{f.body}</span>}
               </div>
             )}

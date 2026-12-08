@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useEvents, useExams } from '../src/data.ts';
 import { clock, fullDate, localIso } from '../src/day.ts';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Card, Empty, ErrorNote, Loading, Screen, SectionTitle, T } from '../src/ui.tsx';
 
 /** Sınavlar ve etkinlikler: panodaki sınav sayacı ve etkinlik takviminin yaklaşan kayıtları */
@@ -36,11 +36,11 @@ export default function Yaklasanlar() {
                 >
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <T weight="700">{e.title}</T>
-                    <T size={13} color={colors.muted}>
+                    <T size={font.md} color={colors.muted}>
                       {fullDate(localIso(new Date(e.examAt)))} · {clock(e.examAt)}
                     </T>
                   </View>
-                  <T size={13} weight="800" color={colors.primary}>
+                  <T size={font.md} weight="800" color={colors.primary}>
                     {days(e.examAt) ? `${days(e.examAt)} gün` : 'Bugün'}
                   </T>
                 </View>
@@ -56,7 +56,7 @@ export default function Yaklasanlar() {
               upcomingEvents.map((e, i) => (
                 <View key={e.id} style={{ paddingVertical: 12, gap: 2, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
                   <T weight="700">{e.title}</T>
-                  <T size={13} color={colors.muted}>
+                  <T size={font.md} color={colors.muted}>
                     {[fullDate(e.date), e.time, e.place, e.organizer].filter(Boolean).join(' · ')}
                   </T>
                 </View>

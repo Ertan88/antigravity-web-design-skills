@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Text } from './text.tsx';
-import { dark } from './theme.ts';
+import { dark, font } from './theme.ts';
 
 /** Tahta ekranlarının canlı durum kartı (tasarım A): renkli geçiş, durum etiketi, büyük saat ya da sayaç */
 export function BoardHero({ pill, big, sub, tone = 'teal', center }: { pill: string; big: string; sub: string; tone?: 'teal' | 'amber' | 'slate'; center?: boolean }) {
@@ -34,10 +34,10 @@ export function BoardHero({ pill, big, sub, tone = 'teal', center }: { pill: str
       <View style={{ position: 'absolute', right: -40, top: -40, width: 170, height: 170, borderRadius: 85, backgroundColor: 'rgba(245,184,61,0.16)' }} />
       <View style={{ alignSelf: center ? 'center' : 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.14)' }}>
         <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: tone === 'slate' ? '#cbd5e1' : '#5ed499' }} />
-        <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800' }}>{pill}</Text>
+        <Text style={{ color: '#fff', fontSize: font.xs, fontWeight: '800' }}>{pill}</Text>
       </View>
       <Text style={{ color: '#fff', fontSize: center ? 56 : 46, fontWeight: '800', marginTop: 8, fontVariant: ['tabular-nums'] }}>{big}</Text>
-      <Text style={{ color: 'rgba(255,255,255,0.82)', fontSize: 13, textAlign: center ? 'center' : 'left' }}>{sub}</Text>
+      <Text style={{ color: 'rgba(255,255,255,0.82)', fontSize: font.md, textAlign: center ? 'center' : 'left' }}>{sub}</Text>
     </View>
   );
 }

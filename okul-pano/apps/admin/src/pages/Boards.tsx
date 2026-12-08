@@ -150,7 +150,7 @@ function versionPill(b: Board): { label: string; tone: 'red' | 'green' } | null 
   return null;
 }
 
-const GLASS = 'inline-flex max-w-full items-center rounded-2xl leading-tight bg-linear-to-b px-2.5 py-0.5 text-[11px] font-extrabold ring-1 backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_3px_rgb(0_0_0/0.4)]';
+const GLASS = 'inline-flex max-w-full items-center rounded-2xl leading-tight bg-linear-to-b px-2.5 py-0.5 text-2xs font-extrabold ring-1 backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_3px_rgb(0_0_0/0.4)]';
 const GLASS_TONE = {
   red: 'from-red-500/25 to-red-500/10 text-red-700 ring-red-500/35',
   green: 'from-emerald-500/25 to-emerald-500/10 text-emerald-700 ring-emerald-500/35',
@@ -375,7 +375,7 @@ function EnrollCard() {
         <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">
           <div className="font-bold">Anahtar yalnızca şimdi görünür: {fresh}</div>
           <div className="mt-2 flex items-start gap-2">
-            <code className="min-w-0 flex-1 rounded-lg bg-surface p-2 text-[11px] break-all text-ink">{INSTALL_KEY(fresh)}</code>
+            <code className="min-w-0 flex-1 rounded-lg bg-surface p-2 text-2xs break-all text-ink">{INSTALL_KEY(fresh)}</code>
             <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Komutu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL_KEY(fresh)).then(() => toast.success('Kopyalandı'))} />
           </div>
         </div>
@@ -710,7 +710,7 @@ export function BoardsPage() {
           <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
           <div className="mt-0.5 text-xs font-bold">{st.label}</div>
           {openerLines(b).main && <div className="mt-1 truncate text-xs font-extrabold">{openerLines(b).main}</div>}
-          <div className={clsx('truncate text-[11px] opacity-70', openerLines(b).main ? 'mt-0.5' : 'mt-1')}>{[openerLines(b).sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
+          <div className={clsx('truncate text-2xs opacity-70', openerLines(b).main ? 'mt-0.5' : 'mt-1')}>{[openerLines(b).sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
           {versionPill(b) ? (
             <div className="mt-1.5">
               <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone])}>
@@ -718,10 +718,10 @@ export function BoardsPage() {
               </span>
             </div>
           ) : (
-            updateText(b) && <div className="truncate text-[11px] opacity-70">{updateText(b)}</div>
+            updateText(b) && <div className="truncate text-2xs opacity-70">{updateText(b)}</div>
           )}
           {Boolean(b.openFaults?.length) && (
-            <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-extrabold text-red-700">
+            <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-2xs font-extrabold text-red-700">
               <span className="truncate">Arıza: {b.openFaults!.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ')}</span>
             </div>
           )}
@@ -882,7 +882,7 @@ export function BoardsPage() {
             .map(([v, l]) => (
               <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={clsx('inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold transition', tab === v ? 'bg-surface text-ink shadow-sm' : 'text-slate-600 hover:text-ink')}>
                 {l}
-                {v === 'faults' && openFaultCount > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-extrabold leading-5 text-white">{openFaultCount}</span>}
+                {v === 'faults' && openFaultCount > 0 && <span className="rounded-full bg-red-600 px-1.5 text-2xs font-extrabold leading-5 text-white">{openFaultCount}</span>}
               </button>
             ))}
         </div>
@@ -1066,7 +1066,7 @@ export function BoardsPage() {
                   <h2 className="text-base font-bold">Tahtaya kurulum</h2>
                   <p className="mt-0.5 text-xs text-slate-500">Paketi USB bellekle (çift dokunup Kur) ya da uçbirimde şu satırla kurun. Kilit ekranı hemen açılır; ekrandaki karekodu telefonda ortadaki Okut düğmesiyle okutup sınıfı ve katı seçin. Sonra BIOS ve açılış menüsü şifresi ile tahtanın kaynak kilidini kurun.</p>
                   <div className="mt-3 flex items-start gap-2">
-                    <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-[11px] break-all dark:bg-white/5">{INSTALL}</code>
+                    <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-2xs break-all dark:bg-white/5">{INSTALL}</code>
                     <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Kurulum komutunu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL).then(() => toast.success('Kopyalandı'))} />
                   </div>
                   <p className="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-white/10">Tahtalar yeni sürümü kilitliyken kendileri alır; ders saatinde de alır. Kurulum yarım dakika sürer. Açık tahta, sınav ve acil durum beklenir; dersin ilk ve teneffüsün son 5 dakikasında da kurulmaz. Kapalı tahta açılınca alır.</p>

@@ -144,7 +144,7 @@ export function ClassesPanel({
         {classes.length === 0 && <p className="px-1 py-6 text-center text-sm text-slate-500">Henüz sınıf yok. Yukarıdan ekleyin; virgülle birden fazla yazabilirsiniz.</p>}
         {[...groups].map(([label, list]) => (
           <div key={label}>
-            <div className="mb-1.5 flex items-center gap-2 px-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+            <div className="mb-1.5 flex items-center gap-2 px-1 text-2xs font-semibold tracking-wider text-slate-400 uppercase">
               <span className="size-2 rounded-full" style={{ background: gradeHue(list[0]!.name) }} />
               {label}
             </div>

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { usePlatformSchools } from '../../src/data.ts';
 import { fullDate } from '../../src/day.ts';
 import { useOpenSchool } from '../../src/platform.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Badge, Button, Card, Empty, ErrorNote, Loading, Screen, T } from '../../src/ui.tsx';
 
 /**
@@ -42,7 +42,7 @@ export default function DestekOkullar() {
                   <T weight="800" lines={2}>
                     {schoolFullName(s.name, s.settings?.schoolType)}
                   </T>
-                  <T size={12.5} color={colors.muted}>
+                  <T size={font.sm} color={colors.muted}>
                     {[s.city, `${fullDate(s.supportAccessUntil!)} tarihine kadar`].filter(Boolean).join(' · ')}
                   </T>
                 </View>
@@ -55,7 +55,7 @@ export default function DestekOkullar() {
           );
         })
       )}
-      <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
+      <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
         Okulda yapılan işlemler okulun etkinlik geçmişine düşer. Süre bitince erişim kendiliğinden kapanır.
       </T>
     </Screen>

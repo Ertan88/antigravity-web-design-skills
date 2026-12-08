@@ -6,7 +6,7 @@ import { Animated, Easing, Pressable, View } from 'react-native';
 import { useNow, type MeToday } from './data.ts';
 import { classDayPeriods, classLabel, dateOfWeekday, dayBellPeriods, greeting, isGapPeriod, lessonsOn, teacherDay } from './day.ts';
 import { Text } from './text.tsx';
-import { colors, tiles, type TileTone } from './theme.ts';
+import { colors, tiles, type TileTone, font } from './theme.ts';
 import { Card, Icon } from './ui.tsx';
 
 /*
@@ -211,22 +211,22 @@ export function BigCard(p: {
     <View style={{ backgroundColor: t.bg, borderRadius: 26, padding: 18, gap: 4, borderWidth: paper ? 1 : 0, borderColor: colors.border }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.sub }}>{p.kicker}</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '700', color: t.sub }}>{p.kicker}</Text>
           {p.tag && <CoverTag />}
         </View>
         {p.badge && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.danger, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
             <PulseDot />
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#fff' }}>{p.badge}</Text>
+            <Text style={{ fontSize: font.xs, fontWeight: '800', color: '#fff' }}>{p.badge}</Text>
           </View>
         )}
       </View>
       <Text style={{ fontSize: 24, fontWeight: '800', color: t.fg, letterSpacing: -0.6, marginTop: 6 }}>{p.title}</Text>
-      <Text style={{ fontSize: 14.5, fontWeight: '700', color: t.sub }}>{p.subtitle}</Text>
+      <Text style={{ fontSize: font.base, fontWeight: '700', color: t.sub }}>{p.subtitle}</Text>
       {p.left !== undefined && (
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 8 }}>
           <Text style={{ fontSize: 40, fontWeight: '800', color: t.fg, letterSpacing: -1.5 }}>{big}</Text>
-          <Text style={{ fontSize: 15, fontWeight: '700', color: t.sub }}>{caption}</Text>
+          <Text style={{ fontSize: font.base, fontWeight: '700', color: t.sub }}>{caption}</Text>
         </View>
       )}
       {progress !== null && (
@@ -235,8 +235,8 @@ export function BigCard(p: {
             <View style={{ width: `${progress * 100}%`, height: '100%', borderRadius: 4, backgroundColor: paper ? colors.ink : ACCENT[p.tone] }} />
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: t.sub }}>{p.from}</Text>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: t.sub }}>{p.to}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '700', color: t.sub }}>{p.from}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '700', color: t.sub }}>{p.to}</Text>
           </View>
         </>
       )}
@@ -254,16 +254,16 @@ function NextCard({ slot, nowMin, soon, tone }: { slot: Slot; nowMin: number; so
       </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>
+          <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>
             Sıradaki ders · {period.no}. ders · {duration(inMin)} sonra
           </Text>
           {lesson.coverFor && <CoverTag />}
         </View>
-        <Text style={{ fontSize: soon ? 17 : 15.5, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
+        <Text style={{ fontSize: soon ? font.lg : font.base, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
           {classLabel(lesson.className)} · {lesson.subject}
         </Text>
         {lesson.coverFor && (
-          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{lesson.coverFor} yerine</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted }}>{lesson.coverFor} yerine</Text>
         )}
       </View>
     </Card>

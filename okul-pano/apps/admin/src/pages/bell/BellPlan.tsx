@@ -110,7 +110,7 @@ export function WeekDays({
                       {d.halfDay && <span className="ml-1 text-xs font-medium text-amber-700">· arife</span>}
                     </div>
                   )}
-                  {late.length > 0 && <div className="mt-1 line-clamp-2 text-[11px] text-slate-400">En geç: {joinClassNames(late)}</div>}
+                  {late.length > 0 && <div className="mt-1 line-clamp-2 text-2xs text-slate-400">En geç: {joinClassNames(late)}</div>}
                 </>
               )}
             </button>

@@ -10,7 +10,7 @@ import { useAuth, useSchoolPath } from './auth.tsx';
 import type { BoardRow, UnlockResult } from './boards.tsx';
 import { classLabel } from './day.ts';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Button, Card, Chip, Icon, Loading, T } from './ui.tsx';
 
 /*
@@ -61,7 +61,7 @@ function Room({ area, byId, onBox, selected, big }: { area: BuiltArea; byId: Map
         <>
           {!area.doors.some((d) => d.x > 30 && d.x < 70 && d.y > 25 && d.y < 75) && (
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: w * 0.3 }}>
-              <Text style={{ fontSize: 11 * k, color: colors.faint, textAlign: 'center' }}>{area.name}</Text>
+              <Text style={{ fontSize: font.xs * k, color: colors.faint, textAlign: 'center' }}>{area.name}</Text>
             </View>
           )}
           {area.doors.map((d, i) => {
@@ -93,7 +93,7 @@ function Room({ area, byId, onBox, selected, big }: { area: BuiltArea; byId: Map
                 <View style={s.vertical ? { position: 'absolute', right: 3, top: '10%', bottom: '10%', width: 3, borderRadius: 2, backgroundColor: c } : { position: 'absolute', left: '10%', right: '10%', top: 3, height: 3, borderRadius: 2, backgroundColor: c }} />
                 {/* Dik kutuda yazı aşağıdan yukarı okunur */}
                 <View style={s.vertical ? { width: bh, alignItems: 'center', transform: [{ rotate: '-90deg' }] } : { width: bw, alignItems: 'center', paddingHorizontal: 2 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 11 * k, fontWeight: '700', color: colors.ink }}>
+                  <Text numberOfLines={1} style={{ fontSize: font.xs * k, fontWeight: '700', color: colors.ink }}>
                     {t.main}
                   </Text>
                   <Text numberOfLines={1} style={{ fontSize: 8.5 * k, color: colors.faint }}>
@@ -174,10 +174,10 @@ export function PlanPanel({ boards, workshopLabel, onBox, paused }: { boards: Pl
       <Card style={{ gap: 10, borderRadius: 22 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: c }} />
-          <Text style={{ flex: 1, fontSize: 14, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+          <Text style={{ flex: 1, fontSize: font.md, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
             {areaTitle(area)}
           </Text>
-          <T size={12} color={trouble(area) ? colors.danger : colors.muted}>
+          <T size={font.sm} color={trouble(area) ? colors.danger : colors.muted}>
             {`${area.spots.length} tahta${trouble(area) ? ` · ${trouble(area)} sorunlu` : ''}`}
           </T>
           <Pressable
@@ -193,12 +193,12 @@ export function PlanPanel({ boards, workshopLabel, onBox, paused }: { boards: Pl
         <Room area={area} byId={byId} onBox={onBox} />
         <Legend />
         {area.auto && (
-          <T size={12} color={colors.faint}>
+          <T size={font.sm} color={colors.faint}>
             Tahtalar katlarına göre kendiliğinden dizildi. Krokiye göre yerleştirme web panelinden yapılır.
           </T>
         )}
         {native && (
-          <T size={12} color={colors.faint}>
+          <T size={font.sm} color={colors.faint}>
             Tam ekran için düğmeye dokunun ya da telefonu yan çevirin.
           </T>
         )}
@@ -252,16 +252,16 @@ function FullPlan({ built, areaId, onArea, byId, onClose, onDetail }: { built: B
             <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 99, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.elevatedBorder }}>
               {arrow(-1, 'Önceki alan', 'chevron-back')}
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c }} />
-              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: '800', color: colors.ink }}>
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: font.md, fontWeight: '800', color: colors.ink }}>
                 {areaTitle(area)}
               </Text>
-              <T size={12.5} color={colors.muted}>{`${area.spots.length} tahta`}</T>
+              <T size={font.sm} color={colors.muted}>{`${area.spots.length} tahta`}</T>
               {n > 0 && (
-                <T size={12.5} weight="700" color={colors.danger}>
+                <T size={font.sm} weight="700" color={colors.danger}>
                   {`${n} sorunlu`}
                 </T>
               )}
-              <T size={12.5} color={colors.faint}>{`${i + 1}/${built.length}`}</T>
+              <T size={font.sm} color={colors.faint}>{`${i + 1}/${built.length}`}</T>
               {arrow(1, 'Sonraki alan', 'chevron-forward')}
             </View>
             <View style={{ flex: 1 }} />
@@ -328,7 +328,7 @@ function SidePanel({ board, width, padRight, onClose, onDetail }: { board: PlanR
   return (
     <ScrollView style={{ width, flexGrow: 0, backgroundColor: colors.elevated, borderLeftWidth: 1, borderLeftColor: colors.elevatedBorder }} contentContainerStyle={{ padding: 16, paddingRight: padRight + 16, gap: 10, flexGrow: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-        <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
+        <Text style={{ flex: 1, fontSize: font.lg, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
           {t.main}
         </Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Paneli kapat" hitSlop={10} onPress={onClose}>
@@ -336,29 +336,29 @@ function SidePanel({ board, width, padRight, onClose, onDetail }: { board: PlanR
         </Pressable>
       </View>
       {lines ? (
-        <T size={12.5} color={colors.muted}>
+        <T size={font.sm} color={colors.muted}>
           {lines}
         </T>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: PLAN_STATE_COLOR[st] }} />
-        <T size={13} weight="700" color={st === 'trouble' ? colors.danger : colors.ink}>
+        <T size={font.md} weight="700" color={st === 'trouble' ? colors.danger : colors.ink}>
           {PLAN_STATE_LABEL[st].replace(/^./, (x) => x.toLocaleUpperCase('tr'))}
         </T>
       </View>
       {st === 'trouble' && why && (
-        <T size={12.5} color={colors.danger}>
+        <T size={font.sm} color={colors.danger}>
           {why}
         </T>
       )}
       {note && (
-        <T size={12.5} color={note.tone === 'bad' ? colors.danger : colors.muted}>
+        <T size={font.sm} color={note.tone === 'bad' ? colors.danger : colors.muted}>
           {note.text}
         </T>
       )}
       {note?.code && (
         <View style={{ backgroundColor: colors.warningSoft, borderRadius: 12, padding: 10, gap: 4, alignItems: 'center' }}>
-          <T size={12} weight="700" color={colors.warning}>
+          <T size={font.sm} weight="700" color={colors.warning}>
             Tahta internete bağlı değil. Tahtada “İnternet yoksa: kod gir”e dokunup bu kodu yazın:
           </T>
           <Text style={{ fontSize: 26, fontWeight: '800', letterSpacing: 5, color: colors.ink }}>{note.code}</Text>

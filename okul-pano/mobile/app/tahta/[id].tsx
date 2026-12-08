@@ -15,7 +15,7 @@ import { BigCard } from '../../src/lesson.tsx';
 import { useBoards, useOutbox, type UnlockResult } from '../../src/boards.tsx';
 import { rememberBoard, takeLastResult } from '../../src/lastBoard.ts';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Button, Card, ErrorNote, Loading, Screen, T } from '../../src/ui.tsx';
 
 /*
@@ -115,21 +115,21 @@ export default function TahtaKontrol() {
 
       {result && !result.ok && (
         <Card tone="warning" style={{ gap: 4 }}>
-          <T size={14} weight="800">
+          <T size={font.md} weight="800">
             {result.board} açılmadı
           </T>
-          <T size={13} color={colors.muted}>
+          <T size={font.md} color={colors.muted}>
             {result.reason}
           </T>
         </Card>
       )}
       {result?.ok && result.offlineCode && (
         <Card style={{ gap: 6, alignItems: 'center', backgroundColor: colors.warningSoft }}>
-          <T size={13} weight="700" color={colors.warning} style={{ textAlign: 'center' }}>
+          <T size={font.md} weight="700" color={colors.warning} style={{ textAlign: 'center' }}>
             Tahta internete bağlı değil. Tahtada "İnternet yoksa: kod ile giriniz"e dokunup bu kodu yazın:
           </T>
           <Text style={{ fontSize: 34, fontWeight: '800', letterSpacing: 6, color: colors.ink }}>{result.offlineCode}</Text>
-          <T size={12} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Kod 30 saniye geçerlidir.
           </T>
         </Card>
@@ -173,7 +173,7 @@ export default function TahtaKontrol() {
         );
       })()}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}

@@ -14,7 +14,7 @@ export function BrandMark({ className = 'size-9' }: { className?: string }) {
 }
 
 /** Yazı logosu: "okul" + vurgulu "yayın" */
-export function BrandName({ className = '', accent = 'text-[#0E5E66] dark:text-[#F5B83D]' }: { className?: string; accent?: string }) {
+export function BrandName({ className = '', accent = 'text-petrol dark:text-logo-gold' }: { className?: string; accent?: string }) {
   return (
     <span className={className}>
       okul<span className={accent}>yayın</span>

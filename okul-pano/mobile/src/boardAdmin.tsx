@@ -7,7 +7,7 @@ import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
 import type { BoardRow } from './boards.tsx';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Button, confirm, Field, T } from './ui.tsx';
 
 /*
@@ -64,7 +64,7 @@ export function BoardAdmin({ board, admin, onRemoved }: { board: BoardRow; admin
       )}
       {admin && (
         <>
-          <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink, marginTop: 4 }}>Programı tahtadan kaldır</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink, marginTop: 4 }}>Programı tahtadan kaldır</Text>
           <Field label={`Onaylamak için "${board.name}" yazın`} value={typed} onChangeText={setTyped} autoCapitalize="none" />
           <Button variant="delete" loading={busy} disabled={typed.trim().toLocaleUpperCase('tr-TR') !== board.name.trim().toLocaleUpperCase('tr-TR') || busy} onPress={() => void remove()}>
             Programı kaldır
@@ -75,7 +75,7 @@ export function BoardAdmin({ board, admin, onRemoved }: { board: BoardRow; admin
           {code && (
             <View style={{ backgroundColor: colors.dangerSoft, borderRadius: 14, padding: 12, gap: 4, alignItems: 'center' }}>
               <Text style={{ fontSize: 30, fontWeight: '800', letterSpacing: 6, color: colors.ink }}>{code.code}</Text>
-              <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
+              <T size={font.sm} color={colors.muted} style={{ textAlign: 'center' }}>
                 Tahtada "İnternet yoksa: kod gir"e dokunup yazın; program kendini kaldırır. Kod 30 saniye geçerlidir.
               </T>
             </View>
@@ -83,7 +83,7 @@ export function BoardAdmin({ board, admin, onRemoved }: { board: BoardRow; admin
         </>
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}

@@ -10,7 +10,7 @@ import { openConfirm, type ConfirmOptions } from './confirm.tsx';
 import { SpecialDayStrip } from './specialDay.tsx';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scrollMemory, scrollRestore } from './scroll.ts';
-import { colors, dark, radius, space, tiles, type TileTone } from './theme.ts';
+import { colors, dark, radius, space, tiles, type TileTone, font } from './theme.ts';
 import { shortSchoolName } from '@okulpano/shared/schoolName';
 import { dayTitle, greeting, localIso } from './day.ts';
 import type { UploadProgress } from './api.ts';
@@ -415,7 +415,7 @@ export function Label({ children, color = colors.muted }: { children: ReactNode;
   return <Text style={[styles.label, { color }]}>{children}</Text>;
 }
 
-export function T({ children, size = 15, weight = '400', color = colors.ink, style, lines }: { children: ReactNode; size?: number; weight?: '400' | '500' | '600' | '700' | '800'; color?: string; style?: StyleProp<import('react-native').TextStyle>; lines?: number }) {
+export function T({ children, size = font.base, weight = '400', color = colors.ink, style, lines }: { children: ReactNode; size?: number; weight?: '400' | '500' | '600' | '700' | '800'; color?: string; style?: StyleProp<import('react-native').TextStyle>; lines?: number }) {
   return (
     <Text style={[{ fontSize: size, fontWeight: weight, color, lineHeight: Math.round(size * 1.35) }, style]} numberOfLines={lines}>
       {children}
@@ -482,7 +482,7 @@ export function Button({
       ]}
     >
       {loading ? <ActivityIndicator color={v.fg} /> : icon ? <Icon name={icon} size={size === 'sm' ? 17 : 20} color={v.fg} /> : null}
-      {children != null && children !== '' ? <Text style={{ color: v.fg, fontSize: size === 'sm' ? 14 : 15.5, fontWeight: '700' }}>{children}</Text> : null}
+      {children != null && children !== '' ? <Text style={{ color: v.fg, fontSize: size === 'sm' ? font.md : font.base, fontWeight: '700' }}>{children}</Text> : null}
     </Pressable>
   );
 }
@@ -558,7 +558,7 @@ export function Chip({ label, selected, onPress, icon }: { label: string; select
       style={[styles.chip, selected && styles.chipSelected]}
     >
       {icon && <Icon name={icon} size={16} color={selected ? colors.onPrimary : colors.ink} />}
-      <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: selected ? '700' : '600', color: selected ? colors.onPrimary : colors.ink }} numberOfLines={1}>
+      <Text style={{ flexShrink: 1, fontSize: font.md, fontWeight: selected ? '700' : '600', color: selected ? colors.onPrimary : colors.ink }} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -589,8 +589,8 @@ export function Choice<V extends string | number>({
             onPress={() => onChange(o.value)}
             style={[styles.choice, { width: columns === 1 ? '100%' : `${100 / columns - 2}%` }, on && styles.choiceOn]}
           >
-            <Text style={{ fontSize: 14, fontWeight: '700', color: on ? colors.primary : colors.ink }}>{o.label}</Text>
-            {o.description && <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>{o.description}</Text>}
+            <Text style={{ fontSize: font.md, fontWeight: '700', color: on ? colors.primary : colors.ink }}>{o.label}</Text>
+            {o.description && <Text style={{ fontSize: font.sm, color: colors.muted, marginTop: 2 }}>{o.description}</Text>}
           </Pressable>
         );
       })}
@@ -613,7 +613,7 @@ export function Segmented<V extends string>({ options, value, onChange }: { opti
             onPress={() => onChange(o.value)}
             style={[styles.segment, on && styles.segmentOn, { flexDirection: 'row', gap: 6 }]}
           >
-            <Text style={{ fontSize: 14, fontWeight: on ? '700' : '600', color: on ? '#ffffff' : colors.muted }}>{o.label}</Text>
+            <Text style={{ fontSize: font.md, fontWeight: on ? '700' : '600', color: on ? '#ffffff' : colors.muted }}>{o.label}</Text>
             {Boolean(o.badge) && (
               <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: '#e11d48', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={[centeredText(11), { fontWeight: '800', color: '#ffffff' }]}>{o.badge}</Text>
@@ -707,7 +707,7 @@ export function Field({ label, error, help, ...input }: TextInputProps & { label
           </Pressable>
         )}
       </View>
-      {error ? <Text style={{ color: colors.danger, fontSize: 13 }}>{error}</Text> : help ? <Text style={{ color: colors.faint, fontSize: 12 }}>{help}</Text> : null}
+      {error ? <Text style={{ color: colors.danger, fontSize: font.md }}>{error}</Text> : help ? <Text style={{ color: colors.faint, fontSize: font.sm }}>{help}</Text> : null}
     </View>
   );
 }
@@ -716,8 +716,8 @@ export function ToggleRow({ label, description, value, onChange }: { label: stri
   return (
     <View style={styles.row}>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 15, fontWeight: '600', color: colors.ink }}>{label}</Text>
-        {description && <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>{description}</Text>}
+        <Text style={{ fontSize: font.base, fontWeight: '600', color: colors.ink }}>{label}</Text>
+        {description && <Text style={{ fontSize: font.sm, color: colors.muted, marginTop: 2 }}>{description}</Text>}
       </View>
       <Toggle value={value} onValueChange={onChange} accessibilityLabel={label} />
     </View>
@@ -761,11 +761,11 @@ export function ListRow({
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: small ? 14 : 15, fontWeight: small ? '600' : '700', color: colors.ink, letterSpacing: -0.1 }} numberOfLines={2}>
+        <Text style={{ fontSize: small ? font.md : font.base, fontWeight: small ? '600' : '700', color: colors.ink, letterSpacing: -0.1 }} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={{ fontSize: 13, color: colors.muted, marginTop: 1 }} numberOfLines={2}>
+          <Text style={{ fontSize: font.md, color: colors.muted, marginTop: 1 }} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}
@@ -817,8 +817,8 @@ export function Empty({ icon = 'checkmark-circle-outline', title, text }: { icon
       <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
         <Icon name={icon} size={30} color={colors.faint} />
       </View>
-      <Text style={{ fontSize: 16, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>{title}</Text>
-      {text && <Text style={{ fontSize: 14, color: colors.muted, textAlign: 'center', maxWidth: 300 }}>{text}</Text>}
+      <Text style={{ fontSize: font.lg, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>{title}</Text>
+      {text && <Text style={{ fontSize: font.md, color: colors.muted, textAlign: 'center', maxWidth: 300 }}>{text}</Text>}
     </View>
   );
 }
@@ -877,7 +877,7 @@ export function Loading() {
         <Animated.View style={{ opacity, alignItems: 'center', gap: 14 }}>
           <ProgressBar width={140} />
           {slow && (
-            <Text style={{ fontSize: 13, color: colors.muted, textAlign: 'center', maxWidth: 260 }}>
+            <Text style={{ fontSize: font.md, color: colors.muted, textAlign: 'center', maxWidth: 260 }}>
               Sunucu uyanıyor, ilk açılış biraz sürebilir…
             </Text>
           )}
@@ -904,8 +904,8 @@ const makeStyles = () =>
   screen: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, minHeight: 60 },
   title: { fontSize: 30, fontWeight: '800', color: colors.ink, letterSpacing: -0.9 },
-  titleSmall: { fontSize: 19, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
-  subtitle: { fontSize: 13.5, color: colors.faint, marginTop: 1, fontWeight: '500' },
+  titleSmall: { fontSize: font.xl, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
+  subtitle: { fontSize: font.md, color: colors.faint, marginTop: 1, fontWeight: '500' },
   body: { paddingHorizontal: 16, paddingTop: 4, gap: 12, flexGrow: 1 },
   footer: { backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 8 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
@@ -914,9 +914,9 @@ const makeStyles = () =>
   cardWarning: { borderColor: colors.warningBorder, backgroundColor: colors.warningTint },
   cardDanger: { borderColor: colors.dangerBorder, backgroundColor: colors.card },
   cardPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
-  label: { fontSize: 13.5, fontWeight: '700' },
+  label: { fontSize: font.md, fontWeight: '700' },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, marginBottom: -2, paddingHorizontal: 4 },
-  sectionTitleText: { fontSize: 17, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
+  sectionTitleText: { fontSize: font.lg, fontWeight: '800', color: colors.ink, letterSpacing: -0.4 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radius.pill, borderWidth: 1, paddingHorizontal: 20 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 15, minHeight: 42, maxWidth: '100%', borderRadius: radius.pill, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
@@ -926,8 +926,8 @@ const makeStyles = () =>
   segmented: { flexDirection: 'row', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, padding: 4 },
   segment: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   segmentOn: { backgroundColor: heroTop() },
-  fieldLabel: { fontSize: 13, fontWeight: '700', color: colors.ink },
-  input: { height: 52, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 16, fontSize: 16, backgroundColor: colors.card, color: colors.ink },
+  fieldLabel: { fontSize: font.md, fontWeight: '700', color: colors.ink },
+  input: { height: 52, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 16, fontSize: font.lg, backgroundColor: colors.card, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 13, minHeight: 60 },
   listRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
@@ -994,11 +994,11 @@ export function HomeHeader({ name, school, schoolType, role, children }: { name?
         <View style={{ flex: 1, minWidth: 0 }}>
           {/* Uzun okul adı kesilmez, iki satıra iner (Acil düğmesi yalnızca simge olduğu için yer açılır) */}
           {school ? (
-            <Text style={{ fontSize: 13, color: colors.faint, fontWeight: '600' }} numberOfLines={2}>
+            <Text style={{ fontSize: font.md, color: colors.faint, fontWeight: '600' }} numberOfLines={2}>
               {shortSchoolName(school, schoolType)}
             </Text>
           ) : null}
-          <Text style={{ fontSize: 16, color: colors.ink, fontWeight: '800', letterSpacing: -0.2 }} numberOfLines={1}>
+          <Text style={{ fontSize: font.lg, color: colors.ink, fontWeight: '800', letterSpacing: -0.2 }} numberOfLines={1}>
             {shortTitle(role)}
           </Text>
         </View>
@@ -1012,7 +1012,7 @@ export function HomeHeader({ name, school, schoolType, role, children }: { name?
           {greeting(now.getHours())}
           {first ? `, ${first}` : ''}
         </Text>
-        <Text style={{ fontSize: 15.5, fontWeight: '600', color: colors.muted }} numberOfLines={1}>
+        <Text style={{ fontSize: font.base, fontWeight: '600', color: colors.muted }} numberOfLines={1}>
           {date}
         </Text>
       </View>
@@ -1047,7 +1047,7 @@ export function EmergencyButton({ compact }: { compact?: boolean }) {
       })}
     >
       <Icon name="warning-outline" size={20} color="#fff" />
-      {compact ? null : <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>Acil</Text>}
+      {compact ? null : <Text style={{ color: '#fff', fontSize: font.base, fontWeight: '800' }}>Acil</Text>}
     </Pressable>
   );
 }
@@ -1111,8 +1111,8 @@ export function Banner({ icon, title, text, tone = 'gold', right }: { icon: Icon
         <Icon name={icon} size={24} color="#fff" />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 16, fontWeight: '800', color: t.fg, letterSpacing: -0.2 }}>{title}</Text>
-        {text ? <Text style={{ fontSize: 13, fontWeight: '600', color: t.sub, marginTop: 2 }}>{text}</Text> : null}
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: t.fg, letterSpacing: -0.2 }}>{title}</Text>
+        {text ? <Text style={{ fontSize: font.md, fontWeight: '600', color: t.sub, marginTop: 2 }}>{text}</Text> : null}
       </View>
       {right}
     </View>
@@ -1154,14 +1154,14 @@ export function Tile({
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: onPress ? 30 : 0 }}>
         {icon && <Icon name={icon} size={16} color={t.sub} />}
-        <Text style={{ fontSize: 13, fontWeight: '700', color: t.sub, flexShrink: 1 }} numberOfLines={1}>
+        <Text style={{ fontSize: font.md, fontWeight: '700', color: t.sub, flexShrink: 1 }} numberOfLines={1}>
           {label}
         </Text>
       </View>
       {value != null && (
         <Text style={{ marginTop: 10, fontSize: big ? 46 : 38, lineHeight: big ? 50 : 42, fontWeight: '800', letterSpacing: -1.6, color: t.fg }} numberOfLines={1}>
           {value}
-          {unit ? <Text style={{ fontSize: big ? 22 : 19, color: t.sub, letterSpacing: -0.5 }}>{unit}</Text> : null}
+          {unit ? <Text style={{ fontSize: big ? 22 : font.xl, color: t.sub, letterSpacing: -0.5 }}>{unit}</Text> : null}
         </Text>
       )}
       {headline ? (
@@ -1170,7 +1170,7 @@ export function Tile({
         </Text>
       ) : null}
       {caption ? (
-        <Text style={{ marginTop: 4, fontSize: 13, fontWeight: '700', color: t.fg }} numberOfLines={2}>
+        <Text style={{ marginTop: 4, fontSize: font.md, fontWeight: '700', color: t.fg }} numberOfLines={2}>
           {caption}
         </Text>
       ) : null}
@@ -1210,9 +1210,9 @@ export function HolidayCard({ label, name }: { label: string; name: string }) {
         <Icon name="sunny" size={22} color={t.fg} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.sub }}>{label}</Text>
-        <Text style={{ fontSize: 16, fontWeight: '800', color: t.fg }}>{name}</Text>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: t.sub }}>Tatil · nöbet yok</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '700', color: t.sub }}>{label}</Text>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: t.fg }}>{name}</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '600', color: t.sub }}>Tatil · nöbet yok</Text>
       </View>
     </View>
   );
@@ -1314,7 +1314,7 @@ export function AddFab({ label = 'Ekle', onPress }: { label?: string; onPress: (
       })}
     >
       <Icon name="add" size={small ? 26 : 20} color={colors.onPrimary} />
-      {!small && <Text style={{ fontSize: 15, fontWeight: '800', color: colors.onPrimary }}>{label}</Text>}
+      {!small && <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.onPrimary }}>{label}</Text>}
     </Pressable>
   );
 }
@@ -1338,8 +1338,8 @@ export function UploadBar({ progress, reading = 'Kaydediliyor…' }: { progress:
   return (
     <View style={{ gap: 6, alignSelf: 'stretch' }} accessibilityRole="progressbar" accessibilityLabel={uploading ? `Fotoğraf gönderiliyor yüzde ${percent}` : reading}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{uploading ? 'Fotoğraf gönderiliyor' : reading}</Text>
-        {uploading && <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted }}>%{percent}</Text>}
+        <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted }}>{uploading ? 'Fotoğraf gönderiliyor' : reading}</Text>
+        {uploading && <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>%{percent}</Text>}
       </View>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' }}>
         {uploading ? (

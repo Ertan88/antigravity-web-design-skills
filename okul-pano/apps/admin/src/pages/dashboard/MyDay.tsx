@@ -24,12 +24,12 @@ const TONE = {
 function DayTile({ tone, icon, label, title, hint, to }: { tone: keyof typeof TONE; icon: ReactNode; label: string; title: string; hint?: string | null; to?: string }) {
   const body = (
     <>
-      <div className="flex items-center gap-2 pr-9 text-[13px] font-bold opacity-75">
+      <div className="flex items-center gap-2 pr-9 text-xs-plus font-bold opacity-75">
         {icon}
         {label}
       </div>
       <div className="mt-auto pt-3 text-xl leading-tight font-extrabold tracking-tight">{title}</div>
-      {hint && <div className="mt-1 text-[13px] font-bold opacity-85">{hint}</div>}
+      {hint && <div className="mt-1 text-xs-plus font-bold opacity-85">{hint}</div>}
       {to && (
         <span className="absolute top-4 right-4 flex size-8 items-center justify-center rounded-full bg-white/50 transition group-hover:bg-white/80 dark:bg-white/10">
           <ArrowUpRight className="size-4" />

@@ -39,7 +39,7 @@ import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import { useAnnouncementDrafts, useAnnouncements, useScreens, useSchoolInfo, type Announcement, type AnnouncementDraft } from '../src/data.ts';
 import { AnnouncementPreview } from '../src/preview.tsx';
 import { Text } from '../src/text.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, dark, font, tiles, type TileTone } from '../src/theme.ts';
 import { DateField, DatePickSheet } from '../src/datePick.tsx';
 import { openChoice } from '../src/confirm.tsx';
 import { Button, Card, Chip, Field, Icon, Screen, SectionTitle, T, UploadBar, type IconName } from '../src/ui.tsx';
@@ -55,11 +55,12 @@ const EMPTY_SCHEDULE: PlanSchedule = { days: [], from: null, to: null, phase: 'a
  */
 
 const STEPS = ['Tür', 'İçerik', 'Nerede ve ne zaman', 'Kontrol ve gönder'] as const;
-const KINDS: { value: Kind; label: string; text: string; icon: IconName; bg: string }[] = [
-  { value: 'design', label: ANNOUNCEMENT_KIND_LABELS.design, text: 'Doldurup gönderin', icon: 'albums-outline', bg: '#d1fae5' },
-  { value: 'image', label: ANNOUNCEMENT_KIND_LABELS.image, text: 'Fotoğraf ya da afiş', icon: 'image-outline', bg: '#dbeafe' },
-  { value: 'text', label: ANNOUNCEMENT_KIND_LABELS.text, text: 'Başlık ve kısa yazı', icon: 'text', bg: '#fef3c7' },
-  { value: 'video', label: ANNOUNCEMENT_KIND_LABELS.video, text: 'Video bağlantısı', icon: 'play', bg: '#fee2e2' },
+/** Simge kutusu tema renkleriyle: açık temada açık pastel, koyu temada koyu zemin ve açık simge */
+const KINDS: { value: Kind; label: string; text: string; icon: IconName; soft: 'successSoft' | 'infoSoft' | 'goldSoft' | 'dangerSoft'; tone: TileTone }[] = [
+  { value: 'design', label: ANNOUNCEMENT_KIND_LABELS.design, text: 'Doldurup gönderin', icon: 'albums-outline', soft: 'successSoft', tone: 'mint' },
+  { value: 'image', label: ANNOUNCEMENT_KIND_LABELS.image, text: 'Fotoğraf ya da afiş', icon: 'image-outline', soft: 'infoSoft', tone: 'sky' },
+  { value: 'text', label: ANNOUNCEMENT_KIND_LABELS.text, text: 'Başlık ve kısa yazı', icon: 'text', soft: 'goldSoft', tone: 'sun' },
+  { value: 'video', label: ANNOUNCEMENT_KIND_LABELS.video, text: 'Video bağlantısı', icon: 'play', soft: 'dangerSoft', tone: 'rose' },
 ];
 const dayText = (d: Date) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }).format(d);
 
@@ -543,7 +544,7 @@ export default function DuyuruYeni() {
         <>
           {error && <T color={colors.danger}>{error}</T>}
           {step === 3 && needsApproval && (
-            <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
+            <T size={font.sm} color={colors.muted} style={{ textAlign: 'center' }}>
               Okulunuzda onay açık: yönetici onaylayınca panoya çıkar
             </T>
           )}
@@ -563,7 +564,7 @@ export default function DuyuruYeni() {
         <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' }}>
           <View style={{ width: `${((step + 1) / STEPS.length) * 100}%`, height: '100%', backgroundColor: colors.brand }} />
         </View>
-        <T size={12.5} weight="700" color={colors.muted}>
+        <T size={font.sm} weight="700" color={colors.muted}>
           Adım {step + 1}/{STEPS.length} · {STEPS[step]}
         </T>
       </View>
@@ -579,12 +580,12 @@ export default function DuyuruYeni() {
               onPress={() => setKind(k.value)}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, borderWidth: on ? 2 : 1, borderColor: on ? colors.ink : colors.border, backgroundColor: colors.card }}
             >
-              <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: k.bg, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={k.icon} size={20} color="#1c1917" />
+              <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors[k.soft], alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={k.icon} size={20} color={dark ? tiles[k.tone].fg : colors.ink} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 16, fontWeight: '800', color: colors.ink }}>{k.label}</Text>
-                <Text style={{ fontSize: 13, color: colors.muted }}>{k.text}</Text>
+                <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{k.label}</Text>
+                <Text style={{ fontSize: font.md, color: colors.muted }}>{k.text}</Text>
               </View>
               {on && <Icon name="checkmark-circle" size={22} color={colors.ink} />}
             </Pressable>
@@ -635,7 +636,7 @@ export default function DuyuruYeni() {
                 </View>
               )}
               {kind === 'image' && (
-                <T size={12} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   Kırpmanıza gerek yok: panoda fotoğrafın tamamı gösterilir, boşluklar bulanık fotoğrafla dolar.
                 </T>
               )}
@@ -655,7 +656,7 @@ export default function DuyuruYeni() {
               <Field label={kind === 'text' ? 'Duyuru metni' : 'Açıklama (isteğe bağlı)'} value={body} onChangeText={setBody} maxLength={600} multiline />
             </>
           )}
-          <T size={12} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             Uzun metinleri yazarken telefon klavyesindeki mikrofonla sesli yazabilirsiniz.
           </T>
         </>
@@ -705,7 +706,7 @@ export default function DuyuruYeni() {
             </View>
           )}
           {pickingScreens && !screenIds.length && (
-            <T size={12.5} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               Pano seçilmedi: duyuru yalnızca akıllı tahtalarda görünür.
             </T>
           )}
@@ -713,12 +714,12 @@ export default function DuyuruYeni() {
             <Chip label="Akıllı tahtalarda da" icon={onBoards ? 'checkmark' : undefined} selected={onBoards} onPress={() => setOnBoards(!onBoards)} />
           </View>
           {onBoards && (
-            <T size={12.5} color={colors.muted}>
+            <T size={font.sm} color={colors.muted}>
               Akıllı tahtaların kilit ekranında yalnızca başlık ve kısa metin görünür.
             </T>
           )}
           {!onScreens && !onBoards && (
-            <T size={12.5} weight="700" color={colors.danger}>
+            <T size={font.sm} weight="700" color={colors.danger}>
               Duyuru hiçbir yerde görünmez: bir pano seçin ya da akıllı tahtaları açın.
             </T>
           )}
@@ -751,7 +752,7 @@ export default function DuyuruYeni() {
               }}
             />
           </View>
-          <T size={12.5} color={colors.muted}>
+          <T size={font.sm} color={colors.muted}>
             {planSpan(startDate, endDate)}
           </T>
 
@@ -767,25 +768,25 @@ export default function DuyuruYeni() {
                   ))}
                 {!approver && !(duration && duration > maxSec) && <Chip label={`${Math.min(300, maxSec + 30)} sn · onaya düşer`} onPress={() => setDuration(Math.min(300, maxSec + 30))} />}
               </View>
-              <T size={12} color={tooLong ? colors.warning : colors.muted}>
+              <T size={font.sm} color={tooLong ? colors.warning : colors.muted}>
                 {tooLong
                   ? `${maxSec} saniyeden uzun süre onaylayıcının onayına düşer; onaylanınca yayına girer.`
                   : `Otomatik: kısa duyuru ${defaultSec} sn kalır, uzun duyuru metne göre uzar (en çok ${maxSec} sn).`}
               </T>
             </>
           ) : (
-            <T size={13} color={colors.muted}>
+            <T size={font.md} color={colors.muted}>
               Video duyurusu panoda video bitene kadar kalır.
             </T>
           )}
 
           <View>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: advanced }} onPress={() => setAdvanced((x) => !x)} hitSlop={6} style={{ paddingVertical: 6 }}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.info }}>{advanced ? '−' : '＋'} Başlangıç tarihi, gün ve saat sınırı (gelişmiş)</Text>
+              <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.info }}>{advanced ? '−' : '＋'} Başlangıç tarihi, gün ve saat sınırı (gelişmiş)</Text>
             </Pressable>
             {advanced && (
               <Card style={{ gap: 12, marginTop: 6 }}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Başlangıç</Text>
+                <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Başlangıç</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   <Chip label="Hemen" selected={!startDate || startDate.getTime() <= Date.now()} onPress={() => setStartDate(null)} />
                   <Chip
@@ -795,7 +796,7 @@ export default function DuyuruYeni() {
                     onPress={() => setPicking('start')}
                   />
                 </View>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Haftanın günleri</Text>
+                <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Haftanın günleri</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                   {PLAN_WEEKDAYS.map((d, i) => {
                     const on = schedule.days.includes(i + 1);
@@ -811,19 +812,19 @@ export default function DuyuruYeni() {
                   })}
                   {!schedule.days.some((x) => x > 5) && (
                     <Pressable accessibilityRole="button" onPress={() => setWeekendOpen(!weekendOpen)} hitSlop={8} style={{ paddingHorizontal: 6, paddingVertical: 6 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.info }}>{weekendOpen ? 'Hafta sonunu gizle' : '+ Hafta sonu'}</Text>
+                      <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.info }}>{weekendOpen ? 'Hafta sonunu gizle' : '+ Hafta sonu'}</Text>
                     </Pressable>
                   )}
                 </View>
-                <T size={12} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   Hiçbiri seçili değilse her gün.
                 </T>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Günün saatleri</Text>
+                <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Günün saatleri</Text>
                 <View style={{ gap: 10 }}>
                   <TimeField label="Şu saatten" value={schedule.from} clearable placeholder="Gün başı" onChange={(v) => setSchedule({ ...schedule, from: v })} />
                   <TimeField label="Şu saate kadar" value={schedule.to} clearable placeholder="Gün sonu" onChange={(v) => setSchedule({ ...schedule, to: v })} />
                 </View>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted }}>Zil durumu</Text>
+                <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Zil durumu</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {(
                     [
@@ -842,7 +843,7 @@ export default function DuyuruYeni() {
           <Card tone={planWarning ? 'warning' : undefined}>
             <T weight="700">{planWarning ?? planText}</T>
             {!planWarning && kind !== 'video' && (
-              <T size={12} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Her gösterimde {duration ? `${duration} saniye` : `${autoSec} saniye (metnin uzunluğuna göre)`} ekranda kalır.
               </T>
             )}
@@ -877,12 +878,12 @@ export default function DuyuruYeni() {
               ...(kind !== 'video' ? [{ label: 'Süre', value: duration ? `${duration} sn${tooLong ? ' · onaya düşer' : ''}` : `Otomatik (${autoSec} sn)`, to: 2 }] : []),
             ].map((r, i) => (
               <View key={r.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
-                <Text style={{ width: 70, fontSize: 13, color: colors.muted }}>{r.label}</Text>
-                <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: colors.ink }} numberOfLines={r.label === 'Yayın' ? undefined : 2}>
+                <Text style={{ width: 70, fontSize: font.md, color: colors.muted }}>{r.label}</Text>
+                <Text style={{ flex: 1, fontSize: font.md, fontWeight: '700', color: colors.ink }} numberOfLines={r.label === 'Yayın' ? undefined : 2}>
                   {r.value}
                 </Text>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${r.label}: değiştir`} onPress={() => setStep(r.to)} hitSlop={8}>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.brand }}>Değiştir</Text>
+                  <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.brand }}>Değiştir</Text>
                 </Pressable>
               </View>
             ))}

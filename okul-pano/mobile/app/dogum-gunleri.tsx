@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useSchoolQuery } from '../src/data.ts';
 import { addDays, fullDate, localIso } from '../src/day.ts';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Card, Empty, ErrorNote, ListRow, Loading, Screen, SectionTitle, T } from '../src/ui.tsx';
 
 interface Student {
@@ -51,7 +51,7 @@ export default function DogumGunleri() {
             </View>
           ))
       )}
-      <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
+      <T size={font.sm} color={colors.muted} style={{ textAlign: 'center' }}>
         Öğrencilerin doğum tarihi ve yaşı gösterilmez.
       </T>
     </Screen>

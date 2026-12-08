@@ -12,7 +12,7 @@ import { Animated, Easing, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IconName } from './icons.tsx';
 import { Text } from './text.tsx';
-import { colors, dark } from './theme.ts';
+import { colors, dark, font } from './theme.ts';
 import { Button, Icon } from './ui.tsx';
 
 export type ConfirmTone = 'neutral' | 'warning' | 'danger';
@@ -98,7 +98,7 @@ function HoldButton({ label, tone, onDone }: { label: string; tone: ConfirmTone;
     Animated.timing(p, { toValue: 0, duration: 200, useNativeDriver: false }).start();
   };
   const width = p.interpolate({ inputRange: [0, 1], outputRange: [0, w] });
-  const text = { fontSize: 15, fontWeight: '800' as const };
+  const text = { fontSize: font.base, fontWeight: '800' as const };
   return (
     <Pressable
       accessibilityRole="button"
@@ -156,13 +156,13 @@ export function ConfirmHost() {
               <Icon name={o.icon ?? t.icon} size={24} color={t.fg} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 19, fontWeight: '800', color: colors.ink }} accessibilityRole="header">
+              <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink }} accessibilityRole="header">
                 {o.title}
               </Text>
-              {o.subtitle ? <Text style={{ fontSize: 13, color: colors.muted, marginTop: 2 }}>{o.subtitle}</Text> : null}
+              {o.subtitle ? <Text style={{ fontSize: font.md, color: colors.muted, marginTop: 2 }}>{o.subtitle}</Text> : null}
             </View>
           </View>
-          {o.message ? <Text style={{ fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 14 }}>{o.message}</Text> : null}
+          {o.message ? <Text style={{ fontSize: font.md, lineHeight: 20, color: colors.muted, marginTop: 14 }}>{o.message}</Text> : null}
           {o.effects?.length ? (
             <View style={{ marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border, gap: 10 }}>
               {o.effects.map((e) => (
@@ -180,7 +180,7 @@ export function ConfirmHost() {
                   >
                     <Icon name={e.ok ? 'checkmark' : 'close'} size={12} strokeWidth={3} color={e.ok ? colors.success : colors.danger} />
                   </View>
-                  <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.ink }}>{e.text}</Text>
+                  <Text style={{ flex: 1, fontSize: font.md, lineHeight: 20, color: colors.ink }}>{e.text}</Text>
                 </View>
               ))}
             </View>
@@ -193,7 +193,7 @@ export function ConfirmHost() {
                 </Button>
               ))}
               <Pressable accessibilityRole="button" onPress={() => settle(false)} style={{ alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 24 }}>
-                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.muted }}>{o.cancelLabel ?? 'Vazgeç'}</Text>
+                <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.muted }}>{o.cancelLabel ?? 'Vazgeç'}</Text>
               </Pressable>
             </View>
           ) : (
@@ -204,7 +204,7 @@ export function ConfirmHost() {
                 onPress={() => settle(false)}
                 style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 16, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
               >
-                <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>{o.cancelLabel ?? 'Vazgeç'}</Text>
+                <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>{o.cancelLabel ?? 'Vazgeç'}</Text>
               </Pressable>
             )}
             {o.hold ? (
@@ -215,14 +215,14 @@ export function ConfirmHost() {
                 onPress={() => settle(true)}
                 style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 16, backgroundColor: t.solid, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
               >
-                <Text style={{ fontSize: 15, fontWeight: '800', color: t.onSolid }}>{label}</Text>
+                <Text style={{ fontSize: font.base, fontWeight: '800', color: t.onSolid }}>{label}</Text>
               </Pressable>
             )}
           </View>
           )}
           {o.hold && !o.choices ? (
             <Pressable accessibilityRole="button" onPress={() => settle(false)} style={{ alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 24, marginTop: 4 }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: colors.muted }}>{o.cancelLabel ?? 'Vazgeç'}</Text>
+              <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.muted }}>{o.cancelLabel ?? 'Vazgeç'}</Text>
             </Pressable>
           ) : null}
         </View>

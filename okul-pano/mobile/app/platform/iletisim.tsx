@@ -5,7 +5,7 @@ import { Linking, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useContactRequests, type ContactRequest } from '../../src/platform.tsx';
 import { Text } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { Badge, Button, Card, confirm, DeleteIconButton, Empty, ErrorNote, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
@@ -63,7 +63,7 @@ export default function IletisimTalepleri() {
         ]}
       />
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
@@ -77,16 +77,16 @@ export default function IletisimTalepleri() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Badge tone={TOPIC[r.topic].tone}>{TOPIC[r.topic].label}</Badge>
               {r.status === 'done' && <Badge tone="success">Yanıtlandı</Badge>}
-              <Text style={{ marginLeft: 'auto', fontSize: 12, fontWeight: '600', color: colors.faint }}>{when(r.createdAt)}</Text>
+              <Text style={{ marginLeft: 'auto', fontSize: font.sm, fontWeight: '600', color: colors.faint }}>{when(r.createdAt)}</Text>
             </View>
             <View>
-              <Text style={{ fontSize: 15.5, fontWeight: '800', color: colors.ink }}>{r.school}</Text>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>
+              <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>{r.school}</Text>
+              <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted }}>
                 {r.name} · {r.role} · {r.city}
               </Text>
-              {r.preferredTime && <Text style={{ fontSize: 12.5, color: colors.muted }}>Uygun zaman: {r.preferredTime}</Text>}
+              {r.preferredTime && <Text style={{ fontSize: font.sm, color: colors.muted }}>Uygun zaman: {r.preferredTime}</Text>}
             </View>
-            <T size={14}>{r.message}</T>
+            <T size={font.md}>{r.message}</T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {r.phone && (
                 <Button size="sm" variant="secondary" icon="phone-portrait-outline" onPress={() => void Linking.openURL(`tel:${r.phone!.replace(/[^\d+]/g, '')}`)}>

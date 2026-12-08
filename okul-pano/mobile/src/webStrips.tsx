@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Text } from './text.tsx';
 import { Icon } from './ui.tsx';
+import { font } from './theme.ts';
 
 /** Panelden gelindi mi (adres /app/?panelden=1): bu oturum boyunca "Paneli aç" bağlantısı görünür */
 function cameFromPanel(): boolean {
@@ -36,9 +37,9 @@ export function WebAppStrips() {
       {panel && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#1c1917', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14 }}>
           <Icon name="grid-outline" size={18} color="#f5f3ef" />
-          <Text style={{ flex: 1, color: '#f5f3ef', fontSize: 13, fontWeight: '600' }}>Uygulama görünümü açıldı.</Text>
+          <Text style={{ flex: 1, color: '#f5f3ef', fontSize: font.md, fontWeight: '600' }}>Uygulama görünümü açıldı.</Text>
           <Pressable accessibilityRole="link" onPress={() => window.location.assign('/admin/?panel=1')} hitSlop={8}>
-            <Text style={{ color: '#99f6e4', fontSize: 13, fontWeight: '800' }}>Paneli aç</Text>
+            <Text style={{ color: '#99f6e4', fontSize: font.md, fontWeight: '800' }}>Paneli aç</Text>
           </Pressable>
         </View>
       )}
@@ -46,11 +47,11 @@ export function WebAppStrips() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: BRAND, borderRadius: 18, padding: 14 }}>
           <Icon name="download-outline" size={22} color="#fff" />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>Android uygulaması</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12.5, fontWeight: '600' }}>Nöbet hatırlatmaları ve bildirimler için</Text>
+            <Text style={{ color: '#fff', fontSize: font.base, fontWeight: '800' }}>Android uygulaması</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: font.sm, fontWeight: '600' }}>Nöbet hatırlatmaları ve bildirimler için</Text>
           </View>
           <Pressable accessibilityRole="link" onPress={() => window.location.assign('/indir')} style={{ backgroundColor: '#fff', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14 }}>
-            <Text style={{ color: BRAND, fontSize: 13, fontWeight: '800' }}>İndir</Text>
+            <Text style={{ color: BRAND, fontSize: font.md, fontWeight: '800' }}>İndir</Text>
           </Pressable>
         </View>
       )}

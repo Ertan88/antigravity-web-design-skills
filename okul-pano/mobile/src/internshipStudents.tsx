@@ -10,7 +10,7 @@ import { useSchoolQuery } from "./data.ts";
 import { VISIT_DAYS } from "./internshipForms.tsx";
 import { Sheet, SheetScroll } from "./sheet.tsx";
 import { Text, TextInput } from "./text.tsx";
-import { colors, radius } from "./theme.ts";
+import { colors, radius, font } from "./theme.ts";
 import {
   Badge,
   Button,
@@ -87,10 +87,10 @@ export function InternName({
     <View style={{ flex: 1, minWidth: 0 }}>
       <Text
         numberOfLines={1}
-        style={{ fontSize: 14.5, fontWeight: "800", color: colors.ink }}
+        style={{ fontSize: font.base, fontWeight: "800", color: colors.ink }}
       >
         <Text
-          style={{ fontSize: 12.5, fontWeight: "800", color: colors.faint }}
+          style={{ fontSize: font.sm, fontWeight: "800", color: colors.faint }}
         >
           {no}
           {className ? ` · ${classLabel(className)}` : ""}
@@ -102,7 +102,7 @@ export function InternName({
         <Text
           numberOfLines={1}
           style={{
-            fontSize: 12.5,
+            fontSize: font.sm,
             fontWeight: "600",
             color: subColor ?? colors.faint,
             marginTop: 1,
@@ -148,7 +148,7 @@ function SearchBox({
         autoCorrect={false}
         style={{
           flex: 1,
-          fontSize: 14,
+          fontSize: font.md,
           fontWeight: "600",
           color: colors.ink,
           paddingVertical: 0,
@@ -249,7 +249,7 @@ export function useStudentsTab({
           {!shown.length && (
             <View style={groupedRowStyle(0, 1)}>
               <T
-                size={13.5}
+                size={font.md}
                 color={colors.muted}
                 style={{ paddingVertical: 14 }}
               >
@@ -297,7 +297,7 @@ export function useStudentsTab({
         </View>
       ),
       after: ready ? (
-        <T size={12} color={colors.faint}>
+        <T size={font.sm} color={colors.faint}>
           {shown.length} öğrenci. “D” bu öğretim yılındaki özürsüz
           devamsızlıktır (gün).
         </T>
@@ -417,19 +417,19 @@ export function AddStudentsSheet({
       <View style={{ flexDirection: "row", gap: 6, marginBottom: 4 }}>
         <Text
           style={{
-            fontSize: 12,
+            fontSize: font.sm,
             fontWeight: "800",
             color: step === 1 ? colors.ink : colors.faint,
           }}
         >
           1 Öğrenciler
         </Text>
-        <Text style={{ fontSize: 12, fontWeight: "800", color: colors.faint }}>
+        <Text style={{ fontSize: font.sm, fontWeight: "800", color: colors.faint }}>
           ›
         </Text>
         <Text
           style={{
-            fontSize: 12,
+            fontSize: font.sm,
             fontWeight: "800",
             color: step === 2 ? colors.ink : colors.faint,
           }}
@@ -439,11 +439,11 @@ export function AddStudentsSheet({
       </View>
       {step === 1 ? (
         <>
-          <Text style={{ fontSize: 17, fontWeight: "800", color: colors.ink }}>
+          <Text style={{ fontSize: font.lg, fontWeight: "800", color: colors.ink }}>
             Öğrenci ekle
           </Text>
           <T
-            size={12.5}
+            size={font.sm}
             color={colors.faint}
             style={{ marginTop: 2, marginBottom: 10 }}
           >
@@ -453,7 +453,7 @@ export function AddStudentsSheet({
           </T>
           {cand.data?.fallback && (
             <T
-              size={12.5}
+              size={font.sm}
               weight="700"
               color={colors.warning}
               style={{ marginBottom: 8 }}
@@ -491,7 +491,7 @@ export function AddStudentsSheet({
               <Loading />
             ) : !shown.length ? (
               <T
-                size={13.5}
+                size={font.md}
                 color={colors.muted}
                 style={{ paddingVertical: 12 }}
               >
@@ -569,11 +569,11 @@ export function AddStudentsSheet({
         </>
       ) : (
         <>
-          <Text style={{ fontSize: 17, fontWeight: "800", color: colors.ink }}>
+          <Text style={{ fontSize: font.lg, fontWeight: "800", color: colors.ink }}>
             Hangi işletmeye?
           </Text>
           <T
-            size={12.5}
+            size={font.sm}
             color={colors.faint}
             style={{ marginTop: 2, marginBottom: 10 }}
           >
@@ -587,7 +587,7 @@ export function AddStudentsSheet({
             {!biz.data ? (
               <Loading />
             ) : !targets.length ? (
-              <T size={13.5} color={colors.muted}>
+              <T size={font.md} color={colors.muted}>
                 Öğrenci ekleyebileceğiniz işletme yok. Önce İşletmeler
                 sekmesinden işletme ekleyin.
               </T>
@@ -637,14 +637,14 @@ export function AddStudentsSheet({
                       <Text
                         numberOfLines={1}
                         style={{
-                          fontSize: 15,
+                          fontSize: font.base,
                           fontWeight: "800",
                           color: colors.ink,
                         }}
                       >
                         {b.name}
                       </Text>
-                      <T size={12.5} color={colors.faint}>
+                      <T size={font.sm} color={colors.faint}>
                         {b.students ? `${b.students} öğrenci` : "Öğrenci yok"} ·{" "}
                         {b.visitWeekday
                           ? `Görev günü: ${VISIT_DAYS[b.visitWeekday - 1]}`
@@ -666,7 +666,7 @@ export function AddStudentsSheet({
                   borderColor: colors.warningBorder,
                 }}
               >
-                <T size={13} weight="700" color={colors.ink}>
+                <T size={font.md} weight="700" color={colors.ink}>
                   {moving.length === 1
                     ? `${moving[0]!.fullName} başka bir işletmeden geliyor.`
                     : `${moving.length} öğrenci başka bir işletmeden geliyor.`}{" "}
@@ -686,7 +686,7 @@ export function AddStudentsSheet({
                     style={{
                       flex: 1,
                       textAlign: "center",
-                      fontSize: 14,
+                      fontSize: font.md,
                       fontWeight: "800",
                       color: colors.ink,
                     }}
@@ -701,7 +701,7 @@ export function AddStudentsSheet({
                     onPress={() => setFrom(addDays(from, 1))}
                   />
                 </View>
-                <T size={12} color={colors.muted}>
+                <T size={font.sm} color={colors.muted}>
                   Eski işletmenin devam çizelgesi bir gün öncesinde (
                   {longDate(addDays(from, -1))}) kapanır; iki işletmenin
                   çizelgesi ayrı basılır.
@@ -710,7 +710,7 @@ export function AddStudentsSheet({
             )}
           </SheetScroll>
           {error && (
-            <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+            <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
               {error}
             </T>
           )}

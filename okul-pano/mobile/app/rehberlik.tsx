@@ -10,7 +10,7 @@ import { useConductAlerts, type ConductAlert } from '../src/data.ts';
 import { clock } from '../src/day.ts';
 import { Sheet } from '../src/sheet.tsx';
 import { Text, TextInput } from '../src/text.tsx';
-import { colors, radius } from '../src/theme.ts';
+import { colors, radius, font } from '../src/theme.ts';
 import { Avatar, Button, Card, Empty, ErrorNote, Loading, Screen, Segmented, T } from '../src/ui.tsx';
 
 const stamp = (iso: string) => `${new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' }).format(new Date(iso))} ${clock(iso)}`;
@@ -77,7 +77,7 @@ export default function Rehberlik() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                   style={{
-                    fontSize: 15.5,
+                    fontSize: font.base,
                     fontWeight: '800',
                     color: colors.ink,
                   }}
@@ -87,7 +87,7 @@ export default function Rehberlik() {
                 </Text>
                 <Text
                   style={{
-                    fontSize: 12.5,
+                    fontSize: font.sm,
                     color: colors.faint,
                     fontWeight: '600',
                   }}
@@ -105,17 +105,17 @@ export default function Rehberlik() {
             >
               <Text
                 style={{
-                  fontSize: 13.5,
+                  fontSize: font.md,
                   fontWeight: '800',
                   color: colors.danger,
                 }}
               >
                 Son {a.windowDays} günde {a.minusCount} eksi
               </Text>
-              <Text style={{ fontSize: 13, color: colors.ink, marginTop: 2 }}>{a.summary}</Text>
+              <Text style={{ fontSize: font.md, color: colors.ink, marginTop: 2 }}>{a.summary}</Text>
             </View>
             {a.resolvedAt ? (
-              <T size={12.5} color={colors.muted}>
+              <T size={font.sm} color={colors.muted}>
                 Görüşüldü · {a.resolvedByName ?? 'Kullanıcı'} · {stamp(a.resolvedAt)}
                 {a.note ? `\n“${a.note}”` : ''}
               </T>
@@ -135,8 +135,8 @@ export default function Rehberlik() {
         ))
       )}
       <Sheet open={Boolean(resolving)} onClose={() => setResolving(null)}>
-        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>{resolving?.student.fullName} · görüşüldü</Text>
-        <T size={12.5} color={colors.faint} style={{ marginTop: 4 }}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{resolving?.student.fullName} · görüşüldü</Text>
+        <T size={font.sm} color={colors.faint} style={{ marginTop: 4 }}>
           Görüşme notu isteğe bağlıdır; yalnızca rehber öğretmen ve idare görür.
         </T>
         <TextInput
@@ -154,13 +154,13 @@ export default function Rehberlik() {
             borderColor: colors.border,
             backgroundColor: colors.bg,
             padding: 12,
-            fontSize: 15,
+            fontSize: font.base,
             color: colors.ink,
             textAlignVertical: 'top',
           }}
         />
         {error && (
-          <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+          <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
             {error}
           </T>
         )}

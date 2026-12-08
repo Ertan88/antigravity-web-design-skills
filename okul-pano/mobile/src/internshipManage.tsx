@@ -9,7 +9,7 @@ import { useSchoolQuery } from './data.ts';
 import { DatePickSheet } from './datePick.tsx';
 import { Sheet, SheetScroll } from './sheet.tsx';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Badge, Button, Card, Chip, Empty, Field, Icon, Loading, T, ToggleRow } from './ui.tsx';
 
 /*
@@ -41,8 +41,8 @@ export function InlineSelect<V extends string>({
         onPress={() => setOpen(!open)}
         style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.card }}
       >
-        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{label}:</Text>
-        <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '700', color: colors.ink }} numberOfLines={1}>
+        <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted }}>{label}:</Text>
+        <Text style={{ flex: 1, fontSize: font.md, fontWeight: '700', color: colors.ink }} numberOfLines={1}>
           {current?.label}
         </Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.faint} />
@@ -62,10 +62,10 @@ export function InlineSelect<V extends string>({
                 }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}
               >
-                <Text style={{ flex: 1, fontSize: 14, fontWeight: on ? '800' : '600', color: on ? colors.primary : colors.ink }} numberOfLines={1}>
+                <Text style={{ flex: 1, fontSize: font.md, fontWeight: on ? '800' : '600', color: on ? colors.primary : colors.ink }} numberOfLines={1}>
                   {o.label}
                 </Text>
-                {o.count != null && <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.faint }}>{o.count}</Text>}
+                {o.count != null && <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.faint }}>{o.count}</Text>}
                 {on && <Icon name="checkmark" size={16} color={colors.primary} />}
               </Pressable>
             );
@@ -87,7 +87,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
         placeholder={placeholder}
         placeholderTextColor={colors.faint}
         accessibilityLabel={placeholder}
-        style={{ flex: 1, fontSize: 14, color: colors.ink, paddingVertical: 8 }}
+        style={{ flex: 1, fontSize: font.md, color: colors.ink, paddingVertical: 8 }}
       />
     </View>
   );
@@ -112,7 +112,7 @@ export function CoordinatorsTab({ businessCounts, editing, onCloseEdit }: { busi
   const groups = groupByArea(list.filter((t) => t.designated));
   return (
     <>
-      <T size={13} color={colors.muted}>
+      <T size={font.md} color={colors.muted}>
         Yalnızca seçilen meslek öğretmenleri mesleki eğitimi görür; kendi işletmelerini ve öğrencilerini girebilir, işletmelere koordinatör olarak atanabilir.
       </T>
       {!q.data ? (
@@ -124,16 +124,16 @@ export function CoordinatorsTab({ businessCounts, editing, onCloseEdit }: { busi
       ) : (
         groups.map(([area, ts]) => (
           <View key={area} style={{ gap: 6 }}>
-            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>{area}</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>{area}</Text>
             <Card style={{ paddingVertical: 4, gap: 0 }}>
               {ts.map((t, i) => {
                 const n = businessCounts.get(t.id) ?? 0;
                 return (
                   <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
-                    <Text style={{ flex: 1, fontSize: 14.5, fontWeight: '700', color: colors.ink }} numberOfLines={1}>
+                    <Text style={{ flex: 1, fontSize: font.base, fontWeight: '700', color: colors.ink }} numberOfLines={1}>
                       {t.fullName}
                     </Text>
-                    <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.faint }}>{n ? `${n} işletme` : 'İşletme yok'}</Text>
+                    <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.faint }}>{n ? `${n} işletme` : 'İşletme yok'}</Text>
                   </View>
                 );
               })}
@@ -175,17 +175,17 @@ function CoordinatorsSheet({ teachers: list, businessCounts, onClose }: { teache
   const dropsBusiness = list.some((t) => t.designated && !picked.has(t.id) && (businessCounts.get(t.id) ?? 0) > 0);
   return (
     <Sheet open onClose={onClose}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink, marginBottom: 8 }}>Koordinatör öğretmenler</Text>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, marginBottom: 8 }}>Koordinatör öğretmenler</Text>
       <SearchBox value={q} onChange={setQ} placeholder="Öğretmen ya da alan ara" />
       <SheetScroll style={{ maxHeight: 380, marginTop: 10 }} contentContainerStyle={{ gap: 10 }}>
         {!shown.length ? (
-          <T size={13.5} color={colors.muted}>
+          <T size={font.md} color={colors.muted}>
             Aramaya uyan öğretmen yok.
           </T>
         ) : (
           shown.map(([area, ts, vis]) => (
             <View key={area} style={{ gap: 2 }}>
-              <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>
+              <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>
                 {area} · {ts.filter((t) => picked.has(t.id)).length}/{ts.length}
               </Text>
               {vis.map((t) => {
@@ -209,7 +209,7 @@ function CoordinatorsSheet({ teachers: list, businessCounts, onClose }: { teache
                     <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: on ? colors.primary : colors.borderStrong, backgroundColor: on ? colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                       {on && <Icon name="checkmark" size={15} color={colors.onPrimary} strokeWidth={3} />}
                     </View>
-                    <Text style={{ flex: 1, fontSize: 14.5, fontWeight: '600', color: colors.ink }} numberOfLines={1}>
+                    <Text style={{ flex: 1, fontSize: font.base, fontWeight: '600', color: colors.ink }} numberOfLines={1}>
                       {t.fullName}
                     </Text>
                     {n > 0 && <Badge tone="primary">{`${n} işletme`}</Badge>}
@@ -221,12 +221,12 @@ function CoordinatorsSheet({ teachers: list, businessCounts, onClose }: { teache
         )}
       </SheetScroll>
       {dropsBusiness && (
-        <T size={12.5} weight="600" color={colors.warning} style={{ marginTop: 8 }}>
+        <T size={font.sm} weight="600" color={colors.warning} style={{ marginTop: 8 }}>
           Çıkardığınız öğretmenin işletmeleri ona atanmış olarak kalır; koordinatörü web panelindeki işletme düzenlemesinden değiştirebilirsiniz.
         </T>
       )}
       {error && (
-        <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+        <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
           {error}
         </T>
       )}
@@ -317,13 +317,13 @@ export function SettingsTab() {
           onChange={(id) => setV({ ...v, internshipManagerUserId: id || null })}
         />
       ) : null}
-      <T size={12} color={colors.faint}>
+      <T size={font.sm} color={colors.faint}>
         Koordinatör müdür yardımcısı bütün işletmeleri ve öğrencileri görür; devamsızlık ve rapor bildirimlerini alır.
       </T>
       <Field label="Program adı" value={v.internshipProgramName} onChangeText={(t) => setV({ ...v, internshipProgramName: t })} maxLength={80} help="Günlük rehberlik formunda okul adının yanına yazılır." />
       <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>Formlar ve imzalayanlar</Text>
-        <T size={12.5} color={colors.muted}>
+        <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>Formlar ve imzalayanlar</Text>
+        <T size={font.sm} color={colors.muted}>
           Her yazdırmada yeniden seçilmez. “İncelendi” imzası koordinatör müdür yardımcısınındır. İşletme adına kimin imzalayacağı işletme kaydında seçilir.
         </T>
         <ToggleRow
@@ -332,18 +332,18 @@ export function SettingsTab() {
           value={v.internshipCoordinatorSign}
           onChange={(c) => setV({ ...v, internshipCoordinatorSign: c })}
         />
-        <T size={12} color={colors.faint}>
+        <T size={font.sm} color={colors.faint}>
           Rehberlik raporunun soruları ve rehberlik konuları web panelinde Genel Ayarlar › Mesleki eğitim bölümünden düzenlenir.{' '}
           {q.data?.reportIsDefault === false ? 'Okulun düzenlediği sorular kullanılıyor.' : 'MEB formu kullanılıyor.'}
         </T>
       </View>
       <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.ink }}>Teknik program stajı</Text>
-        <T size={12.5} color={colors.muted}>
+        <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>Teknik program stajı</Text>
+        <T size={font.sm} color={colors.muted}>
           Anadolu Teknik Programı (ATP) sınıfları listelenir. Seçilen sınıflar staj tarihleri arasında her iş günü işletmededir.
         </T>
         {!list.length ? (
-          <T size={13} color={colors.muted}>
+          <T size={font.md} color={colors.muted}>
             Okulda ATP sınıfı yok. Sınıf adları e-Okul'daki gibi "ATP 12-A" biçiminde olmalıdır.
           </T>
         ) : (
@@ -366,29 +366,29 @@ export function SettingsTab() {
               onPress={() => setPicking(k)}
               style={{ flex: 1, gap: 2, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.card }}
             >
-              <Text style={{ fontSize: 12, fontWeight: '600', color: colors.muted }}>{k === 'start' ? 'Staj başlangıcı' : 'Staj bitişi'}</Text>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: tech[k] ? colors.ink : colors.faint }}>{trDay(tech[k])}</Text>
+              <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.muted }}>{k === 'start' ? 'Staj başlangıcı' : 'Staj bitişi'}</Text>
+              <Text style={{ fontSize: font.md, fontWeight: '700', color: tech[k] ? colors.ink : colors.faint }}>{trDay(tech[k])}</Text>
             </Pressable>
           ))}
         </View>
         {badRange && (
-          <T size={12.5} weight="700" color={colors.warning}>
+          <T size={font.sm} weight="700" color={colors.warning}>
             Bitiş tarihi başlangıçtan önce olamaz.
           </T>
         )}
       </View>
       <Card tone="warning">
-        <T size={12.5} color={colors.muted}>
+        <T size={font.sm} color={colors.muted}>
           Alanlar ve meslek öğretmenlerinin branşları uzun bir liste olduğu için web panelindeki Genel Ayarlar › Mesleki eğitim sekmesinden düzenlenir.
         </T>
       </Card>
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
       {notice && (
-        <T size={13} weight="700" color={colors.success}>
+        <T size={font.md} weight="700" color={colors.success}>
           {notice}
         </T>
       )}

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Text } from './text.tsx';
-import { colors, dark } from './theme.ts';
+import { colors, dark, font } from './theme.ts';
 import { confirm, Icon, T, type IconName } from './ui.tsx';
 
 /**
@@ -25,8 +25,8 @@ export function BoardTile({ icon, bg, title, text, onPress, disabled, locked }: 
       <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
         <Icon name={icon} size={20} color={colors.ink} />
       </View>
-      <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>{title}</Text>
-      <T size={12} color={colors.muted}>
+      <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>{title}</Text>
+      <T size={font.sm} color={colors.muted}>
         {text}
       </T>
     </Pressable>

@@ -9,7 +9,7 @@ import { examRoles } from '@okulpano/shared/examCore';
 import { zonedParts } from '@okulpano/shared/time';
 import { isLessonFree } from '@okulpano/shared/academicCalendar';
 import { classDayPeriods, classLabel, clock, dative, dayTitle, localIso, schoolDayEnded, teacherDay } from './day.ts';
-import { colors, tiles, type TileTone } from './theme.ts';
+import { colors, tiles, type TileTone, font } from './theme.ts';
 import { CoverTag } from './lesson.tsx';
 import { Banner, Card, HeaderButton, Icon, ListRow, Loading, Screen, SectionTitle, T, Tile, type IconName } from './ui.tsx';
 import { WebAppStrips } from './webStrips.tsx';
@@ -137,7 +137,7 @@ export function TeacherHome() {
           {!linked && can('conduct.counsel') ? null : !linked ? (
             <Card tone="warning">
               <T weight="700">Hesabınız bir öğretmen kaydına bağlı değil</T>
-              <T size={13} color={colors.muted}>
+              <T size={font.md} color={colors.muted}>
                 Öğretmenseniz, kendi nöbetlerinizi ve ders programınızı görmek için okul yöneticiniz Kişiler ve Yetkiler sayfasında hesabınızı öğretmen kaydınızla eşleştirsin.
               </T>
             </Card>
@@ -211,7 +211,7 @@ function QuickCard({ items }: { items: { label: string; icon: IconName; tone: Ti
           <View style={{ width: 50, height: 50, borderRadius: 16, backgroundColor: tiles[q.tone].bg, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name={q.icon} size={22} color={tiles[q.tone].fg} />
           </View>
-          <Text numberOfLines={2} style={{ fontSize: 11.5, lineHeight: 14, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>
+          <Text numberOfLines={2} style={{ fontSize: font.xs, lineHeight: 14, fontWeight: '700', color: colors.ink, textAlign: 'center' }}>
             {q.label}
           </Text>
         </Pressable>
@@ -265,7 +265,7 @@ function UpcomingCard() {
         right={
           <Pressable accessibilityRole="link" onPress={() => router.push('/yaklasanlar')} hitSlop={8}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-              <T size={13} weight="700" color={colors.faint}>
+              <T size={font.md} weight="700" color={colors.faint}>
                 Tümü
               </T>
               <Icon name="chevron-forward" size={14} color={colors.faint} />
@@ -284,15 +284,15 @@ function UpcomingCard() {
                 <Icon name={r.icon} size={19} color={tiles[r.tone].fg} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ fontSize: 14.5, fontWeight: '700', color: colors.ink }}>
+                <Text numberOfLines={1} style={{ fontSize: font.base, fontWeight: '700', color: colors.ink }}>
                   {r.title}
                 </Text>
-                <Text numberOfLines={1} style={{ fontSize: 12.5, color: colors.faint, marginTop: 1 }}>
+                <Text numberOfLines={1} style={{ fontSize: font.sm, color: colors.faint, marginTop: 1 }}>
                   {r.when}
                 </Text>
               </View>
               <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: tiles[r.tone].bg }}>
-                <Text style={{ fontSize: 12, fontWeight: '800', color: tiles[r.tone].fg }}>{n <= 0 ? 'Bugün' : n === 1 ? 'Yarın' : `${n} gün`}</Text>
+                <Text style={{ fontSize: font.sm, fontWeight: '800', color: tiles[r.tone].fg }}>{n <= 0 ? 'Bugün' : n === 1 ? 'Yarın' : `${n} gün`}</Text>
               </View>
             </View>
           );
@@ -321,11 +321,11 @@ export function AssignmentNotice({ data }: { data: MeToday }) {
             <View key={l.period.no} style={{ gap: 2 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <CoverTag />
-                <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>
+                <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>
                   Bugün: {l.period.no}. ders ({l.period.start}) {classLabel(l.className)} {l.subject}
                 </Text>
               </View>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{l.coverFor} yerine</Text>
+              <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted }}>{l.coverFor} yerine</Text>
             </View>
           ))}
         </Card>

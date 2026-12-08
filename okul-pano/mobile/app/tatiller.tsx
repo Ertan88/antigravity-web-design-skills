@@ -10,7 +10,7 @@ import { RangeCalendar } from '../src/rangeCalendar.tsx';
 import { Sheet, SheetScroll } from '../src/sheet.tsx';
 import { addDays, dateSpan, dayTitle, fullDate, localIso } from '../src/day.ts';
 import { Text } from '../src/text.tsx';
-import { colors, radius, tiles } from '../src/theme.ts';
+import { colors, radius, tiles, font } from '../src/theme.ts';
 import { Badge, Button, Card, Chip, confirm, DeleteIconButton, EditIconButton, Empty, ErrorNote, Field, Loading, Screen, SectionTitle, T, ToggleRow } from '../src/ui.tsx';
 
 type Entry =
@@ -215,7 +215,7 @@ function AddHoliday({ edit, onDone }: { edit?: Extract<Entry, { kind: 'holiday' 
 
   return (
     <SheetScroll contentContainerStyle={{ gap: 12 }}>
-      <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{edit ? 'Tatili düzenle' : 'Tatil ekle'}</Text>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{edit ? 'Tatili düzenle' : 'Tatil ekle'}</Text>
       <RangeCalendar
         min={addDays(today, -30)}
         initial={today}
@@ -226,7 +226,7 @@ function AddHoliday({ edit, onDone }: { edit?: Extract<Entry, { kind: 'holiday' 
           setEnd(b);
         }}
       />
-      <T size={12} color={colors.faint}>
+      <T size={font.sm} color={colors.faint}>
         {!start ? 'Başlangıç gününe dokunun.' : !end ? 'Bitiş gününe dokunun. Tek gün için aynı güne yeniden dokunun.' : `${dateSpan(start, end)} · ${lengthText(start, end)}`}
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -239,19 +239,19 @@ function AddHoliday({ edit, onDone }: { edit?: Extract<Entry, { kind: 'holiday' 
       {canNotify ? (
         <ToggleRow label="Öğretmenlere bildirim gönder" description="Bildirim gelince telefonlardaki nöbet hatırlatmaları da kaldırılır." value={notify} onChange={setNotify} />
       ) : start ? (
-        <T size={12.5} color={colors.muted}>
+        <T size={font.sm} color={colors.muted}>
           Geçmiş günler için bildirim gönderilmez; tatil yalnızca kayıtlara işlenir.
         </T>
       ) : null}
       {counts.length > 0 && (
         <View style={{ backgroundColor: tiles.sun.bg, borderRadius: radius.md, padding: 12 }}>
-          <T size={12.5} color={tiles.sun.fg}>
+          <T size={font.sm} color={tiles.sun.fg}>
             Bu günlere girilmiş {counts.join(' ve ')} kaydı var. Tatil eklenince bu kayıtlar istatistiklere sayılmaz.
           </T>
         </View>
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
@@ -268,21 +268,21 @@ function NextHoliday({ name, start, end, today }: { name: string; start: string;
   const left = dayCount(today, start) - 1;
   return (
     <View style={{ backgroundColor: t.bg, borderRadius: radius.xl, padding: 18, gap: 4 }} accessible accessibilityLabel={`Sıradaki tatil ${name}, ${ongoing ? 'şu an tatildesiniz' : `${left} gün kaldı`}`}>
-      <Text style={{ fontSize: 13.5, fontWeight: '700', color: t.sub }}>{ongoing ? 'Şu an tatil' : 'Sıradaki tatil'}</Text>
-      <Text style={{ fontSize: 21, fontWeight: '800', color: t.fg }} numberOfLines={2}>
+      <Text style={{ fontSize: font.md, fontWeight: '700', color: t.sub }}>{ongoing ? 'Şu an tatil' : 'Sıradaki tatil'}</Text>
+      <Text style={{ fontSize: font.xl, fontWeight: '800', color: t.fg }} numberOfLines={2}>
         {name}
       </Text>
       {ongoing ? (
-        <Text style={{ fontSize: 17, fontWeight: '800', color: t.fg, marginTop: 6 }}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: t.fg, marginTop: 6 }}>
           {end === today ? 'Bugün son gün' : `${dayCount(today, end) - 1} gün daha sürüyor`}
         </Text>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
           <Text style={{ fontSize: 52, lineHeight: 58, fontWeight: '800', letterSpacing: -2, color: t.fg }}>{left === 0 ? 'Yarın' : String(left)}</Text>
-          {left > 0 && <Text style={{ fontSize: 17, fontWeight: '800', color: t.fg }}>gün kaldı</Text>}
+          {left > 0 && <Text style={{ fontSize: font.lg, fontWeight: '800', color: t.fg }}>gün kaldı</Text>}
         </View>
       )}
-      <Text style={{ fontSize: 13, color: t.sub }}>
+      <Text style={{ fontSize: font.md, color: t.sub }}>
         {dateSpan(start, end)} · {lengthText(start, end)}
       </Text>
     </View>
@@ -304,14 +304,14 @@ function Row({ entry: e, first, onEdit, onRemove }: { entry: Entry; first: boole
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: first ? 0 : 1, borderTopColor: colors.divider }}>
       <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: bar }} />
       <View style={{ width: 50, alignItems: 'center', paddingVertical: 6, borderRadius: radius.sm, backgroundColor: colors.bg }}>
-        <Text style={{ fontSize: 19, lineHeight: 22, fontWeight: '800', color: colors.ink }}>{Number(e.start.slice(8, 10))}</Text>
+        <Text style={{ fontSize: font.xl, lineHeight: 22, fontWeight: '800', color: colors.ink }}>{Number(e.start.slice(8, 10))}</Text>
         <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.faint }}>{weekdayShort(e.start)}</Text>
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <T weight="800" color={e.kind === 'bridge' ? colors.warning : colors.ink}>
           {title}
         </T>
-        <T size={12.5} color={colors.muted}>
+        <T size={font.sm} color={colors.muted}>
           {sub}
         </T>
       </View>

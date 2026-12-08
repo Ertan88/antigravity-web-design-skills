@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Text } from './text.tsx';
 import { useAuth } from './auth.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { HeaderButton, Icon, SectionTitle, type IconName } from './ui.tsx';
 
 const QUICK: { label: string; icon: IconName; to: string; permission: Permission }[] = [
@@ -31,7 +31,7 @@ export function ChipLinks({ items, fill }: { items: { label: string; icon: IconN
               style={({ pressed }) => ({ flex: 1, minWidth: 130, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 16, backgroundColor: colors.brand, opacity: pressed ? 0.85 : 1 })}
             >
               <Icon name="add" size={18} color={colors.onBrand} />
-              <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.onBrand }}>{q.label}</Text>
+              <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.onBrand }}>{q.label}</Text>
             </Pressable>
           );
         }
@@ -54,7 +54,7 @@ export function ChipLinks({ items, fill }: { items: { label: string; icon: IconN
             })}
           >
             <Icon name={q.icon} size={18} color={first ? colors.onPrimary : colors.ink} />
-            <Text style={{ fontSize: 14, fontWeight: '700', color: first ? colors.onPrimary : colors.ink }}>{q.label}</Text>
+            <Text style={{ fontSize: font.md, fontWeight: '700', color: first ? colors.onPrimary : colors.ink }}>{q.label}</Text>
           </Pressable>
         );
       })}

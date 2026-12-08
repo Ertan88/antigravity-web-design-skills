@@ -8,7 +8,7 @@ import { useSchoolPath } from './auth.tsx';
 import { useSchoolQuery } from './data.ts';
 import { Sheet, SheetScroll } from './sheet.tsx';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { userStorage } from './storage.ts';
 import { Button, Chip, Icon, Loading, Segmented, T, ToggleRow } from './ui.tsx';
 
@@ -58,7 +58,7 @@ export function VisitDayPicker({ value, editable, onChange }: { value: number | 
               borderColor: on ? colors.primary : colors.borderStrong,
             }}
           >
-            <Text style={{ fontSize: 12.5, fontWeight: '800', color: on ? colors.onPrimary : editable ? colors.muted : colors.subtle }}>{d}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '800', color: on ? colors.onPrimary : editable ? colors.muted : colors.subtle }}>{d}</Text>
           </Pressable>
         );
       })}
@@ -219,8 +219,8 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet open onClose={onClose}>
-      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.ink }}>Formlar</Text>
-      <T size={12.5} color={colors.faint} style={{ marginTop: 2, marginBottom: 10 }}>
+      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Formlar</Text>
+      <T size={font.sm} color={colors.faint} style={{ marginTop: 2, marginBottom: 10 }}>
         Kâğıt seçilir: bir A4'e iki A5 form, tek A4 ya da tek A5. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin.
       </T>
       <Segmented
@@ -232,10 +232,10 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
         value={type}
         onChange={setType}
       />
-      <Text style={{ fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 8 }}>{TITLES[type]}</Text>
+      <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted, marginTop: 8 }}>{TITLES[type]}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
         <Button variant="secondary" size="sm" icon="chevron-back" accessibilityLabel={daily ? 'Önceki hafta' : 'Önceki ay'} onPress={() => (daily ? setWeek(addDays(week, -7)) : setMonth(addMonths(month, -1)))} />
-        <Text style={{ flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '800', color: colors.ink }}>{period}</Text>
+        <Text style={{ flex: 1, textAlign: 'center', fontSize: font.base, fontWeight: '800', color: colors.ink }}>{period}</Text>
         <Button variant="secondary" size="sm" icon="chevron-forward" accessibilityLabel={daily ? 'Sonraki hafta' : 'Sonraki ay'} onPress={() => (daily ? setWeek(addDays(week, 7)) : setMonth(addMonths(month, 1)))} />
       </View>
       {toggle && (
@@ -254,7 +254,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
         {!q.data ? (
           <Loading />
         ) : !shown.length ? (
-          <T size={13.5} color={colors.muted}>
+          <T size={font.md} color={colors.muted}>
             {items.length ? (daily ? 'Bu hafta görev günü olan işletme yok.' : 'Bu ayda görev tarihi olan işletme yok.') : 'Henüz işletme yok.'}
           </T>
         ) : (
@@ -300,28 +300,28 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   {daily && b.date && (
-                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.muted }}>
+                    <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.muted }}>
                       {VISIT_DAYS[(b.visitWeekday ?? 1) - 1]} {trDate(b.date)}
                     </Text>
                   )}
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
+                  <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
                     {b.name}
                   </Text>
-                  <T size={12.5} color={colors.faint}>
+                  <T size={font.sm} color={colors.faint}>
                     {b.coordinatorName ?? 'Koordinatör seçilmedi'} · {b.students} öğrenci
                   </T>
                   {attendance && b.unchecked && (
-                    <T size={12.5} weight="700" color={colors.warning}>
+                    <T size={font.sm} weight="700" color={colors.warning}>
                       {b.unchecked.students} öğrencide {b.unchecked.halves} yarım gün kontrol edilmedi
                     </T>
                   )}
                   {type === 'report' && b.dates && (
-                    <T size={12.5} color={colors.faint}>
+                    <T size={font.sm} color={colors.faint}>
                       Görev tarihleri: {b.dates.map((d) => Number(d.slice(8, 10))).join(', ')} {MONTHS[Number(month.slice(5, 7)) - 1]}
                     </T>
                   )}
                   {b.holiday && (
-                    <T size={12.5} weight="700" color={colors.danger}>
+                    <T size={font.sm} weight="700" color={colors.danger}>
                       Tatil: {b.holiday}
                     </T>
                   )}
@@ -331,28 +331,28 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
           })
         )}
         {attendance && q.data?.monthOpen && q.data.today && (
-          <T size={12.5} weight="700" color={colors.warning}>
+          <T size={font.sm} weight="700" color={colors.warning}>
             Ay henüz bitmedi: {dayMonth(q.data.today)} sonrası çizelgede boş kalır.
           </T>
         )}
         {placeMissing && (
-          <T size={12.5} weight="700" color={colors.warning}>
+          <T size={font.sm} weight="700" color={colors.warning}>
             Genel ayarlar › Okul bölümünde il ve ilçe girilmemiş; raporda boş kalır.
           </T>
         )}
         {noDay > 0 && (
-          <T size={12.5} color={colors.faint}>
+          <T size={font.sm} color={colors.faint}>
             Görev günü seçilmemiş {noDay} işletme listede yok. Görev günü işletmenin kartından seçilir.
           </T>
         )}
         {attendance && (
-          <T size={12.5} color={colors.faint}>
+          <T size={font.sm} color={colors.faint}>
             Aynı işletmenin öğrencileri alt alta yazılır; bir çizelgeye {perForm} öğrenci sığar.
           </T>
         )}
         {settings && (
           <View style={{ gap: 8, marginTop: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
-            <T size={13} weight="700" color={colors.muted}>
+            <T size={font.md} weight="700" color={colors.muted}>
               Kâğıt
             </T>
             <Segmented<Paper>
@@ -374,7 +374,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
                 />
                 {prefs.fill && (
                   <>
-                    <T size={13} weight="700" color={colors.muted}>
+                    <T size={font.md} weight="700" color={colors.muted}>
                       Rehberlik konuları (B-3)
                     </T>
                     <Segmented<TopicMode>
@@ -386,7 +386,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
                         { value: 'none', label: 'Boş' },
                       ]}
                     />
-                    <T size={12.5} color={colors.faint}>
+                    <T size={font.sm} color={colors.faint}>
                       {prefs.topicMode === 'auto'
                         ? 'Her işletmeye listeden iki konu yazılır; işletmeden işletmeye ve aydan aya değişir.'
                         : prefs.topicMode === 'pick'
@@ -412,16 +412,16 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
               </>
             )}
             <View style={{ gap: 3 }}>
-              <T size={12.5} weight="700" color={colors.muted}>
+              <T size={font.sm} weight="700" color={colors.muted}>
                 İmzalayanlar
               </T>
               {signerLines(type, chosen, settings).map(([who, names]) => (
-                <T key={who} size={12} color={colors.faint}>
+                <T key={who} size={font.sm} color={colors.faint}>
                   <Text style={{ fontWeight: '700', color: colors.muted }}>{who}: </Text>
                   {names.join(' · ')}
                 </T>
               ))}
-              <T size={12} color={colors.faint}>
+              <T size={font.sm} color={colors.faint}>
                 Genel ayarlar › Mesleki eğitim ve işletmenin kaydından (Düzenle › Formları işletme adına imzalayan) değiştirilir; her yazdırmada yeniden seçilmez.
               </T>
             </View>
@@ -429,7 +429,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
         )}
       </SheetScroll>
       {error && (
-        <T size={13} color={colors.danger} style={{ marginTop: 8 }}>
+        <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
           {error}
         </T>
       )}

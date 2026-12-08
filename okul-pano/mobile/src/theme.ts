@@ -143,5 +143,11 @@ export function applyPalette(isDark: boolean) {
   for (const k of TILE_KEYS) Object.assign(tiles[k], isDark ? DARK_TILES[k] : LIGHT_TILES[k]);
 }
 
+/**
+ * Yazı boyutu ölçeği (7 basamak). Ekranlar sabit sayı yerine bunları kullanır; ESLint 11–21 arası sabit boyutu engeller.
+ * Daha küçük boyutlar (takvim hücresi, küçük önizleme) ve 22 üstü büyük başlık ve sayılar bu ölçeğin dışındadır.
+ */
+export const font = { xs: 11, sm: 12.5, md: 13.5, base: 15, lg: 17, xl: 20, xxl: 28 } as const;
+
 export const radius = { sm: 12, md: 16, lg: 22, xl: 26, pill: 999 } as const;
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 } as const;

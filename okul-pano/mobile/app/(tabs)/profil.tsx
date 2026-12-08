@@ -10,7 +10,7 @@ import { schoolFullName } from '@okulpano/shared';
 import { useInternshipAccess, useMyLeaves } from '../../src/data.ts';
 import { useContactRequests, useOpenSchool } from '../../src/platform.tsx';
 import { useBoards } from '../../src/boards.tsx';
-import { colors, radius, type TileTone } from '../../src/theme.ts';
+import { colors, radius, type TileTone, font } from '../../src/theme.ts';
 import { Avatar, Badge, Card, Chip, Icon, ListRow, Screen, SectionTitle, Segmented, T, type IconName } from '../../src/ui.tsx';
 import { useThemeMode } from '../../src/themeMode.tsx';
 import { useTabBack } from '../../src/tabs.ts';
@@ -115,10 +115,10 @@ function ProfileTile({ name, email, school, support }: { name: string; email: st
     >
       <Avatar name={name} size={54} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', letterSpacing: -0.4, color: colors.ink }} numberOfLines={1}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', letterSpacing: -0.4, color: colors.ink }} numberOfLines={1}>
           {name}
         </Text>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }} numberOfLines={2}>
+        <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted }} numberOfLines={2}>
           {school ?? email}
         </Text>
         {support ? (
@@ -374,7 +374,7 @@ export default function Menu() {
       ))}
 
       {role === 'platform' && (
-        <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
+        <T size={font.sm} color={colors.muted} style={{ textAlign: 'center' }}>
           Üyesi olduğunuz okullarda üyeliğinizdeki rolle çalışırsınız. Diğer okullara yalnızca müdürün onayladığı süreli destek erişimiyle girersiniz.
         </T>
       )}
@@ -407,7 +407,7 @@ export default function Menu() {
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: radius.pill, backgroundColor: pressed ? colors.dangerBorder : colors.dangerSoft, marginTop: 4 })}
       >
         <Icon name="log-out-outline" size={20} color={colors.danger} />
-        <Text style={{ fontSize: 15.5, fontWeight: '800', color: colors.danger }}>Çıkış yap</Text>
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.danger }}>Çıkış yap</Text>
       </Pressable>
     </Screen>
   );

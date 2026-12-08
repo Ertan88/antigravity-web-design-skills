@@ -3,7 +3,7 @@ import { api } from '../src/api.ts';
 import { useAuth, useSchoolPath } from '../src/auth.tsx';
 import { useSchoolInfo, type SchoolInfo } from '../src/data.ts';
 import { clock, fullDate } from '../src/day.ts';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Badge, Button, Card, Empty, ErrorNote, Loading, Screen, T } from '../src/ui.tsx';
 
 /**
@@ -45,7 +45,7 @@ export default function Destek() {
                 {fullDate(until)} saat {clock(until)} tarihine kadar açık
               </T>
             )}
-            <T size={14} color={colors.muted}>
+            <T size={font.md} color={colors.muted}>
               Okulunuzun verilerini (öğretmenler, öğrenciler, nöbetler) platform desteği göremez. Yardım istediğinizde süreli erişim verin; süre dolunca
               kendiliğinden kapanır. Destek sırasında yapılan işlemler Etkinlik geçmişinde görünür.
             </T>

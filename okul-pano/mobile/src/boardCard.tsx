@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { isTrouble, useBoards } from './boards.tsx';
 import { Text } from './text.tsx';
-import { colors, dark, tiles } from './theme.ts';
+import { colors, dark, tiles, font } from './theme.ts';
 import { IconChip } from './hero.tsx';
 import { Icon } from './ui.tsx';
 
@@ -36,14 +36,14 @@ export function BoardSummaryCard() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <IconChip name="qr-code-outline" bg={tiles.lilac.bg} fg={tiles.lilac.fg} size={34} />
-        <Text style={{ flex: 1, fontSize: 14.5, fontWeight: '800', color: colors.ink }}>Akıllı tahta</Text>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }}>{all.length} tahta</Text>
+        <Text style={{ flex: 1, fontSize: font.base, fontWeight: '800', color: colors.ink }}>Akıllı tahta</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.muted }}>{all.length} tahta</Text>
         <Icon name="chevron-forward" size={18} color={colors.subtle} />
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {pills.map((p) => (
           <View key={p.label} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99, backgroundColor: p.bg, borderWidth: p.border ? 1 : 0, borderColor: colors.border }}>
-            <Text style={{ fontSize: 12, fontWeight: '800', color: p.fg }}>{p.label}</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '800', color: p.fg }}>{p.label}</Text>
           </View>
         ))}
       </View>

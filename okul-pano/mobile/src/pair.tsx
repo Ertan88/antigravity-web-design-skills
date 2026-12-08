@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Button, Card, Field, T } from './ui.tsx';
 
 /** QR'daki adres ya da düz kod → 6 karakterlik eşleştirme kodu ("okulpano://eslestir/K7M2QX") */
@@ -59,7 +59,7 @@ export function PairCard({ initialCode, onDone }: { initialCode?: string; onDone
   return (
     <Card style={{ gap: 12 }}>
       <T weight="700">Yeni pano bağla</T>
-      <T size={13} color={colors.muted}>
+      <T size={font.md} color={colors.muted}>
         {initialCode ? 'Kod QR’dan okundu. Panoya bir ad verin.' : 'Televizyonda pano adresini açın; ekranda görünen 6 haneli kodu yazın.'}
       </T>
       <Field

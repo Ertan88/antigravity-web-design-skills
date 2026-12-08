@@ -23,7 +23,7 @@ import { useUpcomingHolidays } from '../../src/data.ts';
 import { dateOfIso, DatePickSheet, isoOfDate } from '../../src/datePick.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text, TextInput } from '../../src/text.tsx';
-import { colors } from '../../src/theme.ts';
+import { colors, font } from '../../src/theme.ts';
 import { TimeWheel } from '../../src/wheelPick.tsx';
 import { Button, Card, confirm, Loading, Screen, ToggleRow } from '../../src/ui.tsx';
 
@@ -137,13 +137,13 @@ export default function AlarmEdit() {
     >
       <Card style={{ gap: 8, paddingVertical: 16 }}>
         <TimeWheel value={draft.time} onChange={(time) => set({ time, ...(!draft.days.length && !special ? { date: null } : {}) })} />
-        <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.ink }}>{at ? `${dayLabel(at)} · ${untilText(at, now)} sonra` : 'Önümüzdeki bir yıl içinde çalmıyor'}</Text>
+        <Text style={{ textAlign: 'center', fontSize: font.md, fontWeight: '700', color: colors.ink }}>{at ? `${dayLabel(at)} · ${untilText(at, now)} sonra` : 'Önümüzdeki bir yıl içinde çalmıyor'}</Text>
       </Card>
 
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '700', color: colors.muted }}>Günler</Text>
-          <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.brand }}>{summary}</Text>
+          <Text style={{ flex: 1, fontSize: font.md, fontWeight: '700', color: colors.muted }}>Günler</Text>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.brand }}>{summary}</Text>
         </View>
         <DayRow
           days={draft.days}
@@ -153,18 +153,18 @@ export default function AlarmEdit() {
       </View>
 
       <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.muted }}>Alarm adı</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>Alarm adı</Text>
         <TextInput
           value={draft.label}
           onChangeText={(v) => set({ label: v.slice(0, 60) })}
           placeholder="Ör. Servise yetiş"
           placeholderTextColor={colors.subtle}
-          style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: colors.ink, backgroundColor: colors.card }}
+          style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: font.base, color: colors.ink, backgroundColor: colors.card }}
         />
       </View>
 
       <View style={{ gap: 8 }}>
-        <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.muted }}>Grup</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.muted }}>Grup</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <GroupChip label="Yok" on={!draft.groupId} onPress={() => pickGroup(null)} />
           {groups.map((g) => (
@@ -197,14 +197,14 @@ export default function AlarmEdit() {
       />
       <Sheet open={naming !== null} onClose={() => setNaming(null)}>
         <View style={{ gap: 12 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Yeni grup</Text>
+          <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Yeni grup</Text>
           <TextInput
             autoFocus
             value={naming ?? ''}
             onChangeText={(v) => setNaming(v.slice(0, 40))}
             placeholder="Grup adı"
             placeholderTextColor={colors.subtle}
-            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: colors.ink, backgroundColor: colors.card }}
+            style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: font.base, color: colors.ink, backgroundColor: colors.card }}
           />
           <Button
             disabled={!naming?.trim()}
@@ -232,7 +232,7 @@ function GroupChip({ label, on, onPress }: { label: string; on: boolean; onPress
       onPress={onPress}
       style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, backgroundColor: on ? colors.brandSoft : colors.primarySoft }}
     >
-      <Text style={{ fontSize: 14, fontWeight: '700', color: on ? colors.brand : colors.muted }} numberOfLines={1}>
+      <Text style={{ fontSize: font.md, fontWeight: '700', color: on ? colors.brand : colors.muted }} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>

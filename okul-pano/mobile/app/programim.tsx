@@ -6,7 +6,7 @@ import { Text } from '../src/text.tsx';
 import { useMeToday, useNow } from '../src/data.ts';
 import { classLabel, dateOfWeekday, lessonsOn, teacherDay, WEEKDAY_LONG, WEEKDAY_SHORT } from '../src/day.ts';
 import { ACCENT, classTones, CoverTag, daySlots, LiveLesson, toMin, type Lesson } from '../src/lesson.tsx';
-import { colors } from '../src/theme.ts';
+import { colors, font } from '../src/theme.ts';
 import { Button, Card, Empty, ErrorNote, HolidayCard, Icon, Loading, Screen, T } from '../src/ui.tsx';
 import { router } from 'expo-router';
 import { useBoards } from '../src/boards.tsx';
@@ -89,7 +89,7 @@ export function ProgramimScreen({ back }: { back?: boolean }) {
       {!data.teacher && (
         <Card tone="warning">
           <T weight="700">Hesabınız bir öğretmen kaydına bağlı değil</T>
-          <T size={13} color={colors.muted}>
+          <T size={font.md} color={colors.muted}>
             Okul yöneticiniz hesabınızı öğretmen kaydınızla eşleştirince ders programınız burada görünür.
           </T>
         </Card>
@@ -122,7 +122,7 @@ export function ProgramimScreen({ back }: { back?: boolean }) {
                 backgroundColor: on ? colors.primary : colors.card,
               }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{WEEKDAY_SHORT[d]}</Text>
+              <Text style={{ fontSize: font.md, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{WEEKDAY_SHORT[d]}</Text>
               <Text style={{ fontSize: 10.5, fontWeight: '600', color: on ? colors.onPrimary : colors.faint, opacity: on ? 0.7 : 1 }}>{n ? `${n} ders` : 'boş'}</Text>
             </Pressable>
           );
@@ -132,11 +132,11 @@ export function ProgramimScreen({ back }: { back?: boolean }) {
       {isToday && <LiveLesson data={data} />}
 
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 4 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, letterSpacing: -0.2 }}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, letterSpacing: -0.2 }}>
           {isToday ? 'Bugün' : WEEKDAY_LONG[day]}
         </Text>
         {first && lastSlot && (
-          <T size={12.5} color={colors.faint} weight="600">
+          <T size={font.sm} color={colors.faint} weight="600">
             {isToday && pastItems.length ? `${atClock(lastSlot.end)} biter` : `${count} ders · ${first.start} – ${lastSlot.end}`}
           </T>
         )}
@@ -167,7 +167,7 @@ export function ProgramimScreen({ back }: { back?: boolean }) {
                 onPress={() => setShowPast((x) => !x)}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, paddingHorizontal: 16, borderTopWidth: restItems.length ? 1 : 0, borderTopColor: colors.divider }}
               >
-                <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.faint }}>
+                <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.faint }}>
                   Geçmiş: {pastSlots.length === 1 ? `${pastSlots[0]!.period.no}. ders` : `${pastSlots[0]!.period.no}–${pastSlots[pastSlots.length - 1]!.period.no}. ders`} ({pastLessons} ders
                   {pastSlots.length - pastLessons ? `, ${pastSlots.length - pastLessons} boş` : ''})
                 </Text>
@@ -179,7 +179,7 @@ export function ProgramimScreen({ back }: { back?: boolean }) {
         </Card>
       )}
       {isToday && today?.halfDay && (
-        <T size={13} color={colors.warning} weight="600" style={{ textAlign: 'center' }}>
+        <T size={font.md} color={colors.warning} weight="600" style={{ textAlign: 'center' }}>
           {today.halfDay} · yarım gün, son zil {today.endsAt}
         </T>
       )}
@@ -193,14 +193,14 @@ function ItemRow({ it, first, past, tone }: { it: Item; first: boolean; past?: b
   if (it.kind === 'shift')
     return (
       <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, ...border }}>
-        <Text style={{ fontSize: 14, fontWeight: '800', color: colors.muted }}>{it.label}</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>{it.label}</Text>
       </View>
     );
   if (it.kind === 'lunch')
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 16, backgroundColor: colors.bg, opacity: past ? 0.55 : 1, ...border }}>
         <Icon name="restaurant-outline" size={14} color={colors.subtle} />
-        <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.faint }}>
+        <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.faint }}>
           Öğle arası {it.from} – {it.to}
         </Text>
       </View>
@@ -222,27 +222,27 @@ function ItemRow({ it, first, past, tone }: { it: Item; first: boolean; past?: b
       }}
     >
       <View style={{ width: 96 }}>
-        <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.muted }}>{period.no}. Ders</Text>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.faint, fontVariant: ['tabular-nums'] }}>
+        <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.muted }}>{period.no}. Ders</Text>
+        <Text style={{ fontSize: font.md, fontWeight: '600', color: colors.faint, fontVariant: ['tabular-nums'] }}>
           {period.start} – {period.end}
         </Text>
       </View>
       {lesson && cover ? (
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink, lineHeight: 20 }}>
+            <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.ink, lineHeight: 20 }}>
               {classLabel(lesson.className)} · {lesson.subject}
             </Text>
             <CoverTag />
           </View>
-          <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.muted }}>{cover} yerine</Text>
+          <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.muted }}>{cover} yerine</Text>
         </View>
       ) : lesson ? (
-        <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink, lineHeight: 20 }}>
+        <Text style={{ flex: 1, fontSize: font.base, fontWeight: '700', color: colors.ink, lineHeight: 20 }}>
           {classLabel(lesson.className)} · {lesson.subject}
         </Text>
       ) : (
-        <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: colors.faint }}>Boş</Text>
+        <Text style={{ flex: 1, fontSize: font.md, fontWeight: '500', color: colors.faint }}>Boş</Text>
       )}
       {tone && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: tone }} />}
     </View>

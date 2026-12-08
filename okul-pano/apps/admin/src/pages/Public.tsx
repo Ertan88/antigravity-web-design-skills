@@ -25,10 +25,10 @@ function PublicShell({ children, wide = false, chips }: { children: ReactNode; w
   return (
     <div className="flex min-h-dvh flex-col items-center bg-slate-50 px-4 py-8 sm:py-12">
       <div className={`w-full ${wide ? 'max-w-xl' : 'max-w-md'} space-y-4`}>
-        <header className="rounded-[28px] bg-[#0E5E66] p-6 text-white sm:p-7">
+        <header className="rounded-[28px] bg-petrol p-6 text-white sm:p-7">
           <Link to="/" className="inline-flex items-center gap-2.5" aria-label="Okulyayın girişine dön">
             <BrandMark className="size-10" />
-            <BrandName className="text-[22px] font-extrabold tracking-tight text-white" accent="text-[#F5B83D]" />
+            <BrandName className="text-[22px] font-extrabold tracking-tight text-white" accent="text-logo-gold" />
           </Link>
           <p className="mt-4 text-[26px] leading-[1.15] font-extrabold tracking-[-0.03em] sm:text-[30px]">
             Okulunuzun her anı,
@@ -137,9 +137,9 @@ export function Signup() {
     <PublicShell
       wide
       chips={[
-        { label: `${days} gün ücretsiz`, cls: 'bg-[#fde68a] text-[#713f12]' },
-        { label: `${screens} panoya kadar`, cls: 'bg-[#bbf7d0] text-[#14532d]' },
-        { label: 'Kart bilgisi yok', cls: 'bg-[#bae6fd] text-[#0c4a6e]' },
+        { label: `${days} gün ücretsiz`, cls: 'bg-fixed-sun text-fixed-sun-ink' },
+        { label: `${screens} panoya kadar`, cls: 'bg-fixed-mint text-fixed-mint-ink' },
+        { label: 'Kart bilgisi yok', cls: 'bg-fixed-sky text-fixed-sky-ink' },
       ]}
     >
       <form onSubmit={submit} className="space-y-7">

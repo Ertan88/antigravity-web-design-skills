@@ -6,7 +6,7 @@ import { useSchoolPath } from './auth.tsx';
 import { FilePanel } from './boardFiles.tsx';
 import { userStorage } from './storage.ts';
 import { Text } from './text.tsx';
-import { colors } from './theme.ts';
+import { colors, font } from './theme.ts';
 import { Button, Card, Chip, Field, Segmented, T } from './ui.tsx';
 
 /*
@@ -78,8 +78,8 @@ export function LinkPanel({ boardId, boardName, onClose }: { boardId: string; bo
   return (
     <Card style={{ gap: 12, paddingVertical: 18 }}>
       <View style={{ gap: 2 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>Bağlantı gönder</Text>
-        <T size={12.5} color={colors.muted}>
+        <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Bağlantı gönder</Text>
+        <T size={font.sm} color={colors.muted}>
           {boardName ? `${boardName} · tahtanın tarayıcısında açılır` : 'Tahtanın tarayıcısında açılır'}
         </T>
       </View>
@@ -99,7 +99,7 @@ export function LinkPanel({ boardId, boardName, onClose }: { boardId: string; bo
       />
       {recent.length > 0 && (
         <View style={{ gap: 6 }}>
-          <T size={12} color={colors.muted} weight="700">
+          <T size={font.sm} color={colors.muted} weight="700">
             Son gönderilenler
           </T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -110,12 +110,12 @@ export function LinkPanel({ boardId, boardName, onClose }: { boardId: string; bo
         </View>
       )}
       {error && (
-        <T size={13} color={colors.danger}>
+        <T size={font.md} color={colors.danger}>
           {error}
         </T>
       )}
       {done && (
-        <T size={13} color={colors.success} weight="700">
+        <T size={font.md} color={colors.success} weight="700">
           {done}
         </T>
       )}

@@ -112,7 +112,7 @@ export function WeekCoverage({
             {di?.holiday ? (
               <>
                 <div className={clsx('mt-0.5 text-sm font-bold', active ? 'text-white' : 'text-rose-600')}>Tatil</div>
-                <div className={clsx('hidden truncate text-[11px] sm:block', active ? 'text-white/80' : 'text-rose-500')} title={di.holiday}>
+                <div className={clsx('hidden truncate text-2xs sm:block', active ? 'text-white/80' : 'text-rose-500')} title={di.holiday}>
                   {di.holiday}
                 </div>
               </>
@@ -123,7 +123,7 @@ export function WeekCoverage({
                   <span className="hidden sm:inline">–{(shown[shown.length - 1] ?? sorted[sorted.length - 1]!).end}</span>
                 </div>
                 <div
-                  className={clsx('hidden truncate text-[11px] sm:block', di?.halfDay ? (active ? 'font-semibold text-[#fde68a]' : 'font-semibold text-[#d97706]') : active ? 'text-white/75' : 'text-slate-500')}
+                  className={clsx('hidden truncate text-2xs sm:block', di?.halfDay ? (active ? 'font-semibold text-fixed-sun' : 'font-semibold text-amber-strong') : active ? 'text-white/75' : 'text-slate-500')}
                   title={di?.halfDay ?? undefined}
                 >
                   {di?.halfDay ? `Yarım gün · ${di.halfDay}` : `${sorted.length} ders · ${s.name}`}
@@ -280,7 +280,7 @@ export function ScheduleView({
                   style={{ left: `${cutPct}%` }}
                   title={`${day.halfDay}: son zil ${day.endsAt}`}
                 >
-                  <span className="truncate rounded-full bg-[#d97706] px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">Öğleden sonra tatil</span>
+                  <span className="truncate rounded-full bg-amber-strong px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">Öğleden sonra tatil</span>
                 </div>
               )}
             </div>
@@ -291,13 +291,13 @@ export function ScheduleView({
             )}
             {nowPct != null && (
               <div className="pointer-events-none absolute -top-2 -bottom-2 w-0.5 rounded bg-rose-500" style={{ left: `${nowPct}%` }}>
-                <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-rose-500 px-1.5 text-[10px] font-bold whitespace-nowrap text-white">
+                <span className="absolute -top-5 left-1/2 -translate-x-1/2 rounded bg-rose-500 px-1.5 text-3xs font-bold whitespace-nowrap text-white">
                   {clock(now.sec)}
                 </span>
               </div>
             )}
           </div>
-          <div className="relative mt-2 h-5 text-[11px] font-medium text-slate-400 tabular-nums">
+          <div className="relative mt-2 h-5 text-2xs font-medium text-slate-400 tabular-nums">
             {ticks.map((t) => (
               <span key={t} className="absolute -translate-x-1/2" style={{ left: `${((t - dayStart) / span) * 100}%` }}>
                 {clock(t)}
@@ -385,13 +385,13 @@ export function ScheduleView({
                           )}
                         </span>
                         {active ? (
-                          <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">Şu an</span>
+                          <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-2xs font-semibold">Şu an</span>
                         ) : cancelled ? (
-                          <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold', off === 'holiday' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800')}>
+                          <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold', off === 'holiday' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800')}>
                             {off === 'holiday' ? 'Tatil' : 'Yapılmaz'}
                           </span>
                         ) : clippedEnd ? (
-                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{duration(parseClock(clippedEnd) - seg.start)} · kısaldı</span>
+                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-semibold text-amber-800">{duration(parseClock(clippedEnd) - seg.start)} · kısaldı</span>
                         ) : (
                           <span className="shrink-0 text-xs font-medium text-slate-400">{duration(seg.end - seg.start)}</span>
                         )}
