@@ -34,9 +34,15 @@ export const statusSchema = z.object({
   os: z.string().max(120).optional(),
   health: z.record(z.string(), z.unknown()).optional(),
   locked: z.boolean().optional(),
-  /** İnternet yokken kodla açılışlar ve kurcalama denemeleri (tahta bağlanınca bildirir) */
+  /** İnternet yokken kodla açılışlar, kurcalama denemeleri, kapanış ve açılış izi, bekçi (tahta bağlanınca bildirir) */
   events: z
-    .array(z.object({ action: z.enum(['offline-unlock', 'tamper', 'auto-lock', 'shutdown']), at: z.string().max(40), note: z.string().max(200).optional() }))
+    .array(
+      z.object({
+        action: z.enum(['offline-unlock', 'tamper', 'auto-lock', 'shutdown', 'power-on', 'power-off', 'power-lost', 'service-stop', 'service-crash', 'watchdog', 'update']),
+        at: z.string().max(40),
+        note: z.string().max(200).optional(),
+      }),
+    )
     .max(50)
     .optional(),
 });

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Bekçi (dakikada bir, okulyayin-tahta-bekci.timer): kilit hizmeti durdurulmuş, devre dışı bırakılmış ya da
+# engellenmişse yeniden açar ve ne bulduğunu günlüğe yazar. Kilit hizmeti günlüğü okuyup sunucuya iletir.
+S=okulyayin-tahta.service
+LOG=/var/lib/okulyayin-tahta/bekci.jsonl
+# Program kaldırılıyorsa ya da paket kuruluyorsa (güncelleme hizmeti yeniden başlatır) karışılmaz
+[ -f /opt/okulyayin-tahta/okulyayin_tahta/service.py ] || exit 0
+for p in dpkg apt-get apt; do pidof "$p" >/dev/null 2>&1 && exit 0; done
+for u in okulyayin-tahta-kurulum okulyayin-tahta-kaldir; do
+  systemctl is-active --quiet "$u.service" && exit 0
+done
+what=""
+state=$(systemctl is-enabled "$S" 2>/dev/null)
+if [ "$state" = "masked" ] || [ "$state" = "masked-runtime" ]; then
+  systemctl unmask --quiet "$S" 2>/dev/null || systemctl unmask --runtime --quiet "$S" 2>/dev/null
+  what="masked"
+  state=$(systemctl is-enabled "$S" 2>/dev/null)
+fi
+if [ "$state" = "disabled" ]; then
+  systemctl enable --quiet "$S" && what="${what:+$what,}disabled"
+fi
+active=$(systemctl show -p ActiveState --value "$S" 2>/dev/null)
+case "$active" in
+  inactive) systemctl start "$S" && what="${what:+$what,}stopped" ;;
+  failed) systemctl reset-failed "$S"; systemctl start "$S" && what="${what:+$what,}failed" ;;
+esac
+if [ -n "$what" ]; then
+  mkdir -p /var/lib/okulyayin-tahta
+  printf '{"at":"%s","what":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$what" >> "$LOG"
+fi
+exit 0

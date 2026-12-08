@@ -1,4 +1,4 @@
-import { errorText } from '@okulpano/shared';
+import { errorText, type BoardStop } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -35,6 +35,8 @@ export interface BoardRow {
   breakExempt: boolean;
   online: boolean;
   lastSeenAt: string | null;
+  /** Çevrimdışı tahtanın kapanış nedeni (kapatıldı, yeniden başlıyor, hizmet durduruldu) */
+  stop?: BoardStop | null;
   agentVersion: string | null;
   unlocked: { until: string; by: string | null } | null;
   exam: BoardExam | null;

@@ -1,0 +1,6 @@
+[Unit]
+Description=Okul Yayın akıllı tahta bekçisi (kilit hizmeti çalışıyor mu)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/lib/okulyayin-tahta/bekci

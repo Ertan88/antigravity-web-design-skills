@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { BoardStop } from '@okulpano/shared';
 import { schoolGuard, UUID_RE } from '../../context.ts';
 import { boardDebs, boardJobResults, boardJobs, lessonPreps, boardEvents, boardFaults, boardFileTargets, boards, schools, users } from '../../db/schema.ts';
 import { accessFor, activeExam, boardCondition, inSchoolHours, boardDay, boardHub, classNames, todayAt, type Board } from '../../lib/boards.ts';
@@ -122,6 +123,8 @@ export function makeCtx(app: FastifyInstance) {
       online: boardHub.isOnline(b.id),
       condition: boardCondition({ online: boardHub.isOnline(b.id), health: (b.health ?? null) as Record<string, unknown> | null, unlockedUntil: b.unlockedUntil, examActive: Boolean(activeExam(b, now)) }, now, hours),
       lastSeenAt: b.lastSeenAt,
+      /** Çevrimdışı tahtanın kapanış nedeni (hizmet kapanırken bildirdiyse): kapatıldı, yeniden başlıyor, hizmet durduruldu */
+      stop: boardHub.isOnline(b.id) ? null : (((b.health as { stop?: BoardStop } | null)?.stop ?? null) as BoardStop | null),
       agentVersion: b.agentVersion,
       /** Kanalın son sürümü (bilinmiyorsa null): panelde "Güncel" ya da "Açılınca güncellenecek" hapı */
       latestVersion: latest.get(b.channel) ?? null,

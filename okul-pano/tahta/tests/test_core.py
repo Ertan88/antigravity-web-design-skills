@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from okulyayin_tahta import crypto, diagnostics, jobs, outbox, planner, sessions  # noqa: E402
+from okulyayin_tahta import crypto, diagnostics, jobs, lifecycle, outbox, planner, sessions  # noqa: E402
 
 PERIODS = [
     {"no": 1, "start": "08:30", "end": "09:10"},
@@ -249,8 +249,6 @@ class JobsTest(unittest.TestCase):
         self.assertIn("network-manager", jobs._blocked_removal(["network-manager:amd64"]))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class WorkshopTodayTest(unittest.TestCase):
@@ -393,3 +391,70 @@ class OutboxTest(unittest.TestCase):
         os.symlink("/etc/hostname", link)
         self.assertIsNone(outbox.allowed_path(link, self.root))
 
+
+
+class LifecycleTest(unittest.TestCase):
+    NOW = 1796200000.0
+
+    def test_stop_reason(self):
+        self.assertEqual(lifecycle.stop_reason("stopping\n", "12 poweroff.target start waiting", False), "off")
+        self.assertEqual(lifecycle.stop_reason("stopping", "3 reboot.target start running", False), "reboot")
+        # Güncellemede (dpkg) hizmetin yeniden başlaması kurcalama sayılmaz
+        self.assertEqual(lifecycle.stop_reason("running", "", True), "update")
+        self.assertEqual(lifecycle.stop_reason("running", "", False), "service")
+        self.assertEqual(lifecycle.stop_reason("degraded", "", False), "service")
+        # Durum sorgusu yanıt vermese de kuyruktaki kapanma hedefi yeter
+        self.assertEqual(lifecycle.stop_reason("", "5 poweroff.target start waiting", False), "off")
+        # Program kendisi kapattıysa (dersler bitti, panelden yeniden başlatma) o neden geçerli
+        self.assertEqual(lifecycle.stop_reason("stopping", "", False, "auto"), "auto")
+
+    def test_stop_event(self):
+        self.assertEqual(lifecycle.stop_event("off", False, self.NOW)["action"], "power-off")
+        self.assertEqual(lifecycle.stop_event("reboot", False, self.NOW)["note"], "yeniden başlatıldı")
+        e = lifecycle.stop_event("service", True, self.NOW)
+        self.assertEqual((e["action"], e["note"]), ("service-stop", "tahta açıkken"))
+        # Kendiliğinden kapanma ayrıca kaydedilir; güncelleme açılışta bildirilir
+        self.assertIsNone(lifecycle.stop_event("auto", False, self.NOW))
+        self.assertIsNone(lifecycle.stop_event("update", False, self.NOW))
+
+    def test_start_after_clean_shutdown(self):
+        ev = lifecycle.start_events({"boot": "a", "version": "0.18.0", "reason": "off"}, {"boot": "a", "at": "x"}, "b", "0.18.0", self.NOW, 120)
+        self.assertEqual([e["action"] for e in ev], ["power-on"])
+        self.assertEqual(ev[0]["at"], lifecycle.stamp(self.NOW - 120))
+
+    def test_start_after_update(self):
+        ev = lifecycle.start_events({"boot": "a", "version": "0.18.0", "reason": "update"}, None, "a", "0.19.0", self.NOW, 5000)
+        self.assertEqual([(e["action"], e.get("note")) for e in ev], [("update", "0.18.0 → 0.19.0")])
+
+    def test_start_after_power_cut(self):
+        ev = lifecycle.start_events(None, {"boot": "a", "at": "2026-12-02T10:05:00Z"}, "b", "0.18.0", self.NOW, 60)
+        self.assertEqual([e["action"] for e in ev], ["power-lost", "power-on"])
+        self.assertEqual(ev[0]["at"], "2026-12-02T10:05:00Z")
+
+    def test_start_after_crash(self):
+        ev = lifecycle.start_events(None, {"boot": "a", "at": "2026-12-02T10:05:00Z"}, "a", "0.18.0", self.NOW, 9000)
+        self.assertEqual([e["action"] for e in ev], ["service-crash"])
+
+    def test_first_install(self):
+        self.assertEqual(lifecycle.start_events(None, None, "a", "0.18.0", self.NOW, 60), [])
+
+    def test_watchdog_log(self):
+        d = tempfile.mkdtemp()
+        try:
+            path = os.path.join(d, "bekci.jsonl")
+            with open(path, "w") as f:
+                f.write('{"at":"2026-12-02T10:06:00Z","what":"disabled,stopped"}\nbozuk\n{"at":"2026-12-02T10:09:00Z","what":"bilinmeyen"}\n')
+            ev = lifecycle.read_watchdog(path)
+            self.assertEqual([e["note"] for e in ev], ["devre dışı bırakılan kilit hizmetini yeniden etkinleştirdi", "durdurulan kilit hizmetini yeniden açtı"])
+            self.assertFalse(os.path.exists(path))
+            # İkinci okumada boş (günlük okunup silindi)
+            self.assertEqual(lifecycle.read_watchdog(path), [])
+        finally:
+            shutil.rmtree(d)
+
+    def test_trim(self):
+        self.assertEqual(len(lifecycle.trim([{"i": i} for i in range(1000)])), lifecycle.MAX_PENDING)
+
+
+if __name__ == "__main__":
+    unittest.main()

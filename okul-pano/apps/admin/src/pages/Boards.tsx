@@ -1,7 +1,7 @@
 import { BoardJobs } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
 import { BioUnlockCard, CleanSessionsCard, FaultContactsCard, LockLookCard, FaultList, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
-import { BOARD_FAULT_LABELS, errorText, formalName, sharedRoomLabels, type BoardFaultKind, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
+import { BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -42,6 +42,8 @@ interface Board {
   placeName?: string | null;
   plan?: PlanSpot | null;
   lastSeenAt: string | null;
+  /** Çevrimdışı tahtanın kapanış nedeni (kapatıldı, yeniden başlıyor, hizmet durduruldu) */
+  stop?: BoardStop | null;
   agentVersion: string | null;
   /** Kanalın son sürümü (bilinmiyorsa null) */
   latestVersion?: string | null;
@@ -82,20 +84,7 @@ interface BoardEvent {
 const INSTALL_KEY = (key: string) => `wget -O /tmp/okulyayin-tahta.deb https://github.com/Ertan88/antigravity-web-design-skills/releases/download/okul-pano-tahta/okulyayin-tahta.deb && sudo apt install -y /tmp/okulyayin-tahta.deb && sudo okulyayin-tahta-baglan ${key}`;
 const INSTALL = 'wget -O /tmp/okulyayin-tahta.deb https://github.com/Ertan88/antigravity-web-design-skills/releases/download/okul-pano-tahta/okulyayin-tahta.deb && sudo apt install -y /tmp/okulyayin-tahta.deb';
 
-const ACTION: Record<string, string> = {
-  unlock: 'Açtı',
-  lock: 'Kilitledi',
-  extend: 'Süreyi uzattı',
-  shutdown: 'Dersler bitti, kullanılmadığı için kapandı',
-  'offline-unlock': 'İnternetsiz kodla açıldı',
-  tamper: 'Kurcalama',
-  'auto-lock': 'Zil ile kilitlendi',
-  'exam-start': 'Sınav sayacını başlattı',
-  'exam-stop': 'Sınavı bitirdi',
-  file: 'Dosya gönderdi',
-  'remove-code': 'Kaldırma kodu aldı',
-  restart: 'Yeniden başlattı',
-};
+const ACTION = BOARD_EVENT_LABELS;
 const VIA: Record<string, string> = { lesson: 'dersin öğretmeni', cover: 'görevlendirilen', duty: 'nöbetçi', admin: 'idare', shared: 'ortak derslik', teacher: 'öğretmen, karekodla' };
 
 const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
@@ -156,6 +145,13 @@ const GLASS_TONE = {
   green: 'from-emerald-500/25 to-emerald-500/10 text-emerald-700 ring-emerald-500/35',
 };
 
+const OFFLINE_CLS = {
+  gray: 'bg-slate-50 text-slate-500 ring-1 ring-slate-200 dark:ring-white/10',
+  amber: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200',
+  red: 'bg-red-50 text-red-800 ring-1 ring-red-200',
+};
+const sameDay = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+
 function status(b: Board): { label: string; cls: string } {
   // Panelin renk tokenları koyu temada kendiliğinden ters döner (index.css); ayrıca dark: rengi verilmez
   if (b.removeRequested) return { label: 'Kaldırılmayı bekliyor', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200' };
@@ -165,9 +161,42 @@ function status(b: Board): { label: string; cls: string } {
   if (b.condition === 'unlocked') return { label: 'Kilitlenmedi', cls: 'bg-red-50 text-red-800 ring-1 ring-red-200' };
   if (b.exam) return { label: `Sınav · ${hhmm(b.exam.until)}'e kadar`, cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
   if (b.unlocked) return { label: `Açık · ${hhmm(b.unlocked.until)}'e kadar`, cls: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200' };
-  // Kapalı ya da internetsiz tahta sorun sayılmaz (ders saatinde de): çevrimdışı
-  if (!b.online) return { label: b.lastSeenAt ? `Çevrimdışı · ${timeAgo(b.lastSeenAt)}` : 'Çevrimdışı', cls: 'bg-slate-50 text-slate-500 ring-1 ring-slate-200 dark:ring-white/10' };
+  // Çevrimdışı (tasarım C): kapatıldı gri, nedeni bilinmeyen bağlantı kopması ders saatinde turuncu, hizmet durdurulduysa kırmızı
+  if (!b.online) {
+    const o = boardOfflineState(b);
+    return { label: o.at ? `${o.label} · ${sameDay(o.at) ? hhmm(o.at) : timeAgo(o.at)}` : o.label, cls: OFFLINE_CLS[o.tone] };
+  }
   return { label: 'Kilitli', cls: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:ring-white/10' };
+}
+
+/** Tahtanın son 24 saati (tasarım C): kapanış, açılış, kilit hizmeti, bekçi, açma ve kilitleme; en yenisi üstte */
+function BoardRecent({ boardId }: { boardId: string }) {
+  const path = useSchoolPath('boards');
+  const q = useQuery({ queryKey: [path, 'events', boardId], queryFn: () => api<BoardEvent[]>(`${path}/events?boardId=${boardId}`) });
+  const since = Date.now() - 24 * 3600_000;
+  const rows = (q.data ?? []).filter((e) => Date.parse(e.at) >= since);
+  return (
+    <div>
+      <div className="mb-1.5 text-sm font-semibold text-slate-700">Son 24 saat</div>
+      {q.isLoading ? (
+        <Spinner />
+      ) : rows.length ? (
+        <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl text-xs ring-1 ring-slate-200 dark:divide-white/10 dark:ring-white/10">
+          {rows.map((e) => (
+            <li key={e.id} className="flex gap-3 px-3 py-1.5">
+              <b className="w-16 shrink-0 tabular-nums">{sameDay(e.at) ? hhmm(e.at) : `Dün ${hhmm(e.at)}`}</b>
+              <span className="min-w-0 flex-1 text-slate-600">
+                {boardEventText(e.action, e.note)}
+                {e.userName ? ` · ${e.userName}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-slate-500">Son 24 saatte kayıt yok.</p>
+      )}
+    </div>
+  );
 }
 
 /** Okul türüne göre ortak derslik adı (mesleki okulda "Atölye / laboratuvar") */
@@ -1119,6 +1148,7 @@ export function BoardsPage() {
               {(id) => <Input id={id} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().slice(0, 6) })} placeholder="ör. 4J2SCM" className="font-mono tracking-[0.3em]" />}
             </Field>
           )}
+          {editing && manager && <BoardRecent boardId={editing.id} />}
           <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} options={options.data} />
           {editing?.health && (
             <p className="text-xs text-slate-500">

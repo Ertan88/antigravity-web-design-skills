@@ -196,3 +196,54 @@ export function faultCause(category: BoardFaultKind, c: BoardFaultChecks): { tex
       return extra.length ? { text: extra.join(' '), hardware: false } : { text: 'Tahtanın testinde sorun görünmüyor.', hardware: false };
   }
 }
+
+/** Tahta kayıtlarındaki işlemlerin adları (panelde "Kayıtlar", tahtanın son olayları) */
+export const BOARD_EVENT_LABELS: Record<string, string> = {
+  unlock: 'Açtı',
+  lock: 'Kilitledi',
+  extend: 'Süreyi uzattı',
+  shutdown: 'Dersler bitti, kullanılmadığı için kapandı',
+  'offline-unlock': 'İnternetsiz kodla açıldı',
+  tamper: 'Kurcalama',
+  'auto-lock': 'Zil ile kilitlendi',
+  'exam-start': 'Sınav sayacını başlattı',
+  'exam-stop': 'Sınavı bitirdi',
+  file: 'Dosya gönderdi',
+  'remove-code': 'Kaldırma kodu aldı',
+  restart: 'Yeniden başlattı',
+  'power-on': 'Tahta açıldı',
+  'power-off': 'Tahta kapatıldı',
+  'power-lost': 'Tahta beklenmedik kapandı',
+  'service-stop': 'Kilit hizmeti durduruldu',
+  'service-crash': 'Kilit hizmeti beklenmedik durdu',
+  watchdog: 'Bekçi',
+  update: 'Program güncellendi',
+};
+
+/** Olayın tek satırlık metni: "Tahta kapatıldı (yeniden başlatıldı)", "Bekçi durdurulan kilit hizmetini yeniden açtı" */
+export function boardEventText(action: string, note?: string | null): string {
+  const label = BOARD_EVENT_LABELS[action] ?? action;
+  if (!note) return label;
+  return action === 'watchdog' ? `${label} ${note}` : `${label} (${note})`;
+}
+
+/** Kurcalama sayılıp idareye bildirilen olaylar */
+export const BOARD_ALARM_EVENTS = ['tamper', 'service-stop', 'watchdog'] as const;
+
+/** Tahtanın son durması (hizmet kapanırken bildirir): kapatıldı, yeniden başlıyor, yalnızca hizmet durduruldu */
+export interface BoardStop {
+  kind: 'off' | 'reboot' | 'service';
+  at: string;
+}
+
+/**
+ * Çevrimdışı tahtanın hapı (tasarım C): kapatıldıysa gri, hizmet durdurulduysa kırmızı, nedeni bilinmiyorsa
+ * "Bağlantı yok" (ders saatinde turuncu). "Bağlantı yok", kilit yok demek değildir: kilit internetsiz de çalışır.
+ */
+export function boardOfflineState(b: { stop?: BoardStop | null; condition?: string; lastSeenAt?: string | null }): { label: string; tone: 'gray' | 'amber' | 'red'; at: string | null } {
+  const s = b.stop;
+  if (s?.kind === 'service') return { label: 'Hizmet durduruldu', tone: 'red', at: s.at };
+  if (s?.kind === 'reboot') return { label: 'Yeniden başlatılıyor', tone: 'gray', at: s.at };
+  if (s?.kind === 'off') return { label: 'Kapatıldı', tone: 'gray', at: s.at };
+  return { label: 'Bağlantı yok', tone: b.condition === 'offline' ? 'amber' : 'gray', at: b.lastSeenAt ?? null };
+}

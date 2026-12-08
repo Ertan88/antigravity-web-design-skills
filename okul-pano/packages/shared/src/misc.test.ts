@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { boardEventText, boardOfflineState } from './boardAccess.ts';
 import { formatPersonName, isWithinWindow, weatherInfo } from './display.ts';
 import { effectivePermissions, hasPermission } from './permissions.ts';
 import { announcementSchema, pairScreenSchema } from './schemas.ts';
@@ -111,5 +112,25 @@ describe('şemalar', () => {
     expect(weatherInfo(0, true)).toEqual({ label: 'Açık ve güneşli', icon: 'sun' });
     expect(weatherInfo(0, false)).toEqual({ label: 'Açık', icon: 'moon' });
     expect(weatherInfo(63, true).label).toBe('Yağmurlu');
+  });
+});
+
+describe('boardOfflineState', () => {
+  it('kapanış nedenine göre hap', () => {
+    expect(boardOfflineState({ stop: { kind: 'off', at: '2026-12-02T12:40:00Z' } })).toEqual({ label: 'Kapatıldı', tone: 'gray', at: '2026-12-02T12:40:00Z' });
+    expect(boardOfflineState({ stop: { kind: 'service', at: 'x' } }).tone).toBe('red');
+    expect(boardOfflineState({ stop: { kind: 'reboot', at: 'x' } }).label).toBe('Yeniden başlatılıyor');
+  });
+  it('neden bilinmiyorsa bağlantı yok; ders saatinde turuncu', () => {
+    expect(boardOfflineState({ stop: null, condition: 'offline', lastSeenAt: 'y' })).toEqual({ label: 'Bağlantı yok', tone: 'amber', at: 'y' });
+    expect(boardOfflineState({ condition: 'off' }).tone).toBe('gray');
+  });
+});
+
+describe('boardEventText', () => {
+  it('olay ve not tek satır', () => {
+    expect(boardEventText('power-off', 'yeniden başlatıldı')).toBe('Tahta kapatıldı (yeniden başlatıldı)');
+    expect(boardEventText('watchdog', 'durdurulan kilit hizmetini yeniden açtı')).toBe('Bekçi durdurulan kilit hizmetini yeniden açtı');
+    expect(boardEventText('power-on')).toBe('Tahta açıldı');
   });
 });

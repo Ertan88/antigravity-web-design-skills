@@ -230,12 +230,34 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   açınca "Bu ders için hazırladıklarınız" kartı çıkar (Sonra / Hepsini aç). Görevlendirilen öğretmene ve internetsiz
   kodla açılışa çıkmaz; bir derste bir kez gider. İçerik ders gününün sonunda silinir.
 
+## 6h. Kapalı mı, kilit hizmeti mi durduruldu (bekçi ve kapanış nedeni)
+
+Bağlantısı kopan tahta panelde eskiden yalnızca "Çevrimdışı" görünürdü: kapatılmış mı, interneti mi yok, yoksa kilit
+hizmeti mi durdurulmuş, ayrılmazdı. Artık tahta bunları ayırır:
+
+- **Kapanış nedeni:** Hizmet kapanırken nedenini diske yazar ve internet varsa hemen bildirir: sistem kapanıyor,
+  yeniden başlıyor, paket kuruluyor (güncelleme, alarm değil) ya da yalnızca hizmet durduruldu (kurcalama).
+- **"Yaşıyorum" izi:** Hizmet dakikada bir açılış kimliğiyle iz bırakır. Temiz kapanış kaydı yoksa açılışta bu izden
+  "beklenmedik kapandı" (yeni açılış: elektrik kesintisi, düğmeye basılı tutma) ya da "hizmet çöktü, kendiliğinden
+  yeniden açıldı" (aynı açılış) anlaşılır.
+- **Bekçi:** `okulyayin-tahta-bekci.timer` dakikada bir hizmete bakar. Durdurulmuş, devre dışı bırakılmış ya da
+  engellenmiş (mask) hizmeti yeniden açar ve günlüğüne yazar. Hizmet de bekçiyi denetler; bekçi durdurulursa yeniden
+  açar. Paket kurulurken ve kaldırılırken bekçi karışmaz.
+- **Bağlantı yokken:** Olaylar diskte bekler (en çok 300), tahta bağlanınca gönderilir. Bu yüzden bilgi geriye dönük
+  gelir; bağlantısı olmayan tahtada canlı tespit yapılamaz.
+- **Panel ve telefon (tasarım C):** Kartta hap: "Kapatıldı · saat" (gri), "Bağlantı yok · saat" (ders saatinde
+  turuncu, ders dışında gri), "Hizmet durduruldu · saat" (kırmızı). Tahtaya dokununca son 24 saatin olayları zaman
+  sırasıyla görünür. "Hizmet durduruldu" ve bekçinin müdahalesi idareye kurcalama bildirimi olarak gider.
+- "Bağlantı yok", "kilit yok" demek değildir: kilit internetsiz de çalışır.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak
   kilidi ya da tahta şifresi gerekir.
 - BIOS ve açılış menüsü (GRUB) şifresi konmalı, USB'den açılış kapatılmalıdır.
 - Kilit kapatılırsa hizmet onu yeniden başlatır; konsol geçişi (Ctrl+Alt+F1…F6) kilitliyken kapatılır.
+- Root (yönetici) yetkisi olan biri bekçiyi ve hizmeti birlikte kaldırabilir, günlükleri silebilir. Bekçi ve kapanış
+  kaydı bunu engellemez, yalnızca iz bırakır; root şifresi yalnızca idarede olmalıdır.
 
 ## 8. Fazlar
 

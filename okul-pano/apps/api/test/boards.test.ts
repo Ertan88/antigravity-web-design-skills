@@ -206,6 +206,34 @@ describe('akıllı tahta', () => {
     expectStatus(await t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: true } } }), 204);
   });
 
+  it('kapanış nedeni: kapatıldı, yeniden başlıyor, hizmet durduruldu; hizmetin durdurulması ve bekçi idareye bildirilir', async () => {
+    const status = (events: { action: string; at: string; note?: string }[]) =>
+      t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.19.0', locked: true, health: { uiAlive: true }, events } });
+    const at = (min: number) => new Date(Date.parse(BREAK) + min * 60_000).toISOString();
+    const stopOf = async () => (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === boardId).stop;
+    // Hizmet elle durduruldu (tahta kapanırken son olay): hap kırmızı, idareye kurcalama bildirimi
+    expectStatus(await status([{ action: 'service-stop', at: at(0), note: 'tahta kilitliyken' }]), 204);
+    expect(await stopOf()).toEqual({ kind: 'service', at: at(0) });
+    const inbox = (await owner.get(path('inbox'))).json();
+    const list = Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? []);
+    expect(list.some((n: { body: string }) => n.body.includes('kilit hizmeti durduruldu (tahta kilitliyken)'))).toBe(true);
+    // Bekçi yeniden açtı, tahta bağlandı: kapanış nedeni silinir; olaylar kayıtlarda
+    expectStatus(await status([{ action: 'watchdog', at: at(1), note: 'durdurulan kilit hizmetini yeniden açtı' }]), 204);
+    expect(await stopOf()).toBeNull();
+    // Yeniden başlatma ve kapatma
+    expectStatus(await status([{ action: 'power-off', at: at(0), note: 'yeniden başlatıldı' }]), 204);
+    expect((await stopOf()).kind).toBe('reboot');
+    expectStatus(await status([{ action: 'power-off', at: at(-1) }]), 204);
+    expect((await stopOf()).kind).toBe('off');
+    // Bağlantı geri gelince gelen eski olaylar (dün kapanmış, bugün açılmış) hapı değiştirmez
+    expectStatus(await status([{ action: 'power-off', at: at(-1200) }, { action: 'power-on', at: at(-30) }, { action: 'power-lost', at: at(-60) }]), 204);
+    expect(await stopOf()).toBeNull();
+    // Bilinmeyen olay türü kabul edilmez
+    expectStatus(await status([{ action: 'bilinmeyen', at: at(0) }]), 400);
+    const ev = (await owner.get(path(`boards/events?boardId=${boardId}`))).json() as { action: string }[];
+    for (const a of ['service-stop', 'watchdog', 'power-off', 'power-on', 'power-lost']) expect(ev.some((e) => e.action === a)).toBe(true);
+  });
+
   it('kullanım raporu: ders dakikası ve açık dakika sayılır, açılma sayısı artar; ses sınırı ve kat yeri kaydedilir', async () => {
     expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
     expect(await runBoardUsage(t.app.deps, new Date(LESSON))).toBe(1);

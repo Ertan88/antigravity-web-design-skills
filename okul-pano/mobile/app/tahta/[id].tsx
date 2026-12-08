@@ -1,5 +1,5 @@
 import { atClock } from '@okulpano/shared/time';
-import { errorText } from '@okulpano/shared';
+import { boardOfflineState, errorText } from '@okulpano/shared';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,6 +10,7 @@ import { useSchoolInfo } from '../../src/data.ts';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
+import { BoardRecent } from '../../src/boardRecent.tsx';
 import { BoardTile, TILE_BG } from '../../src/boardTiles.tsx';
 import { BigCard } from '../../src/lesson.tsx';
 import { useBoards, useOutbox, type UnlockResult } from '../../src/boards.tsx';
@@ -110,7 +111,7 @@ export default function TahtaKontrol() {
           caption="dk sonra kilitlenir"
         />
       ) : (
-        <BigCard tone="paper" kicker={b.condition === 'ui' ? 'Kilit ekranı çalışmıyor' : b.online ? 'Tahta kilitli' : 'Tahta çevrimdışı'} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
+        <BigCard tone="paper" kicker={b.condition === 'ui' ? 'Kilit ekranı çalışmıyor' : b.online ? 'Tahta kilitli' : boardOfflineState(b).label} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
       )}
 
       {result && !result.ok && (
@@ -185,6 +186,7 @@ export default function TahtaKontrol() {
       <Button variant="secondary" icon="tool" onPress={() => router.push(`/tahta/ariza?id=${b.id}`)}>
         Arıza bildir
       </Button>
+      {manager && <BoardRecent boardId={b.id} />}
       <BoardAdmin board={b} admin={manager} onRemoved={() => router.replace('/tahta')} />
     </Screen>
   );

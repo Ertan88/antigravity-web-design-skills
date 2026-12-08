@@ -1,4 +1,4 @@
-import { errorText } from '@okulpano/shared';
+import { boardOfflineState, errorText } from '@okulpano/shared';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -35,8 +35,14 @@ function toneOf(b: BoardRow): Tone {
   if (b.condition === 'unlocked') return { bg: colors.dangerSoft, fg: colors.danger, dot: '#dc2626', label: 'Kilitlenmedi' };
   if (b.exam) return { bg: tiles.sun.bg, fg: tiles.sun.fg, dot: '#ca8a04', label: `Sınav · ${hhmm(b.exam.until)}` };
   if (b.unlocked) return { bg: tiles.mint.bg, fg: tiles.mint.fg, dot: '#16a34a', label: `Açık · ${hhmm(b.unlocked.until)}` };
-  // Kapalı ya da internetsiz tahta sorun sayılmaz (ders saatinde de): çevrimdışı
-  if (!b.online) return { bg: tiles.paper.chip, fg: colors.faint, dot: '#cbd5e1', label: 'Çevrimdışı' };
+  // Çevrimdışı (tasarım C): kapatıldı sade, nedeni bilinmeyen bağlantı kopması ders saatinde turuncu, hizmet durdurulduysa kırmızı
+  if (!b.online) {
+    const o = boardOfflineState(b);
+    const label = o.at && new Date(o.at).toDateString() === new Date().toDateString() ? `${o.label} · ${hhmm(o.at)}` : o.label;
+    if (o.tone === 'red') return { bg: colors.dangerSoft, fg: colors.danger, dot: '#dc2626', label };
+    if (o.tone === 'amber') return { bg: colors.warningSoft, fg: colors.warning, dot: '#ea580c', label };
+    return { bg: tiles.paper.chip, fg: colors.faint, dot: '#cbd5e1', label };
+  }
   return { bg: tiles.paper.chip, fg: colors.muted, dot: '#94a3b8', label: 'Kilitli' };
 }
 

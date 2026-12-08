@@ -1,4 +1,4 @@
-import { sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_ALARM_EVENTS, boardEventText, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
@@ -158,6 +158,12 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       await tell(app.deps, school.id, admins.map((a) => a.userId), { kind: 'board-problem', title: `${board.name}: sorun`, body: `${board.name} ${text}.`, to: '/akilli-tahtalar', url: '/tahta', key: `board-problem:${board.id}:${problem}:${now.toISOString().slice(0, 13)}` });
     }
     health.alerted = problem;
+    // Kapanış nedeni (tasarım C): hizmet kapanırken son olay olarak bildirir; bağlantı kopunca hap buna göre yazar.
+    // Geriye dönük gelen eski kapanışlar (tahta yeniden bağlanınca) sayılmaz.
+    const lastEv = [...(body.events ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1);
+    const stopKind = lastEv?.action === 'service-stop' ? 'service' : lastEv?.action === 'power-off' ? (lastEv.note?.includes('yeniden başlatıldı') ? 'reboot' : 'off') : lastEv?.action === 'shutdown' ? 'off' : null;
+    if (stopKind && Math.abs(now.getTime() - Date.parse(lastEv!.at)) < 2 * 60_000) health.stop = { kind: stopKind, at: lastEv!.at };
+    else delete health.stop;
     if (typeof prev.lockedAt === 'string' && health.lockedAt === undefined) health.lockedAt = prev.lockedAt;
     // Tahta kendini kilitledi ama sunucuya iletemedi (internet kesikti): son açılıştan sonraysa sunucu da kilitli sayar
     const selfLocks = (body.events ?? []).filter((e) => e.action === 'auto-lock').map((e) => Date.parse(e.at)).filter((t) => Number.isFinite(t));
@@ -177,11 +183,12 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       const at = new Date(e.at);
       await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: e.action, note: e.note ?? null, createdAt: Number.isNaN(at.getTime()) ? new Date() : at });
     }
-    // Kurcalama (art arda yanlış kod, kaldırma koduyla silme, kilit ekranının kapatılması): idareye, tahta başına saatte bir
-    const tamper = (body.events ?? []).filter((e) => e.action === 'tamper');
+    // Kurcalama (art arda yanlış kod, kaldırma koduyla silme, kilit ekranının kapatılması, kilit hizmetinin durdurulması,
+    // bekçinin müdahalesi): idareye, tahta başına saatte bir
+    const tamper = (body.events ?? []).filter((e) => (BOARD_ALARM_EVENTS as readonly string[]).includes(e.action));
     if (tamper.length) {
       const admins = await db.select({ userId: memberships.userId }).from(memberships).where(and(eq(memberships.schoolId, board.schoolId), inArray(memberships.role, ['owner', 'admin'])));
-      const what = [...new Set(tamper.map((e) => e.note ?? 'kurcalama'))].join(', ');
+      const what = [...new Set(tamper.map((e) => (e.action === 'tamper' ? (e.note ?? 'kurcalama') : boardEventText(e.action, e.note).toLocaleLowerCase('tr'))))].join(', ');
       await tell(app.deps, school.id, admins.map((a) => a.userId), { kind: 'board-problem', title: `${board.name}: kurcalama`, body: `${board.name}: ${what}.`, to: '/akilli-tahtalar', url: '/tahta', key: `board-tamper:${board.id}:${now.toISOString().slice(0, 13)}` });
     }
     return reply.status(204).send();

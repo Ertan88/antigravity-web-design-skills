@@ -1,8 +1,10 @@
 #!/bin/sh
 set -e
-# Kaldırılırken (güncellemede değil) hizmet durdurulur ve kilit ekranı kapanır
+# Kaldırılırken (güncellemede değil) önce bekçi durur (yoksa kaldırılan hizmeti yeniden açmaya çalışır), sonra hizmet
+# durdurulur ve kilit ekranı kapanır
 if [ "$1" = "remove" ]; then
   if [ -d /run/systemd/system ]; then
+    systemctl disable --now okulyayin-tahta-bekci.timer >/dev/null 2>&1 || true
     systemctl disable --now okulyayin-tahta.service || true
   fi
   pkill -f okulyayin-tahta-kilit 2>/dev/null || true

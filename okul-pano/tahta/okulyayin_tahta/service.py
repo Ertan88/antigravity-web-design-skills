@@ -11,6 +11,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import socket
 import socketserver
 import subprocess
@@ -20,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import VERSION, crypto, diagnostics, jobs, outbox, planner, updater
+from . import VERSION, crypto, diagnostics, jobs, lifecycle, outbox, planner, updater
 
 CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
@@ -34,6 +35,12 @@ DEFAULT_SERVER = "@@SERVER@@"
 # Okul kurulum anahtarı (okulyayin-tahta-baglan yazar); bağlanınca silinir
 ENROLL_PATH = os.environ.get("OYT_ENROLL", "/etc/okulyayin-tahta/enroll.key")
 LOGO_DIR = os.environ.get("OYT_LOGO_DIR", "/var/lib/okulyayin-tahta-logo")
+# Kapanış ve açılış izi (lifecycle.py): gönderilmeyi bekleyen olaylar, son temiz kapanış, "yaşıyorum" izi, bekçi günlüğü
+EVENTS_PATH = os.path.join(STATE_DIR, "events.json")
+STOP_PATH = os.path.join(STATE_DIR, "stop.json")
+ALIVE_PATH = os.path.join(STATE_DIR, "alive.json")
+WATCHDOG_LOG = os.path.join(STATE_DIR, "bekci.jsonl")
+WATCHDOG_TIMER = "okulyayin-tahta-bekci.timer"
 
 MAX_TRIES = 5
 OFFLINE_GRACE_SEC = 20  # akış bu süreden kısa koparsa kilit ekranında "İnternet bağlantısı yok" yazmaz
@@ -123,7 +130,11 @@ class Agent:
         self.ever_online = False
         self.offline_since = None  # akış koptuğu an (kısa kopmalarda "İnternet bağlantısı yok" hemen çıkmaz)
         self.tries = []
-        self.events = []
+        # Sunucuya gönderilmeyi bekleyen olaylar: bağlantı yokken ve yeniden başlatmada kaybolmasın diye diskte
+        self.events = load_json(EVENTS_PATH, [])
+        if not isinstance(self.events, list):
+            self.events = []
+        self.own_stop = None  # kapanışı program başlattıysa nedeni ("auto", "reboot-remote")
         self.last_ui = 0.0
         self.started_at = time.monotonic()
         # Tahtadan telefona dosya: açıldığı an (bu derste kaydedilenler), açan biliniyor mu (internetsiz kodda bilinmez)
@@ -608,6 +619,7 @@ class Agent:
         log("panelden yeniden başlatılıyor")
         if os.environ.get("OYT_NO_POWEROFF"):
             return
+        self.own_stop = "reboot-remote"
         subprocess.run(["systemctl", "reboot"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def set_muted(self, muted):
@@ -755,7 +767,7 @@ class Agent:
                     # İlk açılış (kurulumdan hemen sonra) kurcalama sayılmaz
                     if self.last_ui > 0:
                         with self.lock:
-                            self.events.append({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "kilit ekranı kapatılmıştı, yeniden açıldı"})
+                            self.add_event({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "kilit ekranı kapatılmıştı, yeniden açıldı"})
                     self.last_ui = time.time()
                     log("kilit ekranı yeniden açıldı:", user)
                     return
@@ -765,9 +777,13 @@ class Agent:
     def watch_loop(self):
         # Kurulumdan hemen sonra da kilit ekranı açılır (yeniden başlatma gerekmez)
         time.sleep(8)
+        n = 0
         while not self.stop:
             if not self.is_open():
                 self.ensure_ui()
+            if n % 6 == 0:
+                self.guard_watchdog()
+            n += 1
             time.sleep(10)
 
     def plan_loop(self):
@@ -779,16 +795,33 @@ class Agent:
                 self.fetch_plan()
                 self.fetch_files()
 
-    def post_status(self):
-        if not self.state.get("token"):
-            return
+    def add_event(self, e):
         with self.lock:
-            events, self.events = self.events, []
+            self.events = lifecycle.trim(self.events + [e])
+            self.save_events()
+
+    def save_events(self):
         try:
-            self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "events": events})
+            save_json(EVENTS_PATH, self.events)
+        except OSError as e:
+            log("olaylar kaydedilemedi:", e)
+
+    def post_status(self, timeout=15):
+        if not self.state.get("token"):
+            return False
+        # Sunucu bir bildirimde en çok 50 olay alır; birikenler sonraki bildirimlerde gider
+        with self.lock:
+            events, self.events = self.events[:50], self.events[50:]
+        try:
+            self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "events": events}, timeout=timeout)
         except Exception:
             with self.lock:
                 self.events = events + self.events
+            return False
+        if events:
+            with self.lock:
+                self.save_events()
+        return True
 
     def status_loop(self):
         """Dakikada bir ve kilit durumu ya da kilit ekranının sağlığı değişince hemen: sunucu "kilitlenmedi" ve
@@ -797,9 +830,76 @@ class Agent:
         while not self.stop:
             key = (self.is_open(), time.time() - self.last_ui < 90)
             if key != last_key or time.time() - last >= 60:
-                self.post_status()
+                self.mark_alive()
+                for e in lifecycle.read_watchdog(WATCHDOG_LOG):
+                    self.add_event(e)
+                # Birikmiş olay varsa (uzun süre bağlantısız kaldıysa) arka arkaya gönderilir
+                while self.post_status() and len(self.events) and not self.stop:
+                    time.sleep(1)
                 last, last_key = time.time(), key
             time.sleep(5)
+
+    # ---------- Kapanış ve açılış izi, bekçi ----------
+
+    def mark_alive(self):
+        """Dakikada bir "yaşıyorum" izi: temiz kapanış kaydı yoksa açılışta elektrik kesintisi ya da çökme buradan anlaşılır"""
+        try:
+            save_json(ALIVE_PATH, {"boot": lifecycle.boot_id(), "at": lifecycle.stamp()})
+        except OSError:
+            pass
+
+    def on_start(self):
+        """Önceki kapanışın geriye dönük olayları (yeni açılış, güncelleme, elektrik kesintisi, çökme)"""
+        rec = load_json(STOP_PATH, None)
+        alive = load_json(ALIVE_PATH, None)
+        for path in (STOP_PATH,):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+        for e in lifecycle.start_events(rec, alive, lifecycle.boot_id(), VERSION, time.time(), uptime_sec() if os.path.exists("/proc/uptime") else None):
+            self.add_event(e)
+        for e in lifecycle.read_watchdog(WATCHDOG_LOG):
+            self.add_event(e)
+        self.mark_alive()
+
+    def on_stop(self):
+        """Hizmet kapanırken (SIGTERM): nedeni diske yazılır ve internet varsa hemen bildirilir"""
+        state, jobs_text = "", ""
+        if shutil.which("systemctl"):
+            try:
+                state = subprocess.run(["systemctl", "is-system-running"], stdout=subprocess.PIPE, universal_newlines=True, timeout=3).stdout
+                jobs_text = subprocess.run(["systemctl", "list-jobs", "--no-legend"], stdout=subprocess.PIPE, universal_newlines=True, timeout=3).stdout
+            except Exception:
+                pass
+        reason = lifecycle.stop_reason(state, jobs_text, lifecycle.dpkg_running(), self.own_stop)
+        e = lifecycle.stop_event(reason, self.is_open())
+        try:
+            save_json(STOP_PATH, {"boot": lifecycle.boot_id(), "version": VERSION, "reason": reason, "at": lifecycle.stamp()})
+        except OSError:
+            pass
+        log("kapanıyor:", reason)
+        if e:
+            self.add_event(e)
+            self.post_status(timeout=4)
+
+    def guard_watchdog(self):
+        """Bekçi zamanlayıcısı durdurulmuşsa yeniden açılır (hizmet ile bekçi birbirini korur)"""
+        if not shutil.which("systemctl") or not os.path.exists("/lib/systemd/system/" + WATCHDOG_TIMER):
+            return
+        # Kurulumdan ve güncellemeden hemen sonra (paket bekçiyi henüz açmamış olabilir) ve paket kurulurken bakılmaz
+        if time.monotonic() - self.started_at < 120 or lifecycle.dpkg_running():
+            return
+        try:
+            active = subprocess.run(["systemctl", "is-active", "--quiet", WATCHDOG_TIMER], timeout=5).returncode == 0
+            if active:
+                return
+            subprocess.run(["systemctl", "unmask", WATCHDOG_TIMER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            subprocess.run(["systemctl", "enable", "--now", WATCHDOG_TIMER], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            self.add_event({"action": "watchdog", "at": lifecycle.stamp(), "note": "durdurulan bekçi yeniden açıldı"})
+            log("bekçi yeniden açıldı")
+        except Exception as e:
+            log("bekçi denetlenemedi:", e)
 
     def check_update(self, force=False):
         plan = self.plan or {}
@@ -1072,7 +1172,7 @@ class Agent:
         kind = crypto.verify_offline(secret, code, now) if secret else None
         if kind == "remove":
             with self.lock:
-                self.events.append({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "kaldırma koduyla kaldırıldı"})
+                self.add_event({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "kaldırma koduyla kaldırıldı"})
             threading.Thread(target=self.uninstall, args=("kaldırma kodu",), daemon=True).start()
             return {"ok": True, "message": "Program kaldırılıyor…"}
         until = planner.offline_unlock_until(kind, self.plan or {}, now, (self.plan or {}).get("utcOffsetMin", 180)) if kind else None
@@ -1080,12 +1180,12 @@ class Agent:
             self.tries.append(now)
             if len(self.tries) >= MAX_TRIES:
                 with self.lock:
-                    self.events.append({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "art arda yanlış kod"})
+                    self.add_event({"action": "tamper", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "art arda yanlış kod"})
             msg = "Kod doğru ama teneffüste yalnızca idare kodu geçerli." if kind == "lesson" else "Kod yanlış ya da süresi geçti."
             return {"ok": False, "message": msg}
         with self.lock:
             self.unlocked_until = until
-            self.events.append({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "idare kodu" if kind == "admin" else "ders kodu"})
+            self.add_event({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "idare kodu" if kind == "admin" else "ders kodu"})
         self.tries = []
         # İnternetsiz kodla açanın kim olduğu bilinmez: önceki oturum temizlenir, dosya telefona gönderilemez
         with self.lock:
@@ -1150,7 +1250,7 @@ class Agent:
                     self.request("POST", "/api/board/lock", {})
                 except Exception:
                     with self.lock:
-                        self.events.append({"action": "auto-lock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "tahtadan kilitlendi"})
+                        self.add_event({"action": "auto-lock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "tahtadan kilitlendi"})
 
             threading.Thread(target=tell, daemon=True).start()
         return {"ok": True}
@@ -1173,7 +1273,7 @@ class Agent:
             if nxt is None:
                 return {"ok": False, "message": "En çok dersin bitişinden 10 dakika sonrasına kadar uzatılır."}
             self.unlocked_until = nxt
-            self.events.append({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "tahtadan +2 dk (internet yokken)"})
+            self.add_event({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "tahtadan +2 dk (internet yokken)"})
         return {"ok": True}
 
     # ---------- Ders sonrası kapanma ----------
@@ -1204,11 +1304,12 @@ class Agent:
             if now >= self.shutdown_at and not self.powering_off:
                 self.powering_off = True
                 with self.lock:
-                    self.events.append({"action": "shutdown", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "dersler bitti, kullanılmadığı için kapandı"})
+                    self.add_event({"action": "shutdown", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "note": "dersler bitti, kullanılmadığı için kapandı"})
                 self.post_status()
                 log("dersler bitti, tahta kapanıyor")
                 if os.environ.get("OYT_NO_POWEROFF"):
                     continue
+                self.own_stop = "auto"
                 subprocess.run(["systemctl", "poweroff"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def ui_state(self):
@@ -1348,6 +1449,16 @@ def main():
     os.chmod(FILES_DIR, 0o755)
     agent = Agent()
     agent.clean_files()
+    agent.on_start()
+
+    def on_term(signum, frame):
+        agent.stop = True
+        try:
+            agent.on_stop()
+        finally:
+            sys.exit(0)
+
+    signal.signal(signal.SIGTERM, on_term)
     if os.path.exists(SOCKET_PATH):
         os.unlink(SOCKET_PATH)
     srv = SocketServer(SOCKET_PATH, Handler)
