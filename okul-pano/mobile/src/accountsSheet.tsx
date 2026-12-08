@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { deviceAccount } from './api.ts';
-import { Modal, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, View } from 'react-native';
 import { maskEmail, type SavedAccount } from './accounts.ts';
 import { useAuth } from './auth.tsx';
 import { Sheet } from './sheet.tsx';
@@ -180,13 +180,71 @@ export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () =>
 }
 
 /** Hesap değişirken ekranı kaplayan kısa bilgi: hangi hesaba geçildiği açıkça görünür */
+/**
+ * Hesap geçişinde profil resminin çevresinde dönen halka (tasarım A): ekran donmuş gibi görünmesin. Hareket azaltma
+ * açıksa halka dönmez, yavaşça yanıp söner.
+ */
+function SpinRing({ children }: { children: React.ReactNode }) {
+  const t = useRef(new Animated.Value(0)).current;
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then(setStill)
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    const native = Platform.OS !== 'web';
+    const loop = still
+      ? Animated.loop(
+          Animated.sequence([
+            Animated.timing(t, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: native }),
+            Animated.timing(t, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: native }),
+          ]),
+        )
+      : Animated.loop(Animated.timing(t, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: native }));
+    t.setValue(0);
+    loop.start();
+    return () => loop.stop();
+  }, [still, t]);
+  const SIZE = 90;
+  return (
+    <View style={{ width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="progressbar" accessibilityLabel="Yükleniyor">
+      <View style={{ position: 'absolute', width: SIZE, height: SIZE, borderRadius: SIZE / 2, borderWidth: 3, borderColor: colors.border }} />
+      <Animated.View
+        style={{
+          position: 'absolute',
+          width: SIZE,
+          height: SIZE,
+          borderRadius: SIZE / 2,
+          borderWidth: 3,
+          borderColor: 'transparent',
+          borderTopColor: colors.primary,
+          borderRightColor: colors.primary,
+          ...(still ? { opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) } : { transform: [{ rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }),
+        }}
+      />
+      {children}
+    </View>
+  );
+}
+
 export function SwitchingOverlay() {
   const { switching } = useAuth();
   if (!switching) return null;
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent>
+      <SwitchingView switching={switching} />
+    </Modal>
+  );
+}
+
+/** Geçiş ekranının içi */
+export function SwitchingView({ switching }: { switching: NonNullable<ReturnType<typeof useAuth>['switching']> }) {
+  return (
       <View accessibilityLiveRegion="polite" style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 }}>
-        <Avatar name={switching.fullName} size={72} />
+        <SpinRing>
+          <Avatar name={switching.fullName} size={72} />
+        </SpinRing>
         <Text style={{ fontSize: 20, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{switching.fullName}</Text>
         <AccountKind kind={switching.kind} />
         <T color={colors.muted} style={{ textAlign: 'center' }}>
@@ -208,6 +266,5 @@ export function SwitchingOverlay() {
           </T>
         ) : null}
       </View>
-    </Modal>
   );
 }
