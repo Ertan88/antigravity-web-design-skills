@@ -441,6 +441,8 @@ export async function authRoutes(app: FastifyInstance) {
           r.role === 'admin' ||
           effectivePermissions(r.role, r.permissions).includes('screens.manage') ||
           (!('support' in r) && (((r.school.settings ?? {}) as { boardFaultContacts?: string[] }).boardFaultContacts ?? []).includes(profile.id)),
+        /** Tahtalara program kurar ve kaldırır: müdür, müdür yardımcısı ve tahta sorumluları */
+        boardInstaller: !('support' in r) && (r.role === 'owner' || r.role === 'admin' || (((r.school.settings ?? {}) as { boardFaultContacts?: string[] }).boardFaultContacts ?? []).includes(profile.id)),
         teacherId: r.teacherId,
         /** Öğretmen kadrosundaki ünvan (Müdür Yardımcısı, Uzman Öğretmen…); kayıt yoksa ya da ünvan girilmemişse null */
         teacherTitle: r.teacherId ? (info.get(r.teacherId)?.title ?? null) : null,

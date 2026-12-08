@@ -388,7 +388,7 @@ describe('akıllı tahta', () => {
     for (const pkg of ['-o', 'vlc; rm -rf /', '--allow-remove-essential', 'okulyayin-tahta', 'a']) {
       expect((await owner.post(path('boards/jobs'), { kind: 'package', pkg })).statusCode).toBe(400);
     }
-    // Öğretmen ve tahta sorumlusu paket adıyla kuramaz
+    // Sorumlu olmayan öğretmen paket adıyla kuramaz
     expect((await as('Ayşe', 'POST', path('boards/jobs'), LESSON, { kind: 'package', pkg: 'inkscape' })).statusCode).toBe(403);
     // Eski sürümlü tahtada deneme yapılmaz
     expectStatus(await board('POST', '/api/board/status', { version: '0.16.0', locked: true }), 204);
@@ -421,6 +421,69 @@ describe('akıllı tahta', () => {
       expectStatus(await board('POST', `/api/board/jobs/${j.id}/result`, { ok: true }), 204);
       expectStatus(await owner.del(path(`boards/jobs/${j.id}`)), 204);
     }
+  });
+
+  it('.deb dosyası: okul yükler, önce bir tahtada denenir ve kurulur, sonra bütün tahtalara; platformun listesi doğrudan kurulur', async () => {
+    const board = (method: 'GET' | 'POST', url: string, payload?: object) => t.app.inject({ method, url, headers: { authorization: `Bearer ${boardToken}` }, ...(payload ? { payload } : {}) });
+    const deb = Buffer.concat([Buffer.from('!<arch>\ndebian-binary   1700000000  0     0     100644  4         `\n2.0\n'), Buffer.alloc(2_500_000, 7)]);
+    const upload = (who: string, name: string, data: Buffer) => {
+      const m = multipartBody('file', name, data, 'application/vnd.debian.binary-package');
+      return t.app.inject({ method: 'POST', url: path('boards/debs'), headers: { ...m.headers, authorization: `Bearer ${tokens[who]}` }, payload: m.payload });
+    };
+    // Öğretmen (sorumlu değil) yükleyemez; .deb olmayan dosya reddedilir
+    expect((await upload('Ayşe', 'program.deb', deb)).statusCode).toBe(403);
+    expect((await upload('owner', 'program.deb', Buffer.from('MZ not a deb file at all, really not'))).statusCode).toBe(400);
+    expect((await upload('owner', 'program.exe', deb)).statusCode).toBe(400);
+    const up = (await upload('owner', 'ornek-program_1.2_amd64.deb', deb)).json() as { id: string; sha256: string; size: number };
+    expect(up.size).toBe(deb.length);
+    // Denenmeden gönderilemez
+    expect((await owner.post(path('boards/jobs'), { kind: 'deb', debId: up.id, boardId })).statusCode).toBe(400);
+    expectStatus(await board('POST', '/api/board/status', { version: '0.18.0', locked: true }), 204);
+    const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
+    const sent = vi.spyOn(boardHub, 'send');
+    try {
+      const c = (await owner.post(path('boards/jobs/check'), { debId: up.id, boardId })).json() as { id: string };
+      expect(sent.mock.calls.find(([, m]) => m.type === 'pkgcheck')![1]).toEqual({ type: 'pkgcheck', id: c.id, pkg: '', action: 'deb', debId: up.id, sha256: up.sha256 });
+      const result = { ok: true, packages: ['ornek-program'], installed: false, count: 3, sizeMb: 40, removes: [], summary: 'Örnek program', version: '1.2', maintainer: 'Örnek Yazılım', scripts: ['postinst'], addsRepo: true };
+      expectStatus(await board('POST', `/api/board/pkgcheck/${c.id}`, result), 204);
+    } finally {
+      online.mockRestore();
+      sent.mockRestore();
+    }
+    // Bir tahtaya kurulup denenmeden bütün tahtalara gönderilemez
+    expect((await owner.post(path('boards/jobs'), { kind: 'deb', debId: up.id })).statusCode).toBe(400);
+    expectStatus(await owner.post(path('boards/jobs'), { kind: 'deb', debId: up.id, boardId }), 201);
+    const pilot = (await board('GET', '/api/board/jobs')).json() as { id: string; kind: string; params: Record<string, string> }[];
+    expect(pilot[0]).toMatchObject({ kind: 'deb', params: { debId: up.id, sha256: up.sha256 } });
+    const file = await board('GET', `/api/board/debs/${up.id}`);
+    expect(file.statusCode).toBe(200);
+    expect(file.headers['x-sha256']).toBe(up.sha256);
+    expect(file.rawPayload.equals(deb)).toBe(true);
+    expectStatus(await board('POST', `/api/board/jobs/${pilot[0]!.id}/result`, { ok: true }), 204);
+    const list = (await owner.get(path('boards/jobs'))).json() as { kind: string; label: string; pilot: string | null; debId: string | null }[];
+    expect(list.find((j) => j.kind === 'deb')).toMatchObject({ label: 'ornek-program 1.2', debId: up.id, pilot: expect.any(String) });
+    // Deneme kurulumu bitti, dosya duruyor; bütün tahtalara gönderilir ve bitince sunucudan silinir
+    expectStatus(await owner.post(path('boards/jobs'), { kind: 'deb', debId: up.id }), 201);
+    const all = (await board('GET', '/api/board/jobs')).json() as { id: string }[];
+    expectStatus(await board('POST', `/api/board/jobs/${all[0]!.id}/result`, { ok: true }), 204);
+    expect((await board('GET', `/api/board/debs/${up.id}`)).statusCode).toBe(404);
+
+    // Platformun doğruladığı program: okul göremez yükleyemez; listeden doğrudan kurulur
+    expect((await owner.get('/api/platform/board-debs')).statusCode).toBe(403);
+    const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
+    const m = multipartBody('file', 'zoom_amd64.deb', deb, 'application/vnd.debian.binary-package');
+    const pub = await t.app.inject({ method: 'POST', url: '/api/platform/board-debs?name=Zoom&hint=G%C3%B6r%C3%BCnt%C3%BCl%C3%BC%20g%C3%B6r%C3%BC%C5%9Fme&pkg=zoom&version=6.0', headers: { ...m.headers, authorization: `Bearer ${(await login(t.app, SUPER.email, SUPER.password)).token}` }, payload: m.payload });
+    expectStatus(pub, 201);
+    const cat = (await owner.get(path('boards/debs/catalog'))).json() as { id: string; name: string; hint: string }[];
+    expect(cat).toEqual([expect.objectContaining({ name: 'Zoom', hint: 'Görüntülü görüşme', pkg: 'zoom' })]);
+    expectStatus(await owner.post(path('boards/jobs'), { kind: 'deb', debId: cat[0]!.id }), 201);
+    const job = (await board('GET', '/api/board/jobs')).json() as { id: string }[];
+    expect((await board('GET', `/api/board/debs/${cat[0]!.id}`)).statusCode).toBe(200);
+    expectStatus(await board('POST', `/api/board/jobs/${job[0]!.id}/result`, { ok: true }), 204);
+    // Platformun dosyası kurulumdan sonra da durur
+    expect((await root.get('/api/platform/board-debs')).json()).toHaveLength(1);
+    expectStatus(await root.del(`/api/platform/board-debs/${cat[0]!.id}`), 204);
+    for (const j of (await owner.get(path('boards/jobs'))).json() as { id: string }[]) expectStatus(await owner.del(path(`boards/jobs/${j.id}`)), 204);
   });
 
   it('tahta sorumlusu: tahtaları yönetir, tahta ayarlarını değiştirir; okulun diğer ayarlarını ve sorumluları değiştiremez', async () => {

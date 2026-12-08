@@ -36,6 +36,7 @@ import { emergencyRoutes } from './routes/emergency.ts';
 import { notificationRoutes } from './routes/notifications.ts';
 import { memberRoutes } from './routes/members.ts';
 import { enrollRoutes } from './routes/enroll.ts';
+import { platformBoardDebRoutes } from './routes/platformBoardDebs.ts';
 import { loadPlatformMail, platformSettingsRoutes } from './routes/platformSettings.ts';
 import { platformAccountsRoutes } from './routes/platformAccounts.ts';
 import { runContactRetention, siteRoutes } from './routes/site.ts';
@@ -202,6 +203,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   await app.register(schoolRoutes);
   await app.register(backupRoutes);
   await app.register(boardRoutes);
+  await app.register(platformBoardDebRoutes);
   await app.register(memberRoutes);
   await app.register(enrollRoutes);
   await app.register(contentRoutes);

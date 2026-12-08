@@ -1369,7 +1369,7 @@ export const boardJobs = pgTable(
   {
     id: pk(),
     schoolId: schoolId(),
-    kind: text('kind').$type<'app' | 'package' | 'remove' | 'wifi' | 'homepage' | 'shortcut'>().notNull(),
+    kind: text('kind').$type<'app' | 'package' | 'remove' | 'deb' | 'wifi' | 'homepage' | 'shortcut'>().notNull(),
     params: jsonb('params').$type<Record<string, string>>().notNull(),
     /** Listede görünen kısa açıklama (ör. "GeoGebra", "Okul-WiFi"); şifre içermez */
     label: text('label').notNull(),
@@ -1395,6 +1395,45 @@ export const boardJobResults = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.jobId, t.boardId] }), index('board_job_results_board_idx').on(t.boardId, t.status)],
+);
+
+/**
+ * Tahtaya kurulacak .deb dosyaları. Okulun yüklediği (schoolId dolu) ya da platformun doğrulayıp listeye koyduğu
+ * (schoolId boş). Dosya veritabanında 1 MB'lık parçalar hâlinde durur (kalıcı diski olmayan kurulumlar da çalışsın);
+ * okulun dosyası bütün tahtalar bitirince ya da 14 gün kullanılmazsa silinir.
+ */
+export const boardDebs = pgTable(
+  'board_debs',
+  {
+    id: pk(),
+    schoolId: uuid('school_id').references(() => schools.id, { onDelete: 'cascade' }),
+    /** Listede görünen ad (platform listesinde programın adı; okulda dosya adı) */
+    name: text('name').notNull(),
+    hint: text('hint'),
+    /** Paket adı ve sürümü: okulda tahtadaki denemeden, platformda yükleyenin yazdığı */
+    pkg: text('pkg'),
+    version: text('version'),
+    fileName: text('file_name').notNull(),
+    size: integer('size').notNull(),
+    sha256: text('sha256').notNull(),
+    /** Tahtadaki denemenin sonucu (okulun dosyası) */
+    inspection: jsonb('inspection').$type<Record<string, unknown>>(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('board_debs_school_idx').on(t.schoolId, t.createdAt)],
+);
+
+export const boardDebChunks = pgTable(
+  'board_deb_chunks',
+  {
+    debId: uuid('deb_id')
+      .notNull()
+      .references(() => boardDebs.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    data: bytea('data').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.debId, t.seq] })],
 );
 
 export const boardFaults = pgTable(

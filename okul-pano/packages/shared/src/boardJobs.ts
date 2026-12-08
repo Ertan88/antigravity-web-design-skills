@@ -15,9 +15,11 @@ export const BOARD_APP_IDS = BOARD_APPS.map((a) => a.id) as [BoardAppId, ...Boar
 /**
  * İdare paket deposundaki herhangi bir programı adıyla kurar (package) ya da kaldırır (remove). Tahta yalnızca kendi
  * tanımlı depolarından kurar; kurulum başka paket kaldıracaksa ya da kaldırma sistemin gerekli paketlerini
- * götürecekse yapmaz. Bu iki tür yalnızca okul müdürü ve müdür yardımcılarına açıktır.
+ * götürecekse yapmaz. .deb dosyasından kurma (deb) da aynı denetimlerden geçer; okulun yüklediği dosya önce tek bir
+ * tahtaya kurulup denenir, sonra bütün tahtalara gönderilir. Platformun doğruladığı dosyalar doğrudan kurulur.
+ * Bu türleri okul müdürü, müdür yardımcıları ve tahta sorumluları kullanır.
  */
-export const BOARD_JOB_KINDS = ['app', 'package', 'remove', 'wifi', 'homepage', 'shortcut'] as const;
+export const BOARD_JOB_KINDS = ['app', 'package', 'remove', 'deb', 'wifi', 'homepage', 'shortcut'] as const;
 export type BoardJobKind = (typeof BOARD_JOB_KINDS)[number];
 
 /** Debian paket adı (seçenek ya da kabuk karakteri olamaz) */
@@ -25,8 +27,19 @@ export const BOARD_PACKAGE_RE = /^[a-z0-9][a-z0-9+.-]{1,62}$/;
 /** Paketle kurma ve kaldırma için gereken en düşük tahta programı sürümü */
 export const BOARD_PACKAGE_MIN_VERSION = '0.17.0';
 
-/** Paket denemesinin (apt-get -s) tahtadan gelen sonucu */
+/** .deb dosyasından kurma için gereken en düşük tahta programı sürümü */
+export const BOARD_DEB_MIN_VERSION = '0.18.0';
+/** Yüklenebilecek en büyük .deb dosyası */
+export const BOARD_DEB_MAX_MB = 250;
+
+/** Paket denemesinin (apt-get -s) tahtadan gelen sonucu; .deb dosyasında dosyanın bilgileri de gelir */
 export interface BoardPackageCheck {
+  version?: string | null;
+  maintainer?: string | null;
+  /** Kurulurken çalışacak betikler (preinst, postinst…) */
+  scripts?: string[];
+  /** Kendi paket deposunu ekliyor (program kendi kendine güncellenir) */
+  addsRepo?: boolean;
   ok: boolean;
   packages: string[];
   installed: boolean;

@@ -1,6 +1,9 @@
 """python3 -m unittest discover -s tests (tahta klasöründe)"""
 
 import os
+import shutil
+import subprocess
+import tempfile
 import sys
 import unittest
 
@@ -205,6 +208,40 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(jobs.resolve("inkscape", "install"), ["inkscape"])
         self.assertEqual(jobs.resolve(" Kturtle ", "remove"), ["kturtle"])
         self.assertEqual(jobs.resolve("libreoffice-calc", "install"), ["libreoffice-calc"])
+
+    def _build_deb(self, folder, pkg, postinst=None):
+        root = os.path.join(folder, pkg)
+        os.makedirs(os.path.join(root, "DEBIAN"))
+        with open(os.path.join(root, "DEBIAN", "control"), "w") as f:
+            f.write("Package: {}\nVersion: 1.2\nArchitecture: all\nMaintainer: Örnek Yazılım <ornek@example.org>\nDescription: Örnek program\n".format(pkg))
+        if postinst:
+            p = os.path.join(root, "DEBIAN", "postinst")
+            with open(p, "w") as f:
+                f.write(postinst)
+            os.chmod(p, 0o755)
+        out = os.path.join(folder, pkg + ".deb")
+        subprocess.run(["dpkg-deb", "--build", "--root-owner-group", root, out], check=True, stdout=subprocess.DEVNULL)
+        return out
+
+    @unittest.skipUnless(shutil.which("dpkg-deb"), "dpkg-deb yok")
+    def test_deb_inspection(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = self._build_deb(d, "ornek-program", "#!/bin/sh\necho 'deb https://ornek.example.org stable main' > /etc/apt/sources.list.d/ornek.list\n")
+            f = jobs._deb_fields(path)
+            self.assertEqual((f["Package"], f["Version"], f["Architecture"]), ("ornek-program", "1.2", "all"))
+            self.assertEqual(jobs._deb_scripts(path), (["postinst"], True))
+            plain = self._build_deb(d, "sade-program")
+            self.assertEqual(jobs._deb_scripts(plain), ([], False))
+            # Tahta programının kendisi bu yolla kurulmaz
+            own = self._build_deb(d, "okulyayin-tahta")
+            info = jobs.inspect_deb(own)
+            self.assertFalse(info["ok"])
+            self.assertEqual(info["blocked"], ["okulyayin-tahta"])
+        with tempfile.NamedTemporaryFile(suffix=".deb") as bad:
+            bad.write(b"not a deb")
+            bad.flush()
+            with self.assertRaises(jobs.JobError):
+                jobs._deb_fields(bad.name)
 
     def test_removal_never_takes_protected(self):
         self.assertEqual(jobs._blocked_removal(["vlc", "vlc-bin"]), [])

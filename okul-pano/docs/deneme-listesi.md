@@ -3,12 +3,36 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (tahta: .deb dosyasından kurma ve doğrulanmış programlar)
+
+Kurulum dosyası: Etkilesimli-tahta-okulyayin-0.18.0.deb (deneme kanalı; sunucu da güncellendi). Yalnızca web paneli.
+
+- [ ] Kurulumlar'da en altta ".deb dosyasından kur" satırı var; müdür, müdür yardımcısı ve tahta sorumlusunda
+  görünüyor.
+- [ ] "Yükle" › "Dosya seç": .deb dosyası (ör. 100 MB) yüzdeyle yükleniyor; .deb olmayan dosya reddediliyor.
+- [ ] "Deneme tahtası" listesinde yalnızca açık ve 0.18.0 sürümlü tahtalar var; hiçbiri yoksa sarı uyarı çıkıyor.
+- [ ] "Dene": "9-A tahtasında deneniyor…" sonra paket adı, sürüm, hazırlayan, kaç paket ve kaç MB görünüyor.
+- [ ] Kurulum betiği olan dosyada (ör. Chrome, Zoom) sarı kutuda betik adları ve "kendi paket deposunu ekliyor"
+  uyarısı çıkıyor.
+- [ ] "Bu tahtaya kurmak için basılı tutun" ile yalnızca deneme tahtasına kuruluyor; listede "(deneme: 9-A)" yazıyor.
+- [ ] Deneme tahtasında kurulunca satırda "Bütün tahtalara gönder" çıkıyor; paket adı yazılıp basılı tutulunca bütün
+  tahtalara gidiyor ve tahtalar kuruyor.
+- [ ] Program tahtada açılıyor ve çalışıyor (öğretmen tahtayı açınca menüde).
+- [ ] Bağımlılığı depoda olmayan dosyada "Programın gerektirdiği paketler tahtanın paket deposunda yok." çıkıyor.
+- [ ] Başka işlemciye göre hazırlanmış dosyada (ör. arm64) "işlemcisine uygun değil" çıkıyor.
+- [ ] Bu yolla kurulan program "Başka program › Kaldır" ile paket adıyla kaldırılabiliyor.
+- [ ] Platform hesabında "Tahta programları" sayfası var; dosya, ad, açıklama ve paket adıyla program ekleniyor.
+- [ ] Eklenen program okulun Kurulumlar listesinde kendi adıyla çıkıyor; "Kur" ile deneme olmadan bütün tahtalara
+  gidiyor.
+- [ ] Platformda silinen program okul listesinden kalkıyor; tahtalarda kurulu olan yerinde kalıyor.
+- [ ] Pencereler açık ve koyu temada okunuyor.
+
 ## 8 Aralık 2026 (tahta: programı adıyla kurma ve kaldırma)
 
 Kurulum dosyası: Etkilesimli-tahta-okulyayin-0.17.0.deb (deneme kanalı; sunucu da güncellendi). Yalnızca web paneli.
 
-- [ ] Akıllı tahtalar › Kurulumlar'da en altta "Başka program" satırı var; okul müdürü ve müdür yardımcısında görünüyor,
-  tahta sorumlusu öğretmende görünmüyor.
+- [ ] Akıllı tahtalar › Kurulumlar'da "Başka program" satırı var; okul müdürü, müdür yardımcısı ve tahta sorumlusunda
+  görünüyor, sorumlu olmayan hesapta görünmüyor.
 - [ ] "Kur / kaldır" penceresinde paket adı (ör. inkscape) yazılıp "Dene"ye basılınca "9-A tahtasında deneniyor…"
   yazıyor; birkaç saniye içinde paketin açıklaması, kaç paket kurulacağı ve kaç MB yer kaplayacağı çıkıyor.
 - [ ] Olmayan bir ad yazılınca (ör. boyleprogramyok) "Paket deposunda bu adla program yok." çıkıyor; gönderilemiyor.

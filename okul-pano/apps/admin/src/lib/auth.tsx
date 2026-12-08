@@ -23,6 +23,7 @@ export interface SchoolAccess {
   support?: boolean;
   /** Akıllı tahtaları yönetir: idare, "Ekranlar" yetkisi ya da tahta sorumlusu (Genel Ayarlar › Görevlendirmeler) */
   boardManager?: boolean;
+  boardInstaller?: boolean;
 }
 
 export interface Me {

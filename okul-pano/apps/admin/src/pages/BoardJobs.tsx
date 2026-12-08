@@ -1,11 +1,11 @@
-import { BOARD_APPS, BOARD_JOB_INFO, BOARD_PACKAGE_MIN_VERSION, BOARD_PACKAGE_RE, errorText, type BoardAppId, type BoardJobKind, type BoardJobStatus, type BoardPackageCheck } from '@okulpano/shared';
+import { BOARD_APPS, BOARD_DEB_MAX_MB, BOARD_DEB_MIN_VERSION, BOARD_JOB_INFO, BOARD_PACKAGE_MIN_VERSION, BOARD_PACKAGE_RE, errorText, type BoardAppId, type BoardJobKind, type BoardJobStatus, type BoardPackageCheck } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { confirm, HoldButton } from '../components/confirm.tsx';
 import { ChevronDown } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Button, Card, Field, Input, Modal, Segmented, Spinner } from '../components/ui.tsx';
+import { Button, Card, Field, Input, Modal, Segmented, Select, Spinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useSchoolPath } from '../lib/data.ts';
@@ -15,13 +15,18 @@ import { useSchoolPath } from '../lib/data.ts';
  * gönderilir. Her kartta kaç tahtada yapıldığı görünür; karta dokununca bekleyen ve hata veren tahtalar listelenir.
  * Sunucu tahtaya serbest komut gönderemez; tahta kurulumu kilitliyken ve ders dışındayken yapar. İdare ayrıca "Başka
  * program" satırından paket deposundaki bir programı adıyla kurar ya da kaldırır: önce bir tahtada denenir, sonra
- * basılı tutularak gönderilir.
+ * basılı tutularak gönderilir. ".deb dosyasından kur" satırında dosya yüklenir, bir tahtada denenir ve önce yalnızca o
+ * tahtaya kurulur; orada denendikten sonra bütün tahtalara gönderilir. Platformun doğruladığı programlar listede
+ * kendi adlarıyla çıkar ve doğrudan kurulur. Bunları müdür, müdür yardımcıları ve tahta sorumluları kullanır.
  */
 
 interface JobRow {
   id: string;
   kind: BoardJobKind;
   app: BoardAppId | null;
+  debId: string | null;
+  /** .deb deneme kurulumu: yalnızca bu tahtaya */
+  pilot: string | null;
   label: string;
   floor: string | null;
   createdAt: string;
@@ -31,16 +36,32 @@ interface JobRow {
   boards: { boardId: string; name: string; status: BoardJobStatus; error: string | null; at: string }[];
 }
 
-type CatalogItem = { key: string; kind: BoardJobKind; app?: BoardAppId; name: string; hint: string };
+type CatalogItem = { key: string; kind: BoardJobKind; app?: BoardAppId; debId?: string; name: string; hint: string };
+type BoardLite = { id: string; name: string; online: boolean; agentVersion: string | null };
+interface CatalogDeb {
+  id: string;
+  name: string;
+  hint: string | null;
+}
 
 const CATALOG: CatalogItem[] = [
   ...BOARD_APPS.map((a) => ({ key: `app:${a.id}`, kind: 'app' as const, app: a.id, name: a.name, hint: a.hint })),
   ...(['wifi', 'homepage', 'shortcut'] as const).map((k) => ({ key: k, kind: k, name: BOARD_JOB_INFO[k].name, hint: BOARD_JOB_INFO[k].hint })),
 ];
 const PACKAGE_ITEM: CatalogItem = { key: 'pkg', kind: 'package', name: 'Başka program', hint: 'Paket deposundaki bir programı kurun ya da kaldırın' };
+const DEB_ITEM: CatalogItem = { key: 'debfile', kind: 'deb', name: '.deb dosyasından kur', hint: 'Paket deposunda olmayan programlar için' };
+
+/** "0.12.8" < "0.12.10" */
+const versionLess = (a: string, b: string) => {
+  const pa = a.split('-')[0]!.split('.').map(Number);
+  const pb = b.split('-')[0]!.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
+  return false;
+};
+const mb = (n: number) => `${Math.max(1, Math.round(n / 1048576))} MB`;
 
 /** Listede: kaldırma işi adıyla ayrılır */
-const jobLabel = (j: Pick<JobRow, 'kind' | 'label'>) => (j.kind === 'remove' ? `${j.label} (kaldırma)` : j.label);
+const jobLabel = (j: Pick<JobRow, 'kind' | 'label' | 'pilot'>) => (j.kind === 'remove' ? `${j.label} (kaldırma)` : j.pilot ? `${j.label} (deneme: ${j.pilot})` : j.label);
 const statusLabel = (kind: BoardJobKind, s: BoardJobStatus) => (kind === 'remove' && s === 'done' ? 'Kaldırıldı' : STATUS[s].label);
 
 const STATUS: Record<BoardJobStatus, { label: string; cls: string }> = {
@@ -51,19 +72,53 @@ const STATUS: Record<BoardJobStatus, { label: string; cls: string }> = {
 
 const day = (iso: string) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
-export function BoardJobs({ floors, isAdmin }: { floors: string[]; isAdmin: boolean }) {
+export function BoardJobs({ floors, boards, installer }: { floors: string[]; boards: BoardLite[]; installer: boolean }) {
   const path = useSchoolPath('boards');
   const { schoolId } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const key = [schoolId, 'boards', 'jobs'];
   const q = useQuery({ queryKey: key, queryFn: () => api<JobRow[]>(`${path}/jobs`), refetchInterval: 30_000 });
+  const debs = useQuery({ queryKey: [schoolId, 'boards', 'debs', 'catalog'], queryFn: () => api<CatalogDeb[]>(`${path}/debs/catalog`), enabled: installer });
+  const verified = (debs.data ?? []).map((d): CatalogItem => ({ key: `deb:${d.id}`, kind: 'deb', debId: d.id, name: d.name, hint: d.hint || 'Platformun denetlediği program' }));
+  const verifiedIds = new Set(verified.map((v) => v.debId));
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState<CatalogItem | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const jobsOf = (c: CatalogItem) => (q.data ?? []).filter((j) => (c.key === 'pkg' ? j.kind === 'package' || j.kind === 'remove' : j.kind === c.kind && (c.kind !== 'app' || j.app === c.app)));
-  const catalog = isAdmin ? [...CATALOG, PACKAGE_ITEM] : CATALOG;
+  const jobsOf = (c: CatalogItem) =>
+    (q.data ?? []).filter((j) =>
+      c.key === 'pkg'
+        ? j.kind === 'package' || j.kind === 'remove'
+        : c.key === 'debfile'
+          ? j.kind === 'deb' && !verifiedIds.has(j.debId ?? undefined)
+          : j.kind === c.kind && (c.kind !== 'app' || j.app === c.app) && (c.kind !== 'deb' || j.debId === c.debId),
+    );
+  const catalog = installer ? [...CATALOG.slice(0, BOARD_APPS.length), ...verified, ...CATALOG.slice(BOARD_APPS.length), PACKAGE_ITEM, DEB_ITEM] : CATALOG;
+
+  const sendAll = async (j: JobRow) => {
+    if (!j.debId) return;
+    const ok = await confirm({
+      title: `“${j.label}” bütün tahtalara gönderilsin mi?`,
+      message: `Dosya ${j.pilot} tahtasında kuruldu. Programı orada denediyseniz bütün tahtalara gönderin. Tahtalar kilitliyken ve ders dışındayken kurar.`,
+      tone: 'warning',
+      confirmLabel: 'Gönder',
+      hold: true,
+      holdLabel: 'Göndermek için basılı tutun',
+      typed: { value: j.label.split(' ')[0]!, label: `Onaylamak için paket adını yazın: ${j.label.split(' ')[0]}` },
+    });
+    if (!ok) return;
+    setBusy(j.id);
+    try {
+      const r = await api<{ count: number }>(`${path}/jobs`, { method: 'POST', body: { kind: 'deb', debId: j.debId } });
+      await qc.invalidateQueries({ queryKey: key });
+      toast.success(`${r.count} tahtaya gönderildi. Tahtalar uygun anda kurar.`);
+    } catch (e) {
+      toast.error(errorText(e, 'Gönderilemedi'));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const retry = async (j: JobRow) => {
     setBusy(j.id);
@@ -113,7 +168,7 @@ export function BoardJobs({ floors, isAdmin }: { floors: string[]; isAdmin: bool
                   {jobs.length > 0 && <ChevronDown className={clsx('size-4 shrink-0 text-slate-400 transition-transform', expanded && 'rotate-180')} />}
                 </button>
                 <Button size="sm" variant={last ? 'secondary' : 'primary'} onClick={() => setForm(c)}>
-                  {c.key === 'pkg' ? 'Kur / kaldır' : c.kind === 'app' ? (last ? 'Yeniden gönder' : 'Kur') : 'Gönder'}
+                  {c.key === 'pkg' ? 'Kur / kaldır' : c.key === 'debfile' ? 'Yükle' : c.kind === 'app' || c.kind === 'deb' ? (last ? 'Yeniden gönder' : 'Kur') : 'Gönder'}
                 </Button>
               </div>
               {expanded &&
@@ -123,6 +178,11 @@ export function BoardJobs({ floors, isAdmin }: { floors: string[]; isAdmin: bool
                       <span className="flex-1">
                         {jobLabel(j)} · {j.floor ?? 'Bütün tahtalar'} · {day(j.createdAt)}
                       </span>
+                      {j.pilot && j.done > 0 && (
+                        <Button size="sm" loading={busy === j.id} onClick={() => void sendAll(j)}>
+                          Bütün tahtalara gönder
+                        </Button>
+                      )}
                       {j.failed > 0 && (
                         <Button size="sm" variant="secondary" loading={busy === j.id} onClick={() => void retry(j)}>
                           Yeniden dene
@@ -151,8 +211,9 @@ export function BoardJobs({ floors, isAdmin }: { floors: string[]; isAdmin: bool
         })}
       </Card>
       <p className="text-xs text-slate-500 dark:text-slate-400">Kurulum tahta kilitliyken ve ders dışındayken yapılır.</p>
+      {form?.key === 'debfile' && <DebModal boards={boards} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
       {form?.key === 'pkg' && <PackageModal floors={floors} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
-      {form && form.key !== 'pkg' && <JobModal item={form} floors={floors} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
+      {form && form.key !== 'pkg' && form.key !== 'debfile' && <JobModal item={form} floors={floors} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
     </div>
   );
 }
@@ -168,8 +229,8 @@ function JobModal({ item, floors, onClose, onSent }: { item: CatalogItem; floors
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const body =
-    item.kind === 'app' ? { kind: 'app', app: item.app } : item.kind === 'wifi' ? { kind: 'wifi', ssid, password } : item.kind === 'homepage' ? { kind: 'homepage', url } : { kind: 'shortcut', name, url };
-  const ready = item.kind === 'app' || (item.kind === 'wifi' ? ssid.trim() && password.length >= 8 : url.trim().length >= 4 && (item.kind !== 'shortcut' || name.trim().length >= 2));
+    item.kind === 'app' ? { kind: 'app', app: item.app } : item.kind === 'deb' ? { kind: 'deb', debId: item.debId } : item.kind === 'wifi' ? { kind: 'wifi', ssid, password } : item.kind === 'homepage' ? { kind: 'homepage', url } : { kind: 'shortcut', name, url };
+  const ready = item.kind === 'app' || item.kind === 'deb' || (item.kind === 'wifi' ? ssid.trim() && password.length >= 8 : url.trim().length >= 4 && (item.kind !== 'shortcut' || name.trim().length >= 2));
   const send = async () => {
     setBusy(true);
     setError(null);
@@ -189,7 +250,7 @@ function JobModal({ item, floors, onClose, onSent }: { item: CatalogItem; floors
       open
       onClose={onClose}
       title={item.name}
-      description={item.kind === 'app' ? `${item.hint}. Tahtalar kilitliyken ve ders dışındayken kurar.` : 'Tahtalar kilitliyken ve ders dışındayken uygular.'}
+      description={item.kind === 'app' ? `${item.hint}. Tahtalar kilitliyken ve ders dışındayken kurar.` : item.kind === 'deb' ? `${item.hint}. Platformun denetlediği program. Tahtalar kilitliyken ve ders dışındayken kurar.` : 'Tahtalar kilitliyken ve ders dışındayken uygular.'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -223,6 +284,19 @@ function JobModal({ item, floors, onClose, onSent }: { item: CatalogItem; floors
 
 type Check = { id: string | null; boardName: string | null; status: 'none' | 'waiting' | 'done' | 'timeout'; result: BoardPackageCheck | { error: string } | null };
 
+/** Denemenin sonucu beklenir (birkaç saniye; paket listesi eskiyse ya da dosya büyükse bir iki dakika) */
+function useCheckPolling(path: string, check: Check | null, setCheck: Dispatch<SetStateAction<Check | null>>) {
+  useEffect(() => {
+    if (check?.status !== 'waiting' || !check.id) return;
+    const t = setInterval(() => {
+      api<Omit<Check, 'id'>>(`${path}/jobs/check/${check.id}`)
+        .then((r) => setCheck((c) => (c && c.id === check.id ? { ...c, ...r } : c)))
+        .catch((e: unknown) => setCheck((c) => (c ? { ...c, status: 'done', result: { error: errorText(e, 'Deneme yapılamadı.') } } : c)));
+    }, 2000);
+    return () => clearInterval(t);
+  }, [check?.status, check?.id, path, setCheck]);
+}
+
 /** Paket deposundan kur ya da kaldır: önce bir tahtada denenir (hiçbir şey kurulmaz), sonra basılı tutularak gönderilir */
 function PackageModal({ floors, onClose, onSent }: { floors: string[]; onClose: () => void; onSent: () => void }) {
   const path = useSchoolPath('boards');
@@ -243,16 +317,7 @@ function PackageModal({ floors, onClose, onSent }: { floors: string[]; onClose: 
     setError(null);
   }, [action, name, floor]);
 
-  // Tahtanın cevabı beklenir (birkaç saniye; paket listesi eskiyse bir iki dakika)
-  useEffect(() => {
-    if (check?.status !== 'waiting' || !check.id) return;
-    const t = setInterval(() => {
-      api<Omit<Check, 'id'>>(`${path}/jobs/check/${check.id}`)
-        .then((r) => setCheck((c) => (c && c.id === check.id ? { ...c, ...r } : c)))
-        .catch((e: unknown) => setCheck((c) => (c ? { ...c, status: 'done', result: { error: errorText(e, 'Deneme yapılamadı.') } } : c)));
-    }, 2000);
-    return () => clearInterval(t);
-  }, [check?.status, check?.id, path]);
+  useCheckPolling(path, check, setCheck);
 
   const tryIt = async () => {
     setChecking(true);
@@ -325,7 +390,7 @@ function PackageModal({ floors, onClose, onSent }: { floors: string[]; onClose: 
           <div
             className={clsx(
               'rounded-xl border p-3 text-sm',
-              failed || (res && !okResult) ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200' : check.status === 'none' || check.status === 'timeout' ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200' : 'border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5',
+              failed || (res && !okResult) ? 'border-red-200 bg-red-50 text-red-800' : check.status === 'none' || check.status === 'timeout' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5',
             )}
             aria-live="polite"
           >
@@ -364,4 +429,169 @@ function CheckText({ action, name, board, r }: { action: 'install' | 'remove'; n
   if (!r.ok) return <>Kaldırılırsa sistem için gerekli paketler de gider: {list(r.blocked ?? [])}. Bu yüzden kaldırılamaz.</>;
   if (!r.count) return <>{board} tahtasında kurulu değil. Kurulu olan tahtalardan kaldırılır.</>;
   return <>Kaldırılacak paketler ({r.count}): {list(r.removes)}.</>;
+}
+
+/**
+ * .deb dosyasından kur: dosya yüklenir, seçilen tahtada denenir (bilgileri okunur, kurulum denenir; hiçbir şey
+ * kurulmaz), sonra önce yalnızca o tahtaya kurulur. Bütün tahtalara gönderme listeden, deneme kurulumu bitince yapılır.
+ */
+function DebModal({ boards, onClose, onSent }: { boards: BoardLite[]; onClose: () => void; onSent: () => void }) {
+  const path = useSchoolPath('boards');
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [upload, setUpload] = useState<{ id: string; fileName: string; size: number } | null>(null);
+  const [percent, setPercent] = useState<number | null>(null);
+  const ready = boards.filter((b) => b.online && b.agentVersion && !versionLess(b.agentVersion, BOARD_DEB_MIN_VERSION)).sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+  const [boardId, setBoardId] = useState(ready[0]?.id ?? '');
+  const [check, setCheck] = useState<Check | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useCheckPolling(path, check, setCheck);
+  useEffect(() => setCheck(null), [boardId, upload?.id]);
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    if (!/\.deb$/i.test(file.name)) return setError('Yalnızca .deb dosyası yüklenebilir.');
+    if (file.size > BOARD_DEB_MAX_MB * 1048576) return setError(`Dosya en çok ${BOARD_DEB_MAX_MB} MB olabilir.`);
+    const form = new FormData();
+    form.append('file', file);
+    setPercent(0);
+    try {
+      setUpload(await api<{ id: string; fileName: string; size: number }>(`${path}/debs`, { method: 'POST', form, onProgress: (p) => setPercent(p.phase === 'upload' ? p.percent : 100) }));
+    } catch (e) {
+      setError(errorText(e, 'Yüklenemedi'));
+    } finally {
+      setPercent(null);
+    }
+  };
+  const tryIt = async () => {
+    if (!upload) return;
+    setChecking(true);
+    setError(null);
+    try {
+      const r = await api<{ id: string; boardName: string }>(`${path}/jobs/check`, { method: 'POST', body: { debId: upload.id, boardId } });
+      setCheck({ ...r, status: 'waiting', result: null });
+    } catch (e) {
+      setError(errorText(e, 'Denenemedi'));
+    } finally {
+      setChecking(false);
+    }
+  };
+  const res = check?.status === 'done' ? check.result : null;
+  const okResult = res && !('error' in res) && res.ok ? res : null;
+  const send = async () => {
+    if (!upload) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`${path}/jobs`, { method: 'POST', body: { kind: 'deb', debId: upload.id, boardId } });
+      toast.success(`${check?.boardName} tahtasına gönderildi. Kurulunca programı orada deneyin, sonra listeden bütün tahtalara gönderin.`);
+      onSent();
+      onClose();
+    } catch (e) {
+      setError(errorText(e, 'Gönderilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title=".deb dosyasından kur"
+      description="Dosya önce seçtiğiniz tek bir tahtada denenir ve yalnızca o tahtaya kurulur. Orada denedikten sonra listeden bütün tahtalara gönderirsiniz."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <HoldButton label={okResult ? 'Bu tahtaya kurmak için basılı tutun' : 'Önce deneyin'} tone="warning" disabled={!okResult || busy} onDone={() => void send()} />
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <input ref={input} type="file" accept=".deb,application/vnd.debian.binary-package" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
+        <div className="flex items-center gap-3">
+          <Button size="sm" variant="secondary" loading={percent !== null} disabled={percent !== null} onClick={() => input.current?.click()}>
+            {upload ? 'Başka dosya seç' : 'Dosya seç'}
+          </Button>
+          <span className="min-w-0 truncate text-sm">
+            {percent !== null ? `Yükleniyor… %${percent}` : upload ? `${upload.fileName} · ${mb(upload.size)}` : <span className="text-slate-500 dark:text-slate-400">{`En çok ${BOARD_DEB_MAX_MB} MB`}</span>}
+          </span>
+        </div>
+        {upload &&
+          (ready.length ? (
+            <>
+              <Field label="Deneme tahtası" help="Dosya bu tahtada denenir; beğenirseniz önce yalnızca bu tahtaya kurulur.">
+                {(id) => (
+                  <Select id={id} value={boardId} onChange={(e) => setBoardId(e.target.value)}>
+                    {ready.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <div className="flex items-center gap-3">
+                <Button size="sm" variant="secondary" loading={checking} disabled={checking || check?.status === 'waiting'} onClick={() => void tryIt()}>
+                  Dene
+                </Button>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Tahta dosyayı indirir, bilgilerini okur ve kurulumu dener; hiçbir şey kurulmaz.</span>
+              </div>
+            </>
+          ) : (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              {`Denemek için internete bağlı ve tahta programı ${BOARD_DEB_MIN_VERSION} ya da daha yeni olan bir tahta açın.`}
+            </p>
+          ))}
+        {check && (
+          <div
+            className={clsx(
+              'rounded-xl border p-3 text-sm',
+              res && !okResult ? 'border-red-200 bg-red-50 text-red-800' : check.status === 'timeout' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/5',
+            )}
+            aria-live="polite"
+          >
+            {check.status === 'waiting' && (
+              <span className="flex items-center gap-2">
+                <Spinner /> {check.boardName} tahtasında deneniyor…
+              </span>
+            )}
+            {check.status === 'timeout' && 'Tahta yanıt vermedi. Yeniden deneyin.'}
+            {res && 'error' in res && res.error}
+            {res && !('error' in res) && <DebCheckText r={res} board={check.boardName} />}
+          </div>
+        )}
+        {okResult && (okResult.scripts?.length || okResult.addsRepo) ? (
+          <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            {okResult.scripts?.length ? <div>{`Kurulurken tahtada tam yetkiyle çalışacak betikler var (${okResult.scripts.join(', ')}). Dosyanın kaynağına güveniyorsanız devam edin.`}</div> : null}
+            {okResult.addsRepo ? <div>Program kendi paket deposunu ekliyor; sonra kendi kendine güncellenir.</div> : null}
+          </div>
+        ) : null}
+        {error && <p className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function DebCheckText({ r, board }: { r: BoardPackageCheck; board: string | null }) {
+  if (r.blocked?.length) return <>Tahta programı ya da sistem paketi bu yolla kurulmaz.</>;
+  if (!r.ok) return <>Bu dosya kurulursa şu paketler kaldırılır: {r.removes.slice(0, 8).join(', ')}. Bu yüzden kurulmaz.</>;
+  return (
+    <div className="space-y-1">
+      <div>
+        <b>{r.packages[0]}</b>
+        {r.version ? ` ${r.version}` : ''}
+        {r.summary ? `: ${r.summary}` : ''}
+      </div>
+      <div className="text-slate-500 dark:text-slate-400">
+        {r.maintainer ? `Hazırlayan: ${r.maintainer}. ` : ''}
+        {r.installed ? `${board} tahtasında zaten kurulu.` : `${r.count} paket kurulur; yaklaşık ${r.sizeMb ?? 0} MB yer kaplar. Başka paket kaldırılmaz.`}
+      </div>
+    </div>
+  );
 }

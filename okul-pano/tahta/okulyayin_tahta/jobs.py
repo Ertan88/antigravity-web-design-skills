@@ -13,6 +13,7 @@ import pwd
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 
 # Program kimliği → Pardus / Debian paket adları (ilki bulunamazsa sıradaki denenir)
@@ -100,6 +101,8 @@ def _simulate(action, pkgs):
             raise JobError("Paket deposunda bu adla program yok.")
         if "is not installed" in out:
             return [], []
+        if "Unmet dependencies" in out or "is not installable" in out or "but it is not going to be installed" in out:
+            raise JobError("Programın gerektirdiği paketler tahtanın paket deposunda yok.")
         if "Could not get lock" in out or "Unable to acquire" in out:
             raise JobError("Tahtada başka bir kurulum sürüyor. Biraz sonra yeniden deneyin.")
         if "Essential" in out or "potentially harmful" in out:
@@ -225,6 +228,99 @@ def remove_package(name):
         raise JobError("Kaldırma çok uzun sürdü.")
     if r.returncode != 0:
         raise JobError("Kaldırılamadı.")
+
+
+SCRIPT_NAMES = ("preinst", "postinst", "prerm", "postrm", "config")
+
+
+def _deb_fields(path):
+    r = _run(["dpkg-deb", "-f", path, "Package", "Version", "Architecture", "Maintainer", "Description"], 60)
+    if r.returncode != 0:
+        raise JobError("Dosya bir Debian paketi değil ya da bozuk.")
+    out = {}
+    for line in r.stdout.splitlines():
+        m = re.match(r"^(Package|Version|Architecture|Maintainer|Description): ?(.*)$", line)
+        if m and m.group(1) not in out:
+            out[m.group(1)] = m.group(2).strip()
+    return out
+
+
+def _deb_scripts(path):
+    """Kurulurken çalışacak betikler ve kendi paket deposunu ekleyip eklemediği"""
+    tmp = tempfile.mkdtemp(prefix="oyt-deb-")
+    try:
+        r = _run(["dpkg-deb", "-e", path, tmp], 60)
+        if r.returncode != 0:
+            raise JobError("Dosya bir Debian paketi değil ya da bozuk.")
+        scripts = sorted(n for n in os.listdir(tmp) if n in SCRIPT_NAMES)
+        text = ""
+        for n in scripts:
+            try:
+                with open(os.path.join(tmp, n), encoding="utf-8", errors="replace") as f:
+                    text += f.read(200000)
+            except OSError:
+                pass
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    listing = _run(["dpkg-deb", "-c", path], 120).stdout
+    repo = bool(re.search(r"sources\.list|/etc/apt/|trusted\.gpg|keyrings", text)) or bool(re.search(r"\./etc/apt/(sources\.list\.d|trusted\.gpg\.d|keyrings)/\S", listing))
+    return scripts, repo
+
+
+def inspect_deb(path):
+    """Dosyanın bilgileri ve kurulum denemesi (hiçbir şey kurulmaz); panelde gösterilir"""
+    if not shutil.which("dpkg-deb") or not shutil.which("apt-get"):
+        raise JobError("Tahtada paket yöneticisi yok.")
+    f = _deb_fields(path)
+    pkg = (f.get("Package") or "").lower()
+    if not PKG_RE.match(pkg):
+        raise JobError("Dosyadaki paket adı geçersiz.")
+    scripts, repo = _deb_scripts(path)
+    blocked = []
+    if pkg in PROTECTED or pkg.startswith("okulyayin"):
+        blocked.append(pkg)
+    arch = f.get("Architecture") or ""
+    native = _run(["dpkg", "--print-architecture"], 30).stdout.strip() if shutil.which("dpkg") else ""
+    if arch not in ("all", "") and native and arch != native:
+        raise JobError("Bu dosya bu tahtanın işlemcisine uygun değil ({}; tahta {}).".format(arch, native))
+    installed_now = installed(pkg)
+    inst, remv = ([], []) if blocked else _simulate("install", [os.path.abspath(path)])
+    removes = [p.split(":")[0] for p in remv if p.split(":")[0] != pkg]
+    return {
+        "ok": not blocked and not removes,
+        "packages": [pkg],
+        "installed": installed_now,
+        "count": len(inst),
+        "sizeMb": _sizes_mb([p for p in inst if p.split(":")[0] != pkg]) + round(os.path.getsize(path) / 1048576),
+        "removes": removes[:30],
+        "blocked": blocked,
+        "summary": (f.get("Description") or None) and f["Description"][:120],
+        "version": (f.get("Version") or None) and f["Version"][:80],
+        "maintainer": (f.get("Maintainer") or None) and f["Maintainer"][:200],
+        "scripts": scripts,
+        "addsRepo": repo,
+    }
+
+
+def install_deb(path):
+    """İndirilmiş ve SHA-256'sı denetlenmiş .deb: deneme yeniden yapılır, başka paket kaldıracaksa kurulmaz"""
+    try:
+        upd = _run(["apt-get", "update"], 600)
+    except subprocess.TimeoutExpired:
+        upd = None
+    if upd is None or upd.returncode != 0:
+        raise JobError("Paket deposuna ulaşılamadı.")
+    info = inspect_deb(path)
+    if info["blocked"]:
+        raise JobError("Tahta programı ya da sistem paketi bu yolla kurulmaz.")
+    if info["removes"]:
+        raise JobError("Kurulursa başka paketler kaldırılacaktı ({}). Kurulmadı.".format(", ".join(info["removes"][:5])))
+    try:
+        r = _run(["apt-get", "install", "-y", "--no-install-recommends", os.path.abspath(path)], 1800)
+    except subprocess.TimeoutExpired:
+        raise JobError("Kurulum çok uzun sürdü.")
+    if r.returncode != 0:
+        raise JobError("Diskte yer yok." if "No space left" in r.stdout else "Kurulamadı.")
 
 
 def add_wifi(ssid, password):

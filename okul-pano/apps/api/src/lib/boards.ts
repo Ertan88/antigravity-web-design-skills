@@ -38,7 +38,7 @@ export type BoardMessage =
   | { type: 'prep'; files: { id: string; name: string }[]; links: { url: string; name: string }[] }
   | { type: 'jobs' }
   /** Panelde "Dene": paket kurulmadan ya da kaldırılmadan sonucu sorulur */
-  | { type: 'pkgcheck'; id: string; pkg: string; action: 'install' | 'remove' };
+  | { type: 'pkgcheck'; id: string; pkg: string; action: 'install' | 'remove' | 'deb'; debId?: string; sha256?: string };
 
 /* ---------- Dosya gönderme ---------- */
 

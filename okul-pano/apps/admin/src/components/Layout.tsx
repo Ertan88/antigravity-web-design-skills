@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { appView, schoolFullName } from '@okulpano/shared';
-import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, ChevronDown, Mail, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, MonitorSmartphone, School, Sun, X } from './icons.tsx';
+import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, ChevronDown, Mail, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, MonitorSmartphone, Presentation, School, Sun, X } from './icons.tsx';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth.tsx';
@@ -241,6 +241,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </NavLink>
             <NavLink to="/platform/iletisim" onClick={onNavigate} className={navLinkClass}>
               <Inbox className="size-[18px]" /> İletişim talepleri
+            </NavLink>
+            <NavLink to="/platform/tahta-programlari" onClick={onNavigate} className={navLinkClass}>
+              <Presentation className="size-[18px]" /> Tahta programları
             </NavLink>
             <NavLink to="/platform/e-posta" onClick={onNavigate} className={navLinkClass}>
               <Mail className="size-[18px]" /> E-posta ayarları

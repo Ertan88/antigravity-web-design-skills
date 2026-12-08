@@ -5,6 +5,7 @@ Gizli bilgiler (tahta anahtarı, karekod sırrı) yalnızca bu hizmettedir (/var
 (kullanıcı oturumu) karekod metnini ve ekran bilgisini soketten ister; internetsiz kodu da buraya gönderir.
 """
 
+import hashlib
 import json
 import os
 import platform
@@ -850,7 +851,18 @@ class Agent:
             if self.is_open():
                 return
             try:
-                jobs.run(job.get("kind"), job.get("params"))
+                if job.get("kind") == "deb":
+                    p = job.get("params") or {}
+                    path = self.fetch_deb(str(p.get("debId", ""))[:40], str(p.get("sha256", ""))[:64])
+                    try:
+                        jobs.install_deb(path)
+                    finally:
+                        try:
+                            os.remove(path)
+                        except OSError:
+                            pass
+                else:
+                    jobs.run(job.get("kind"), job.get("params"))
                 result = {"ok": True}
                 log("kurulum yapıldı:", job.get("kind"))
             except jobs.JobError as e:
@@ -869,17 +881,63 @@ class Agent:
         cid = str(data.get("id", ""))[:40]
         if not cid:
             return
+        path = None
         try:
-            result = jobs.check(str(data.get("pkg", ""))[:64], str(data.get("action", "")))
+            if data.get("action") == "deb":
+                path = self.fetch_deb(str(data.get("debId", ""))[:40], str(data.get("sha256", ""))[:64])
+                result = jobs.inspect_deb(path)
+            else:
+                result = jobs.check(str(data.get("pkg", ""))[:64], str(data.get("action", "")))
         except jobs.JobError as e:
             result = {"error": str(e)[:200]}
         except Exception as e:
             log("paket denemesi olmadı:", e)
             result = {"error": "Deneme yapılamadı."}
+        finally:
+            if path:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
         try:
             self.request("POST", "/api/board/pkgcheck/" + cid, result, timeout=20)
         except Exception as e:
             log("paket denemesi gönderilemedi:", e)
+
+    def fetch_deb(self, deb_id, sha256):
+        """.deb dosyasını indirir ve SHA-256 ile denetler (yolda değiştirilmişse kurulmaz); yalnızca root okur"""
+        if not re.match(r"^[0-9a-f-]{36}$", deb_id) or not re.match(r"^[0-9a-f]{64}$", sha256):
+            raise jobs.JobError("Dosya bilgisi geçersiz.")
+        folder = os.path.join(STATE_DIR, "debs")
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        path = os.path.join(folder, deb_id + ".deb")
+        req = urllib.request.Request(self.server + "/api/board/debs/" + deb_id, headers={"Authorization": "Bearer " + self.state["token"], "User-Agent": "okulyayin-tahta/" + VERSION})
+        h = hashlib.sha256()
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                size = int(r.headers.get("Content-Length") or 0)
+                free = shutil.disk_usage(folder).free
+                if size and free < size * 4:
+                    raise jobs.JobError("Diskte yer yok.")
+                with open(path + ".part", "wb") as out:
+                    while True:
+                        chunk = r.read(256 * 1024)
+                        if not chunk:
+                            break
+                        h.update(chunk)
+                        out.write(chunk)
+        except urllib.error.HTTPError as e:
+            raise jobs.JobError("Dosya sunucuda yok. Yeniden yükleyin." if e.code == 404 else "Dosya indirilemedi.")
+        except (urllib.error.URLError, OSError, ValueError):
+            raise jobs.JobError("Dosya indirilemedi.")
+        if h.hexdigest() != sha256:
+            try:
+                os.remove(path + ".part")
+            except OSError:
+                pass
+            raise jobs.JobError("Dosya yolda bozulmuş ya da değiştirilmiş. Kurulmadı.")
+        os.replace(path + ".part", path)
+        return path
 
     def jobs_loop(self):
         # Açılıştan 3 dakika sonra, sonra 10 dakikada bir ya da panelden yeni iş gelince (uygun anı bekler)
