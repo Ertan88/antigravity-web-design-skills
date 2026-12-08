@@ -24,15 +24,15 @@ export default function PlatformaYaz() {
   }, [id]);
   if (!allowed) {
     return (
-      <Screen back title="Platforma yaz">
-        <Empty icon="lock-closed-outline" title="Okul seçilmedi" text="Platforma yazmak için bir okula bağlı olmalısınız." />
+      <Screen back title="Bize yazın">
+        <Empty icon="lock-closed-outline" title="Okul seçilmedi" text="Bize yazmak için bir okula bağlı olmalısınız." />
       </Screen>
     );
   }
   return (
     <Screen
       back
-      title="Platforma yaz"
+      title="Bize yazın"
       subtitle="Hata, öneri, şikâyet ve sorularınız Okul Yayın ekibine"
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}

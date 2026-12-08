@@ -11,8 +11,18 @@ import { SECURITY_KEY, useSecurity } from '../../src/security.ts';
 import { colors } from '../../src/theme.ts';
 import { Badge, Banner, Button, Card, ErrorNote, ListRow, Loading, Screen, SectionTitle, T, confirm } from '../../src/ui.tsx';
 
-/** Menü › Güvenlik (9B): şifre, iki adımlı doğrulama ve açık oturumlar bir arada */
+/** Güvenlik sayfası (eski bağlantılar ve bildirimler için): içerik Hesabım'daki ile aynı */
 export default function Guvenlik() {
+  return (
+    <Screen back title="Güvenlik">
+      <AccountCard />
+      <SecurityContent />
+    </Screen>
+  );
+}
+
+/** Hesabım › Güvenlik: şifre, iki adımlı doğrulama ve açık oturumlar bir arada */
+export function SecurityContent() {
   const { me } = useAuth();
   const q = useSecurity();
   const qc = useQueryClient();
@@ -36,8 +46,7 @@ export default function Guvenlik() {
   };
 
   return (
-    <Screen back title="Güvenlik">
-      <AccountCard />
+    <>
       {me?.user.mfaRequired && !me.user.mfaEnabled && (
         <Banner icon="shield-checkmark-outline" tone="warning" title="İki adımlı doğrulama zorunlu" text="Platform hesabında açana kadar platform ekranları kapalı kalır." />
       )}
@@ -107,6 +116,6 @@ export default function Guvenlik() {
           </T>
         )}
       </View>
-    </Screen>
+    </>
   );
 }

@@ -239,3 +239,11 @@ export function localIso(d: Date = new Date()): string {
 export function homeTitle(iso: string): [string, string] {
   return [`${dayTitle(iso, { weekday: 'long' })},`, dayTitle(iso, { day: 'numeric', month: 'long' })];
 }
+
+/** "Boş saatiniz" yalnızca o gün dersi olan kişide, iki dersinin arasındaki saatte yazılır (ilk dersten önce ve sondan sonra değil) */
+export function isGapPeriod(lessons: { period: Period }[], period: Period): boolean {
+  const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  const start = toMin(period.start);
+  const end = toMin(period.end);
+  return lessons.some((l) => toMin(l.period.end) <= start) && lessons.some((l) => toMin(l.period.start) >= end);
+}

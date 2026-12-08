@@ -114,7 +114,7 @@ export function TeacherHome() {
     { label: 'Duyurular', icon: 'megaphone-outline', tone: 'sky', to: '/duyurular' },
     ...(linked ? [{ label: 'Hatırlatma', icon: 'alarm' as IconName, tone: 'sun' as TileTone, to: '/hatirlatmalar' }] : []),
     // Gözlem alt menüde; yerine sorun bildirme (12)
-    { label: 'Sorun bildir', icon: 'alert-triangle', tone: 'mint', to: '/sorun-bildir' },
+    { label: 'Okula bildir', icon: 'alert-triangle', tone: 'mint', to: '/sorun-bildir' },
     // Akıllı tahta: açtığı tahtanın kontrolü (sınav sayacı, dosya, uzat, kilitle); yoksa karekod okutma
     ...(hasBoards ? [{ label: 'Akıllı tahta', icon: 'qr-code-outline' as IconName, tone: 'lilac' as TileTone, to: '/tahta/benim' }] : []),
   ];

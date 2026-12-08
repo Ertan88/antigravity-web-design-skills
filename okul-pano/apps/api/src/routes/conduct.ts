@@ -158,7 +158,7 @@ export async function checkConductAlerts(deps: AppDeps, school: { id: string; se
 
 /** Okulun ikinci dönem başlangıcı: ayar > MEB takvimi (okul takibi açıksa) > 1 Şubat */
 /** İkinci dönemin ilk günü her zaman Çalışma Takvimi'nden (MEB); takvim girilmemişse kuraldan. Okul ayrıca girmez. */
-async function term2StartFor(deps: AppDeps, _settings: unknown, startYear: number) {
+export async function term2StartFor(deps: AppDeps, _settings: unknown, startYear: number) {
   const [cal] = await deps.db.select({ data: academicCalendars.data }).from(academicCalendars).where(eq(academicCalendars.startYear, startYear));
   return resolveTerm2Start(startYear, null, cal?.data.term2Start ?? null);
 }

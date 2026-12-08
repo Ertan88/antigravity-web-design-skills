@@ -68,7 +68,7 @@ export default function SorunBildir() {
   return (
     <Screen
       back
-      title="Sorun bildir"
+      title="Okula bildir"
       subtitle="Okul idaresine iletilir"
       footer={
         <Button icon="send" loading={busy} disabled={!category || !location.trim() || description.trim().length < 3} onPress={() => void send()}>

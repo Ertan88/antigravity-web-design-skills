@@ -6,7 +6,6 @@ import { router, useLocalSearchParams } from "expo-router";
 import { api } from "../src/api.ts";
 import { useAuth, useSchoolPath } from "../src/auth.tsx";
 import {
-  FormsSheet,
   VISIT_DAYS,
   VisitDayPicker,
 } from "../src/internshipForms.tsx";
@@ -101,9 +100,8 @@ export default function Isletmelerim() {
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Business | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Menüde üç giriş: İşletmeler (/isletme), Öğrenciler (/isletme?sekme=ogrenciler), Formlar (/isletme?formlar=1)
-  const { sekme, formlar } = useLocalSearchParams<{ sekme?: string; formlar?: string }>();
-  const [forms, setForms] = useState(formlar === "1");
+  // Menüde iki giriş: İşletmeler (/isletme), Öğrenciler (/isletme?sekme=ogrenciler); formlar web panelden yazdırılır
+  const { sekme } = useLocalSearchParams<{ sekme?: string }>();
   const tab: "businesses" | "students" = sekme === "ogrenciler" ? "students" : "businesses";
   const [adding, setAdding] = useState(false);
   // İşletme kartından "Öğrenci ekle": işletme belli, doğrudan öğrenci seçilir
@@ -223,26 +221,11 @@ export default function Isletmelerim() {
               Öğrenci ekle
             </Button>
           ) : undefined
-        ) : (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Button
-                variant="secondary"
-                icon="share-outline"
-                onPress={() => setForms(true)}
-              >
-                Formlar
-              </Button>
-            </View>
-            {canAdd && (
-              <View style={{ flex: 1 }}>
-                <Button icon="add" onPress={() => setEditing("new")}>
-                  İşletme ekle
-                </Button>
-              </View>
-            )}
-          </View>
-        )
+        ) : canAdd ? (
+          <Button icon="add" onPress={() => setEditing("new")}>
+            İşletme ekle
+          </Button>
+        ) : undefined
       }
     >
       {tab === "students" ? (
@@ -475,7 +458,6 @@ export default function Isletmelerim() {
       )}
       {adding && <AddStudentsSheet onClose={() => setAdding(false)} />}
       {addingFor && <AddStudentsSheet presetBusinessId={addingFor} onClose={() => setAddingFor(null)} />}
-      {forms && <FormsSheet onClose={() => setForms(false)} />}
       {editing && (
         <InfoSheet
           business={editing === "new" ? null : editing}

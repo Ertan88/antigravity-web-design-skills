@@ -3,7 +3,7 @@ import { reportScroll, resetScrollChrome, useChromeHidden } from './scrollChrome
 import { router, useIsFocused, usePathname, useRoute } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, TextInput as NativeTextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput as NativeTextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { centeredText, Text, TextInput } from './text.tsx';
 import { ICONS, type IconName } from './icons.tsx';
 import { openConfirm, type ConfirmOptions } from './confirm.tsx';
@@ -583,6 +583,9 @@ export function Field({ label, error, help, ...input }: TextInputProps & { label
   const ref = useRef<InputRef | null>(null);
   const id = useRef(0);
   const [focused, setFocused] = useState(false);
+  // Şifre kutusunda sağda göz düğmesi: yazılanı gösterir / gizler
+  const secret = Boolean(input.secureTextEntry);
+  const [shown, setShown] = useState(false);
   // Çok satırlı ve kapalı kutular sıraya girmez (Enter alt satıra geçer / yazılamaz)
   const skip = Boolean(input.multiline) || input.editable === false;
   useEffect(() => {
@@ -638,9 +641,22 @@ export function Field({ label, error, help, ...input }: TextInputProps & { label
             // Web'de tarayıcının kendi odak çizgisi bu çerçevenin üstüne binmesin
             Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
             error ? { borderColor: colors.danger } : null,
+            secret && { paddingRight: 52 },
             input.style,
           ]}
+          secureTextEntry={secret && !shown}
         />
+        {secret && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shown ? 'Şifreyi gizle' : 'Şifreyi göster'}
+            onPress={() => setShown((v) => !v)}
+            hitSlop={6}
+            style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name={shown ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
+          </Pressable>
+        )}
       </View>
       {error ? <Text style={{ color: colors.danger, fontSize: 13 }}>{error}</Text> : help ? <Text style={{ color: colors.faint, fontSize: 12 }}>{help}</Text> : null}
     </View>
@@ -654,7 +670,7 @@ export function ToggleRow({ label, description, value, onChange }: { label: stri
         <Text style={{ fontSize: 15, fontWeight: '600', color: colors.ink }}>{label}</Text>
         {description && <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>{description}</Text>}
       </View>
-      <Switch value={value} onValueChange={onChange} {...switchColors()} accessibilityLabel={label} />
+      <Toggle value={value} onValueChange={onChange} accessibilityLabel={label} />
     </View>
   );
 }
@@ -669,9 +685,12 @@ export function ListRow({
   right,
   onPress,
   last,
+  small,
 }: {
   title: string;
   subtitle?: string | null;
+  /** Menü'de: yazı biraz küçük */
+  small?: boolean;
   icon?: IconName;
   /** Renkli simge kutusu (zemini bento kutusu tonunda) */
   tile?: { icon: IconName; tone: TileTone };
@@ -693,7 +712,7 @@ export function ListRow({
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }} numberOfLines={2}>
+        <Text style={{ fontSize: small ? 14 : 15, fontWeight: small ? '600' : '700', color: colors.ink, letterSpacing: -0.1 }} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
@@ -1151,6 +1170,52 @@ export function HolidayCard({ label, name }: { label: string; name: string }) {
 }
 
 /** Aç/kapa anahtarı renkleri (bütün uygulamada): açık yeşil, kapalı kırmızı; koyu temada biraz daha yumuşak tonlar */
+/**
+ * Açma/kapama düğmesi (her yerde bu kullanılır): açıkken yeşil, kapalıyken kırmızı. Dokununca top hemen ve yumuşakça
+ * kayar, zemin rengi geçişle değişir; kayıt sunucuya giderken beklemez (değer gelince ona uyar).
+ */
+export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: { value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean; accessibilityLabel?: string }) {
+  const [local, setLocal] = useState(value);
+  useEffect(() => setLocal(value), [value]);
+  const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(anim, { toValue: local ? 1 : 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [local, anim]);
+  const { trackColor } = switchColors();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: local, disabled }}
+      aria-checked={local}
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={() => {
+        setLocal(!local);
+        onValueChange(!local);
+      }}
+      style={{ opacity: disabled ? 0.5 : 1 }}
+    >
+      <Animated.View style={{ width: 48, height: 28, borderRadius: 14, padding: 3, backgroundColor: anim.interpolate({ inputRange: [0, 1], outputRange: [trackColor.false, trackColor.true] }) }}>
+        <Animated.View
+          style={{
+            width: 22,
+            height: 22,
+            borderRadius: 11,
+            backgroundColor: '#ffffff',
+            shadowColor: '#000',
+            shadowOpacity: 0.18,
+            shadowRadius: 2,
+            shadowOffset: { width: 0, height: 1 },
+            elevation: 2,
+            transform: [{ translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }],
+          }}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export function switchColors() {
   const on = dark ? '#22a55a' : '#16a34a';
   const off = dark ? '#c53030' : '#dc2626';

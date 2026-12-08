@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../src/auth.tsx';
-import { AppState, Platform, Pressable, Switch, View } from 'react-native';
+import { AppState, Platform, Pressable, View } from 'react-native';
 import { deviceToken, isMuted, mutePush, PUSH_TEXT, pushStatus, registerForPush, setMuted, type PushState } from '../src/push.ts';
 import { deviceAccount } from '../src/api.ts';
 import { AccountKind } from '../src/accountsSheet.tsx';
 import { useReminderSettings, type ReminderSettings } from '../src/reminders.ts';
+import { TimePickSheet } from '../src/timePick.tsx';
 import { DutyAlarm } from '../modules/duty-alarm/index.ts';
 import { Text } from '../src/text.tsx';
 import { colors, tiles, type TileTone } from '../src/theme.ts';
-import { Badge, Button, Card, Icon, Label, ListRow, Loading, Screen, switchColors, T, type IconName } from '../src/ui.tsx';
+import { Toggle, Badge, Button, Card, Icon, Label, ListRow, Loading, Screen, T, type IconName } from '../src/ui.tsx';
 
 /*
  * Bildirim ayarları: telefon bildirimleri (aç / kapat) ve nöbet hatırlatmaları tek sayfada.
@@ -23,9 +24,13 @@ interface Row {
   tone: TileTone;
   title: string;
   text: string;
-  choices?: { label: string; value: string | number }[];
-  field?: 'time' | 'before';
+  /** Hazır seçenekler; sonunda her zaman "Özel saat" (saat kadranı açılır) */
+  choices?: { label: string; patch: object; sel: (s: ReminderSettings) => boolean }[];
+  /** Özel saatin yazıldığı alan ve şu anki özel saat (hazır seçenek seçiliyse null) */
+  custom?: { field: string; value: (s: ReminderSettings) => string | null };
 }
+
+const PRESET_EVENING = ['19:00', '20:00', '21:00'];
 
 const ROWS: Row[] = [
   {
@@ -34,12 +39,8 @@ const ROWS: Row[] = [
     tone: 'sun',
     title: 'Akşamdan haber ver',
     text: '"Yarın nöbetçisiniz · 2. Kat"',
-    field: 'time',
-    choices: [
-      { label: '19:00', value: '19:00' },
-      { label: '20:00', value: '20:00' },
-      { label: '21:00', value: '21:00' },
-    ],
+    choices: PRESET_EVENING.map((t) => ({ label: t, patch: { time: t }, sel: (s) => s.evening.time === t })),
+    custom: { field: 'time', value: (s) => (PRESET_EVENING.includes(s.evening.time) ? null : s.evening.time) },
   },
   {
     key: 'morning',
@@ -47,16 +48,20 @@ const ROWS: Row[] = [
     tone: 'peach',
     title: 'Nöbet sabahı',
     text: 'İlk dersten önce; nöbet yeri ve birlikte nöbetçiler',
-    field: 'before',
-    choices: [
-      { label: '30 dk önce', value: 30 },
-      { label: '15 dk önce', value: 15 },
-      { label: 'Ders başında', value: 0 },
-    ],
+    choices: ([30, 15] as const).map((n) => ({ label: `${n} dk önce`, patch: { before: n, at: null }, sel: (s) => !s.morning.at && s.morning.before === n })),
+    custom: { field: 'at', value: (s) => s.morning.at },
   },
   { key: 'breaks', icon: 'notifications-outline', tone: 'mint', title: 'Teneffüs başında', text: 'Nöbet günü her teneffüste kısa bir bildirim' },
   { key: 'transport', icon: 'restaurant-outline', tone: 'lilac', title: 'Öğle ve taşımalı nöbeti', text: 'Taşımalı görev günü öğle arasından ve servis saatinden 10 dk önce' },
-  { key: 'logbook', icon: 'signature', tone: 'rose', title: 'Gün sonu: nöbet defteri', text: 'Son dersten sonra "Nöbet defterini imzalamayı unutmayın"' },
+  {
+    key: 'logbook',
+    icon: 'signature',
+    tone: 'rose',
+    title: 'Gün sonu: nöbet defteri',
+    text: 'Nöbet günü "Nöbet defterini imzalamayı unutmayın"',
+    choices: [{ label: 'Son zilden 2 dk sonra', patch: { time: null }, sel: (s) => !s.logbook.time }],
+    custom: { field: 'time', value: (s) => s.logbook.time },
+  },
 ];
 
 export default function Hatirlatmalar() {
@@ -90,6 +95,8 @@ export default function Hatirlatmalar() {
     void pushStatus().then(setPush).catch(() => undefined);
   }, []);
   // Tam ekran alarm izinleri (Android 12+: kesin alarm, 14+: tam ekran bildirim); ayarlardan dönünce yeniden bakılır
+  // Özel saat seçilen satır (saat kadranı açık)
+  const [picking, setPicking] = useState<Row | null>(null);
   const [alarmPerm, setAlarmPerm] = useState<{ exact: boolean; full: boolean } | null>(null);
   const readAlarmPerm = () => {
     try {
@@ -154,12 +161,11 @@ export default function Hatirlatmalar() {
                     {!a.refresh ? 'Oturum kapalı: bildirim için bu hesaba bir kez şifreyle girin' : otherOn[a.userId] === false ? 'Bildirimleri bu telefona gelmiyor' : 'Bildirimleri bu telefona da gelir'}
                   </T>
                 </View>
-                <Switch
+                <Toggle
                   accessibilityLabel={`${a.fullName} bildirimleri`}
                   value={Boolean(a.refresh) && otherOn[a.userId] !== false}
                   disabled={!a.refresh}
                   onValueChange={(v) => void toggleOther(a.userId, v)}
-                  {...switchColors()}
                 />
               </View>
             ))}
@@ -176,7 +182,18 @@ export default function Hatirlatmalar() {
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
         {ROWS.map((r, i) => {
           const on = s[r.key].on;
-          const value = r.field ? (s[r.key] as unknown as Record<string, string | number>)[r.field] : undefined;
+          const customValue = r.custom?.value(s) ?? null;
+          const chip = (key: string, label: string, sel: boolean, press: () => void) => (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: sel }}
+              onPress={press}
+              style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: sel ? colors.ink : colors.border, backgroundColor: sel ? colors.ink : colors.card }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: sel ? colors.onPrimary : colors.muted }}>{label}</Text>
+            </Pressable>
+          );
           return (
             <View key={r.key} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, paddingVertical: 13, paddingHorizontal: 14, gap: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -187,29 +204,16 @@ export default function Hatirlatmalar() {
                   <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ink }}>{r.title}</Text>
                   <Text style={{ fontSize: 12.5, color: colors.faint, marginTop: 1, lineHeight: 17 }}>{r.text}</Text>
                 </View>
-                <Switch
+                <Toggle
                   accessibilityLabel={r.title}
                   value={on}
                   onValueChange={(v) => set(r.key, { on: v } as never)}
-                  {...switchColors()}
                 />
               </View>
               {on && r.choices && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 54 }}>
-                  {r.choices.map((c) => {
-                    const sel = c.value === value;
-                    return (
-                      <Pressable
-                        key={String(c.value)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: sel }}
-                        onPress={() => set(r.key, { [r.field!]: c.value } as never)}
-                        style={{ paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: sel ? colors.ink : colors.border, backgroundColor: sel ? colors.ink : colors.card }}
-                      >
-                        <Text style={{ fontSize: 12.5, fontWeight: '700', color: sel ? colors.onPrimary : colors.muted }}>{c.label}</Text>
-                      </Pressable>
-                    );
-                  })}
+                  {r.choices.map((c) => chip(c.label, c.label, c.sel(s), () => set(r.key, c.patch as never)))}
+                  {r.custom && chip('custom', customValue ? `Özel saat: ${customValue}` : 'Özel saat', Boolean(customValue), () => setPicking(r))}
                 </View>
               )}
               {on && r.key === 'morning' && DutyAlarm && (
@@ -219,7 +223,7 @@ export default function Hatirlatmalar() {
                       <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }}>Alarm gibi çalsın</Text>
                       <Text style={{ fontSize: 12, color: colors.faint, lineHeight: 16 }}>Kilit ekranında tam ekran açılır, sessizde de 1 dakika çalar</Text>
                     </View>
-                    <Switch accessibilityLabel="Alarm gibi çalsın" value={s.morning.alarm} onValueChange={(v) => void setAlarm(v)} {...switchColors()} />
+                    <Toggle accessibilityLabel="Alarm gibi çalsın" value={s.morning.alarm} onValueChange={(v) => void setAlarm(v)} />
                   </View>
                   {s.morning.alarm && alarmPerm && (!alarmPerm.exact || !alarmPerm.full) && (
                     <Pressable accessibilityRole="button" onPress={() => (alarmPerm.exact ? DutyAlarm!.openFullScreenSettings() : DutyAlarm!.openExactSettings())}>
@@ -235,6 +239,17 @@ export default function Hatirlatmalar() {
         })}
       </Card>
       )}
+      <TimePickSheet
+        open={picking !== null}
+        title={picking ? `${picking.title} · özel saat` : ''}
+        value={picking?.custom?.value(s) ?? null}
+        bells={false}
+        onClose={() => setPicking(null)}
+        onPick={(t) => {
+          if (picking?.custom) set(picking.key, { [picking.custom.field]: t } as never);
+          setPicking(null);
+        }}
+      />
       <T size={12.5} color={colors.faint} style={{ lineHeight: 18 }}>
         Değişiklik bildirimleri her zaman açıktır: yerinize birisi görevlendirildiğinde, size yeni görev verildiğinde ya da nöbet çizelgesi değiştiğinde haber verilir.
         Hatırlatmalar bu telefonda kurulur; internet olmasa da gelir.

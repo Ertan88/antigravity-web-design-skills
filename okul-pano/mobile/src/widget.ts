@@ -139,7 +139,7 @@ export function useHomeWidgets() {
             ...(scan ? [{ id: 'okut', label: 'Karekodu okut', path: '/tahta/okut', icon: 'kisayol_qr' as const }] : []),
             ...(announce ? [{ id: 'duyuru', label: 'Duyuru ekle', path: '/duyuru-yeni', icon: 'kisayol_duyuru' as const }] : []),
             ...(leave ? [{ id: 'izin', label: 'İzin bildir', path: '/izin', icon: 'kisayol_izin' as const }] : []),
-            { id: 'sorun', label: 'Sorun bildir', path: '/sorun-bildir', icon: 'kisayol_sorun' as const },
+            { id: 'sorun', label: 'Okula bildir', path: '/sorun-bildir', icon: 'kisayol_sorun' as const },
           ];
     try {
       HomeWidget.setShortcuts(items);

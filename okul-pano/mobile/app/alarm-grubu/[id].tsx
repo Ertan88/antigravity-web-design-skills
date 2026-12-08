@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Switch, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { DayRow, GroupBell } from '../../src/alarmParts.tsx';
 import { fillOnceDates, nextAlarm, planOf, turnOn, useMyAlarms, whenText, type AlarmStore } from '../../src/alarms.ts';
 import { useUpcomingHolidays } from '../../src/data.ts';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text, TextInput } from '../../src/text.tsx';
 import { colors } from '../../src/theme.ts';
-import { Button, Card, confirm, EditIconButton, Empty, Loading, Screen, switchColors, T } from '../../src/ui.tsx';
+import { Toggle, Button, Card, confirm, EditIconButton, Empty, Loading, Screen, T } from '../../src/ui.tsx';
 
 /**
  * Alarm grubu (tasarım 3B): grubun günleri üstte bir kez seçilir, bütün alarmlara uygulanır. Zil gruptaki bütün
@@ -115,11 +115,10 @@ export default function AlarmGroupScreen() {
             </T>
             <View style={{ flex: 1 }} />
             <View style={{ alignItems: 'flex-end' }}>
-              <Switch
+              <Toggle
                 accessibilityLabel={`${a.time} alarmı`}
                 value={a.on}
                 onValueChange={(v) => put({ ...store, alarms: store.alarms.map((x) => (x.id !== a.id ? x : v ? turnOn(x, store.groups) : { ...x, on: false })) })}
-                {...switchColors()}
               />
             </View>
           </Pressable>

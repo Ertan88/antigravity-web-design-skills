@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, View } from 'react-native';
 import { useNow, type MeToday } from './data.ts';
-import { classDayPeriods, classLabel, dateOfWeekday, dayBellPeriods, greeting, lessonsOn, teacherDay } from './day.ts';
+import { classDayPeriods, classLabel, dateOfWeekday, dayBellPeriods, greeting, isGapPeriod, lessonsOn, teacherDay } from './day.ts';
 import { Text } from './text.tsx';
 import { colors, tiles, type TileTone } from './theme.ts';
 import { Card, Icon } from './ui.tsx';
@@ -131,7 +131,7 @@ export function LiveLesson({ data, link }: { data: MeToday; link?: boolean }) {
       <BigCard
         tone="paper"
         kicker={`Şu an · ${bell.period.no}. ders`}
-        title={hasLessons ? 'Boş saatiniz' : 'Ders saati'}
+        title={hasLessons && isGapPeriod(day.lessons, bell.period) ? 'Boş saatiniz' : 'Ders saati'}
         subtitle={`Okulda ${bell.period.no}. ders sürüyor`}
         left={Math.ceil(bell.remainingSec / 60)}
         caption={bell.next ? 'dk sonra teneffüs' : 'dk sonra dersler biter'}

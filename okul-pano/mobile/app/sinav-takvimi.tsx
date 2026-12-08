@@ -264,7 +264,6 @@ export default function SinavTakvimi() {
           )}
             </>
           )}
-          {!all.length && <Empty icon="clipboard-check" title="Sınav takvimi boş" text="Sınavlar panelden (Sınav Takvimi) eklenir." />}
         </>
       )}
     </Screen>

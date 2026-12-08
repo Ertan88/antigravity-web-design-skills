@@ -7,11 +7,11 @@ import { switchAllowed } from '../../src/accounts.ts';
 import { Platform, Pressable, View } from 'react-native';
 import { Text } from '../../src/text.tsx';
 import { membershipLabel, useAuth, type AppRole } from '../../src/auth.tsx';
-import { schoolFullName, shortTitle } from '@okulpano/shared';
+import { schoolFullName } from '@okulpano/shared';
 import { useInternshipAccess, useMyLeaves } from '../../src/data.ts';
 import { useContactRequests, useOpenSchool } from '../../src/platform.tsx';
 import { useBoards } from '../../src/boards.tsx';
-import { colors, radius, tiles, type TileTone } from '../../src/theme.ts';
+import { colors, radius, type TileTone } from '../../src/theme.ts';
 import { Avatar, Badge, Card, Chip, Icon, ListRow, Screen, SectionTitle, Segmented, T, type IconName } from '../../src/ui.tsx';
 import { useThemeMode } from '../../src/themeMode.tsx';
 import { useTabBack } from '../../src/tabs.ts';
@@ -26,14 +26,6 @@ interface Item {
   onPress?: () => void;
   right?: React.ReactNode;
 }
-
-const ROLE_LABEL: Record<AppRole, string> = {
-  platform: 'Platform yöneticisi',
-  owner: 'Okul müdürü',
-  admin: 'Yönetici',
-  editor: 'Editör',
-  teacher: 'Öğretmen',
-};
 
 /** İçerik türleri ve onları açan yetki (Menü › İçerik; editörde yalnız verilenler) */
 const CONTENT: { tur: string; title: string; subtitle: string; icon: IconName; permission: Permission }[] = [
@@ -99,41 +91,44 @@ const TILE_BY_ICON: Partial<Record<IconName, Tile>> = {
 const tileFor = (it: Item): Tile | undefined => it.tile ?? TILE_BY_TITLE[it.title] ?? TILE_BY_ICON[it.icon];
 
 /** Koyu profil kutusu: renkli baş harf rozeti, ad, e-posta, rol hapları ve okul; dokununca profil bilgileri */
-function ProfileTile({ name, email, school, badges }: { name: string; email: string; school?: string | null; badges: string[] }) {
-  const t = tiles.ink;
+/**
+ * Menü'nün üstündeki profil kartı (A): diğer kartlar gibi açık zemin ve çerçeve, renkli baş harf rozeti; ad ve okul adı
+ * (platform yöneticisinde e-posta). Görev / rol yazılmaz; destek erişimiyle açılan okulda yalnızca bu durum yazılır.
+ * Dokununca Hesabım açılır (ad, e-posta ve Güvenlik).
+ */
+function ProfileTile({ name, email, school, support }: { name: string; email: string; school?: string | null; support?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, profil bilgilerim`}
+      accessibilityLabel={`${name}, hesabım`}
       onPress={() => router.push('/hesap/profil')}
-      style={({ pressed }) => ({ backgroundColor: t.bg, borderRadius: radius.xl, padding: 18, gap: 16, opacity: pressed ? 0.92 : 1 })}
+      style={({ pressed }) => ({
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: radius.xl,
+        padding: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        opacity: pressed ? 0.9 : 1,
+      })}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Avatar name={name} size={58} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: 20, fontWeight: '800', letterSpacing: -0.5, color: '#fff' }} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text style={{ fontSize: 13, fontWeight: '500', color: t.sub, marginTop: 2 }} numberOfLines={1}>
-            {email}
-          </Text>
-        </View>
-        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.chip, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="arrow-forward" size={16} color="#fff" />
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-        {badges.map((b, i) => (
-          <View key={b} style={{ backgroundColor: i === 0 ? '#fde68a' : t.chip, borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 5 }}>
-            <Text style={{ fontSize: 12, fontWeight: '800', color: i === 0 ? '#713f12' : '#fff' }}>{b}</Text>
+      <Avatar name={name} size={54} />
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text style={{ fontSize: 18, fontWeight: '800', letterSpacing: -0.4, color: colors.ink }} numberOfLines={1}>
+          {name}
+        </Text>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.muted }} numberOfLines={2}>
+          {school ?? email}
+        </Text>
+        {support ? (
+          <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+            <Badge tone="warning">Destek erişimi</Badge>
           </View>
-        ))}
-        {school ? (
-          <Text style={{ flexBasis: '100%', fontSize: 12.5, fontWeight: '600', color: t.sub }} numberOfLines={2}>
-            {school}
-          </Text>
         ) : null}
       </View>
+      <Icon name="chevron-forward" size={18} color={colors.faint} />
     </Pressable>
   );
 }
@@ -290,19 +285,17 @@ export default function Menu() {
     ]);
     // Yönetim, işaretli koordinatör öğretmen ve alan şefi görür; diğer öğretmenler görmez
     if (internship.data?.enabled && (internship.data.all || internship.data.teacher || internship.data.areaHead)) {
-      // Sıra: İşletmeler · Öğrenciler · İşletmede devam · Formlar
+      // Sıra: İşletmeler · Öğrenciler · İşletmede devam
       add('Mesleki eğitim', [
         { title: 'İşletmeler', subtitle: 'İşletme bilgileri, ekle, düzenle', icon: 'business-outline', to: '/isletme' },
         { title: 'Öğrenciler', subtitle: 'İşletmedeki öğrenciler, öğrenci ekle', icon: 'people-outline', to: '/isletme?sekme=ogrenciler' },
         { title: 'İşletmede devam', subtitle: 'Gün gün işaretleme ve aylık çizelge', icon: 'grid-outline', to: '/isletme-devam' },
-        { title: 'Formlar', subtitle: 'Günlük rehberlik formu, devam çizelgesi, aylık rehberlik raporu', icon: 'print-outline', to: '/isletme?formlar=1' },
       ]);
     }
     add('İletişim', [
       managerial
         ? { title: 'Okul sorunları', subtitle: 'Öğretmenlerin bildirdiği arıza, temizlik, ısınma…', icon: 'alert-triangle', to: '/sorunlar' }
-        : { title: 'Sorun bildir', subtitle: 'Arıza, temizlik, ısınma… idareye iletin', icon: 'alert-triangle', to: '/sorunlar' },
-      { title: 'Platforma yaz', subtitle: 'Okul Yayın ekibine hata, öneri, şikâyet ya da soru', icon: 'lifebuoy', to: '/platforma-yaz' },
+        : { title: 'Okula bildir', subtitle: 'Arıza, temizlik, ısınma… idareye iletin', icon: 'alert-triangle', to: '/sorunlar' },
     ]);
     add('Yönetim', [
       (can('users.manage') || can('accounts.enroll') || can('roles.assign')) && {
@@ -332,21 +325,13 @@ export default function Menu() {
         name={me?.user.fullName ?? ''}
         email={me?.user.email ?? ''}
         school={role !== 'platform' && school ? schoolFullName(school.name, school.schoolType) : null}
-        badges={
-          // Destek erişimiyle açılan okulda kişi okulun üyesi değildir: okul rolü (Okul müdürü vb.) yazılmaz
-          school?.support && role !== 'platform'
-            ? ['Destek erişimi', 'Platform']
-            : [
-                // Öğretmen kaydı bağlıysa kadrodaki ünvan (Müdür Yardımcısı, Uzman Öğretmen…), değilse rol
-                role !== 'platform' && school ? shortTitle(membershipLabel(school)) : ROLE_LABEL[role],
-                ...(isTeacher && role !== 'teacher' && role !== 'platform' && !school?.teacherTitle ? ['Öğretmen'] : []),
-              ]
-        }
+        support={Boolean(school?.support && role !== 'platform')}
       />
       {/* Hızlı hesap geçişi (A): yalnızca platform yöneticisine açık; platform ve kendi okul hesabı arasında şifresiz geçiş */}
       {switchAllowed(accounts, me?.user.isSuperAdmin) && (
       <Card style={{ paddingVertical: 4, gap: 0 }}>
         <ListRow
+          small
           tile={{ icon: 'swap-horizontal-outline', tone: 'sky' }}
           title="Hesap değiştir"
           subtitle={accounts.length > 1 ? `${accounts.length} hesap kayıtlı` : 'Başka bir hesap ekleyin'}
@@ -374,6 +359,7 @@ export default function Menu() {
           <Card style={{ paddingVertical: 4, gap: 0 }}>
             {s.items.map((it, i) => (
               <ListRow
+                small
                 key={it.title}
                 icon={it.icon}
                 tile={tileFor(it)}
@@ -397,9 +383,9 @@ export default function Menu() {
       <View style={{ gap: 6 }}>
         <SectionTitle>Uygulama ayarları</SectionTitle>
         <Card style={{ paddingVertical: 4, gap: 0 }}>
-          <ListRow tile={{ icon: 'notifications-outline', tone: 'sun' }} title="Bildirimler" onPress={() => router.push('/hatirlatmalar')} />
-          <ListRow tile={{ icon: 'alarm', tone: 'peach' }} title="Alarmlarım" onPress={() => router.push('/alarmlar')} />
-          <ListRow tile={{ icon: 'shield-checkmark-outline', tone: 'lilac' }} title="Güvenlik" onPress={() => router.push('/hesap/guvenlik')} last />
+          <ListRow small tile={{ icon: 'notifications-outline', tone: 'sun' }} title="Bildirimler" onPress={() => router.push('/hatirlatmalar')} />
+          <ListRow small tile={{ icon: 'alarm', tone: 'peach' }} title="Alarmlarım" onPress={() => router.push('/alarmlar')} />
+          <ListRow small tile={{ icon: 'help-circle-outline', tone: 'lilac' }} title="Yardım ve destek" onPress={() => router.push('/yardim')} last />
         </Card>
       </View>
 

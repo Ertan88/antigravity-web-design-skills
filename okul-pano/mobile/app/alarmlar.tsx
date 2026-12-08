@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, Switch, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { DutyAlarm } from '../modules/duty-alarm/index.ts';
 import { GroupBell, HeaderSquare } from '../src/alarmParts.tsx';
@@ -25,7 +25,7 @@ import { useUpcomingHolidays } from '../src/data.ts';
 import { Sheet } from '../src/sheet.tsx';
 import { centeredText, Text, TextInput } from '../src/text.tsx';
 import { colors } from '../src/theme.ts';
-import { Button, Card, confirm, Icon, Loading, Screen, switchColors, T } from '../src/ui.tsx';
+import { Toggle, Button, Card, confirm, Icon, Loading, Screen, T } from '../src/ui.tsx';
 
 type Row = { kind: 'group'; group: AlarmGroup; items: MyAlarm[]; key: string } | { kind: 'alarm'; alarm: MyAlarm; key: string };
 
@@ -253,7 +253,7 @@ export default function Alarmlar() {
                     {past ? 'Geçti' : repeatText(plan, now)}
                   </T>
                 </View>
-                <Switch accessibilityLabel={`${a.time} alarmı`} value={active} onValueChange={(v) => setOn([a.id], v)} {...switchColors()} />
+                <Toggle accessibilityLabel={`${a.time} alarmı`} value={active} onValueChange={(v) => setOn([a.id], v)} />
               </Pressable>
             );
           })}

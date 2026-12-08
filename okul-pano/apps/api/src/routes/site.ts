@@ -59,6 +59,16 @@ export async function siteRoutes(app: FastifyInstance) {
     for (const [path, render] of Object.entries(legalPages)) app.get(path, html(render(info)));
   }
 
+  // Uygulamanın Yardım ve destek sayfası: platformun iletişim bilgisi ve yasal sayfaların adresleri (ortam ayarından)
+  app.get('/api/support-info', async () => ({
+    email: info.email ?? null,
+    phone: info.phone ?? null,
+    website: info.publicUrl,
+    privacyUrl: `${info.publicUrl}/gizlilik`,
+    termsUrl: `${info.publicUrl}/kullanim-kosullari`,
+    kvkkUrl: `${info.publicUrl}/kvkk`,
+  }));
+
   app.post('/api/contact', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (req, reply) => {
     const body = parse(contactSchema, req.body);
     // Bot tuzağı doluysa kaydedilmiş gibi davranılır

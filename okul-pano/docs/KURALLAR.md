@@ -170,6 +170,11 @@ kalır; burada tekrarlanmaz.
 - Mobil Menü'de satırların altında açıklama yazılmaz; yalnızca sayı ya da durum gibi değişen bilgi (rozet) gösterilir.
   Hesabım ve Bildirimler menüde yer almaz: Bildirimler ana sayfadaki zil simgesinden, Hesabım menünün üstündeki ad
   kartından açılır.
+  Güvenlik (şifre, iki adımlı doğrulama, açık oturumlar) Hesabım sayfasının içindedir. Bize yazın, sık sorulan sorular,
+  yasal sayfalar ve Hakkında "Yardım ve destek" sayfasındadır; iletişim e-postası ve web adresi sunucunun ayarından gelir.
+- Açma/kapama düğmeleri her yerde ortak bileşenle yapılır (mobil `Toggle`, web `Toggle`): açık yeşil, kapalı kırmızı,
+  top yumuşak kayar; dokununca hemen döner, kaydı beklemez.
+- Şifre kutularında her zaman göster / gizle (göz) düğmesi bulunur (mobil `Field` kendiliğinden ekler).
 - Düğme yazısı kısa ve tek satırdır ("Tümü okundu"); sığmayan uzun yazı kullanılmaz.
 - Dar yerlerde (kart, rozet, başlık) ad ve ünvan kesilmez: ünvan kısaltılır ("Md. Yrd.", ortak `shortTitle`), ad
   soyad iki satıra bölünür ya da sığacak kadar küçülür.

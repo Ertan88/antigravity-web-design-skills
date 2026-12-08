@@ -1,4 +1,5 @@
-import { classBell, dayBells, isInternshipSubject, monthSchema, nextSchoolDay, trCompare, zonedParts } from '@okulpano/shared';
+import { academicYearOf, classBell, conductTermRange, dayBells, isInternshipSubject, monthSchema, nextSchoolDay, trCompare, zonedParts } from '@okulpano/shared';
+import { term2StartFor } from './conduct.ts';
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -355,7 +356,12 @@ export async function coverRoutes(app: FastifyInstance) {
     const m = month ?? todayOf(req).slice(0, 7);
     const from = `${m}-01`;
     const to = monthEnd(m);
-    const [items, total, transMonth, transTotal] = await Promise.all([
+    // Taşımalı istatistiği (Nöbetlerim'in altı): bugüne kadar tutulan günler; bu ay, bu dönem, toplam
+    const today = todayOf(req);
+    const startYear = academicYearOf(today);
+    const term2Start = await term2StartFor(deps, req.ctx.school.settings, startYear);
+    const termFrom = conductTermRange(startYear, today >= term2Start ? 2 : 1, term2Start).from;
+    const [items, total, transMonth, transTotal, doneMonth, doneTerm, doneTotal] = await Promise.all([
       db
         .select({ id: lessonCovers.id, date: lessonCovers.date, periodNo: lessonCovers.periodNo, subject: lessonCovers.subject, className: classGroups.name, absentTeacherId: lessonCovers.absentTeacherId })
         .from(lessonCovers)
@@ -365,6 +371,9 @@ export async function coverRoutes(app: FastifyInstance) {
       countBy(lessonCovers, req.ctx.schoolId, undefined, undefined, teacherId),
       countBy(transportDuties, req.ctx.schoolId, from, to, teacherId),
       countBy(transportDuties, req.ctx.schoolId, undefined, undefined, teacherId),
+      countBy(transportDuties, req.ctx.schoolId, `${today.slice(0, 7)}-01`, today, teacherId),
+      countBy(transportDuties, req.ctx.schoolId, termFrom, today, teacherId),
+      countBy(transportDuties, req.ctx.schoolId, undefined, today, teacherId),
     ]);
     const ids = [...new Set(items.map((i) => i.absentTeacherId).filter((x): x is string => Boolean(x)))];
     const names = new Map((ids.length ? await db.select({ id: teachers.id, fullName: teachers.fullName }).from(teachers).where(inArray(teachers.id, ids)) : []).map((t) => [t.id, t.fullName]));
@@ -375,6 +384,7 @@ export async function coverRoutes(app: FastifyInstance) {
       total: total.get(teacherId) ?? 0,
       transportMonth: transMonth.get(teacherId) ?? 0,
       transportTotal: transTotal.get(teacherId) ?? 0,
+      transportDone: { month: doneMonth.get(teacherId) ?? 0, term: doneTerm.get(teacherId) ?? 0, total: doneTotal.get(teacherId) ?? 0 },
       items: items.map(({ absentTeacherId, ...i }) => ({ ...i, absentName: absentTeacherId ? (names.get(absentTeacherId) ?? '') : '' })),
     };
   });

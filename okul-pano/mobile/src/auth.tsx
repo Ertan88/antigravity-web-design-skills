@@ -281,9 +281,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw e instanceof Error ? e : new Error('Hesaba geçilemedi');
         }
         void registerForPush({ auto: true }).catch(() => undefined);
-        // Yeni hesabın ana sayfası açılır; geçiş ekranı kısa bir süre görünür kalır
+        // Yeni hesabın ana sayfası açılır; geçiş ekranı ana sayfanın bütün verileri gelene kadar kalır (kartlar tek tek
+        // belirmez, sayfa tek seferde açılır). İnternet yavaşsa en çok 10 saniye beklenir.
         router.replace('/');
-        setTimeout(() => setSwitching(null), 700);
+        await waitQueriesSettled(qc);
+        setSwitching(null);
       },
       switching,
       addAccount: async () => {
@@ -376,4 +378,20 @@ export function useAuth(): AuthValue {
 export function useSchoolPath(resource = ''): string {
   const { school } = useAuth();
   return `/api/schools/${school?.id ?? '_'}${resource ? `/${resource}` : ''}`;
+}
+
+/** Bütün istekler bitip 350 ms sessiz kalana kadar bekler (en az 700 ms, en çok `maxMs`) */
+function waitQueriesSettled(qc: { isFetching: () => number }, maxMs = 10_000): Promise<void> {
+  const start = Date.now();
+  let quietSince = 0;
+  return new Promise((resolve) => {
+    const tick = () => {
+      const now = Date.now();
+      if (qc.isFetching() > 0) quietSince = 0;
+      else if (!quietSince) quietSince = now;
+      if ((quietSince && now - quietSince >= 350 && now - start >= 700) || now - start >= maxMs) return resolve();
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
 }

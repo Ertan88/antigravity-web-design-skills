@@ -3,7 +3,7 @@ import { parseYouTubeUrl, youTubeThumbnail } from '@okulpano/shared/youtube';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, Switch, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { absoluteUrl, api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useAnnouncementDrafts, useAnnouncements, useScreens, type Announcement, type AnnouncementDraft } from '../../src/data.ts';
@@ -12,7 +12,7 @@ import { AnnouncementPreview } from '../../src/preview.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors } from '../../src/theme.ts';
-import { Badge, Button, Card, confirm, DeleteIconButton, Empty, Icon, Loading, Screen, Segmented, T, switchColors, type IconName } from '../../src/ui.tsx';
+import { Toggle, Badge, Button, Card, confirm, DeleteIconButton, Empty, Icon, Loading, Screen, Segmented, T, type IconName } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
 
 /*
@@ -223,7 +223,7 @@ function ActionSheet({ a, canAct, onClose, onToggle, onDelete }: { a: Announceme
         {canAct && a.approvalStatus === 'approved' && p !== 'expired' && (
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider }}>
             <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: colors.ink }}>Panolarda yayında</Text>
-            <Switch value={a.isActive} onValueChange={(v) => onToggle(a, v)} {...switchColors()} accessibilityLabel="Panolarda yayında" />
+            <Toggle value={a.isActive} onValueChange={(v) => onToggle(a, v)} accessibilityLabel="Panolarda yayında" />
           </View>
         )}
         {canAct && action('create-outline', 'Düzenle', () => (onClose(), router.push(`/duyuru-yeni?duzenle=${a.id}`)))}
@@ -466,7 +466,7 @@ export default function Duyurular() {
                         {sub(a)}
                       </T>
                     </Pressable>
-                    {canAct(a) && <Switch value={a.isActive} onValueChange={(v) => void toggle(a, v)} {...switchColors()} accessibilityLabel={`${titleOf(a)}: panolarda yayında`} />}
+                    {canAct(a) && <Toggle value={a.isActive} onValueChange={(v) => void toggle(a, v)} accessibilityLabel={`${titleOf(a)}: panolarda yayında`} />}
                   </View>
                 </Card>
               ))}

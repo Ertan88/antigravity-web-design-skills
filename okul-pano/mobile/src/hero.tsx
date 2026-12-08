@@ -9,7 +9,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useNow, type MeToday } from './data.ts';
-import { classLabel, dayTitle, greeting, localIso, teacherDay } from './day.ts';
+import { classLabel, dayTitle, greeting, isGapPeriod, localIso, teacherDay } from './day.ts';
 import { CoverTag, duration, liveLesson, toMin } from './lesson.tsx';
 import { SpecialDayStrip } from './specialDay.tsx';
 import { Text } from './text.tsx';
@@ -227,7 +227,7 @@ export function HeroLesson({ data }: { data: MeToday }) {
     main = {
       ring: { left: bell.remainingSec / Math.max(1, bell.totalSec), ...leftText(left) },
       kicker: `Şu an · ${bell.period.no}. ders · ${bell.period.start} – ${bell.period.end}`,
-      title: hasLessons ? 'Boş saatiniz' : 'Ders saati',
+      title: hasLessons && isGapPeriod(day.lessons, bell.period) ? 'Boş saatiniz' : 'Ders saati',
       sub: bell.next ? `Teneffüs ${atClock(bell.period.end)}` : `Dersler ${atClock(bell.period.end)} biter`,
     };
   } else if (bell.kind === 'break') {

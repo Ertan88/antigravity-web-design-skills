@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
 import { colors } from '../../src/theme.ts';
-import { Button, Field, Screen, T } from '../../src/ui.tsx';
+import { Button, Field, Screen, SectionTitle, T } from '../../src/ui.tsx';
+import { View } from 'react-native';
+import { SecurityContent } from './guvenlik.tsx';
 
-/** Hesabım: ad soyad ve e-posta (e-posta değişikliği mevcut şifreyle onaylanır). Şifre değiştirme Menü › Uygulama ayarları'ndadır. */
+/** Hesabım (Menü'deki profil kartı): ad soyad ve e-posta (e-posta değişikliği şifreyle onaylanır), altında Güvenlik */
 export default function Profil() {
   const { me, reloadMe } = useAuth();
   const [fullName, setFullName] = useState(me?.user.fullName ?? '');
@@ -36,22 +38,7 @@ export default function Profil() {
   };
 
   return (
-    <Screen
-      back
-      title="Hesabım"
-      footer={
-        <>
-          {message && (
-            <T size={13} weight="600" color={message.ok ? colors.success : colors.danger} style={{ textAlign: 'center' }}>
-              {message.text}
-            </T>
-          )}
-          <Button size="lg" loading={busy} onPress={() => void save()}>
-            Kaydet
-          </Button>
-        </>
-      }
-    >
+    <Screen back title="Hesabım">
       <Field label="Ad soyad" value={fullName} onChangeText={setFullName} maxLength={80} autoComplete="name" />
       <Field
         label="E-posta"
@@ -73,6 +60,18 @@ export default function Profil() {
           help="Hesabınızın güvenliği için e-posta değişikliğini şifrenizle onaylayın."
         />
       )}
+      {message && (
+        <T size={13} weight="600" color={message.ok ? colors.success : colors.danger} style={{ textAlign: 'center' }}>
+          {message.text}
+        </T>
+      )}
+      <Button loading={busy} disabled={fullName.trim() === me?.user.fullName && !emailChanged} onPress={() => void save()}>
+        Kaydet
+      </Button>
+      <View style={{ gap: 6, marginTop: 8 }}>
+        <SectionTitle>Güvenlik</SectionTitle>
+        <SecurityContent />
+      </View>
     </Screen>
   );
 }

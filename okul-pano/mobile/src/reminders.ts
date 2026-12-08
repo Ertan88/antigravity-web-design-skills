@@ -18,23 +18,23 @@ import { setAlarmGroup } from './alarms.ts';
 
 export interface ReminderSettings {
   /** Nöbetten önceki akşam */
-  evening: { on: boolean; time: '19:00' | '20:00' | '21:00' };
-  /** Nöbet sabahı, ilk dersten kaç dakika önce */
-  morning: { on: boolean; before: 30 | 15 | 0; alarm: boolean };
+  evening: { on: boolean; time: string };
+  /** Nöbet sabahı: ilk dersten kaç dakika önce ya da kişinin seçtiği saat (`at`) */
+  morning: { on: boolean; before: 30 | 15; at: string | null; alarm: boolean };
   /** Nöbet günü her teneffüs başında */
   breaks: { on: boolean };
   /** Taşımalı görev: öğle arası ve servis (son ders) saatinden 10 dk önce */
   transport: { on: boolean };
-  /** Son dersten sonra nöbet defteri */
-  logbook: { on: boolean };
+  /** Gün sonu nöbet defteri: son zilden 2 dk sonra ya da kişinin seçtiği saat (`time`) */
+  logbook: { on: boolean; time: string | null };
 }
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
   evening: { on: true, time: '20:00' },
-  morning: { on: true, before: 15, alarm: false },
+  morning: { on: true, before: 15, at: null, alarm: false },
   breaks: { on: false },
   transport: { on: true },
-  logbook: { on: false },
+  logbook: { on: true, time: null },
 };
 
 const KEY = 'okulpano.dutyReminders';
@@ -47,7 +47,8 @@ export async function loadReminders(): Promise<ReminderSettings> {
     const saved = JSON.parse(raw) as Partial<ReminderSettings>;
     return {
       evening: { ...DEFAULT_REMINDERS.evening, ...saved.evening },
-      morning: { ...DEFAULT_REMINDERS.morning, ...saved.morning },
+      // Eski "Ders başında" (0 dk) seçeneği kalktı: 15 dk önceye çekilir
+      morning: { ...DEFAULT_REMINDERS.morning, ...saved.morning, ...(saved.morning?.before === (0 as number) ? { before: 15 as const } : {}) },
       breaks: { ...DEFAULT_REMINDERS.breaks, ...saved.breaks },
       transport: { ...DEFAULT_REMINDERS.transport, ...saved.transport },
       logbook: { ...DEFAULT_REMINDERS.logbook, ...saved.logbook },
@@ -140,12 +141,12 @@ export function buildReminders(me: MeToday, duties: MyDuties, s: ReminderSetting
       out.push({ at: at(prevDate(d.date), s.evening.time), title: 'Yarın nöbetçisiniz', body: `${DAY_NAMES[d.weekday]} · ${what}${withWho}`, url: '/nobet' });
     if (s.morning.on && mine.length)
       out.push({
-        at: at(d.date, addMin(first.start, -s.morning.before)),
+        at: at(d.date, s.morning.at ?? addMin(first.start, -s.morning.before)),
         title: `Bugün nöbetçisiniz · ${area}`,
         body: `İlk ders ${first.start}${partners.length ? `. Birlikte: ${partners.join(', ')}` : ''}`,
         url: '/nobet',
         ...(s.morning.alarm
-          ? { alarm: { headline: 'Bugün nöbetçisiniz', place: area, note: `İlk ders ${first.start.replace(':', '.')}${partners.length ? ` · Birlikte: ${partners.join(', ')}` : ''}`, until: at(d.date, first.start) } }
+          ? { alarm: { headline: 'Bugün nöbetçisiniz', place: area, note: `İlk ders ${first.start.replace(':', '.')}${partners.length ? ` · Birlikte: ${partners.join(', ')}` : ''}`, until: at(d.date, s.morning.at && s.morning.at >= first.start ? addMin(s.morning.at, 15) : first.start) } }
           : {}),
       });
     if (s.breaks.on && mine.length)
@@ -159,7 +160,7 @@ export function buildReminders(me: MeToday, duties: MyDuties, s: ReminderSetting
       if (lunchAt > 0) out.push({ at: at(d.date, addMin(periods[lunchAt - 1]!.end, -10)), title: 'Öğle nöbeti 10 dk sonra', body: 'Taşımalı öğrencilerin öğle yemeği', url: '/nobet' });
       out.push({ at: at(d.date, addMin(last.end, -10)), title: 'Servis nöbeti 10 dk sonra', body: `Son ders ${atClock(last.end)} biter · taşımalı öğrencilerin uğurlanması`, url: '/nobet' });
     }
-    if (s.logbook.on && mine.length) out.push({ at: at(d.date, addMin(last.end, 5)), title: 'Nöbet defteri', body: 'Nöbet defterini imzalamayı unutmayın', url: '/nobet' });
+    if (s.logbook.on && mine.length) out.push({ at: at(d.date, s.logbook.time ?? addMin(last.end, 2)), title: 'Nöbet defteri', body: 'Nöbet defterini imzalamayı unutmayın', url: '/nobet' });
   }
   return out
     .filter((r) => r.at.getTime() > now.getTime() && r.at.getTime() < now.getTime() + 21 * 86400_000)

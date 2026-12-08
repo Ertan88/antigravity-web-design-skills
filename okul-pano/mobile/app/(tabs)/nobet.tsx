@@ -73,7 +73,7 @@ function MyDuties() {
       {!showingNext && d.nextMonth.soon && !d.nextMonth.entered && (
         <Banner icon="calendar-outline" tone="primary" title={`${monthName(d.nextMonth.month)} nöbet çizelgesi henüz girilmedi`} text="Girildiğinde nöbetleriniz burada görünür." />
       )}
-      {d.teacher && <CoverCounts transport={d.hasTransport} />}
+      {d.teacher && <CoverCounts />}
       <MonthStrip data={d} />
       {!d.teacher ? (
         <Card>
@@ -93,6 +93,7 @@ function MyDuties() {
         )
       )}
 
+      {d.teacher && <TransportStats transport={d.hasTransport} />}
       <T size={12} color={colors.muted} style={{ textAlign: 'center' }}>
         Nöbet günlerinizde ilk dersten 15 dakika önce telefonunuza hatırlatma gelir.
       </T>
@@ -100,28 +101,41 @@ function MyDuties() {
   );
 }
 
-/**
- * Tek satırlık özet: izinli yerine girilen dersler (bu ay ve toplam) ve taşımalı günleri (bu ay ve toplam).
- * Hiç kaydı olmayan satır yazılmaz.
- */
-function CoverCounts({ transport }: { transport: boolean }) {
-  const q = useSchoolQuery<{ month: string; monthCount: number; total: number; transportMonth: number; transportTotal: number }>('my-covers', { refetchInterval: 10 * 60_000 });
-  const c = q.data;
-  if (!c) return null;
-  const showTransport = transport || c.transportTotal > 0;
-  if (!c.total && !(showTransport && c.transportTotal)) return null;
+type MyCovers = { month: string; monthCount: number; total: number; transportDone?: { month: number; term: number; total: number } };
+const useMyCovers = () => useSchoolQuery<MyCovers>('my-covers', { refetchInterval: 10 * 60_000 });
+
+/** Tek satırlık özet: izinli yerine girilen dersler (bu ay ve toplam); hiç kaydı yoksa yazılmaz */
+function CoverCounts() {
+  const c = useMyCovers().data;
+  if (!c?.total) return null;
   return (
     <Card style={{ gap: 2, paddingVertical: 12 }}>
-      {c.total > 0 && (
-        <T size={13.5}>
-          <Text style={{ fontWeight: '800', color: colors.ink }}>{monthName(c.month)}:</Text> izinli yerine {c.monthCount} ders, toplam {c.total} ders.
-        </T>
-      )}
-      {showTransport && c.transportTotal > 0 && (
-        <T size={13.5}>
-          <Text style={{ fontWeight: '800', color: colors.ink }}>Taşımalı:</Text> bu ay {c.transportMonth} gün, toplam {c.transportTotal} gün.
-        </T>
-      )}
+      <T size={13.5}>
+        <Text style={{ fontWeight: '800', color: colors.ink }}>{monthName(c.month)}:</Text> izinli yerine {c.monthCount} ders, toplam {c.total} ders.
+      </T>
+    </Card>
+  );
+}
+
+/** Sayfanın altı (A): bugüne kadar tutulan taşımalı nöbet günleri; bu ay, bu dönem, toplam */
+function TransportStats({ transport }: { transport: boolean }) {
+  const t = useMyCovers().data?.transportDone;
+  if (!t || (!transport && !t.total)) return null;
+  const box = (n: number, label: string) => (
+    <View key={label} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 16, backgroundColor: tiles.mint.bg }}>
+      <Text style={{ fontSize: 24, lineHeight: 28, fontWeight: '800', color: tiles.mint.fg, fontVariant: ['tabular-nums'] }}>{n}</Text>
+      <Text style={{ fontSize: 12.5, fontWeight: '700', color: tiles.mint.fg }}>{label}</Text>
+    </View>
+  );
+  return (
+    <Card style={{ gap: 10 }}>
+      <Text style={{ fontSize: 15, fontWeight: '800', color: colors.ink }}>Taşımalı nöbetlerim</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {box(t.month, 'Bu ay')}
+        {box(t.term, 'Bu dönem')}
+        {box(t.total, 'Toplam')}
+      </View>
+      <T size={12} color={colors.muted}>Bugüne kadar tuttuğunuz taşımalı ve öğle yemeği nöbeti günleri.</T>
     </Card>
   );
 }
@@ -147,10 +161,7 @@ function MonthStrip({ data }: { data: MyDuties }) {
   const slots: (string | null)[] = [...Array<null>(lead).fill(null), ...days];
   while (slots.length % 5) slots.push(null);
   const weeks = Array.from({ length: slots.length / 5 }, (_, i) => slots.slice(i * 5, i * 5 + 5));
-  const upcoming = data.calendar.marks.filter((m) => m.date >= data.today);
-  const next = upcoming[0]?.date;
-  const dutyLeft = upcoming.filter((m) => m.duty).length;
-  const transportLeft = upcoming.filter((m) => m.transport).length;
+  const next = data.calendar.marks.find((m) => m.date >= data.today)?.date;
   const ink = tiles.ink;
   const cell = (iso: string) => {
     const m = marks.get(iso);
@@ -163,7 +174,7 @@ function MonthStrip({ data }: { data: MyDuties }) {
       <View
         key={iso}
         accessibilityLabel={`${dayTitle(iso)}${holiday ? `, tatil: ${holidays.get(iso)}` : ''}${m?.duty ? ', nöbet' : ''}${m?.transport ? ', taşımalı ve öğle yemeği nöbeti' : ''}`}
-        style={{ flex: 1, height: 32, borderRadius: 9, overflow: 'hidden', backgroundColor: bg, opacity: past ? 0.45 : 1, borderWidth: isNext ? 2 : 0, borderColor: '#fff', flexDirection: 'row' }}
+        style={{ flex: 1, height: 28, borderRadius: 8, overflow: 'hidden', backgroundColor: bg, opacity: past ? 0.45 : 1, borderWidth: isNext ? 2 : 0, borderColor: '#fff', flexDirection: 'row' }}
       >
         {m?.duty && m.transport && !holiday && (
           <>
@@ -171,26 +182,20 @@ function MonthStrip({ data }: { data: MyDuties }) {
             <View style={{ flex: 1, backgroundColor: '#bbf7d0' }} />
           </>
         )}
-        <Text style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, textAlign: 'center', textAlignVertical: 'center', lineHeight: 30, includeFontPadding: false, fontSize: 12.5, fontWeight: '800', color: fg }}>
+        <Text style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, textAlign: 'center', textAlignVertical: 'center', lineHeight: 26, includeFontPadding: false, fontSize: 12.5, fontWeight: '800', color: fg }}>
           {Number(iso.slice(8))}
         </Text>
       </View>
     );
   };
   const legend: [string, string][] = [
-    ['#fde68a', 'nöbet'],
-    ...(data.hasTransport ? ([['#bbf7d0', 'taşımalı ve öğle']] as [string, string][]) : []),
-    [tiles.lilac.bg, 'tatil'],
+    ['#fde68a', 'Nöbet'],
+    ...(data.hasTransport ? ([['#bbf7d0', 'Taşımalı ve öğle']] as [string, string][]) : []),
+    [tiles.lilac.bg, 'Tatil'],
   ];
   return (
-    <View style={{ backgroundColor: ink.bg, borderRadius: 26, padding: 16, gap: 12 }}>
-      <View>
-        <Text style={{ fontSize: 13, fontWeight: '700', color: ink.sub }}>{monthName(month)}{month === data.month ? ' · kalan' : ''}</Text>
-        <Text style={{ fontSize: 38, lineHeight: 44, fontWeight: '800', letterSpacing: -1.5, color: ink.fg }}>{data.hasTransport ? upcoming.length : dutyLeft}</Text>
-        <Text style={{ fontSize: 13, fontWeight: '700', color: ink.fg }}>
-          {data.hasTransport ? `gün · ${dutyLeft} nöbet, ${transportLeft} taşımalı ve öğle` : `nöbet günü · ayda toplam ${data.calendar.marks.filter((m) => m.duty).length}`}
-        </Text>
-      </View>
+    <View style={{ backgroundColor: ink.bg, borderRadius: 22, padding: 14, gap: 10 }}>
+      <Text style={{ fontSize: 17, fontWeight: '800', color: ink.fg }}>{monthName(month)}</Text>
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {['Pzt', 'Sal', 'Çar', 'Per', 'Cum'].map((w) => (
@@ -201,7 +206,7 @@ function MonthStrip({ data }: { data: MyDuties }) {
         </View>
         {weeks.map((week, w) => (
           <View key={w} style={{ flexDirection: 'row', gap: 6 }}>
-            {week.map((iso, i) => (iso ? cell(iso) : <View key={`b${w}${i}`} style={{ flex: 1, height: 32 }} />))}
+            {week.map((iso, i) => (iso ? cell(iso) : <View key={`b${w}${i}`} style={{ flex: 1, height: 28 }} />))}
           </View>
         ))}
       </View>
@@ -209,7 +214,7 @@ function MonthStrip({ data }: { data: MyDuties }) {
         {legend.map(([c, label]) => (
           <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: c }} />
-            <Text style={{ fontSize: 11.5, fontWeight: '600', color: ink.sub }}>{label}</Text>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: ink.fg }}>{label}</Text>
           </View>
         ))}
       </View>

@@ -83,6 +83,8 @@ import IconClipboard from '@tabler/icons-react-native/IconClipboard';
 import IconClipboardFilled from '@tabler/icons-react-native/IconClipboardFilled';
 import IconClock from '@tabler/icons-react-native/IconClock';
 import IconCode from '@tabler/icons-react-native/IconCode';
+import IconWorld from '@tabler/icons-react-native/IconWorld';
+import IconFileText from '@tabler/icons-react-native/IconFileText';
 import IconCoffee from '@tabler/icons-react-native/IconCoffee';
 import IconDeviceMobile from '@tabler/icons-react-native/IconDeviceMobile';
 import IconDownload from '@tabler/icons-react-native/IconDownload';
@@ -194,6 +196,8 @@ export const ICONS = {
   'clipboard-outline': IconClipboard,
   'close': IconX,
   'code': IconCode,
+  'globe-outline': IconWorld,
+  'document-text-outline': IconFileText,
   'create': IconPencil,
   'create-outline': IconPencil,
   'enter-outline': IconLogin,
