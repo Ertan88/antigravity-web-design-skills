@@ -200,14 +200,15 @@ export function AcademicCalendarCard() {
         <span className="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
           <CalendarRange className="size-4" />
         </span>
-        <div className="min-w-0 flex-1">
+        {/* Dar ekranda yazı daralıp tek kelimelik satırlara inmesin: düğme alta iner ve tam genişlik olur */}
+        <div className="min-w-0 flex-1 basis-56">
           <h2 className="font-semibold text-ink">MEB çalışma takvimi</h2>
           <p className="text-sm text-slate-500">
             Eğitim yılı 1 Eylül'de başlar. MEB takvimi haziran ortasından itibaren yayımlar; sunucu her gün tarar, bulunca ara tatil, yarıyıl ve yaz
             tatilini bütün okullara işler.
           </p>
         </div>
-        <Button variant="secondary" icon={<Plus className="size-4" />} onClick={() => openEditor(newYear)}>
+        <Button variant="secondary" icon={<Plus className="size-4" />} onClick={() => openEditor(newYear)} className="w-full sm:w-auto">
           {newYear}-{newYear + 1} elle gir
         </Button>
       </div>

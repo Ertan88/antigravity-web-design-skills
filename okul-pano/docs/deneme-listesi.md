@@ -3,6 +3,21 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (web: platform yöneticisi Abonelikler, tasarım B)
+
+Yalnızca web paneli; sunucu ve mobil değişmedi.
+
+- [ ] Platform › Abonelikler: okullar kart olarak görünüyor (ad türüyle, il ve kurum kodu, durum, paket, ekran, müdür,
+  kayıt tarihi). Telefonda ve tablette yana kayma yok.
+- [ ] Arama okul adı, kurum kodu ve kısa adla buluyor; süzgeç (Tümü / Aktif / Denemede / Onay bekleyen / Kapalı)
+  sayılarıyla doğru. Sonuç yoksa "Bu aramaya uyan okul yok" yazıyor.
+- [ ] Kartın ⋯ menüsü: Müdürü değiştir, Denemeyi 30 gün uzat (yalnızca denemede), Aboneliği kapat ya da aç (kapatırken
+  onay soruyor), Verileri dışa aktar (yalnızca erişimi olan okulda), Okulu sil (kısa ad yazıp basılı tutma).
+- [ ] "Ayrıntı" sağdan panel açıyor (telefonda tam ekran): paket, ekran sınırı, abonelik, deneme bitişi ve +30 gün,
+  onay bekleyen denemede "Onayla", okul bilgileri, müdür. Esc ve ✕ ile kapanıyor.
+- [ ] Koyu temada panel arkadaki kartlardan ayrışıyor.
+- [ ] MEB çalışma takvimi kartı telefonda: yazı düzgün satırlarda, "elle gir" düğmesi altta tam genişlikte.
+
 ## 8 Aralık 2026 (telefon: sayfa başlıkları tek standart)
 
 Mobil 1.54.0.
