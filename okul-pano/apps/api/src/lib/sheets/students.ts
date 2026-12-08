@@ -1,4 +1,4 @@
-import { normalizeClassName } from '@okulpano/shared';
+import { BIRTH_YEAR, normalizeClassName, toBirthDay } from '@okulpano/shared';
 import type ExcelJS from 'exceljs';
 import { badRequest } from '../errors.ts';
 import {
@@ -80,16 +80,20 @@ export async function parseStudentsWorkbook(data: Buffer): Promise<{ sheetName: 
     else if (fullName.length > 80) issues.push({ row: r, message: 'Ad soyad 80 karakterden uzun' });
     else if (!cellText(rawDate)) issues.push({ row: r, message: `${fullName}: doğum tarihi boş` });
     else if (!birthDate) issues.push({ row: r, message: `${fullName}: doğum tarihi okunamadı ("${cellText(rawDate)}"), GG.AA.YYYY biçiminde yazın` });
-    else if (year < thisYear - 30 || year > thisYear) issues.push({ row: r, message: `${fullName}: doğum yılı ${year} geçerli görünmüyor` });
+    // Dışa aktarılan dosyada yıl BIRTH_YEAR'dır (yıl saklanmaz): yeniden içe aktarılabilir
+    else if (year !== BIRTH_YEAR && (year < thisYear - 30 || year > thisYear)) issues.push({ row: r, message: `${fullName}: doğum yılı ${year} geçerli görünmüyor` });
     else if (className && className.length > 20) issues.push({ row: r, message: `${fullName}: sınıf adı çok uzun` });
-    else rows.push({ row: r, schoolNo, fullName, className, birthDate });
+    else rows.push({ row: r, schoolNo, fullName, className, birthDate: toBirthDay(birthDate) });
 
     if (rows.length > MAX_STUDENT_ROWS) throw badRequest(`Tek seferde en fazla ${MAX_STUDENT_ROWS} öğrenci aktarılabilir.`);
   }
   return { sheetName: ws.name, rows, issues };
 }
 
-/** Öğrenci şablonu / dışa aktarma: Sınıf sütununda okulun sınıfları açılır listede, doğum tarihi gerçek tarih hücresi. */
+/**
+ * Öğrenci şablonu / dışa aktarma: Sınıf sütununda okulun sınıfları açılır listede. Doğum tarihi gerçek tarih hücresi;
+ * şablona tam tarih yazılır, dışa aktarmada yalnızca gün ve ay görünür (yıl saklanmaz).
+ */
 export async function buildStudentsWorkbook(opts: { classes: string[]; rows?: StudentSheetRow[]; schoolName: string }): Promise<Buffer> {
   const wb = newWorkbook();
   const ws = wb.addWorksheet('Öğrenciler', { views: [{ state: 'frozen', ySplit: 1 }] });
@@ -97,7 +101,7 @@ export async function buildStudentsWorkbook(opts: { classes: string[]; rows?: St
     { header: 'Okul No', key: 'schoolNo', width: 10 },
     { header: 'Ad Soyad', key: 'fullName', width: 34 },
     { header: 'Sınıf', key: 'className', width: 12 },
-    { header: 'Doğum Tarihi', key: 'birthDate', width: 16, style: { numFmt: 'dd.mm.yyyy', alignment: { horizontal: 'left' } } },
+    { header: 'Doğum Tarihi', key: 'birthDate', width: 16, style: { numFmt: opts.rows ? 'dd.mm' : 'dd.mm.yyyy', alignment: { horizontal: 'left' } } },
   ];
   styleHeader(ws);
   for (const r of opts.rows ?? []) {

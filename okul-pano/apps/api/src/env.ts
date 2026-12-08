@@ -5,6 +5,11 @@ const schema = z.object({
   PORT: z.coerce.number().int().default(3000),
   HOST: z.string().default('0.0.0.0'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET en az 32 karakter olmalı').default('gelistirme-icin-degistirin-en-az-32-karakter-uzunlugunda'),
+  /**
+   * Veritabanındaki şifreli alanların (telefon numaraları) anahtarı. Boşsa JWT_SECRET kullanılır. JWT_SECRET
+   * değiştirilecekse önce eski değeri buraya yazın; yoksa şifreli alanlar çözülemez.
+   */
+  DATA_KEY: z.string().min(32, 'DATA_KEY en az 32 karakter olmalı').optional().or(z.literal('').transform(() => undefined)),
   DATABASE_URL: z.string().optional().transform((v) => v || undefined),
   PGLITE_DIR: z.string().default('./data/pglite'),
   UPLOAD_DIR: z.string().default('./uploads'),

@@ -1,4 +1,4 @@
-import { tidyName } from '@okulpano/shared';
+import { tidyName, toBirthDay } from '@okulpano/shared';
 import { badRequest } from '../errors.ts';
 import { readPdfPages, type PdfItem } from './eokul.ts';
 
@@ -117,7 +117,7 @@ export function parseClassListPage(items: PdfItem[], page: number): EokulClassLi
     const fullName = last ? studentDisplayName(first, last) : tidyName(first);
     if (fullName.length < 2) continue;
     const seq = Number(cell(iSeq));
-    students.push({ listNo: Number.isInteger(seq) && seq > 0 ? seq : null, schoolNo: no, fullName, birthDate: `${d[3]}-${d[2]}-${d[1]}`, className, page });
+    students.push({ listNo: Number.isInteger(seq) && seq > 0 ? seq : null, schoolNo: no, fullName, birthDate: toBirthDay(`${d[3]}-${d[2]}-${d[1]}`), className, page });
   }
   return { className, teacher, page, students };
 }

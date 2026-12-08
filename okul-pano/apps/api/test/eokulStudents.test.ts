@@ -42,8 +42,8 @@ describe('e-Okul sınıf listesi', () => {
     expect(r.className).toBe('AMP 9-A');
     expect(r.teacher).toBe('AYŞE KAYA');
     expect(r.students).toEqual([
-      { listNo: 1, schoolNo: '47', fullName: 'Ali Can DEMİR', birthDate: '2012-06-14', className: 'AMP 9-A', page: 1 },
-      { listNo: 2, schoolNo: '187', fullName: 'İsmail ŞAHİN', birthDate: '2012-12-27', className: 'AMP 9-A', page: 1 },
+      { listNo: 1, schoolNo: '47', fullName: 'Ali Can DEMİR', birthDate: '2000-06-14', className: 'AMP 9-A', page: 1 },
+      { listNo: 2, schoolNo: '187', fullName: 'İsmail ŞAHİN', birthDate: '2000-12-27', className: 'AMP 9-A', page: 1 },
     ]);
   });
 
@@ -78,7 +78,7 @@ describe('öğrenci içe aktarma: sıra no', () => {
   });
 
   it('S.No kaydedilir ve sınıf değişince güncellenir', async () => {
-    const row = { schoolNo: '47', fullName: 'Ali Can DEMİR', className: 'AMP 9-A', birthDate: '2012-06-14', listNo: 3 };
+    const row = { schoolNo: '47', fullName: 'Ali Can DEMİR', className: 'AMP 9-A', birthDate: '2000-06-14', listNo: 3 };
     expect((await owner.post(`${base}/students/import`, { rows: [row] })).json()).toMatchObject({ created: 1, classesCreated: 1 });
     let list = (await owner.get(`${base}/students`)).json() as { listNo: number | null }[];
     expect(list[0]!.listNo).toBe(3);

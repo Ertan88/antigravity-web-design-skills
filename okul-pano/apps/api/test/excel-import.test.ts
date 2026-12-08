@@ -75,9 +75,9 @@ describe('öğrenci Excel', () => {
     expectStatus(res, 200);
     const body = res.json();
     expect(body.rows.map((r: { fullName: string; className: string; birthDate: string; status: string }) => `${r.fullName}|${r.className}|${r.birthDate}|${r.status}`)).toEqual([
-      'Elif Yılmaz|7-A|2013-03-14|new',
-      'Can Demir|7-B|2012-11-02|new',
-      'Deniz Ak|7-A|2013-08-14|new',
+      'Elif Yılmaz|7-A|2000-03-14|new',
+      'Can Demir|7-B|2000-11-02|new',
+      'Deniz Ak|7-A|2000-08-14|new',
     ]);
     expect(body.issues.map((i: { row: number }) => i.row)).toEqual([6, 7, 8, 9]);
     expect(body.issues[0].message).toMatch(/okunamadı/);
@@ -119,7 +119,8 @@ describe('öğrenci Excel', () => {
     const names = sheet.getSheetValues().slice(2).map((r) => (r as ExcelJS.CellValue[]).slice(1, 4).join(' '));
     expect(names).toEqual(['150 Elif Yılmaz 7-A', '102 Can Demir 7-B', '101 Elif Yılmaz 8-A']);
     expect(sheet.getCell('D2').value).toBeInstanceOf(Date);
-    expect(sheet.getCell('D2').numFmt).toBe('dd.mm.yyyy');
+    // Yıl saklanmaz: dışa aktarmada yalnızca gün ve ay
+    expect(sheet.getCell('D2').numFmt).toBe('dd.mm');
 
     const roundtrip = await preview('students', exp.rawPayload);
     expect(roundtrip.json().totals).toEqual({ new: 0, update: 0, unchanged: 3, skipped: 0 });
@@ -411,8 +412,8 @@ describe('nöbet çizelgesi Excel', () => {
     expect(saved.json()).toMatchObject({ holidays: 1 });
     const holidays = (await owner.get(path('holidays?month=2026-10'))).json() as { date: string; name: string; source: string }[];
     expect(holidays).toEqual([
-      { id: null, date: '2026-10-28', name: 'Cumhuriyet Bayramı Arifesi', source: 'official' },
-      { id: expect.any(String), date: '2026-10-29', name: '29 Ekim Cumhuriyet Bayramı', source: 'school' },
+      { id: null, date: '2026-10-28', name: 'Cumhuriyet Bayramı Arifesi', source: 'official', manual: false },
+      { id: expect.any(String), date: '2026-10-29', name: '29 Ekim Cumhuriyet Bayramı', source: 'school', manual: false },
     ]);
 
     // Yaklaşan tatiller: arife yarım gün, 30 Ekim cuma olası köprü günü; köprü tatil yapılınca öneri kalkar

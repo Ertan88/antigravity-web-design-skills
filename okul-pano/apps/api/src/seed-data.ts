@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generatePeriods, zonedParts } from '@okulpano/shared';
+import { BIRTH_YEAR, generatePeriods, zonedParts } from '@okulpano/shared';
 import { eq } from 'drizzle-orm';
 import type { DB } from './db/client.ts';
 import {
@@ -171,8 +171,8 @@ export async function seedSchoolContent(
   // Bugün doğum günü olan üç öğrenci, diğerleri yıla dağılmış
   keep('students', await db.insert(students).values(
     STUDENT_NAMES.map((fullName, i) => {
-      const year = i < 3 ? 2008 : 2008 + (i % 3); // 2008 artık yıl: 29 Şubat'ta da geçerli tarih
-      const birthDate = i < 3 ? `${year}-${today.monthDay}` : `${year}-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`;
+      // Doğum yılı saklanmaz (BIRTH_YEAR artık yıl: 29 Şubat'ta da geçerli tarih)
+      const birthDate = i < 3 ? `${BIRTH_YEAR}-${today.monthDay}` : `${BIRTH_YEAR}-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`;
       return { schoolId, schoolNo: String(101 + i), fullName, classGroupId: classRows[i % classRows.length]!.id, birthDate };
     }),
   ).returning({ id: students.id }));

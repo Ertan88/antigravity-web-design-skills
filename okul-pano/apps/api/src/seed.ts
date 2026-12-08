@@ -1,4 +1,5 @@
 import { openDatabase } from './db/client.ts';
+import { setColumnKey } from './db/encrypted.ts';
 import { loadEnv } from './env.ts';
 import { DbStorage, LocalStorage } from './lib/storage.ts';
 import { seedDemo } from './seed-data.ts';
@@ -22,6 +23,8 @@ function fail(step: string, err: unknown): never {
   process.exit(1);
 }
 
+// Şifreli kolonların anahtarı (sunucuyla aynı)
+setColumnKey(env.DATA_KEY ?? env.JWT_SECRET);
 const database = await openDatabase({ databaseUrl: env.DATABASE_URL, pgliteDir: env.PGLITE_DIR }).catch((e) => fail('veritabanı açılamadı', e));
 
 const result = await seedDemo(database.db, {

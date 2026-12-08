@@ -119,6 +119,12 @@ kalır; burada tekrarlanmaz.
 - Kişisel veri içeren her dışa aktarma (PDF, Excel) denetim kaydına (`audit`) yazılır.
 - Kişisel veri günlüklere (log), hata bildirimlerine ve URL'lere yazılmaz. Bildirimde yalnızca gerekli en kısa bilgi
   bulunur.
+- **En az veri:** öğrencinin doğum yılı saklanmaz; yalnızca gün ve ay (`toBirthDay`, sabit yıl `BIRTH_YEAR`). Excel'den
+  ve e-Okul listesinden gelen tarih kaydedilmeden önce yılsız hâle getirilir.
+- **Şifreli alanlar:** telefon numaraları (öğretmen, işletme, okul yetkilisi, başvuru, iletişim formu) veritabanında
+  AES-256-GCM ile şifreli saklanır (`encryptedText`, anahtar `DATA_KEY` ya da `JWT_SECRET`). Yeni bir telefon ya da
+  benzeri iletişim alanı eklenirse o da `encryptedText` olur. Şifreli kolonda SQL ile arama, sıralama ya da eşitlik
+  yapılamaz; bu yüzden ad gibi aranan ve sıralanan alanlar şifrelenmez.
 - **Telefon bildirimi adsızdır.** Telefona giden bildirim yurt dışındaki servislerden (Google FCM, Expo) geçer ve kilit
   ekranında görünür. Kişi adı (öğretmen, öğrenci, veli, başvuran), e-posta ve kullanıcının yazdığı serbest metin
   (açıklama, not, yanıt) telefona gitmez; yalnızca bildirim kutusunda (sunucumuzda) durur. `tell(..., { push: { body } })`

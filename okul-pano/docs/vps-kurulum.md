@@ -62,13 +62,19 @@ bilgisayarınıza indirin (`scp root@SUNUCU_IP_ADRESI:/opt/okul-pano/yedekler/*.
 ## Sunucu taşırken
 
 Veritabanını yeni sunucuya taşımak yetmez; eski sunucunun **oturum anahtarı** (`JWT_SECRET`) da taşınmalıdır.
-Panelden girilen e-posta (Brevo) anahtarı ve iki adımlı doğrulama bilgileri bu anahtarla şifreli saklanır.
+Panelden girilen e-posta (Brevo) anahtarı, iki adımlı doğrulama bilgileri ve kişilerin telefon numaraları
+(öğretmen, işletme, başvuru) bu anahtarla şifreli saklanır. `.env`'de ayrıca `DATA_KEY` varsa telefonlar onunla
+şifrelenir; o zaman `DATA_KEY` de taşınmalıdır.
 Kurulum betiği yeni sunucuda yeni bir anahtar üretir; eskisi taşınmazsa:
 
 - Panele girilmiş e-posta anahtarı çözülemez, e-posta gönderilmez (Platform › E-posta ayarları sayfası
   "Kayıtlı anahtar çözülemedi" der).
 - İki adımlı doğrulamayı açmış kişilerin uygulamadaki kodları kabul edilmez; ancak kurtarma koduyla girebilirler.
 - Herkesin oturumu kapanır, yeniden giriş yapılır.
+- Telefon numaraları çözülemez, boş görünür (yeniden girilmesi gerekir).
+
+**`JWT_SECRET`'ı değiştirmek** (ör. bütün oturumları kapatmak için) telefon numaralarını okunamaz yapar. Önce eski
+değeri `.env`'e `DATA_KEY=<eski JWT_SECRET>` olarak yazın, sonra `JWT_SECRET`'ı değiştirin.
 
 Sıra:
 
@@ -76,7 +82,8 @@ Sıra:
 2. Eski sunucudaki `/opt/okul-pano/.env` dosyasından `JWT_SECRET` satırını not edin. Değeri kimseyle paylaşmayın;
    sohbete ya da e-postaya yazmayın.
 3. Yeni sunucuda kurulum komutunu çalıştırın, sonra `/opt/okul-pano/.env` içindeki `JWT_SECRET` değerini eskisiyle
-   değiştirin. `.env`'de `BREVO_API_KEY`, `SMTP_*` ya da `FIREBASE_SERVICE_ACCOUNT` kullandıysanız onları da taşıyın.
+   değiştirin. `.env`'de `DATA_KEY`, `BREVO_API_KEY`, `SMTP_*` ya da `FIREBASE_SERVICE_ACCOUNT` kullandıysanız onları da
+   taşıyın.
 4. Yedeği geri yükleyin (`sudo /opt/okul-pano/geri-yukle.sh <dosya>.dump`) ve
    `cd /opt/okul-pano && sudo docker compose up -d` ile yeniden başlatın.
 5. Brevo'da IP kısıtlaması açıksa Security › Authorised IPs sayfasında yeni sunucunun IP adresini onaylayın,

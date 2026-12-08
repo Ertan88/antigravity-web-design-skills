@@ -26,6 +26,13 @@ export function formatDate(isoDate: string | null | undefined): string {
   return isoDate ? dateFmt.format(new Date(`${isoDate}T00:00:00Z`)) : '—';
 }
 
+const dayMonthFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+/** "2000-03-12" -> "12 Mart": öğrencinin doğum günü (yıl saklanmaz) */
+export function formatDayMonth(isoDate: string | null | undefined): string {
+  return isoDate ? dayMonthFmt.format(new Date(`${isoDate}T00:00:00Z`)) : '—';
+}
+
 const longDateFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long', timeZone: 'UTC' });
 
 /** "2026-09-14" -> "14 Eylül 2026 Pazartesi": kısaltmasız, gün adıyla */

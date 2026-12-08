@@ -13,7 +13,7 @@ import { confirm } from '../components/confirm.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { nameMap, useList, useSchool, useSchoolPath, type ClassGroup, type Student } from '../lib/data.ts';
-import { formatDate } from '../lib/format.ts';
+import { formatDayMonth } from '../lib/format.ts';
 
 type Form = { listNo: string; schoolNo: string; fullName: string; classGroupId: string; birthDate: string };
 
@@ -69,7 +69,7 @@ function ExcelImport({ file, onClose }: { file: File | null; onClose: () => void
         { header: 'Okul no', cell: (r) => <span className="font-semibold tabular-nums">{r.schoolNo}</span> },
         { header: 'Ad soyad', cell: (r) => <span className="font-medium whitespace-nowrap text-ink">{r.fullName}</span> },
         { header: 'Sınıf', cell: (r) => (r.className ? classLabel(r.className) : '—') },
-        { header: 'Doğum tarihi', cell: (r) => <span className="whitespace-nowrap">{formatDate(r.birthDate)}</span> },
+        { header: 'Doğum günü', cell: (r) => <span className="whitespace-nowrap">{formatDayMonth(r.birthDate)}</span> },
       ]}
       stats={(p) => [
         { label: 'Yeni öğrenci', value: p.totals.new, tone: 'green' },
@@ -283,7 +283,7 @@ export function Students() {
             ),
           },
           { header: 'Sınıf', cell: (r) => <span className="text-slate-600">{classNames.get(r.classGroupId ?? '') ?? '—'}</span> },
-          { header: 'Doğum tarihi', cell: (r) => <span className="whitespace-nowrap text-slate-600">{formatDate(r.birthDate)}</span> },
+          { header: 'Doğum günü', cell: (r) => <span className="whitespace-nowrap text-slate-600">{formatDayMonth(r.birthDate)}</span> },
           // Sürekli devamsız / okuldan ayrıldı: bütün kullanıcılarda geçerli; ayrılan öğrenci silinmez, buradan geri alınır
           {
             header: 'Durum',
@@ -336,7 +336,7 @@ export function Students() {
                   </Select>
                 )}
               </Field>
-              <Field label="Doğum tarihi" error={errors.birthDate}>
+              <Field label="Doğum tarihi" error={errors.birthDate} help="Yıl saklanmaz; yalnızca gün ve ay (panoda doğum günü).">
                 {(id) => <DateInput id={id} value={v.birthDate} onChange={(e) => set('birthDate', e.target.value)} invalid={Boolean(errors.birthDate)} />}
               </Field>
             </div>

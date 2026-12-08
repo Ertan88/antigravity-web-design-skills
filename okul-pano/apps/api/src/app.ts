@@ -12,6 +12,8 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { AppDeps } from './context.ts';
 import { openDatabase, type Database } from './db/client.ts';
+import { setColumnKey } from './db/encrypted.ts';
+import { encryptLegacyColumns } from './db/encryptLegacy.ts';
 import { loadEnv, type Env } from './env.ts';
 import { runMebCalendarJob } from './lib/mebCalendar.ts';
 import { errorHandler, HttpError, unauthorized } from './lib/errors.ts';
@@ -74,7 +76,12 @@ export interface BuildOptions {
 
 export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance> {
   const env = loadEnv(opts.env);
+  // Şifreli kolonların anahtarı (telefon numaraları): veritabanı açılmadan önce
+  setColumnKey(env.DATA_KEY ?? env.JWT_SECRET);
   const database = opts.database ?? (await openDatabase({ databaseUrl: env.DATABASE_URL, pgliteDir: env.PGLITE_DIR }));
+  // Şifrelemeden önce düz yazılmış telefonlar şifrelenir (bir kez iş yapar)
+  const encrypted = await encryptLegacyColumns(database.db);
+  if (encrypted) console.info(`${encrypted} kişisel veri alanı şifrelendi.`);
   const localStorage = new LocalStorage(env.UPLOAD_DIR);
   const dbStorage = env.FILE_STORAGE === 'db' ? new DbStorage(database.db) : null;
   const deps: AppDeps = {

@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { encryptedText } from './encrypted.ts';
 
 /*
  * Çok kiracılı (multi-tenant) şema: her içerik tablosu school_id taşır ve tüm sorgular
@@ -179,7 +180,7 @@ export const schools = pgTable('schools', {
   /** Deneme bitiş hatırlatması: en son gönderilen eşik (kalan gün: 7, 3, 1, 0) */
   trialNotice: integer('trial_notice'),
   /** Kayıtta verilen yetkili telefonu (yalnızca platform yöneticisi görür) */
-  contactPhone: text('contact_phone'),
+  contactPhone: encryptedText('contact_phone'),
   /** İlk giriş: 'pending' iken okul müdürüne örnek veri sorulur; 'sample' ya da 'empty' cevaplanmıştır */
   onboarding: text('onboarding').$type<'pending' | 'sample' | 'empty'>(),
   /** Eklenen örnek kayıtların kimlikleri (tablo adı -> id listesi): "örnek verileri temizle" yalnızca bunları siler */
@@ -252,7 +253,7 @@ export const teachers = pgTable(
     titleId: uuid('title_id').references(() => teacherTitles.id, { onDelete: 'set null' }),
     /** İletişim (isteğe bağlı, KVKK): yalnızca idare ve kadro yetkilisi görür; hesap açılınca öğretmenin doğruladığı e-posta yazılır */
     email: text('email'),
-    phone: text('phone'),
+    phone: encryptedText('phone'),
     isActive: isActive(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -523,7 +524,7 @@ export const businesses = pgTable(
     id: pk(),
     schoolId: schoolId(),
     name: text('name').notNull(),
-    phone: text('phone'),
+    phone: encryptedText('phone'),
     address: text('address'),
     /** İşletme yetkilisi (sahibi / müdürü) */
     contactName: text('contact_name'),
@@ -1370,7 +1371,7 @@ export const signups = pgTable(
     schoolType: text('school_type').notNull(),
     ownerName: text('owner_name').notNull(),
     email: text('email').notNull(),
-    phone: text('phone').notNull(),
+    phone: encryptedText('phone').notNull(),
     passwordHash: text('password_hash').notNull(),
     marketingConsent: boolean('marketing_consent').notNull().default(false),
     tokenHash: text('token_hash').notNull().unique(),
@@ -1506,7 +1507,7 @@ export const contactRequests = pgTable(
     school: text('school').notNull(),
     city: text('city').notNull(),
     email: text('email').notNull(),
-    phone: text('phone'),
+    phone: encryptedText('phone'),
     preferredTime: text('preferred_time'),
     message: text('message').notNull(),
     status: text('status').$type<'new' | 'done'>().notNull().default('new'),

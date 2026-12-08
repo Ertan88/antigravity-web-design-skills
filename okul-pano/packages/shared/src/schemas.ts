@@ -673,11 +673,20 @@ export const schoolNoSchema = required('Okul no', 20)
   .transform((v) => v.replace(/\s+/g, ''))
   .pipe(z.string().regex(/^[0-9A-Za-zÇĞİÖŞÜçğıöşü-]+$/, 'Okul no yalnızca harf, rakam ve tire içerebilir'));
 
+/**
+ * Öğrencinin doğum yılı saklanmaz (KVKK, en az veri): yalnızca gün ve ay gerekir (panoda doğum günü). Tarih bu sabit
+ * artık yılla saklanır (29 Şubat da geçerli kalır).
+ */
+export const BIRTH_YEAR = 2000;
+/** "2012-03-04" → "2000-03-04" */
+export const toBirthDay = (iso: string) => `${BIRTH_YEAR}${iso.slice(4)}`;
+const birthDay = isoDate.transform(toBirthDay);
+
 export const studentSchema = z.object({
   schoolNo: schoolNoSchema,
   fullName: required('Ad soyad', 80, 2),
   classGroupId: id.nullable().optional(),
-  birthDate: isoDate,
+  birthDate: birthDay,
   /** e-Okul sınıf listesindeki sıra numarası (S.No) */
   listNo: z.number().int().min(1).max(999).nullable().optional(),
 });
@@ -690,7 +699,7 @@ export const studentImportSchema = z.object({
         schoolNo: schoolNoSchema,
         fullName: required('Ad soyad', 80, 2),
         className: optionalText(20),
-        birthDate: isoDate,
+        birthDate: birthDay,
         listNo: z.number().int().min(1).max(999).nullable().optional(),
       }),
     )
