@@ -312,7 +312,7 @@ export async function readPdfPages(data: Uint8Array): Promise<PdfItem[][]> {
       const bold = new Map<string, boolean>();
       const isBold = (fontName: string) => {
         if (!bold.has(fontName)) {
-          let name = '';
+          let name: string;
           try {
             name = String((page.commonObjs.get(fontName) as { name?: string } | undefined)?.name ?? '');
           } catch {

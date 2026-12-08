@@ -40,7 +40,6 @@ export function Icon({ name, size = 22, color = colors.ink, strokeWidth = 2 }: {
 function useScrollKey(): string {
   const pathname = usePathname();
   try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
     const route = useRoute();
     return `${route.name}|${JSON.stringify(route.params ?? {})}`;
   } catch {
@@ -236,7 +235,6 @@ export function Screen({
       scrollMemory.set(path, Math.min(target.current, Math.max(0, contentH.current - viewH.current)));
     }, 1500);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
   // Odaktaki yazı kutusu klavyenin üstünde kalacak şekilde kaydırılır: klavye açılınca ve kutudan kutuya geçince.
   // İçerik kısaldıktan sonra ölçülür (görünen yükseklik güncellensin)

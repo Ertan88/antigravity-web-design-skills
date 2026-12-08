@@ -17,7 +17,6 @@ import {
   Spray,
   Temperature,
   Tool,
-  Users,
   Wifi,
   X,
   type AppIcon,

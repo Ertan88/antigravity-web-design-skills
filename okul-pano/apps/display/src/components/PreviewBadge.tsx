@@ -30,7 +30,7 @@ export function PreviewBadge({ token, onExpired }: { token: string; onExpired: (
   // Tam ekranda süre dolunca eşleştirme ekranına geçilir (App)
   useEffect(() => {
     if (expired && !embedded) onExpired();
-  }, [expired, embedded, onExpired]);
+  }, [expired, onExpired]);
   if (left === null) return null;
   const displayUrl = `${location.origin}${location.pathname}`;
   if (left <= 0) {

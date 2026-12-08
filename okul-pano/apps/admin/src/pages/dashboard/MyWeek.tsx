@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { CalendarClock, CalendarPlus } from '../../components/icons.tsx';
 import { useToast } from '../../components/Toast.tsx';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, Select, Textarea } from '../../components/ui.tsx';
+import { Alert, Badge, Button, Card, EmptyState, Field, Modal, Select, Textarea } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
 import { useSchoolPath } from '../../lib/data.ts';

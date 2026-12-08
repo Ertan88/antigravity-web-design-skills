@@ -215,7 +215,7 @@ export async function backupRoutes(app: FastifyInstance) {
     const data = new Map<string, Record<string, unknown>[]>();
     for (const [name] of [...TABLES, [ISSUE_MESSAGES]] as [string][]) {
       const text = await zip.file(`veri/${name}.json`)?.async('string');
-      let rows: unknown = [];
+      let rows: unknown;
       try {
         rows = text ? JSON.parse(text) : [];
       } catch {

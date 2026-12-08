@@ -1,7 +1,7 @@
 import { errorText } from '@okulpano/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 import { api, DEFAULT_SERVER, normalizeServer, session } from '../src/api.ts';
 import { useAuth } from '../src/auth.tsx';
 import { Text } from '../src/text.tsx';

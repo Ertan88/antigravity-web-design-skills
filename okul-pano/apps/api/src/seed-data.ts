@@ -224,7 +224,7 @@ export async function seedSchoolContent(
     kind: 'text',
     title: 'Veli Toplantısı',
     body: 'Birinci dönem veli toplantısı Cumartesi saat 10:00\'da sınıflarda yapılacaktır.',
-    sortOrder: order++,
+    sortOrder: order,
   }).returning({ id: announcements.id }));
 
   keep('tickerItems', await db.insert(tickerItems).values(
@@ -252,7 +252,6 @@ export async function seedDemo(
 ): Promise<SeedResult> {
   const now = opts.now ?? new Date();
   const tz = 'Europe/Istanbul';
-  const today = zonedParts(now, tz);
   const accounts: SeedResult['accounts'] = [];
 
   if (opts.superAdmin) {

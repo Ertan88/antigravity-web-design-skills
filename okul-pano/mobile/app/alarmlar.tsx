@@ -5,7 +5,6 @@ import Svg, { Circle } from 'react-native-svg';
 import { DutyAlarm } from '../modules/duty-alarm/index.ts';
 import { GroupBell, HeaderSquare } from '../src/alarmParts.tsx';
 import {
-  daysText,
   fillOnceDates,
   isPast,
   newAlarmId,

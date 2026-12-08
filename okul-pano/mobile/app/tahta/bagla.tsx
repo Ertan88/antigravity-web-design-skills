@@ -118,7 +118,7 @@ export default function TahtaBagla() {
     setLoaded(true);
   }, [board, loaded]);
 
-  const classes = opts.data?.classes ?? [];
+  const classes = useMemo(() => opts.data?.classes ?? [], [opts.data]);
   const className = useMemo(() => classes.find((c) => c.id === classId)?.name, [classes, classId]);
   // Sınıf seçilince ad kendiliğinden dolar (elle değiştirilmediyse)
   useEffect(() => {

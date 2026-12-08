@@ -52,7 +52,7 @@ import { meRoutes } from './routes/me.ts';
 import { bellOverrideRoutes } from './routes/bellOverrides.ts';
 import { privacyRoutes } from './routes/privacy.ts';
 import { runTrialReminders, signupRoutes } from './routes/signup.ts';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { schoolRoutes } from './routes/schools.ts';
 import { backupRoutes } from './routes/backup.ts';
 import { boardRoutes } from './routes/boards.ts';

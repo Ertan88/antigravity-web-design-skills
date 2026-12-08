@@ -1,6 +1,6 @@
 import { formatDuration, splitSchoolName, type BellStatus } from '@okulpano/shared/client';
 import { describeBell, type BellDayContext } from './RightColumn.tsx';
-import { AlertIcon, MegaphoneIcon, SchoolIcon } from './Icons.tsx';
+import { SchoolIcon } from './Icons.tsx';
 
 /** Tam ekran saat modu: büyük saat, tarih, zil durumu ve okul */
 export function ClockScreen({

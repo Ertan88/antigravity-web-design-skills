@@ -28,7 +28,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { BellRing, Check, ChevronDown, ChevronLeft, ChevronRight, Coffee, CopyPlus, Minus, Plus, Trash2, Utensils, Wand2 } from '../components/icons.tsx';
 import { useMemo, useState } from 'react';
-import { Alert, Button, Card, DeleteButton, EditButton, EmptyState, Field, IconButton, Input, Modal, PageHeader, Segmented, Spinner } from '../components/ui.tsx';
+import { Alert, Button, Card, DeleteButton, EditButton, EmptyState, Field, IconButton, Input, Modal, PageHeader, Spinner } from '../components/ui.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -397,7 +397,7 @@ export function BellSchedules() {
   const shift: Shift = dual ? shiftTab : 'morning';
   const schedules = list.data ?? [];
   const inShift = schedules.filter((s) => shiftOfSchedule(s) === shift);
-  const classList = classes.data ?? [];
+  const classList = useMemo(() => classes.data ?? [], [classes.data]);
   const counts = useMemo(() => (timetable.data?.length ? lessonCounts(timetable.data, classList, dual) : null), [timetable.data, classList, dual]);
   const bellClasses = useMemo(() => (timetable.data?.length ? bellClassDays(timetable.data, classList) : null), [timetable.data, classList]);
 

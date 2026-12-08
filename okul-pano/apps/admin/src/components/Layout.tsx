@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth.tsx';
 import { useInternshipAccess, useList, useSchool, type ClassGroup } from '../lib/data.ts';
 import { setClassNames } from '../lib/classLabel.ts';
 import { openCount, useCoverDay } from '../pages/covers/Covers.tsx';
-import { findNav, NAV, usePageNav, type NavItem } from '../lib/nav.ts';
+import { findNav, NAV, usePageNav } from '../lib/nav.ts';
 import { isPhoneWidth, openAppView, panelChosenOnPhone } from '../lib/appView.ts';
 import { useTheme } from '../lib/theme.ts';
 import { AccountSwitchButton } from './AccountSwitch.tsx';

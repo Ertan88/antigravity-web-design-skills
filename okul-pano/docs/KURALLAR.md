@@ -102,10 +102,12 @@ kalır; burada tekrarlanmaz.
   - Açığı kapatmak, "en az iki haftalık sürüm" kuralından önce gelir (kullanıcı kararı, 16 Kasım 2026). İki haftadan
     yeni bir sürüm kullanıldıysa bulgular tablosuna paket, sürüm ve tarih yazılır.
   - Açık yeni bir özellikle birlikte gelirse aynı işte kapatılır; ayrı bir işe bırakılmaz.
-- **CI denetimi:** Docker iş akışı önce tip denetimini (sunucu, panel, pano, ortak paket, mobil) ve testleri
-  çalıştırır; biri geçmezse imaj derlenmez ve yayımlanmaz. `npm audit` ayrı bir iş akışında (her gün ve paket
-  değişikliğinde) çalışır; açık bulunca kırmızı olur ama imajı durdurmaz (kullanıcı kararı, 8 Aralık 2026). Bu, push
-  öncesi yerel `npm audit` kuralının yerini tutmaz.
+- **CI denetimi:** Docker iş akışı önce tip denetimini (sunucu, panel, pano, ortak paket, mobil), kod denetimini
+  (`npm run lint`, ESLint; tek uyarı bile geçirmez) ve testleri çalıştırır; biri geçmezse imaj derlenmez ve
+  yayımlanmaz. `npm audit` ayrı bir iş akışında (her gün ve paket değişikliğinde) çalışır; açık bulunca kırmızı olur
+  ama imajı durdurmaz (kullanıcı kararı, 8 Aralık 2026). Bu, push öncesi yerel `npm audit` kuralının yerini tutmaz.
+- **Kod denetimi:** TypeScript kullanılmayan değişkeni ve parametreyi hata sayar (`noUnusedLocals`,
+  `noUnusedParameters`); bilerek kullanılmayan parametre `_` ile başlar. Push öncesi `npm run lint` temiz olmalıdır.
 - Docker imajı yalnızca derlenmiş dosyaları içerir; geliştirme bağımlılıkları ve kaynak haritaları üretime girmez.
 - Üretim veritabanına doğrudan erişilmez; veri değişikliği yalnızca uygulama ya da göç (migration) dosyasıyla yapılır.
   Göçler geri alınabilir ya da `IF NOT EXISTS` ile tekrar çalıştırılabilir yazılır.

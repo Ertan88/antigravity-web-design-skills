@@ -49,7 +49,7 @@ export function Teachers() {
   const fileInput = useRef<HTMLInputElement>(null);
   const pdfInput = useRef<HTMLInputElement>(null);
 
-  const all = list.data ?? [];
+  const all = useMemo(() => list.data ?? [], [list.data]);
   const sortedBranches = useMemo(() => [...(branches.data ?? [])].sort((a, b) => trCompare(a.name, b.name)), [branches.data]);
   const sortedTitles = useMemo(() => [...(titles.data ?? [])].sort((a, b) => trCompare(a.name, b.name)), [titles.data]);
 

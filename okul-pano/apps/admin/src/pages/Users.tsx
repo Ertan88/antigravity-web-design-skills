@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { OwnerTransferDialog, type TransferResult } from '../components/OwnerTransferDialog.tsx';
-import { Plus, QrCodeIcon, Tags } from '../components/icons.tsx';
+import { Plus, QrCodeIcon } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Button, PageHeader, Segmented, Spinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';

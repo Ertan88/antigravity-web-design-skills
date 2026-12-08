@@ -7,7 +7,7 @@ import {
   type DesignIcon,
 } from '@okulpano/shared/client';
 import { IconBus, IconCalendar, IconClock, IconFlag, IconMapPin, IconPencil, IconSpeakerphone, IconStar, IconTrophy, IconUsers, type Icon } from '@tabler/icons-react';
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 
 /* Simgeler: Tabler Icons (MIT), panel, pano ve mobil uygulamayla aynı set; SVG olduğu için emoji fontu gerekmez */
 const ICONS: Record<DesignIcon, Icon> = {

@@ -1,4 +1,4 @@
-import { mergePeople, PERSON_STATUS, type Member, type Person, type PersonRole, type Roster } from '@okulpano/shared';
+import { mergePeople, PERSON_STATUS, type Member, type PersonRole, type Roster } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';

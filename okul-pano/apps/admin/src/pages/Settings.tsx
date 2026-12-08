@@ -16,7 +16,7 @@ import { confirm } from '../components/confirm.tsx';
 import { downloadJson } from '../lib/download.ts';
 import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { SettingsLink, type SettingsTab } from '../components/SettingsLink.tsx';
+import { type SettingsTab } from '../components/SettingsLink.tsx';
 import { TickerSources } from './TickerSources.tsx';
 import { ConductDataSettings } from './Conduct.tsx';
 import { AreasDialog } from './Internship.tsx';

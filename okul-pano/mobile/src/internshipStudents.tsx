@@ -175,7 +175,7 @@ export function StudentsTab({
 }) {
   const [q, setQ] = useState("");
   const [classId, setClassId] = useState("");
-  const list = data?.students ?? [];
+  const list = useMemo(() => data?.students ?? [], [data]);
   const classes = useMemo(
     () =>
       [

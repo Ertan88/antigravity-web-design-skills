@@ -104,7 +104,6 @@ const addMin = (hm: string, n: number) => {
   const t = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + n;
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
-const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 /** Telefonun saatiyle (okul saat dilimi telefonla aynı varsayılır) */
 const at = (date: string, hm: string) => new Date(`${date}T${hm}:00`);
 const prevDate = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) - 86400_000).toISOString().slice(0, 10);

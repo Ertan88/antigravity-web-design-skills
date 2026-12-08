@@ -1,5 +1,5 @@
 import { DateInput } from '../components/pickers.tsx';
-import { compareClassNames, layoutModules, normalizeClassName, resolveLayout, studentSchema, errorText } from '@okulpano/shared';
+import { compareClassNames, layoutModules, resolveLayout, studentSchema, errorText } from '@okulpano/shared';
 import { classLabel } from '../lib/classLabel.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Cake, FileUp, Search, Trash2 } from '../components/icons.tsx';

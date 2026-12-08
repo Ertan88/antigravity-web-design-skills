@@ -1,14 +1,14 @@
-import { applyPersonRole, DUTY_PACKAGES, normalizeName, PERSON_ROLES, PERSON_STATUS, shortTitle, toggleDuty, type DutyKey, type Person } from '@okulpano/shared';
+import { applyPersonRole, DUTY_PACKAGES, normalizeName, shortTitle, toggleDuty, type DutyKey, type Person } from '@okulpano/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api } from '../src/api.ts';
 import { useAuth } from '../src/auth.tsx';
-import { STATUS_BADGE, usePeople } from '../src/people.ts';
+import { usePeople } from '../src/people.ts';
 import { Sheet } from '../src/sheet.tsx';
 import { Text } from '../src/text.tsx';
 import { colors, radius } from '../src/theme.ts';
-import { AddFab, Avatar, Badge, Button, Card, Chip, confirm, EditIconButton, Empty, ErrorNote, Field, Icon, Loading, Screen, Segmented, T, type IconName } from '../src/ui.tsx';
+import { AddFab, Avatar, Card, Chip, confirm, EditIconButton, Empty, ErrorNote, Field, Icon, Loading, Screen, Segmented, T, type IconName } from '../src/ui.tsx';
 
 type Filter = 'all' | 'none' | 'invited' | 'pending' | 'management';
 type Tab = 'people' | 'duties';

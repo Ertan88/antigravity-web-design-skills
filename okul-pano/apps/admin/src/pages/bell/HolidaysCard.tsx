@@ -11,7 +11,7 @@ import { useToast } from '../../components/Toast.tsx';
 import { Badge, Button, ACTION_SHAPE, Card, DELETE_TONE, IconButton, Input, Toggle } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
-import { useSchool, useSchoolPath, type School } from '../../lib/data.ts';
+import { useSchool, useSchoolPath } from '../../lib/data.ts';
 import { formatDate, formatDateLong } from '../../lib/format.ts';
 
 interface Upcoming {
@@ -92,7 +92,6 @@ const BRIDGE_NAME = 'İdari İzin (Köprü Günü)';
 export function HolidaysCard() {
   const { schoolId, can } = useAuth();
   const path = useSchoolPath('holidays');
-  const schoolPath = useSchoolPath();
   const school = useSchool();
   const savedEnd = school.data?.settings.halfDayEnd ?? '13:00';
   const qc = useQueryClient();
@@ -362,9 +361,6 @@ const dm = formatDate;
 function AcademicYearBox({ canSettings }: { canSettings: boolean }) {
   const { schoolId } = useAuth();
   const path = useSchoolPath('academic-calendar');
-  const schoolPath = useSchoolPath();
-  const qc = useQueryClient();
-  const toast = useToast();
   const cal = useQuery({ queryKey: [schoolId, 'holidays', 'academic'], queryFn: () => api<SchoolAcademic>(path), enabled: Boolean(schoolId) });
   const years = cal.data?.years ?? [];
   if (!cal.data) return null;

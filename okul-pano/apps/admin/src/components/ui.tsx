@@ -296,8 +296,13 @@ export function Select({
       return;
     }
     if (e.key === 'Escape' || e.key === 'Tab') setOpen(false);
-    else if (e.key === 'ArrowDown') (e.preventDefault(), setActive((a) => move(a, 1)));
-    else if (e.key === 'ArrowUp') (e.preventDefault(), setActive((a) => move(a, -1)));
+    else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((a) => move(a, 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((a) => move(a, -1));
+    }
     else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (options[active]) choose(options[active]!);

@@ -4,7 +4,7 @@ import { announcementSchema, autoSlideSeconds, designTemplate, endOfDay, hasAdva
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import type { ModalApi } from '../../components/CrudPage.tsx';
-import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Image as ImageIcon, LayoutTemplate, PlayCircle, Type } from '../../components/icons.tsx';
+import { ArrowLeft, ArrowRight, CalendarDays, Check, Image as ImageIcon, LayoutTemplate, PlayCircle, Type } from '../../components/icons.tsx';
 import { ImageUpload } from '../../components/ImageUpload.tsx';
 import { Alert, Button, Field, Input, Modal, Textarea, Toggle } from '../../components/ui.tsx';
 import { useList, useSchool, type Announcement, type AnnouncementSchedule, type Screen } from '../../lib/data.ts';

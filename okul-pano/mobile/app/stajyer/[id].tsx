@@ -1,12 +1,7 @@
 import { INTERN_END_REASONS, type InternEndReason } from "@okulpano/shared";
 import { classLabel } from "../../src/day.ts";
-import { errorText } from "@okulpano/shared";
-import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
-import { api } from "../../src/api.ts";
-import { useAuth, useSchoolPath } from "../../src/auth.tsx";
 import { useSchoolQuery } from "../../src/data.ts";
 import { VISIT_DAYS } from "../../src/internshipForms.tsx";
 import { Text } from "../../src/text.tsx";
@@ -14,7 +9,6 @@ import { colors, radius, tiles, type TileTone } from "../../src/theme.ts";
 import {
   Button,
   Card,
-  confirm,
   Empty,
   ErrorNote,
   Loading,
@@ -104,10 +98,6 @@ const shortDate = (iso: string) =>
   fmt(iso, { day: "numeric", month: "long", year: "numeric" });
 const monthText = (m: string) =>
   fmt(`${m}-15`, { month: "long", year: "numeric" });
-const addDays = (iso: string, n: number) =>
-  new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400_000)
-    .toISOString()
-    .slice(0, 10);
 
 function periodText(p: Period, yearStart: string) {
   const from = p.startDate
@@ -179,11 +169,7 @@ function Totals({ t }: { t: Totals }) {
 
 export default function InternRecord() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { school } = useAuth();
-  const qc = useQueryClient();
   const rec = useSchoolQuery<Record>(`internship/students/${id}/record`);
-  const assignPath = useSchoolPath("internship/students/assign");
-  const [error, setError] = useState<string | null>(null);
   const d = rec.data;
   const s = d?.student;
   const b = d?.business;
@@ -435,11 +421,6 @@ export default function InternRecord() {
             ))
           )}
 
-          {error && (
-            <T size={13} color={colors.danger}>
-              {error}
-            </T>
-          )}
           {d.editable && b && (
             <View style={{ alignItems: "flex-start", marginTop: 4 }}>
               <Button

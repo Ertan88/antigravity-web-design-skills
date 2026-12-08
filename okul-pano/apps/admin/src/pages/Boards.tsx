@@ -675,7 +675,6 @@ export function BoardsPage() {
 
   const all = useMemo(() => boards.data ?? [], [boards.data]);
   const floors = useMemo(() => [...new Set(all.map((b) => b.floor).filter((f): f is string => Boolean(f)))].sort((a, b) => a.localeCompare(b, 'tr')), [all]);
-  const hasWorkshop = all.some((b) => b.kind === 'workshop');
   const nameOf = new Map(all.map((b) => [b.id, b.name]));
   const refresh = () => qc.invalidateQueries({ queryKey: [schoolId, 'boards'] });
   const counts = {

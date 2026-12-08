@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { LayoutEditor } from '../../components/LayoutEditor.tsx';
 import { SaveBar } from '../../components/SaveBar.tsx';
 import { useToast } from '../../components/Toast.tsx';
-import { Button, Card, Field, Input, Segmented, Select, Spinner, Toggle } from '../../components/ui.tsx';
+import { Card, Field, Input, Segmented, Select, Spinner, Toggle } from '../../components/ui.tsx';
 import { TimeInput } from '../../components/pickers.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';

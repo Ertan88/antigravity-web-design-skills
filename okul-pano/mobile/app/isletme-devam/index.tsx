@@ -5,7 +5,6 @@ import { Pressable, View } from 'react-native';
 import { useInternshipAccess, useSchoolQuery } from '../../src/data.ts';
 import {
   addDays,
-  fmtDays,
   isoWeekday,
   monthName,
   pickable,
@@ -121,7 +120,7 @@ export default function IsletmeDevam() {
       .filter((s) => s.editable)
       .flatMap((s) =>
         (['am', 'pm'] as Half[])
-          .filter((h, i) => {
+          .filter((_h, i) => {
             const c = s.cells[di]![i]!;
             return pickable(c) && (!onlyEmpty || c === '?' || c === '');
           })

@@ -110,7 +110,7 @@ export async function sendMail(env: Env, msg: { to: string; subject: string; tex
     await cached.transport.sendMail({ from: env.SMTP_FROM, ...msg });
   } catch (err) {
     console.error('[e-posta] SMTP:', err instanceof Error ? err.message : err);
-    throw new Error(smtpError(err));
+    throw new Error(smtpError(err), { cause: err });
   }
   return true;
 }

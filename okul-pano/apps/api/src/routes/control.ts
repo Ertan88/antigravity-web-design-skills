@@ -1,21 +1,14 @@
-import { dutySubstitutionSchema, zonedParts, type Permission } from '@okulpano/shared';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, or } from 'drizzle-orm';
+import { dutySubstitutionSchema, zonedParts } from '@okulpano/shared';
+import { and, asc, count, eq, gt, isNull, lte, or } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, duties, dutySubstitutions, screens, teacherLeaves, teachers, users } from '../db/schema.ts';
+import { announcements, duties, dutySubstitutions, screens, teacherLeaves, teachers } from '../db/schema.ts';
 import { addDays, dutyDay, dutyGaps, dutyScheduleStatus, weekdayOf } from '../lib/dayinfo.ts';
-import { badRequest, forbidden, notFound, parse } from '../lib/errors.ts';
+import { badRequest, notFound, parse } from '../lib/errors.ts';
 import { tell, usersForTeacher } from '../lib/push.ts';
 
 const dateQuery = z.object({ date: z.iso.date().optional() });
-
-/** İzinlerden herhangi biri yeterli (ör. uzaktan komut: pano yönetimi ya da ekranlar) */
-function anyOf(...perms: Permission[]) {
-  return async (req: FastifyRequest) => {
-    if (!perms.some((p) => req.ctx.permissions.includes(p))) throw forbidden();
-  };
-}
 
 /**
  * Mobil uygulamanın yönetici ekranları ve panel: nöbet boşlukları ve yerine görevlendirme, kontrol merkezi özeti.
@@ -23,8 +16,6 @@ function anyOf(...perms: Permission[]) {
 export async function controlRoutes(app: FastifyInstance) {
   const { db, bus } = app.deps;
   const member = { preHandler: [app.authenticate, schoolGuard()] };
-  const control = { preHandler: [app.authenticate, schoolGuard(), anyOf('board.control')] };
-  const schedule = { preHandler: [app.authenticate, schoolGuard('schedule.manage')] };
   const dutyWrite = { preHandler: [app.authenticate, schoolGuard('duties.manage')] };
   const todayOf = (req: FastifyRequest) => zonedParts(new Date(), req.ctx.school.timezone);
 

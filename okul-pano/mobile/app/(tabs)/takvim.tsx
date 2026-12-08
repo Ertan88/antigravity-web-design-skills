@@ -15,7 +15,7 @@ const SOURCE = { meb: 'MEB duyurusundan', manual: 'Elle girildi', builtin: 'Kuru
 type Row = { key: string; label: string; value: string };
 
 /** Onay kartı için satır satır özet (eski ve yeni tarihler yan yana): tarihler kısaltmasız */
-function rowsOf(data: AcademicCalendarData, startYear: number): Row[] {
+function rowsOf(data: AcademicCalendarData): Row[] {
   const sem = semesterBreak(data);
   const brk = (b: AcademicCalendarData['breaks'][number]): Row => ({ key: `b-${b.name}`, label: b.name, value: dateSpan(b.start, b.end) });
   return [
@@ -36,7 +36,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 type Now = { title: string; until: string | null; next: { name: string; inDays: number } | null; progress: number };
 
 /** Bugün eğitim yılının neresinde: dönem ya da tatil, bitişi, sonraki tatil ve geçen süre */
-function nowOf(data: AcademicCalendarData, startYear: number, t: string): Now {
+function nowOf(data: AcademicCalendarData, t: string): Now {
   const sem = semesterBreak(data);
   // Yaz tatili ayrıca adlandırılmaz: ders yılı bitince "Ders yılı bitti"
   const holidays = [...data.breaks.map((b) => ({ name: breakName(b.name), start: b.start, end: b.end })), { name: 'Yarıyıl tatili', ...sem }].sort((a, b) =>
@@ -137,7 +137,7 @@ export default function Takvim() {
 
 /** Şu an: dönem ya da tatil, bitişi, sonraki tatile kalan gün, ders yılının geçen kısmı (marka renginde, iki temada aynı) */
 function NowCard({ data, startYear, t }: { data: AcademicCalendarData; startYear: number; t: string }) {
-  const n = nowOf(data, startYear, t);
+  const n = nowOf(data, t);
   const pct = Math.round(n.progress * 100);
   return (
     <View style={{ backgroundColor: tiles.ink.bg, borderRadius: 22, padding: 16, gap: 4 }}>
@@ -160,8 +160,8 @@ function NowCard({ data, startYear, t }: { data: AcademicCalendarData; startYear
 function ReviewCard({ c, deciding, onDecide }: { c: CalendarRow; deciding: boolean; onDecide: (a: 'accept' | 'reject') => void }) {
   const [all, setAll] = useState(false);
   const shown = c.pending?.data ?? c.data;
-  const before = c.pending ? new Map(rowsOf(c.data, c.startYear).map((r) => [r.key, r.value])) : null;
-  const rows = rowsOf(shown, c.startYear);
+  const before = c.pending ? new Map(rowsOf(c.data).map((r) => [r.key, r.value])) : null;
+  const rows = rowsOf(shown);
   const changed = before ? rows.filter((r) => before.get(r.key) !== r.value) : rows;
   const list = all || !before ? rows : changed;
   return (

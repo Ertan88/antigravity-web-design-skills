@@ -400,7 +400,6 @@ export default function DuyuruYeni() {
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Ekran soru sorulmadan kapanırsa (oturum kapandı, bildirimden başka sayfaya geçildi) yazılanlar kaybolmaz

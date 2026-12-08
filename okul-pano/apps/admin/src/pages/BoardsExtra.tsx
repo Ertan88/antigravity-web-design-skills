@@ -3,10 +3,10 @@ import { BOARD_FAULT_LABELS, errorText, type BoardDevice, type BoardFaultChecks,
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState } from 'react';
-import { ChevronDown, Copy, FileSpreadsheet, RefreshCw, Search, Tool, X } from '../components/icons.tsx';
+import { ChevronDown, Copy, FileSpreadsheet, RefreshCw, Search, Tool } from '../components/icons.tsx';
 import { confirm } from '../components/confirm.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Button, Card, EmptyState, IconButton, Input, Modal, Segmented, Select, Spinner, Toggle } from '../components/ui.tsx';
+import { Button, Card, EmptyState, Input, Modal, Segmented, Spinner, Toggle } from '../components/ui.tsx';
 import { api, downloadFile } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useSchool, useSchoolPath, type School } from '../lib/data.ts';

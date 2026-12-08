@@ -55,7 +55,7 @@ export default function SinavTakvimi() {
   const [level, setLevel] = useState<string | null>(null);
 
   const today = q.data?.today ?? localIso();
-  const all = q.data?.exams ?? [];
+  const all = useMemo(() => q.data?.exams ?? [], [q.data]);
   const classes = useMemo(() => [...new Map(all.map((e) => [e.classGroupId, labelOf(e)])).entries()].sort((a, b) => compareClassNames(a[1], b[1])), [all]);
   const shown = all.filter((e) => {
     if (active === 'mine') {

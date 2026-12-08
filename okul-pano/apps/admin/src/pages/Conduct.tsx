@@ -919,7 +919,6 @@ export function ConductCriteria() {
   const path = useSchoolPath('conduct');
   const qc = useQueryClient();
   const toast = useToast();
-  const school = useSchool();
   const [level, setLevel] = useState<SchoolLevel | null>(null);
   const classes = useQuery({ queryKey: [schoolId, 'conduct', 'classes'], queryFn: () => api<ConductClass[]>(`${path}/classes`) });
   const lv = level ?? classes.data?.[0]?.level ?? 'high';
@@ -964,15 +963,6 @@ export function ConductCriteria() {
     onSuccess: refresh,
     onError: (e) => toast.error(e.message),
   });
-  const saveSettings = useMutation({
-    mutationFn: (settings: Partial<SchoolSettings>) => api<School>(schoolRoot(schoolId), { method: 'PATCH', body: { settings } }),
-    onSuccess: (data) => {
-      qc.setQueryData([schoolId, 'school'], data);
-      toast.success('Kaydedildi');
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
   const openForm = (c: Criterion | 'new') => {
     setError(null);
     setForm(c === 'new' ? { group: 'academic', label: '', points: 1, noteRequired: false } : { group: c.group, label: c.label, points: c.points, noteRequired: c.noteRequired });
@@ -983,7 +973,6 @@ export function ConductCriteria() {
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Geçersiz');
     save.mutate(parsed.data);
   };
-  const retention = school.data?.settings.conductRetention ?? 'year';
 
   return (
     <>

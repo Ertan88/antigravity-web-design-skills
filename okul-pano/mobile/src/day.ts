@@ -183,7 +183,7 @@ export function dative(name: string): string {
   const t = name.trim();
   const ch = t.slice(-1);
   const back = (v: string) => 'aıou'.includes(v);
-  let vowel: string | null = null;
+  let vowel: string;
   let consonant = false;
   if (/\d/.test(ch)) {
     const num = t.match(/(\d+)$/)![1]!.replace(/^0+(?=\d)/, '');

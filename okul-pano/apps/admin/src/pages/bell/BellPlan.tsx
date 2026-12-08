@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { Lock, Settings2 } from '../../components/icons.tsx';
 import { useState } from 'react';
 import { useToast } from '../../components/Toast.tsx';
-import { Badge, Button, Card, Modal, Segmented, Toggle } from '../../components/ui.tsx';
+import { Badge, Button, Card, Modal, Segmented } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
 import { useSchoolPath, type BellSchedule, type ClassGroup, type School, type TimetableEntry } from '../../lib/data.ts';

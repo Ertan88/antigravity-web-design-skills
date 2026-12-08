@@ -78,7 +78,7 @@ function TahtaListesi() {
   const [exam, setExam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const all = q.data ?? [];
+  const all = useMemo(() => q.data ?? [], [q.data]);
   const floors = useMemo(() => [...new Set(all.map((b) => b.floor).filter((f): f is string => Boolean(f)))].sort((a, b) => a.localeCompare(b, 'tr')), [all]);
   const hasWorkshop = all.some((b) => b.kind === 'workshop');
   const info = useSchoolInfo();

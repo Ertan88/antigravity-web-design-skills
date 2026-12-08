@@ -1,5 +1,5 @@
-import { normalizeName, trCompare } from '@okulpano/shared';
-import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { normalizeName } from '@okulpano/shared';
+import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
 import type { DB } from '../db/client.ts';
 import { duties, dutySubstitutions, dutySupervisors, schools, teacherLeaves, teachers, transportDuties } from '../db/schema.ts';
 import { holidaysInRange } from '../routes/holidays.ts';

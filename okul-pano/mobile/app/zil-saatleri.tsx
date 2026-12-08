@@ -86,7 +86,7 @@ export default function ZilSaatleri() {
   const nowMin = nowTick.getHours() * 60 + nowTick.getMinutes();
 
   const all = schedules.data ?? [];
-  const classList = classes.data ?? [];
+  const classList = useMemo(() => classes.data ?? [], [classes.data]);
   const inShift = all.filter((s) => shiftOfSchedule(s) === shift);
   const counts = useMemo(() => (timetable.data?.length ? lessonCounts(timetable.data, classList, dual) : null), [timetable.data, classList, dual]);
   const bellClasses = useMemo(() => (timetable.data?.length ? bellClassDays(timetable.data, classList) : null), [timetable.data, classList]);

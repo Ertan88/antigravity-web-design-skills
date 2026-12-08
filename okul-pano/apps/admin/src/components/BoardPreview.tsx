@@ -5,7 +5,6 @@ import clsx from 'clsx';
 import { useState } from 'react';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
-import { Input } from './ui.tsx';
 
 const DISPLAY_URL = (import.meta.env.VITE_DISPLAY_URL as string | undefined) ?? '/display/';
 

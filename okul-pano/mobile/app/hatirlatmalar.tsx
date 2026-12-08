@@ -9,7 +9,7 @@ import { TimePickSheet } from '../src/timePick.tsx';
 import { DutyAlarm } from '../modules/duty-alarm/index.ts';
 import { Text } from '../src/text.tsx';
 import { colors, tiles, type TileTone } from '../src/theme.ts';
-import { Toggle, Badge, Button, Card, Icon, Label, ListRow, Loading, Screen, T, type IconName } from '../src/ui.tsx';
+import { Toggle, Badge, Card, Icon, Label, ListRow, Loading, Screen, T, type IconName } from '../src/ui.tsx';
 
 /*
  * Bildirim ayarları: telefon bildirimleri (aç / kapat) ve nöbet hatırlatmaları tek sayfada.

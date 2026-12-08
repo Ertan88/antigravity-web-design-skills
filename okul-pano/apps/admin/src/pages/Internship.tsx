@@ -28,13 +28,11 @@ import {
   Trash2,
   Undo2,
   Users,
-  X,
 } from '../components/icons.tsx';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { useToast } from "../components/Toast.tsx";
 import {
-  ACTION_SHAPE,
   Alert,
   Badge,
   Button,
@@ -59,7 +57,7 @@ import { api } from "../lib/api.ts";
 import { useAuth } from "../lib/auth.tsx";
 import { useInternshipAccess, useList, useSchoolPath, type Teacher } from "../lib/data.ts";
 import { VISIT_DAYS, VisitDayPicker } from "./InternshipForms.tsx";
-import { InternshipSettingsDialog, SettingsPanel } from "./InternshipSettings.tsx";
+import { SettingsPanel } from "./InternshipSettings.tsx";
 import { InternStudentsPanel, useInterns } from "./internship/InternStudents.tsx";
 
 /*

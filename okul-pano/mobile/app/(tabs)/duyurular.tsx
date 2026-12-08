@@ -1,4 +1,4 @@
-import { DESIGN_PALETTES, designTemplate, designTitle, type AnnouncementDesign } from '@okulpano/shared/designs';
+import { DESIGN_PALETTES, designTitle, type AnnouncementDesign } from '@okulpano/shared/designs';
 import { parseYouTubeUrl, youTubeThumbnail } from '@okulpano/shared/youtube';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';

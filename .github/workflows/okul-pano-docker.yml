@@ -45,6 +45,8 @@ jobs:
         run: |
           npm run typecheck
           npm run typecheck --prefix mobile
+      - name: Kod denetimi (ESLint)
+        run: npm run lint
       - name: Testler (ortak paket ve sunucu)
         run: npm test
 

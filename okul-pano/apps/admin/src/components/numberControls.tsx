@@ -82,6 +82,8 @@ export function Stepper({
     };
     timer.current = window.setTimeout(tick, 400);
   };
+  // Yalnızca kaldırılırken: bekleyen tekrar durdurulur (stop yalnızca ref kullanır)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => () => stop(false), []);
   const btn = (d: number, label: string, sign: string) => {
     const atEdge = value !== '' && (d < 0 ? value <= min : value >= max);

@@ -1,6 +1,6 @@
 import { effectivePermissions, trialStatus, type Permission, type Role } from '@okulpano/shared';
 import { and, eq } from 'drizzle-orm';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import type { DB } from './db/client.ts';
 import { auditLogs, memberships, schools } from './db/schema.ts';
 import type { Env } from './env.ts';

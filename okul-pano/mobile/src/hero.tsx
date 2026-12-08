@@ -278,8 +278,8 @@ export function HeroBell({ data }: { data: MeToday }) {
   const periods = day.periods;
   const last = periods[periods.length - 1]!;
   const m = (sec: number) => Math.max(1, Math.ceil(sec / 60));
-  let title = '';
-  let right = '';
+  let title: string;
+  let right: string;
   let current: number | null = null;
   if (b.kind === 'lesson') {
     title = `${plabel(b.period)} sürüyor`;

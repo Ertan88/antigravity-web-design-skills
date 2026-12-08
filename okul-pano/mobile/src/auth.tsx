@@ -167,7 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPlatformModeState(mode !== 'school');
       if (!s.hasSession || !s.server) return setStatus('signedOut');
       // Son bilinen kullanıcı bilgisiyle ekran hemen açılır; güncel bilgi arkada gelir (yetki değiştiyse ekran yenilenir)
-      let cached: Me | null = null;
+      let cached: Me | null;
       try {
         cached = s.me ? (JSON.parse(s.me) as Me) : null;
       } catch {

@@ -1,12 +1,11 @@
 import type { Permission } from '@okulpano/shared/permissions';
-import { reminderSummary, useReminderSettings } from '../../src/reminders.ts';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { AccountsSheet } from '../../src/accountsSheet.tsx';
 import { switchAllowed } from '../../src/accounts.ts';
-import { Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from '../../src/text.tsx';
-import { membershipLabel, useAuth, type AppRole } from '../../src/auth.tsx';
+import { membershipLabel, useAuth } from '../../src/auth.tsx';
 import { schoolFullName } from '@okulpano/shared';
 import { useInternshipAccess, useMyLeaves } from '../../src/data.ts';
 import { useContactRequests, useOpenSchool } from '../../src/platform.tsx';
@@ -150,7 +149,6 @@ export default function Menu() {
   const theme = useThemeMode();
   const leaves = useMyLeaves();
   const internship = useInternshipAccess();
-  const [reminders] = useReminderSettings();
   const pendingLeaves = (leaves.data ?? []).filter((l) => l.approvalStatus === 'pending').length;
   const managerial = role === 'owner' || role === 'admin';
 
