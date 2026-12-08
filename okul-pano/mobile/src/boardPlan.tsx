@@ -1,24 +1,35 @@
-import { buildPlan, planBoxText, planState, PLAN_ASPECT, PLAN_BOX_H, PLAN_COLORS, PLAN_STATE_COLOR, PLAN_STATE_LABEL, type BuiltArea, type PlanArea, type PlanColor } from '@okulpano/shared';
-import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { BOARD_FAULT_LABELS, buildPlan, errorText, type BoardFaultKind, planBoxText, planState, PLAN_ASPECT, PLAN_BOX_H, PLAN_COLORS, PLAN_STATE_COLOR, PLAN_STATE_LABEL, type BuiltArea, type PlanArea, type PlanColor } from '@okulpano/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useKeepAwake } from 'expo-keep-awake';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { useEffect, useMemo, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StatusBar, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
-import type { BoardRow } from './boards.tsx';
+import type { BoardRow, UnlockResult } from './boards.tsx';
 import { classLabel } from './day.ts';
 import { Text } from './text.tsx';
 import { colors } from './theme.ts';
-import { Card, Chip, Loading, T } from './ui.tsx';
+import { Button, Card, Chip, Icon, Loading, T } from './ui.tsx';
 
 /*
  * Kat planı (telefon): üstte alan çipleri (sorunlu sayısıyla), altında seçilen alanın krokisi. Kutuda büyük yazı yer
  * adı, altında sınıf ve durum; durum köşedeki noktadır. Kutuya dokununca tahtanın alt sayfası açılır. Düzenleme
  * yalnızca web panelinde.
+ *
+ * Tam ekran (tasarım A): plan kartındaki düğmeyle ya da telefon yan çevrilince (otomatik döndürme açıksa) plan yatay
+ * ekranı kaplar. Uygulama dikeye kilitlidir; yalnızca Kat planı görünümündeyken telefonla döner. Tam ekranda ekran
+ * kararmaz. Kapat'a basılınca yan çevirme bu görünümde bir daha tam ekranı açmaz (telefon hâlâ yan tutuluyorsa ekran
+ * yeniden açılmasın diye); Kat planına yeniden girilince yine çalışır.
  */
 
 export type PlanRow = BoardRow & { placeName?: string | null; plan?: { areaId: string; x: number; y: number; vertical: boolean } | null; planPos?: { row: 'top' | 'bottom'; order: number } | null };
 
 const hex = (c: PlanColor) => PLAN_COLORS[c] ?? PLAN_COLORS.indigo;
+const native = Platform.OS !== 'web';
+const LEGEND = ['locked', 'open', 'exam', 'offline', 'trouble'] as const;
+const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 /** İki rengi karıştırır (alanın soluk zemini) */
 function mix(a: string, b: string, t: number) {
@@ -29,10 +40,18 @@ function mix(a: string, b: string, t: number) {
   return `#${x.map((v, i) => Math.round(v * t + y[i]! * (1 - t)).toString(16).padStart(2, '0')).join('')}`;
 }
 
-function Room({ area, byId, onBox }: { area: BuiltArea; byId: Map<string, PlanRow>; onBox: (b: PlanRow) => void }) {
+/** Yön kilidi: hata (web, desteklemeyen cihaz) yutulur */
+const orient = (lock: ScreenOrientation.OrientationLock | null) => {
+  if (!native) return;
+  void (lock ? ScreenOrientation.lockAsync(lock) : ScreenOrientation.unlockAsync()).catch(() => {});
+};
+
+function Room({ area, byId, onBox, selected, big }: { area: BuiltArea; byId: Map<string, PlanRow>; onBox: (b: PlanRow) => void; selected?: string | null; big?: boolean }) {
   const [w, setW] = useState(0);
   const h = w / PLAN_ASPECT;
   const c = hex(area.color);
+  // Tam ekranda yazılar alanla birlikte büyür
+  const k = big ? Math.min(1.7, Math.max(1, w / 360)) : 1;
   return (
     <View
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
@@ -42,7 +61,7 @@ function Room({ area, byId, onBox }: { area: BuiltArea; byId: Map<string, PlanRo
         <>
           {!area.doors.some((d) => d.x > 30 && d.x < 70 && d.y > 25 && d.y < 75) && (
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: w * 0.3 }}>
-              <Text style={{ fontSize: 11, color: colors.faint, textAlign: 'center' }}>{area.name}</Text>
+              <Text style={{ fontSize: 11 * k, color: colors.faint, textAlign: 'center' }}>{area.name}</Text>
             </View>
           )}
           {area.doors.map((d, i) => {
@@ -60,26 +79,28 @@ function Room({ area, byId, onBox }: { area: BuiltArea; byId: Map<string, PlanRo
             const left = (s.x / 100) * w - bw / 2;
             const top = (s.y / 100) * h - bh / 2;
             const sub = [t.sub, PLAN_STATE_LABEL[st]].filter(Boolean).join(' · ');
+            const on = selected === b.id;
             return (
               <Pressable
                 key={s.boardId}
                 accessibilityRole="button"
+                accessibilityState={{ selected: on }}
                 accessibilityLabel={`${t.main}${t.sub ? `, ${t.sub}` : ''}, ${PLAN_STATE_LABEL[st]}`}
                 onPress={() => onBox(b)}
                 hitSlop={4}
-                style={({ pressed }) => ({ position: 'absolute', left, top, width: bw, height: bh, borderRadius: 7, borderWidth: 2, borderColor: c, backgroundColor: colors.elevated, opacity: pressed ? 0.7 : 1, alignItems: 'center', justifyContent: 'center' })}
+                style={({ pressed }) => ({ position: 'absolute', left, top, width: bw, height: bh, borderRadius: 7, borderWidth: on ? 3 : 2, borderColor: c, backgroundColor: on ? mix(c, colors.elevated, 0.16) : colors.elevated, opacity: pressed ? 0.7 : 1, alignItems: 'center', justifyContent: 'center' })}
               >
                 <View style={s.vertical ? { position: 'absolute', right: 3, top: '10%', bottom: '10%', width: 3, borderRadius: 2, backgroundColor: c } : { position: 'absolute', left: '10%', right: '10%', top: 3, height: 3, borderRadius: 2, backgroundColor: c }} />
                 {/* Dik kutuda yazı aşağıdan yukarı okunur */}
                 <View style={s.vertical ? { width: bh, alignItems: 'center', transform: [{ rotate: '-90deg' }] } : { width: bw, alignItems: 'center', paddingHorizontal: 2 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: colors.ink }}>
+                  <Text numberOfLines={1} style={{ fontSize: 11 * k, fontWeight: '700', color: colors.ink }}>
                     {t.main}
                   </Text>
-                  <Text numberOfLines={1} style={{ fontSize: 8.5, color: colors.faint }}>
+                  <Text numberOfLines={1} style={{ fontSize: 8.5 * k, color: colors.faint }}>
                     {sub}
                   </Text>
                 </View>
-                <View style={{ position: 'absolute', ...(s.vertical ? { left: -6, bottom: -6 } : { right: -6, top: -6 }), width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.card, backgroundColor: PLAN_STATE_COLOR[st] }} />
+                <View style={{ position: 'absolute', ...(s.vertical ? { left: -6, bottom: -6 } : { right: -6, top: -6 }), width: 12 * k, height: 12 * k, borderRadius: 6 * k, borderWidth: 2, borderColor: colors.card, backgroundColor: PLAN_STATE_COLOR[st] }} />
               </Pressable>
             );
           })}
@@ -89,7 +110,24 @@ function Room({ area, byId, onBox }: { area: BuiltArea; byId: Map<string, PlanRo
   );
 }
 
-export function PlanPanel({ boards, workshopLabel, onBox }: { boards: PlanRow[]; workshopLabel: string; onBox: (b: PlanRow) => void }) {
+function Legend({ size = 11.5 }: { size?: number }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 }}>
+      {LEGEND.map((s) => (
+        <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: PLAN_STATE_COLOR[s], borderWidth: s === 'offline' ? 1 : 0, borderColor: '#94a3b8' }} />
+          <T size={size} color={colors.muted}>
+            {PLAN_STATE_LABEL[s]}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const areaTitle = (a: BuiltArea) => (a.building ? `${a.building} · ${a.name}` : a.name).toLocaleUpperCase('tr');
+
+export function PlanPanel({ boards, workshopLabel, onBox, paused }: { boards: PlanRow[]; workshopLabel: string; onBox: (b: PlanRow) => void; /** Üstte alt sayfa açıkken telefon dönmez */ paused?: boolean }) {
   const path = useSchoolPath('boards');
   const { school } = useAuth();
   const q = useQuery({ queryKey: [school?.id, 'boards', 'plan'], queryFn: () => api<PlanArea[]>(`${path}/plan`) });
@@ -98,6 +136,30 @@ export function PlanPanel({ boards, workshopLabel, onBox }: { boards: PlanRow[];
   const [pick, setPick] = useState<string | null>(null);
   const area = built.find((a) => a.id === pick) ?? built[0];
   const trouble = (a: BuiltArea) => a.spots.filter((s) => byId.get(s.boardId) && planState(byId.get(s.boardId)!) === 'trouble').length;
+
+  // Tam ekran: 'button' düğmeyle (yatay kilitli), 'rotate' telefon yan çevrilince (telefonla döner)
+  const [full, setFull] = useState<'button' | 'rotate' | null>(null);
+  const [rotateOk, setRotateOk] = useState(true);
+  const { width, height } = useWindowDimensions();
+  const landscape = width > height;
+  useEffect(() => {
+    if (!native) return;
+    if (full === 'button') orient(ScreenOrientation.OrientationLock.LANDSCAPE);
+    else if (full === 'rotate' || (rotateOk && !paused)) orient(null);
+    else orient(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+  }, [full, rotateOk, paused]);
+  // Görünümden çıkınca uygulama yine dikey
+  useEffect(() => () => orient(ScreenOrientation.OrientationLock.PORTRAIT_UP), []);
+  useEffect(() => {
+    if (!native) return;
+    if (landscape && !full && rotateOk && !paused) setFull('rotate');
+    else if (!landscape && full === 'rotate') setFull(null);
+  }, [landscape, full, rotateOk, paused]);
+  const close = () => {
+    setRotateOk(false);
+    setFull(null);
+  };
+
   if (q.isLoading) return <Loading />;
   if (!area) return null;
   const c = hex(area.color);
@@ -113,29 +175,208 @@ export function PlanPanel({ boards, workshopLabel, onBox }: { boards: PlanRow[];
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: c }} />
           <Text style={{ flex: 1, fontSize: 14, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
-            {(area.building ? `${area.building} · ${area.name}` : area.name).toLocaleUpperCase('tr')}
+            {areaTitle(area)}
           </Text>
           <T size={12} color={trouble(area) ? colors.danger : colors.muted}>
             {`${area.spots.length} tahta${trouble(area) ? ` · ${trouble(area)} sorunlu` : ''}`}
           </T>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tam ekran"
+            hitSlop={8}
+            onPress={() => setFull('button')}
+            style={({ pressed }) => ({ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: c, backgroundColor: mix(c, colors.card, 0.1), opacity: pressed ? 0.7 : 1 })}
+          >
+            <Icon name="maximize" size={18} color={c} />
+          </Pressable>
         </View>
         <Room area={area} byId={byId} onBox={onBox} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 }}>
-          {(['locked', 'open', 'exam', 'offline', 'trouble'] as const).map((s) => (
-            <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: PLAN_STATE_COLOR[s], borderWidth: s === 'offline' ? 1 : 0, borderColor: '#94a3b8' }} />
-              <T size={11.5} color={colors.muted}>
-                {PLAN_STATE_LABEL[s]}
-              </T>
-            </View>
-          ))}
-        </View>
+        <Legend />
         {area.auto && (
           <T size={12} color={colors.faint}>
             Tahtalar katlarına göre kendiliğinden dizildi. Krokiye göre yerleştirme web panelinden yapılır.
           </T>
         )}
+        {native && (
+          <T size={12} color={colors.faint}>
+            Tam ekran için düğmeye dokunun ya da telefonu yan çevirin.
+          </T>
+        )}
       </Card>
+      {full && (
+        <FullPlan
+          built={built}
+          areaId={area.id}
+          onArea={setPick}
+          byId={byId}
+          onClose={close}
+          onDetail={(b) => {
+            close();
+            onBox(b);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/** Tam ekran plan (tasarım A): plan ekranı kaplar, sol üstte alan ve oklar, kutuya dokununca sağda panel */
+function FullPlan({ built, areaId, onArea, byId, onClose, onDetail }: { built: BuiltArea[]; areaId: string; onArea: (id: string) => void; byId: Map<string, PlanRow>; onClose: () => void; onDetail: (b: PlanRow) => void }) {
+  useKeepAwake('okulyayin-plan', { suppressDeactivateWarnings: true });
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  const [sel, setSel] = useState<string | null>(null);
+  const i = Math.max(0, built.findIndex((a) => a.id === areaId));
+  const area = built[i]!;
+  const c = hex(area.color);
+  const n = area.spots.filter((s) => byId.get(s.boardId) && planState(byId.get(s.boardId)!) === 'trouble').length;
+  const go = (d: number) => {
+    setSel(null);
+    onArea(built[(i + d + built.length) % built.length]!.id);
+  };
+  const board = sel ? byId.get(sel) : undefined;
+  const roomW = Math.max(0, Math.min(box.w, box.h * PLAN_ASPECT));
+  const panelW = Math.min(300, Math.max(220, width * 0.28));
+  const arrow = (d: number, label: string, name: 'chevron-back' | 'chevron-forward') => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} disabled={built.length < 2} onPress={() => go(d)} style={({ pressed }) => ({ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.elevatedBorder, opacity: built.length < 2 ? 0.35 : pressed ? 0.6 : 1 })}>
+      <Icon name={name} size={18} />
+    </Pressable>
+  );
+  return (
+    <Modal visible animationType="fade" statusBarTranslucent navigationBarTranslucent supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={onClose}>
+      <StatusBar hidden />
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.card }}>
+        <View style={{ flex: 1, paddingLeft: insets.left + 14, paddingRight: board ? 14 : insets.right + 14, paddingTop: 10, paddingBottom: insets.bottom + 8, gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingVertical: 4, borderRadius: 99, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.elevatedBorder }}>
+              {arrow(-1, 'Önceki alan', 'chevron-back')}
+              <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c }} />
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: '800', color: colors.ink }}>
+                {areaTitle(area)}
+              </Text>
+              <T size={12.5} color={colors.muted}>{`${area.spots.length} tahta`}</T>
+              {n > 0 && (
+                <T size={12.5} weight="700" color={colors.danger}>
+                  {`${n} sorunlu`}
+                </T>
+              )}
+              <T size={12.5} color={colors.faint}>{`${i + 1}/${built.length}`}</T>
+              {arrow(1, 'Sonraki alan', 'chevron-forward')}
+            </View>
+            <View style={{ flex: 1 }} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Tam ekranı kapat" hitSlop={8} onPress={onClose} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.elevatedBorder, opacity: pressed ? 0.6 : 1 })}>
+              <Icon name="close" size={20} />
+            </Pressable>
+          </View>
+          {/* Boş yere dokununca seçim kalkar */}
+          <Pressable accessible={false} onPress={() => setSel(null)} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            {roomW > 0 && (
+              <View style={{ width: roomW }}>
+                <Room area={area} byId={byId} big selected={sel} onBox={(b) => setSel(b.id === sel ? null : b.id)} />
+              </View>
+            )}
+          </Pressable>
+          <Legend size={12} />
+        </View>
+        {board && <SidePanel key={board.id} board={board} width={panelW + insets.right} padRight={insets.right} onClose={() => setSel(null)} onDetail={() => onDetail(board)} />}
+      </View>
+    </Modal>
+  );
+}
+
+/** Seçilen tahta: durum, Uzaktan aç / Kilitle, Ayrıntılar (dikey ekrandaki alt sayfayı açar) */
+function SidePanel({ board, width, padRight, onClose, onDetail }: { board: PlanRow; width: number; padRight: number; onClose: () => void; onDetail: () => void }) {
+  const base = useSchoolPath('boards');
+  const { school } = useAuth();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; tone: 'ok' | 'bad'; code?: string | null } | null>(null);
+  const t = planBoxText(board, classLabel);
+  const st = planState(board);
+  // Sorunun nedeni (listedeki durum yazısıyla aynı)
+  const faults = (board.openFaults ?? []).map((f) => BOARD_FAULT_LABELS[f as BoardFaultKind] ?? f);
+  const why = board.removeRequested
+    ? 'Kaldırılıyor'
+    : board.needsSetup
+      ? 'Kurulum bekliyor'
+      : board.condition === 'ui'
+        ? 'Kilit ekranı çalışmıyor'
+        : board.condition === 'unlocked'
+          ? 'Kilitlenmedi'
+          : faults.length
+            ? `Arıza bildirildi: ${faults.join(', ')}`
+            : null;
+  const lines = [t.sub, board.floor, board.unlocked?.by ? `Açan: ${board.unlocked.by}` : null].filter(Boolean).join(' · ');
+  const act = async (op: 'unlock' | 'lock') => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await api<UnlockResult | { ok: true }>(`${base}/${board.id}/${op}`, { method: 'POST', body: {} });
+      if (op === 'unlock') {
+        const u = r as UnlockResult;
+        if (u.ok) setNote({ text: `Açıldı. Zil çalınca kendiliğinden kilitlenir (en geç ${hhmm(u.until)}).`, tone: 'ok', code: u.offlineCode });
+        else setNote({ text: u.reason, tone: 'bad' });
+      } else setNote({ text: 'Kilitlendi.', tone: 'ok' });
+      await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
+    } catch (e) {
+      setNote({ text: errorText(e, 'Olmadı'), tone: 'bad' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <ScrollView style={{ width, flexGrow: 0, backgroundColor: colors.elevated, borderLeftWidth: 1, borderLeftColor: colors.elevatedBorder }} contentContainerStyle={{ padding: 16, paddingRight: padRight + 16, gap: 10, flexGrow: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
+          {t.main}
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Paneli kapat" hitSlop={10} onPress={onClose}>
+          <Icon name="close" size={18} color={colors.muted} />
+        </Pressable>
+      </View>
+      {lines ? (
+        <T size={12.5} color={colors.muted}>
+          {lines}
+        </T>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: PLAN_STATE_COLOR[st] }} />
+        <T size={13} weight="700" color={st === 'trouble' ? colors.danger : colors.ink}>
+          {PLAN_STATE_LABEL[st].replace(/^./, (x) => x.toLocaleUpperCase('tr'))}
+        </T>
+      </View>
+      {st === 'trouble' && why && (
+        <T size={12.5} color={colors.danger}>
+          {why}
+        </T>
+      )}
+      {note && (
+        <T size={12.5} color={note.tone === 'bad' ? colors.danger : colors.muted}>
+          {note.text}
+        </T>
+      )}
+      {note?.code && (
+        <View style={{ backgroundColor: colors.warningSoft, borderRadius: 12, padding: 10, gap: 4, alignItems: 'center' }}>
+          <T size={12} weight="700" color={colors.warning}>
+            Tahta internete bağlı değil. Tahtada “İnternet yoksa: kod gir”e dokunup bu kodu yazın:
+          </T>
+          <Text style={{ fontSize: 26, fontWeight: '800', letterSpacing: 5, color: colors.ink }}>{note.code}</Text>
+        </View>
+      )}
+      <View style={{ flex: 1, minHeight: 6 }} />
+      {board.unlocked ? (
+        <Button size="sm" loading={busy} onPress={() => void act('lock')}>
+          Kilitle
+        </Button>
+      ) : (
+        <Button size="sm" loading={busy} onPress={() => void act('unlock')}>
+          Uzaktan aç
+        </Button>
+      )}
+      <Button size="sm" variant="secondary" onPress={onDetail}>
+        Ayrıntılar
+      </Button>
+    </ScrollView>
   );
 }

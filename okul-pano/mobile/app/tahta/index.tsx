@@ -191,6 +191,7 @@ function TahtaListesi() {
             <PlanPanel
               boards={all as PlanRow[]}
               workshopLabel={room.many}
+              paused={Boolean(open || sendAll || notice)}
               onBox={(b) => {
                 setResult(null);
                 setExam(false);

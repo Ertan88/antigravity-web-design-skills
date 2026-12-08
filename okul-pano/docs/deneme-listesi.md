@@ -3,6 +3,23 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (telefon: tam ekran kat planı)
+
+Mobil 1.53.0 (yeni APK gerekir; ekran yönü modülü eklendi).
+
+- [ ] Akıllı tahtalar › "Kat planı": kartın başlığında tam ekran düğmesi var; dokununca ekran yatay oluyor, plan
+  ekranı kaplıyor, durum çubuğu gizleniyor.
+- [ ] Otomatik döndürme açıkken Kat planı görünümünde telefon yan çevrilince tam ekran açılıyor; dikeye çevrilince
+  kapanıyor. Liste görünümünde ve diğer sayfalarda uygulama dikey kalıyor.
+- [ ] Otomatik döndürme kapalıyken yan çevirme bir şey yapmıyor; düğme yine çalışıyor.
+- [ ] Sol üstteki ‹ › okları alanlar arasında geçiyor; "2/9" sırası doğru.
+- [ ] Kutuya dokununca sağda panel açılıyor; sorunlu tahtada neden yazıyor. "Uzaktan aç" ve "Kilitle" çalışıyor,
+  "Ayrıntılar" tam ekranı kapatıp alt sayfayı açıyor. Boş yere dokununca seçim kalkıyor.
+- [ ] Tam ekran açıkken ekran kararmıyor; kapatınca telefonun normal kararma süresi geri geliyor.
+- [ ] Kapat'a basınca dikey ekrana dönülüyor ve telefon yan tutulsa bile tam ekran kendiliğinden yeniden açılmıyor.
+- [ ] Çentikli ya da kameralı telefonda yatayda yazılar kameranın altında kalmıyor.
+- [ ] Açık ve koyu temada panel plandan ayrışıyor.
+
 ## 8 Aralık 2026 (tahta: krokiden kat planı)
 
 Sunucu, web paneli ve mobil 1.52.0. Tahtaya kurulum gerekmez. Denemede uydurma alan adları kullanılabilir.

@@ -112,6 +112,12 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   tahtanın kartı (Kilitle, Uzaktan aç, menü) açılır. "Yazdır": koyu başlık şeridi (okul adı türüyle), sayfada iki alan,
   yalnızca yer adları. Telefon: alan çipleri ve tek alan; kutuya dokununca tahtanın alt sayfası. Düzenleme yalnızca
   webde, tahta yönetimi yetkisiyle. "Kat" ayarı (nöbetçi kuralı) plan alanından ayrıdır.
+  Telefonda tam ekran (tasarım A): plan kartındaki düğmeyle ya da telefon yan çevrilince (otomatik döndürme açıksa)
+  plan yatay ekranı kaplar; sol üstte alan adı ve ‹ › oklarıyla alan değiştirme, sağ üstte kapatma. Kutuya dokununca
+  sağda panel: durum, sorunun nedeni, Uzaktan aç ya da Kilitle, "Ayrıntılar" (dikey alt sayfayı açar). Tam ekranda
+  ekran kararmaz. Uygulama dikeye kilitlidir; yalnızca Kat planı görünümündeyken telefonla döner. Kapat'a basılınca
+  yan çevirme o görünümde bir daha tam ekranı açmaz (telefon hâlâ yan tutuluyorsa ekran yeniden açılmasın diye).
+  Web sürümünde (/app) yan çevirme algılanmaz; düğme planı tam pencereye büyütür.
 - **Kurcalama bildirimi:** art arda yanlış kod, kaldırma koduyla silme ve kilit ekranının kapatılması idareye bildirilir
   (tahta başına saatte bir). Kilit ekranı çalışmıyor ve kilitlenmedi durumları da bildirilir.
 

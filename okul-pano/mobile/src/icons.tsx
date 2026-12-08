@@ -154,6 +154,7 @@ import IconUserPlus from '@tabler/icons-react-native/IconUserPlus';
 import IconUsers from '@tabler/icons-react-native/IconUsers';
 import IconUsersGroup from '@tabler/icons-react-native/IconUsersGroup';
 import IconX from '@tabler/icons-react-native/IconX';
+import IconMaximize from '@tabler/icons-react-native/IconMaximize';
 
 export type TablerIcon = ComponentType<SvgProps & { size?: number | string; strokeWidth?: number | string; color?: string }>;
 
@@ -195,6 +196,7 @@ export const ICONS = {
   'clipboard': IconClipboardFilled,
   'clipboard-outline': IconClipboard,
   'close': IconX,
+  'maximize': IconMaximize,
   'code': IconCode,
   'globe-outline': IconWorld,
   'document-text-outline': IconFileText,
