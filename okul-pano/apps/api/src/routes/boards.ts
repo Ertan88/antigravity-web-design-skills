@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, lessonCovers, memberships, schools, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
+import { announcements, boardCalls, boardEnrollKeys, boardEvents, boardFaults, boardOutbox, boardFiles, boardFileTargets, boardPairings, boards, classGroups, duties, examSchedule, lessonCovers, memberships, schools, students, teacherBranches, teachers, timetableEntries, users } from '../db/schema.ts';
 import { accessFor, activeExam, boardCondition, inSchoolHours, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, EXAM_MAX_MIN, classNames, matchScanCode, offlineCode, parseQr, periodNow, QR_MAX_AGE_SEC, todayAt, useNonce, verifyQr, type Board } from '../lib/boards.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
@@ -23,6 +23,8 @@ import { exportFileName, newWorkbook, sendXlsx, styleHeader, toBuffer } from '..
 export const BOARD_TOKEN_PREFIX = 'obt';
 const PAIRING_TTL_MS = 15 * 60 * 1000;
 const EVENT_KEEP_DAYS = 30;
+/** Sınıfa çağrı: bu süre içinde "Gördüm"e dokunulmazsa görülmedi sayılır */
+const CALL_SEEN_MS = 2 * 60_000;
 
 const boardSchema = z.object({
   name: z.string().trim().min(1, 'Tahtaya bir ad verin.').max(60),
@@ -417,6 +419,18 @@ export async function boardRoutes(app: FastifyInstance) {
     return reply.status(204).send();
   });
 
+  /** Sınıftaki "Gördüm": çağrı görüldü (yalnızca bu tahtanın, 2 dakikası dolmamış çağrısı) */
+  app.post('/api/board/calls/:id/seen', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const { id } = req.params as { id: string };
+    if (!UUID_RE.test(id)) throw notFound();
+    await db
+      .update(boardCalls)
+      .set({ seenAt: new Date() })
+      .where(and(eq(boardCalls.id, id), eq(boardCalls.boardId, board.id), isNull(boardCalls.seenAt), gt(boardCalls.createdAt, new Date(Date.now() - CALL_SEEN_MS))));
+    return reply.status(204).send();
+  });
+
   /** Tahta programı kaldırmadan hemen önce bildirir: tahta listeden silinir */
   app.post('/api/board/removed', async (req, reply) => {
     const { board } = await resolveBoard(req);
@@ -667,6 +681,80 @@ export async function boardRoutes(app: FastifyInstance) {
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'restart' });
     await audit(req, 'update', 'Akıllı tahta yeniden başlatma', b.id, b.name);
     return { ok: true };
+  });
+
+  /* ---------- Sınıfa çağrı ---------- */
+
+  const callSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('student'), classGroupId: z.string().regex(UUID_RE), schoolNo: z.string().trim().min(1, 'Okul numarasını yazın.').max(12), place: z.string().trim().min(2, 'Nereye çağrıldığını yazın.').max(60) }),
+    z.object({ kind: z.literal('note'), classGroupId: z.string().regex(UUID_RE), note: z.string().trim().min(2, 'Notu yazın.').max(140) }),
+  ]);
+
+  /** Tahtada görünen metin: öğrenci adı yazmaz */
+  const callText = (c: { kind: 'student' | 'note'; schoolNo: string | null; place: string | null; note: string | null }) =>
+    c.kind === 'student' ? `${c.schoolNo} numaralı öğrenci ${c.place}` : (c.note ?? '');
+
+  /**
+   * İdare sınıfa çağrı gönderir. Tahta kilitli ya da bağlı değilse çağrı tahtaya gitmez, hemen "Görülmedi" olur.
+   * Öğrencinin adı yalnızca tahtayı açan öğretmenin bildirim kutusuna gider; telefon bildirimi adsızdır.
+   */
+  app.post(`${base}/calls`, { ...member, config: { rateLimit: { max: 60, timeWindow: '1 hour' } } }, async (req, reply) => {
+    if (!isAdmin(req)) throw forbidden('Sınıfa çağrıyı idare gönderir.');
+    const body = parse(callSchema, req.body);
+    const [cls] = await db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(and(eq(classGroups.id, body.classGroupId), eq(classGroups.schoolId, req.ctx.schoolId)));
+    if (!cls) throw notFound('Sınıf bulunamadı.');
+    const [b] = await db.select().from(boards).where(and(eq(boards.schoolId, req.ctx.schoolId), eq(boards.classGroupId, cls.id), eq(boards.kind, 'class')));
+    if (!b) throw badRequest('Bu sınıfta akıllı tahta yok.');
+    let student: { fullName: string } | undefined;
+    if (body.kind === 'student') {
+      [student] = await db.select({ fullName: students.fullName }).from(students).where(and(eq(students.schoolId, req.ctx.schoolId), eq(students.schoolNo, body.schoolNo), eq(students.classGroupId, cls.id)));
+      if (!student) throw badRequest(`${body.schoolNo} numaralı öğrenci bu sınıfta yok.`);
+    }
+    const now = nowFor(req);
+    const delivered = boardHub.isOnline(b.id) && Boolean(b.unlockedUntil && b.unlockedUntil > now);
+    const values = { kind: body.kind, schoolNo: body.kind === 'student' ? body.schoolNo : null, place: body.kind === 'student' ? body.place : null, note: body.kind === 'note' ? body.note : null };
+    const [row] = await db.insert(boardCalls).values({ schoolId: req.ctx.schoolId, boardId: b.id, classGroupId: cls.id, ...values, sentBy: req.ctx.userId, delivered }).returning();
+    await db.delete(boardCalls).where(and(eq(boardCalls.schoolId, req.ctx.schoolId), lt(boardCalls.createdAt, new Date(Date.now() - 86400_000))));
+    if (delivered) {
+      boardHub.send(b.id, { type: 'call', id: row!.id, title: body.kind === 'student' ? 'İdareden çağrı' : 'İdareden not', text: callText(row!) });
+      if (b.unlockedBy && b.unlockedBy !== req.ctx.userId) {
+        const all = await db.select({ name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, req.ctx.schoolId));
+        const label = classDisplayName(cls.name, mainClassProgram(all.map((c) => c.name)));
+        await tell(app.deps, req.ctx.schoolId, [b.unlockedBy], {
+          kind: 'board-call',
+          title: `İdareden ${body.kind === 'student' ? 'çağrı' : 'not'} · ${label}`,
+          body: body.kind === 'student' ? `${student!.fullName} (${body.schoolNo}) ${body.place} çağrılıyor.` : body.note,
+          to: '/',
+          url: '/',
+          push: { body: body.kind === 'student' ? 'Sınıfınızdan bir öğrenci çağrılıyor. Ayrıntı uygulamada.' : 'İdareden not var. Ayrıntı uygulamada.' },
+        });
+      }
+    }
+    return reply.status(201).send({ id: row!.id, delivered });
+  });
+
+  /** Bugün gönderilen çağrılar: Görüldü / Görülmedi / Gönderildi (2 dakika dolmadıysa) */
+  app.get(`${base}/calls`, member, async (req) => {
+    if (!isAdmin(req)) throw forbidden('Çağrıları idare görür.');
+    const rows = await db
+      .select({ c: boardCalls, className: classGroups.name })
+      .from(boardCalls)
+      .leftJoin(classGroups, eq(classGroups.id, boardCalls.classGroupId))
+      .where(and(eq(boardCalls.schoolId, req.ctx.schoolId), gte(boardCalls.createdAt, new Date(Date.now() - 12 * 3600_000))))
+      .orderBy(desc(boardCalls.createdAt))
+      .limit(50);
+    const all = await db.select({ name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, req.ctx.schoolId));
+    const main = mainClassProgram(all.map((c) => c.name));
+    const now = Date.now();
+    return rows.map(({ c, className }) => ({
+      id: c.id,
+      className: className ? classDisplayName(className, main) : null,
+      kind: c.kind,
+      text: callText(c),
+      createdAt: c.createdAt.toISOString(),
+      seenAt: c.seenAt?.toISOString() ?? null,
+      status: c.seenAt ? 'seen' : !c.delivered || now - c.createdAt.getTime() > CALL_SEEN_MS ? 'missed' : 'sent',
+    }));
   });
 
   /** Sınıf tahtası: sınıf; atölye: kullanan sınıflar ve dersler (sınıf alanı boş kalır) */

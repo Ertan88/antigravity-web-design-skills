@@ -533,6 +533,13 @@
       "when": 1798425600000,
       "tag": "0075_fault_diagnosis",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798512000000,
+      "tag": "0076_board_calls",
+      "breakpoints": true
     }
   ]
 }

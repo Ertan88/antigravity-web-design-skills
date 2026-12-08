@@ -134,6 +134,8 @@ class Agent:
         self.outbox_state = None  # {"total", "done", "error", "busy", "at"}
         # Telefondan gelen site adresi (tahta açıkken tarayıcıda açılır): {"id", "url", "by", "until"}
         self.link = None
+        # İdareden çağrı (tahta açıkken sağ altta kart; 2 dakika): {"id", "title", "text", "until"}
+        self.call = None
         self.qr = None
         self.stop = False
 
@@ -562,6 +564,8 @@ class Agent:
             threading.Thread(target=self.fetch_plan, daemon=True).start()
         elif event == "update":
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
+        elif event == "call":
+            self.set_call(data or {})
         elif event == "diagnose":
             threading.Thread(target=self.diagnose, args=(str((data or {}).get("faultId", ""))[:40],), daemon=True).start()
         elif event == "restart":
@@ -607,6 +611,30 @@ class Agent:
                 return
             self.link = {"id": str(data.get("id", ""))[:40], "url": url, "by": (str(data["by"])[:80] if data.get("by") else None), "until": now + 60}
         log("bağlantı geldi")
+
+    def set_call(self, data):
+        """İdareden çağrı: yalnızca tahta açıkken; 2 dakika içinde "Gördüm"e dokunulmazsa kart kalkar"""
+        now = self.now()
+        with self.lock:
+            if not planner.is_unlocked(self.unlocked_until, now):
+                return
+            self.call = {"id": str(data.get("id", ""))[:40], "title": str(data.get("title") or "İdareden çağrı")[:40], "text": str(data.get("text") or "")[:160], "until": now + 120}
+        log("idareden çağrı geldi")
+
+    def ack_call(self, cid):
+        """"Gördüm": sunucuya bildirilir (internet yoksa kart yine kalkar)"""
+        with self.lock:
+            if not self.call or self.call["id"] != cid:
+                return {"ok": True}
+            self.call = None
+        threading.Thread(target=self._post_seen, args=(cid,), daemon=True).start()
+        return {"ok": True}
+
+    def _post_seen(self, cid):
+        try:
+            self.request("POST", "/api/board/calls/{}/seen".format(cid), {})
+        except Exception as e:
+            log("çağrı görüldü bildirilemedi:", e)
 
     def lock_bg_view(self, plan):
         """Kilit ekranı arka planı: görsel henüz inmediyse tema rengi (teal)"""
@@ -1068,6 +1096,8 @@ class Agent:
                 "lockBg": self.lock_bg_view(plan),
                 # Telefondan gelen site: yalnızca tahta açıkken
                 "link": {"id": self.link["id"], "url": self.link["url"], "by": self.link["by"]} if open_ and self.link and now < self.link["until"] else None,
+                # İdareden çağrı: yalnızca tahta açıkken
+                "call": {"id": self.call["id"], "title": self.call["title"], "text": self.call["text"]} if open_ and self.call and now < self.call["until"] else None,
                 # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın); kilitliyken yalnızca sayısı
                 "files": self.file_rows() if open_ else [],
                 "waiting": len(self.inbox) + len(self.pending),
@@ -1133,6 +1163,8 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.outbox_send(msg.get("paths"))
             elif op == "extend":
                 out = agent.extend_now()
+            elif op == "call-ack":
+                out = agent.ack_call(str(msg.get("id", ""))[:40])
             elif op == "audio":
                 out = agent.set_muted(msg.get("muted"))
             else:

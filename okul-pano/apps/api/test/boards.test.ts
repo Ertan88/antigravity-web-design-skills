@@ -296,6 +296,38 @@ describe('akıllı tahta', () => {
     }
   });
 
+  it('sınıfa çağrı: tahtada ad yok, öğretmene ad bildirim kutusunda; Gördüm ve Görülmedi', async () => {
+    expectStatus(await owner.post(path('students'), { schoolNo: '1234', fullName: 'Deniz Örnek', birthDate: '2010-05-04', classGroupId: classId }), 201);
+    const send = (who: string, body: object) => as(who, 'POST', path('boards/calls'), LESSON, body);
+    expect((await send('Ayşe', { kind: 'note', classGroupId: classId, note: 'Deneme' })).statusCode).toBe(403);
+    expect((await send('owner', { kind: 'student', classGroupId: classId, schoolNo: '9999', place: 'müdür yardımcısı odasına' })).statusCode).toBe(400);
+    // Tahta kilitli: tahtaya gitmez, görülmedi
+    const locked = (await send('owner', { kind: 'student', classGroupId: classId, schoolNo: '1234', place: 'müdür yardımcısı odasına' })).json();
+    expect(locked.delivered).toBe(false);
+    const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
+    const sent = vi.spyOn(boardHub, 'send');
+    try {
+      // Dersin öğretmeni açar, idare çağırır
+      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true });
+      const r = (await send('owner', { kind: 'student', classGroupId: classId, schoolNo: '1234', place: 'müdür yardımcısı odasına' })).json();
+      expect(r.delivered).toBe(true);
+      const msg = sent.mock.calls.find(([id, m]) => id === boardId && m.type === 'call')![1] as { id: string; text: string };
+      expect(msg.text).toBe('1234 numaralı öğrenci müdür yardımcısı odasına');
+      expect(msg.text).not.toContain('Deniz');
+      const inbox = (await as('Ayşe', 'GET', path('inbox'), LESSON)).json();
+      const items = (Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? [])) as { body: string }[];
+      expect(items.some((n) => n.body.includes('Deniz Örnek (1234)'))).toBe(true);
+      expectStatus(await t.app.inject({ method: 'POST', url: `/api/board/calls/${msg.id}/seen`, headers: { authorization: `Bearer ${boardToken}` } }), 204);
+      const list = (await owner.get(path('boards/calls'))).json() as { id: string; status: string }[];
+      expect(list.find((c) => c.id === msg.id)!.status).toBe('seen');
+      expect(list.find((c) => c.id === locked.id)!.status).toBe('missed');
+      expectStatus(await owner.post(path(`boards/${boardId}/lock`), {}), 200);
+    } finally {
+      online.mockRestore();
+      sent.mockRestore();
+    }
+  });
+
   it('tahta sorumlusu: tahtaları yönetir, tahta ayarlarını değiştirir; okulun diğer ayarlarını ve sorumluları değiştiremez', async () => {
     const members = (await owner.get(path('members'))).json() as { email: string; userId: string }[];
     const cem = members.find((m) => m.email === 'cem@tahta.test')!.userId;

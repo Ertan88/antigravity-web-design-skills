@@ -164,6 +164,11 @@ function TahtaListesi() {
               <Banner icon="tool" tone="danger" title={`${faults} açık arıza`} text="Tahtanın testi ve olası neden" right={<Icon name="chevron-forward" size={18} color={colors.danger} />} />
             </Pressable>
           )}
+          {admin && (
+            <Button variant="secondary" icon="megaphone-outline" onPress={() => router.push('/tahta/cagri')}>
+              Sınıfa çağrı
+            </Button>
+          )}
           {(floors.length > 0 || hasWorkshop) && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
               <Chip label="Bütün okul" selected={!floor} onPress={() => setFloor(null)} />

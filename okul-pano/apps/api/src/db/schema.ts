@@ -1303,6 +1303,34 @@ export const boardOutbox = pgTable(
 );
 
 /** Tahta arıza bildirimleri: öğretmen telefondan bildirir, tahta sorumlusu ya da idare "Giderildi" der */
+/**
+ * İdareden sınıfa çağrı (tahtada sağ altta kart, "Gördüm" ile kapanır). Tahtada öğrenci adı yazmaz: okul numarası
+ * ve gideceği yer görünür; ad yalnızca dersteki öğretmenin bildirim kutusuna gider (KVKK). 2 dakikada görülmezse
+ * "Görülmedi" sayılır. Kayıtlar gün sonunda silinir.
+ */
+export const boardCalls = pgTable(
+  'board_calls',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    classGroupId: uuid('class_group_id').references(() => classGroups.id, { onDelete: 'set null' }),
+    /** student öğrenci çağır | note öğretmene not */
+    kind: text('kind').$type<'student' | 'note'>().notNull(),
+    schoolNo: text('school_no'),
+    place: text('place'),
+    note: text('note'),
+    sentBy: uuid('sent_by').references(() => users.id, { onDelete: 'set null' }),
+    /** Gönderilirken tahta açık ve bağlıydı */
+    delivered: boolean('delivered').notNull().default(false),
+    seenAt: timestamp('seen_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('board_calls_school_idx').on(t.schoolId, t.createdAt)],
+);
+
 export const boardFaults = pgTable(
   'board_faults',
   {

@@ -33,7 +33,8 @@ export type BoardMessage =
   /** Programı tahtadan kaldır */
   | { type: 'remove' }
   | { type: 'diagnose'; faultId: string }
-  | { type: 'restart' };
+  | { type: 'restart' }
+  | { type: 'call'; id: string; title: string; text: string };
 
 /* ---------- Dosya gönderme ---------- */
 

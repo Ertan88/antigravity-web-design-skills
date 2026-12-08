@@ -982,6 +982,56 @@ class FileToast(Gtk.Window):
         return False
 
 
+class CallToast(FileToast):
+    """İdareden çağrı (tasarım A): sağ altta, düğmelerin üstünde kart; "Gördüm" ile kapanır. Öğrenci adı yazmaz."""
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.call = None
+        bw, bh = int(680 * self.s), int(230 * self.s)
+        self.set_default_size(bw, bh)
+
+    def keep_above_buttons(self):
+        """Gelen dosya kutusu da varsa onun üstünde, yoksa "Tahta açık" kartının üstünde durur"""
+        under = [w for w in (self.app.toast, self.app.open_card) if w is not None and w.get_mapped()]
+        if not under or not self.get_mapped():
+            return
+        top = min(w.get_position()[1] for w in under)
+        right = max(w.get_position()[0] + w.get_size()[0] for w in under)
+        w, h = self.get_size()
+        want = (max(0, right - w), max(0, top - h - int(18 * self.s)))
+        if self.get_position() != want:
+            self.move(*want)
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        s = self.s
+        c = self.call or {}
+        self.hits = []
+        cr.set_source_rgb(0.11, 0.1, 0.09)
+        cr.paint()
+        # Turuncu şerit: idareden geldiği belli olsun
+        cr.rectangle(0, 0, 10 * s, h)
+        cr.set_source_rgb(0.92, 0.35, 0.05)
+        cr.fill()
+        text(cr, c.get("title", ""), 36 * s, 26 * s, 20 * s, color=(0.98, 0.6, 0.3))
+        text(cr, c.get("text", ""), 36 * s, 62 * s, 28 * s, max_w=w - 72 * s, lines=2)
+        bw = 220 * s
+        x, y = w - 30 * s - bw, h - 30 * s - 72 * s
+        rrect(cr, x, y, bw, 72 * s, 16 * s)
+        cr.set_source_rgb(*GOLD)
+        cr.fill()
+        text(cr, "Gördüm", x + bw / 2, y + 18 * s, 24 * s, align="center", color=(0.11, 0.1, 0.09))
+        self.hits.append(((x, y, bw, 72 * s), "seen"))
+
+    def press(self, x, y):
+        for (hx, hy, hw, hh), kind in self.hits:
+            if hx <= x <= hx + hw and hy <= y <= hy + hh:
+                self.app.call_seen(self.call)
+                return True
+        return False
+
+
 def draw_qr(cr, payload, x, y, size):
     qr = _qr_cache.get(payload)
     if qr is None:
@@ -1678,6 +1728,7 @@ class App:
         self.card_pos = None
         self.notice = None
         self.toast = None
+        self.call_toast = None
         self.files = []
         self.qr_deadline = 0.0
         self.qr_text = None
@@ -1824,6 +1875,19 @@ class App:
         self.out_tick(locked)
         if self.toast is not None:
             self.toast.keep_above_buttons()
+        # İdareden çağrı: yalnızca tahta açıkken, sağ altta
+        call = self.state.get("call") if not locked else None
+        if call and self.call_toast is None:
+            self.call_toast = CallToast(self)
+            self.call_toast.call = call
+            self.call_toast.show_all()
+        elif not call and self.call_toast is not None:
+            self.call_toast.destroy()
+            self.call_toast = None
+        elif self.call_toast is not None:
+            self.call_toast.call = call
+            self.call_toast.keep_above_buttons()
+            self.call_toast.area.queue_draw()
         # Tahta açıkken sağ altta "Tahta açık" kartı
         if not locked and self.open_card is None:
             self.open_card = OpenCard(self)
@@ -2007,6 +2071,13 @@ class App:
                 self.close_out_panel()
             else:
                 p.area.queue_draw()
+
+    def call_seen(self, call):
+        if call and call.get("id"):
+            self.client.call({"op": "call-ack", "id": call["id"]})
+        if self.call_toast is not None:
+            self.call_toast.destroy()
+            self.call_toast = None
 
     def file_action(self, f, kind):
         """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""

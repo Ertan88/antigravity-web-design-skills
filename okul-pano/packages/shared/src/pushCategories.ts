@@ -37,6 +37,7 @@ const KIND_CATEGORY: Record<string, PushCategory> = {
   issue: 'sorun',
   'board-problem': 'sorun',
   'board-fault': 'sorun',
+  'board-call': 'duyuru',
   'board-outbox': 'sorun',
   'screen-security': 'sorun',
   conduct: 'ogrenci',
