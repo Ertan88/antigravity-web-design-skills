@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardAccess, extendUntil, type BoardAccessInput } from './boardAccess.ts';
+import { boardAccess, extendUntil, faultCause, type BoardAccessInput } from './boardAccess.ts';
 import { parseClock } from './time.ts';
 
 const periods = [
@@ -81,5 +81,25 @@ describe('tahta: kim açar', () => {
     expect(boardAccess(base('13:00', { actor: { admin: true, teacherId: null }, afterHoursMin: 90 }))).toMatchObject({ allowed: true, as: 'admin', until: '14:30' });
     // Teneffüste öğretmen yine açamaz
     expect(boardAccess(base('10:05', { actor: { admin: false, teacherId: 't-baska' } }))).toMatchObject({ allowed: true, phase: 'break', until: '10:50' });
+  });
+});
+
+describe('faultCause', () => {
+  const ok = { touch: 1, displays: 1, audio: 1, muted: false, latencyMs: 80, diskFreePct: 40, clockOffsetSec: 2, uptimeSec: 3600 };
+  it('dokunmatik çerçeve görünmüyorsa donanım', () => {
+    expect(faultCause('pen', { ...ok, touch: 0 })).toEqual({ text: expect.stringContaining('dokunmatik çerçeveyi görmüyor'), hardware: true });
+    expect(faultCause('pen', ok).hardware).toBe(false);
+  });
+  it('ses kapalıysa söyler', () => {
+    expect(faultCause('sound', { ...ok, muted: true }).text).toContain('sesi kapalı');
+    expect(faultCause('sound', { ...ok, audio: 0 }).hardware).toBe(true);
+  });
+  it('disk ve saat uyarıları eklenir', () => {
+    const r = faultCause('other', { ...ok, diskFreePct: 2, clockOffsetSec: -600 });
+    expect(r.text).toContain('%2 boş');
+    expect(r.text).toContain('10 dakika kaymış');
+  });
+  it('bilinmeyen değer donanım arızası sayılmaz', () => {
+    expect(faultCause('display', { ...ok, displays: null }).hardware).toBe(false);
   });
 });

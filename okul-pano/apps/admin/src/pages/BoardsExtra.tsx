@@ -1,9 +1,10 @@
 import { Slider } from '../components/numberControls.tsx';
-import { BOARD_FAULT_LABELS, errorText, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
+import { BOARD_FAULT_LABELS, errorText, type BoardDevice, type BoardFaultChecks, type BoardFaultKind, type SchoolSettings } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
-import { FileSpreadsheet, Search, Tool, X } from '../components/icons.tsx';
+import { ChevronDown, Copy, FileSpreadsheet, RefreshCw, Search, Tool, X } from '../components/icons.tsx';
+import { confirm } from '../components/confirm.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Button, Card, EmptyState, IconButton, Input, Modal, Segmented, Select, Spinner, Toggle } from '../components/ui.tsx';
 import { api, downloadFile } from '../lib/api.ts';
@@ -126,7 +127,39 @@ interface Fault {
   createdAt: string;
   resolvedAt: string | null;
   resolvedBy: string | null;
+  diagnosis: { checks: BoardFaultChecks; device: BoardDevice; cause: { text: string; hardware: boolean }; at: string | null } | null;
+  online: boolean;
+  locked: boolean;
+  lastSeenAt: string | null;
 }
+
+type CheckLevel = 'ok' | 'warn' | 'bad' | 'unknown';
+
+/** Test ayrıntıları: her denetimin sonucu ve düzeyi */
+function checkRows(c: BoardFaultChecks): { label: string; value: string; level: CheckLevel }[] {
+  const count = (n: number | null, none: string, some: (n: number) => string) => (n === null ? { value: 'Okunamadı', level: 'unknown' as const } : n === 0 ? { value: none, level: 'bad' as const } : { value: some(n), level: 'ok' as const });
+  return [
+    { label: 'Dokunmatik', ...count(c.touch, 'Bağlı değil', (n) => (n > 1 ? `${n} aygıt bağlı` : 'Bağlı')) },
+    { label: 'Ekran', ...count(c.displays, 'Bağlı ekran yok', (n) => (n > 1 ? `${n} ekran bağlı` : 'Bağlı')) },
+    { label: 'Ses', ...(c.audio === 0 ? { value: 'Ses kartı yok', level: 'bad' as const } : c.muted ? { value: 'Ses kapalı', level: 'warn' as const } : c.audio === null ? { value: 'Okunamadı', level: 'unknown' as const } : { value: 'Çalışıyor', level: 'ok' as const }) },
+    { label: 'İnternet', ...(c.latencyMs === null ? { value: 'Ölçülemedi', level: 'unknown' as const } : { value: `${c.latencyMs} ms`, level: c.latencyMs > 1500 ? ('warn' as const) : ('ok' as const) }) },
+    { label: 'Disk', ...(c.diskFreePct === null ? { value: 'Okunamadı', level: 'unknown' as const } : { value: `%${Math.round(c.diskFreePct)} boş`, level: c.diskFreePct < 5 ? ('warn' as const) : ('ok' as const) }) },
+    { label: 'Saat', ...(c.clockOffsetSec === null ? { value: 'Okunamadı', level: 'unknown' as const } : Math.abs(c.clockOffsetSec) >= 120 ? { value: `${Math.round(Math.abs(c.clockOffsetSec) / 60)} dk kaymış`, level: 'warn' as const } : { value: 'Doğru', level: 'ok' as const }) },
+  ];
+}
+
+const LEVEL_DOT: Record<CheckLevel, string> = {
+  ok: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  warn: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  bad: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+  unknown: 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400',
+};
+const LEVEL_MARK: Record<CheckLevel, string> = { ok: '✓', warn: '!', bad: '×', unknown: '?' };
+
+const serviceText = (f: Fault) => {
+  const d = f.diagnosis?.device;
+  return [d?.model && `Model ${d.model}`, d?.serial && `Seri no ${d.serial}`, d?.os, d?.version && `Okul Yayın ${d.version}`].filter(Boolean).join(' · ');
+};
 
 const when = (iso: string) => {
   const d = new Date(iso);
@@ -138,14 +171,16 @@ const when = (iso: string) => {
   return new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long' }).format(d);
 };
 
-/** Arızalar sekmesi (tasarım A): açık arızalar üstte, son 90 günde giderilenler soluk */
+/** Arızalar sekmesi: açık arızalar üstte, son 90 günde giderilenler soluk. Açık arızada tahtanın testi (tasarım B):
+ * önce olası neden, sonra servis bilgisi, ayrıntılar katlanır; yeniden başlatma yalnızca kilitli tahtada. */
 export function FaultList({ onChanged }: { onChanged: () => void }) {
   const path = useSchoolPath('boards');
   const { schoolId } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
-  const q = useQuery({ queryKey: [schoolId, 'boards', 'faults'], queryFn: () => api<Fault[]>(`${path}/faults`), refetchInterval: 60_000 });
+  const [open, setOpen] = useState<string | null>(null);
+  const q = useQuery({ queryKey: [schoolId, 'boards', 'faults'], queryFn: () => api<Fault[]>(`${path}/faults`), refetchInterval: (query) => ((query.state.data ?? []).some((f) => !f.resolvedAt && !f.diagnosis && f.online && Date.now() - Date.parse(f.createdAt) < 120_000) ? 5_000 : 60_000) });
   const resolve = async (f: Fault) => {
     setBusy(f.id);
     try {
@@ -159,6 +194,26 @@ export function FaultList({ onChanged }: { onChanged: () => void }) {
       setBusy(null);
     }
   };
+  const restart = async (f: Fault) => {
+    if (!(await confirm({ title: `${f.boardName} yeniden başlatılsın mı?`, message: 'Tahta kapanıp yeniden açılır; bu bir iki dakika sürer. Kilitli olduğu için kimsenin çalışması kesilmez.', tone: 'warning', confirmLabel: 'Yeniden başlat', icon: RefreshCw }))) return;
+    setBusy(`r:${f.id}`);
+    try {
+      await api(`${path}/${f.boardId}/restart`, { method: 'POST', body: {} });
+      toast.success(`${f.boardName} yeniden başlatılıyor.`);
+    } catch (e) {
+      toast.error(errorText(e, 'Yeniden başlatılamadı'));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const copy = async (f: Fault) => {
+    try {
+      await navigator.clipboard.writeText(`${f.boardName} · ${BOARD_FAULT_LABELS[f.category] ?? f.category}\n${serviceText(f)}`);
+      toast.success('Servis bilgisi kopyalandı.');
+    } catch {
+      toast.error('Kopyalanamadı.');
+    }
+  };
   if (q.isLoading) return <Spinner />;
   const rows = [...(q.data ?? [])].sort((a, b) => Number(Boolean(a.resolvedAt)) - Number(Boolean(b.resolvedAt)));
   if (!rows.length) {
@@ -169,29 +224,96 @@ export function FaultList({ onChanged }: { onChanged: () => void }) {
     );
   }
   return (
-    <Card className="divide-y divide-slate-100 px-4 py-1">
-      {rows.map((f) => (
-        <div key={f.id} className={clsx('flex items-center gap-3 py-3', f.resolvedAt && 'opacity-55')}>
-          <span className={clsx('flex size-10 shrink-0 items-center justify-center rounded-full', f.resolvedAt ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
-            <Tool className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-extrabold">
-              {f.boardName} · {BOARD_FAULT_LABELS[f.category] ?? f.category}
+    <Card className="divide-y divide-slate-100 px-4 py-1 dark:divide-white/10">
+      {rows.map((f) => {
+        const checks = f.diagnosis ? checkRows(f.diagnosis.checks) : [];
+        const tally = (l: CheckLevel) => checks.filter((c) => c.level === l).length;
+        const summary = [tally('bad') && `${tally('bad')} sorun`, tally('warn') && `${tally('warn')} uyarı`, tally('ok') && `${tally('ok')} normal`].filter(Boolean).join(', ');
+        const service = serviceText(f);
+        return (
+          <div key={f.id} className={clsx('py-3', f.resolvedAt && 'opacity-55')}>
+            <div className="flex items-center gap-3">
+              <span className={clsx('flex size-10 shrink-0 items-center justify-center rounded-full', f.resolvedAt ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300')}>
+                <Tool className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-extrabold">
+                  {f.boardName} · {BOARD_FAULT_LABELS[f.category] ?? f.category}
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {f.resolvedAt
+                    ? `Giderildi · ${when(f.resolvedAt)}${f.resolvedBy ? ` · ${f.resolvedBy}` : ''}`
+                    : `${f.reportedBy ? `${f.reportedBy} bildirdi` : 'Bildirildi'} · ${when(f.createdAt)}${f.note ? ` · “${f.note}”` : ''}`}
+                </div>
+              </div>
+              {!f.resolvedAt && (
+                <div className="flex shrink-0 items-center gap-2">
+                  {f.online && f.locked && (
+                    <Button variant="secondary" size="sm" loading={busy === `r:${f.id}`} disabled={Boolean(busy)} onClick={() => void restart(f)}>
+                      Yeniden başlat
+                    </Button>
+                  )}
+                  <Button variant="secondary" size="sm" loading={busy === f.id} disabled={Boolean(busy)} onClick={() => void resolve(f)}>
+                    Giderildi
+                  </Button>
+                </div>
+              )}
             </div>
-            <div className="text-xs text-slate-500">
-              {f.resolvedAt
-                ? `Giderildi · ${when(f.resolvedAt)}${f.resolvedBy ? ` · ${f.resolvedBy}` : ''}`
-                : `${f.reportedBy ? `${f.reportedBy} bildirdi` : 'Bildirildi'} · ${when(f.createdAt)}${f.note ? ` · “${f.note}”` : ''}`}
-            </div>
+            {!f.resolvedAt && (
+              <div className="mt-3 space-y-2 sm:pl-13">
+                {f.diagnosis ? (
+                  <>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                      <div className="font-extrabold">Olası neden</div>
+                      <div className="mt-0.5">{f.diagnosis.cause.text}</div>
+                    </div>
+                    {service && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-white/10">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-extrabold">Servis bilgisi</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">{service}</div>
+                        </div>
+                        <Button variant="secondary" size="sm" onClick={() => void copy(f)}>
+                          <Copy className="size-4" /> Servis bilgisini kopyala
+                        </Button>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setOpen(open === f.id ? null : f.id)}
+                      aria-expanded={open === f.id}
+                      className="flex w-full items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-left text-xs dark:border-white/10"
+                    >
+                      <span className="font-extrabold">Test ayrıntıları</span>
+                      <span className="flex-1 text-slate-500 dark:text-slate-400">· {summary}</span>
+                      <ChevronDown className={clsx('size-4 transition-transform', open === f.id && 'rotate-180')} />
+                    </button>
+                    {open === f.id && (
+                      <div className="grid gap-1.5 rounded-xl border border-slate-200 px-3 py-2.5 sm:grid-cols-2 dark:border-white/10">
+                        {checks.map((c) => (
+                          <div key={c.label} className="flex items-center gap-2 text-xs">
+                            <span className={clsx('flex size-5 items-center justify-center rounded-full text-[11px] font-extrabold', LEVEL_DOT[c.level])}>{LEVEL_MARK[c.level]}</span>
+                            <span className="font-bold">{c.label}</span>
+                            <span className="text-slate-500 dark:text-slate-400">{c.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+                    {f.online && Date.now() - Date.parse(f.createdAt) < 120_000
+                      ? 'Tahta kendini test ediyor…'
+                      : f.online
+                        ? 'Bildirim geldiğinde tahta kapalıydı, test yapılamadı.'
+                      : `Tahtaya ulaşılamadı, test yapılamadı.${f.lastSeenAt ? ` Tahta en son ${when(f.lastSeenAt)} görüldü.` : ''}`}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-          {!f.resolvedAt && (
-            <Button variant="secondary" size="sm" loading={busy === f.id} disabled={Boolean(busy)} onClick={() => void resolve(f)}>
-              Giderildi
-            </Button>
-          )}
-        </div>
-      ))}
+        );
+      })}
     </Card>
   );
 }

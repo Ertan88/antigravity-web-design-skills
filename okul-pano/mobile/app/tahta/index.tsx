@@ -15,7 +15,7 @@ import { ExamPanel, isTrouble, NoticePanel, UnlockCard, useBoards, type BoardRow
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles } from '../../src/theme.ts';
-import { Button, Card, Chip, confirm, Empty, ErrorNote, Loading, Screen, T } from '../../src/ui.tsx';
+import { Banner, Button, Card, Chip, confirm, Empty, ErrorNote, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 
 /*
  * Akıllı tahtalar (mobil): kat kat tahtaların durumu; nöbetçi ve idare açar ya da kilitler. Teneffüste bütün tahtalar
@@ -91,6 +91,7 @@ function TahtaListesi() {
     trouble: rows.filter(isTrouble).length,
   };
   const refresh = () => qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
+  const faults = all.reduce((n, b) => n + (b.openFaults?.length ?? 0), 0);
 
   const act = async (b: BoardRow, op: 'unlock' | 'lock') => {
     setBusy(true);
@@ -158,6 +159,11 @@ function TahtaListesi() {
             <Cell n={count.offline} label="çevrimdışı" bg={tiles.paper.chip} fg={colors.faint} />
             <Cell n={count.trouble} label="sorunlu" bg={count.trouble ? colors.dangerSoft : tiles.peach.bg} fg={count.trouble ? colors.danger : tiles.peach.fg} />
           </Card>
+          {faults > 0 && (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/tahta/arizalar')}>
+              <Banner icon="tool" tone="danger" title={`${faults} açık arıza`} text="Tahtanın testi ve olası neden" right={<Icon name="chevron-forward" size={18} color={colors.danger} />} />
+            </Pressable>
+          )}
           {(floors.length > 0 || hasWorkshop) && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
               <Chip label="Bütün okul" selected={!floor} onPress={() => setFloor(null)} />

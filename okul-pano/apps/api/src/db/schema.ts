@@ -1,4 +1,4 @@
-import type { AcademicCalendarData, AnnouncementDesign, BoardLayout, ConductGroup, EmergencyType, Period, SchoolLevel, SchoolSettings, ScreenDisplay } from '@okulpano/shared';
+import type { AcademicCalendarData, AnnouncementDesign, BoardDevice, BoardFaultChecks, BoardLayout, ConductGroup, EmergencyType, Period, SchoolLevel, SchoolSettings, ScreenDisplay } from '@okulpano/shared';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -1317,6 +1317,9 @@ export const boardFaults = pgTable(
     reportedBy: uuid('reported_by').references(() => users.id, { onDelete: 'set null' }),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     resolvedBy: uuid('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+    /** Tahtanın kendi testi (bildirim anında açık ve bağlıysa): donanım durumu ve servis bilgisi, kişisel veri yok */
+    diagnosis: jsonb('diagnosis').$type<{ checks: BoardFaultChecks; device: BoardDevice }>(),
+    diagnosedAt: timestamp('diagnosed_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index('board_faults_school_idx').on(t.schoolId, t.createdAt)],

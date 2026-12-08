@@ -1466,6 +1466,22 @@ def enforce_volume(limit):
         pass
 
 
+def sink_muted():
+    """Varsayılan ses çıkışı kapalı mı (pactl); bilinmiyorsa None"""
+    if not shutil.which("pactl"):
+        return None
+    try:
+        out = subprocess.run(["pactl", "get-sink-mute", "@DEFAULT_SINK@"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    low = out.lower()
+    if "yes" in low or "evet" in low:
+        return True
+    if "no" in low or "hayır" in low:
+        return False
+    return None
+
+
 def _mmss(sec):
     sec = max(0, int(sec))
     return "{}:{:02d}".format(sec // 60, sec % 60)
@@ -1716,6 +1732,9 @@ class App:
         self.vol_tick = getattr(self, "vol_tick", 0) + 1
         if st and self.vol_tick % 3 == 0:
             enforce_volume(st.get("volumeMax"))
+        # Sesin kapalı olup olmadığı yarım dakikada bir hizmete bildirilir (arıza testi)
+        if st and self.vol_tick % 30 == 1:
+            self.client.call({"op": "audio", "muted": sink_muted()})
         # Hizmet bir an yanıt vermezse (yoğunluk) son durum birkaç saniye korunur; uzun sürerse güvenli taraf: kilitli kal
         if st:
             self.miss = 0

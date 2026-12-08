@@ -31,15 +31,15 @@ export default function TahtaAriza() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<null | 'new' | 'dup'>(null);
+  const [done, setDone] = useState<null | 'new' | 'tested' | 'dup'>(null);
 
   const send = async () => {
     if (!b || !kind) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ ok: boolean; duplicate: boolean }>(`${path}/${b.id}/faults`, { method: 'POST', body: { category: kind, note: note.trim() || undefined } });
-      setDone(r.duplicate ? 'dup' : 'new');
+      const r = await api<{ ok: boolean; duplicate: boolean; tested?: boolean }>(`${path}/${b.id}/faults`, { method: 'POST', body: { category: kind, note: note.trim() || undefined } });
+      setDone(r.duplicate ? 'dup' : r.tested ? 'tested' : 'new');
       void qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
     } catch (e) {
       setError(errorText(e, 'Arıza bildirilemedi'));
@@ -64,7 +64,7 @@ export default function TahtaAriza() {
           </View>
           <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{done === 'dup' ? 'Bu arıza zaten bildirilmiş' : 'Arıza bildirildi'}</Text>
           <T size={14} color={colors.muted} style={{ textAlign: 'center' }}>
-            {done === 'dup' ? 'Tahta sorumlusu arızadan haberdar. Giderilince listeden kalkar.' : 'Tahta sorumlusuna iletildi.'}
+            {done === 'dup' ? 'Tahta sorumlusu arızadan haberdar. Giderilince listeden kalkar.' : done === 'tested' ? 'Tahta sorumlusuna iletildi. Tahta kendini test ediyor; sonuç sorumluya gider.' : 'Tahta sorumlusuna iletildi.'}
           </T>
         </Card>
         <Button onPress={() => router.back()}>Tamam</Button>

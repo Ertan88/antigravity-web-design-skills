@@ -89,6 +89,7 @@ const ACTION: Record<string, string> = {
   'exam-stop': 'Sınavı bitirdi',
   file: 'Dosya gönderdi',
   'remove-code': 'Kaldırma kodu aldı',
+  restart: 'Yeniden başlattı',
 };
 const VIA: Record<string, string> = { lesson: 'dersin öğretmeni', cover: 'görevlendirilen', duty: 'nöbetçi', admin: 'idare', shared: 'ortak derslik', teacher: 'öğretmen, karekodla' };
 

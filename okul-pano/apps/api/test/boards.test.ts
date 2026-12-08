@@ -239,7 +239,7 @@ describe('akıllı tahta', () => {
     const report = (who: string, body: object) => as(who, 'POST', path(`boards/${boardId}/faults`), LESSON, body);
     expect((await report('Ayşe', { category: 'yok' })).statusCode).toBe(400);
     // Sorumlu seçilmediyse idareye gider
-    expect((await report('Ayşe', { category: 'sound', note: 'Hoparlörden ses gelmiyor.' })).json()).toEqual({ ok: true, duplicate: false });
+    expect((await report('Ayşe', { category: 'sound', note: 'Hoparlörden ses gelmiyor.' })).json()).toEqual({ ok: true, duplicate: false, tested: false });
     const inbox = (await owner.get(path('inbox'))).json();
     const items = (Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? [])) as { title: string; body: string }[];
     expect(items.some((n) => n.title.includes('ses yok') && n.body.includes('Hoparlörden ses gelmiyor.'))).toBe(true);
@@ -261,6 +261,39 @@ describe('akıllı tahta', () => {
     // Oturum temizliği varsayılan açık; açan kişinin izi tahtaya gider
     expect((await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().cleanSessions).toBe(true);
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardFaultContacts: [] } }), 200);
+  });
+
+  it('arızada tahta kendini test eder: olası neden ve servis bilgisi; yeniden başlatma yalnızca kilitliyken', async () => {
+    const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
+    const sent = vi.spyOn(boardHub, 'send');
+    try {
+      const r = (await as('Ayşe', 'POST', path(`boards/${boardId}/faults`), LESSON, { category: 'pen' })).json();
+      expect(r.tested).toBe(true);
+      const cmd = sent.mock.calls.find(([id, m]) => id === boardId && m.type === 'diagnose')![1] as { faultId: string };
+      const diag = (faultId: string) =>
+        t.app.inject({
+          method: 'POST',
+          url: '/api/board/diagnosis',
+          headers: { authorization: `Bearer ${boardToken}` },
+          payload: { faultId, checks: { touch: 0, displays: 1, audio: 1, muted: false, latencyMs: 90, diskFreePct: 3, clockOffsetSec: 1, uptimeSec: 100 }, device: { model: 'Örnek Tahta 75', serial: 'SN-0001', os: 'Pardus 23', version: '0.9.0' } },
+        });
+      expectStatus(await diag(cmd.faultId), 204);
+      const [f] = (await owner.get(path('boards/faults'))).json();
+      expect(f.diagnosis.cause.hardware).toBe(true);
+      expect(f.diagnosis.cause.text).toContain('dokunmatik çerçeveyi görmüyor');
+      expect(f.diagnosis.cause.text).toContain('%3 boş');
+      expect(f.diagnosis.device).toEqual({ model: 'Örnek Tahta 75', serial: 'SN-0001', os: 'Pardus 23', version: '0.9.0' });
+      // İkinci sonuç ilkini değiştirmez
+      expectStatus(await diag(cmd.faultId), 204);
+      // Yeniden başlatma: öğretmen yapamaz; idare kilitliyken yapar
+      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/restart`), LESSON)).statusCode).toBe(403);
+      expectStatus(await owner.post(path(`boards/${boardId}/restart`), {}), 200);
+      expect(sent.mock.calls.some(([id, m]) => id === boardId && m.type === 'restart')).toBe(true);
+      expectStatus(await owner.post(path(`boards/faults/${f.id}/resolve`), {}), 200);
+    } finally {
+      online.mockRestore();
+      sent.mockRestore();
+    }
   });
 
   it('tahta sorumlusu: tahtaları yönetir, tahta ayarlarını değiştirir; okulun diğer ayarlarını ve sorumluları değiştiremez', async () => {

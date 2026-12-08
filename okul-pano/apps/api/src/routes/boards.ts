@@ -1,4 +1,4 @@
-import { BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, EXAM_KINDS, extendUntil, normalizeName, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -397,6 +397,26 @@ export async function boardRoutes(app: FastifyInstance) {
     return reply.status(201).send({ token, secret: boardSecret, boardId: board!.id });
   });
 
+  /** Arıza bildirilince tahtanın kendi testi: yalnızca bu tahtanın açık ve henüz test edilmemiş arızasına yazılır */
+  app.post('/api/board/diagnosis', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { board } = await resolveBoard(req);
+    const num = z.number().finite().nullable().catch(null);
+    const str = z.string().trim().max(120).nullable().catch(null);
+    const body = parse(
+      z.object({
+        faultId: z.string().regex(UUID_RE),
+        checks: z.object({ touch: num, displays: num, audio: num, muted: z.boolean().nullable().catch(null), latencyMs: num, diskFreePct: num, clockOffsetSec: num, uptimeSec: num }),
+        device: z.object({ model: str, serial: str, os: str, version: str }),
+      }),
+      req.body,
+    );
+    await db
+      .update(boardFaults)
+      .set({ diagnosis: { checks: body.checks, device: body.device }, diagnosedAt: new Date() })
+      .where(and(eq(boardFaults.id, body.faultId), eq(boardFaults.boardId, board.id), isNull(boardFaults.resolvedAt), isNull(boardFaults.diagnosedAt)));
+    return reply.status(204).send();
+  });
+
   /** Tahta programı kaldırmadan hemen önce bildirir: tahta listeden silinir */
   app.post('/api/board/removed', async (req, reply) => {
     const { board } = await resolveBoard(req);
@@ -570,7 +590,10 @@ export async function boardRoutes(app: FastifyInstance) {
     const body = parse(z.object({ category: z.enum(BOARD_FAULT_KINDS), note: z.string().trim().max(300).optional() }), req.body);
     const [dup] = await db.select({ id: boardFaults.id }).from(boardFaults).where(and(eq(boardFaults.boardId, b.id), eq(boardFaults.category, body.category), isNull(boardFaults.resolvedAt)));
     if (dup) return { ok: true, duplicate: true };
-    await db.insert(boardFaults).values({ schoolId: b.schoolId, boardId: b.id, category: body.category, note: body.note || null, reportedBy: req.ctx.userId });
+    const [fault] = await db.insert(boardFaults).values({ schoolId: b.schoolId, boardId: b.id, category: body.category, note: body.note || null, reportedBy: req.ctx.userId }).returning({ id: boardFaults.id });
+    // Tahta açık ve bağlıysa kendini test eder; sonuç birkaç saniyede arızanın yanına yazılır
+    const tested = boardHub.isOnline(b.id);
+    if (tested) boardHub.send(b.id, { type: 'diagnose', faultId: fault!.id });
     const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
     const people = await faultPeople(req);
     const to = (people.contacts.length ? people.contacts : people.admins).filter((id) => id !== req.ctx.userId);
@@ -580,10 +603,10 @@ export async function boardRoutes(app: FastifyInstance) {
       title: `${b.name}: ${label.toLocaleLowerCase('tr')}`,
       body: `${me?.fullName ?? 'Bir öğretmen'} arıza bildirdi${body.note ? `: “${body.note}”` : '.'}`,
       to: '/akilli-tahtalar?sekme=arizalar',
-      url: '/tahta',
+      url: '/tahta/arizalar',
       push: { body: 'Bir öğretmen arıza bildirdi. Ayrıntı uygulamada.' },
     });
-    return { ok: true, duplicate: false };
+    return { ok: true, duplicate: false, tested };
   });
 
   /** Arıza listesi: açıklar ve son 90 günde giderilenler (idare, tahta yönetimi ve tahta sorumluları) */
@@ -591,19 +614,25 @@ export async function boardRoutes(app: FastifyInstance) {
     if (!(await canSeeFaults(req))) throw forbidden('Arızaları idare ve tahta sorumluları görür.');
     const since = new Date(Date.now() - 90 * 86400_000);
     const rows = await db
-      .select({ f: boardFaults, boardName: boards.name })
+      .select({ f: boardFaults, boardName: boards.name, lastSeenAt: boards.lastSeenAt, unlockedUntil: boards.unlockedUntil })
       .from(boardFaults)
       .innerJoin(boards, eq(boards.id, boardFaults.boardId))
       .where(and(eq(boardFaults.schoolId, req.ctx.schoolId), gte(boardFaults.createdAt, since)))
       .orderBy(desc(boardFaults.createdAt));
     const userIds = [...new Set(rows.flatMap((r) => [r.f.reportedBy, r.f.resolvedBy]).filter((x): x is string => Boolean(x)))];
     const names = new Map(userIds.length ? (await db.select({ id: users.id, fullName: users.fullName }).from(users).where(inArray(users.id, userIds))).map((u) => [u.id, u.fullName]) : []);
-    return rows.map(({ f, boardName }) => ({
+    const now = new Date();
+    return rows.map(({ f, boardName, lastSeenAt, unlockedUntil }) => ({
       id: f.id,
       boardId: f.boardId,
       boardName,
       category: f.category,
       note: f.note,
+      // Tahtanın testi: olası neden, servis bilgisi ve ayrıntılar (tahta kapalıysa yok, son görülme gösterilir)
+      diagnosis: f.diagnosis ? { ...f.diagnosis, cause: faultCause(f.category, f.diagnosis.checks), at: f.diagnosedAt?.toISOString() ?? null } : null,
+      online: boardHub.isOnline(f.boardId),
+      locked: !(unlockedUntil && unlockedUntil > now),
+      lastSeenAt: lastSeenAt?.toISOString() ?? null,
       reportedBy: f.reportedBy ? (names.get(f.reportedBy) ?? null) : null,
       createdAt: f.createdAt.toISOString(),
       resolvedAt: f.resolvedAt?.toISOString() ?? null,
@@ -622,6 +651,21 @@ export async function boardRoutes(app: FastifyInstance) {
       .returning({ id: boardFaults.id });
     if (!f) throw notFound('Arıza bulunamadı ya da zaten giderildi.');
     await purge();
+    return { ok: true };
+  });
+
+  /**
+   * Arızadan tahtayı yeniden başlatma (idare ve tahta sorumluları). Ders sürerken açık tahta kapanmasın diye yalnızca
+   * kilitliyken; tahta da komutu aldığında kendisi kilitli olduğunu yeniden denetler.
+   */
+  app.post(`${base}/:id/restart`, { ...member, config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (req) => {
+    if (!(await canSeeFaults(req))) throw forbidden('Tahtayı idare ve tahta sorumluları yeniden başlatır.');
+    const b = await loadBoard(req);
+    if (!boardHub.isOnline(b.id)) throw badRequest('Tahtaya şu an ulaşılamıyor.');
+    if (b.unlockedUntil && b.unlockedUntil > new Date()) throw badRequest('Tahta şu an kullanılıyor. Kilitlenince yeniden başlatılabilir.');
+    boardHub.send(b.id, { type: 'restart' });
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'restart' });
+    await audit(req, 'update', 'Akıllı tahta yeniden başlatma', b.id, b.name);
     return { ok: true };
   });
 

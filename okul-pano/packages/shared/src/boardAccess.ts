@@ -137,3 +137,62 @@ export const BOARD_FAULT_LABELS: Record<BoardFaultKind, string> = {
   network: 'İnternet yok',
   other: 'Diğer',
 };
+
+/**
+ * Arıza bildirilince tahtanın kendi yaptığı test (tahta açık ve bağlıysa birkaç saniyede gelir). `null`: denetlenemedi.
+ * Kişisel veri içermez; yalnızca donanım durumu ve servis için model, seri numarası ve sürüm.
+ */
+export interface BoardFaultChecks {
+  /** Bulunan dokunmatik giriş aygıtı sayısı */
+  touch: number | null;
+  /** Bağlı görüntü çıkışı sayısı */
+  displays: number | null;
+  /** Ses kartı sayısı */
+  audio: number | null;
+  /** Ses kısık mı */
+  muted: boolean | null;
+  /** Sunucuya gidip gelme süresi (ms) */
+  latencyMs: number | null;
+  /** Diskte boş yer (yüzde) */
+  diskFreePct: number | null;
+  /** Tahta saatinin sunucudan farkı (saniye) */
+  clockOffsetSec: number | null;
+  /** Tahtanın açık kaldığı süre (saniye) */
+  uptimeSec: number | null;
+}
+
+export interface BoardDevice {
+  model: string | null;
+  serial: string | null;
+  os: string | null;
+  version: string | null;
+}
+
+/** Testin sonucundan olası neden: idarenin ilk okuduğu cümle (panel ve telefon) */
+export function faultCause(category: BoardFaultKind, c: BoardFaultChecks): { text: string; hardware: boolean } {
+  const extra: string[] = [];
+  if (c.diskFreePct !== null && c.diskFreePct < 5) extra.push(`Diskte yer neredeyse kalmamış (%${Math.round(c.diskFreePct)} boş).`);
+  if (c.clockOffsetSec !== null && Math.abs(c.clockOffsetSec) >= 120) extra.push(`Tahtanın saati ${Math.round(Math.abs(c.clockOffsetSec) / 60)} dakika kaymış.`);
+  const withExtra = (text: string, hardware: boolean) => ({ text: [text, ...extra].join(' '), hardware });
+  switch (category) {
+    case 'pen':
+      return c.touch === 0
+        ? withExtra('Tahta dokunmatik çerçeveyi görmüyor. Çerçevenin kablosu çıkmış ya da çerçeve arızalı olabilir.', true)
+        : withExtra('Dokunmatik çerçeve bağlı görünüyor. Kalem ucu ya da ayar sorunu olabilir; yeniden başlatmak çoğu zaman yeter.', false);
+    case 'display':
+      return c.displays === 0
+        ? withExtra('Tahta bağlı bir ekran görmüyor. Görüntü kablosu ya da panel arızalı olabilir.', true)
+        : withExtra('Tahta çalışıyor ve ekran bağlı görünüyor. Ekran kapalı, parlaklık kısık ya da kaynak seçimi yanlış olabilir.', false);
+    case 'sound':
+      if (c.audio === 0) return withExtra('Tahtada ses kartı bulunamadı. Ses donanımı ya da sürücüsü arızalı olabilir.', true);
+      if (c.muted) return withExtra('Tahtanın sesi kapalı. Ses düğmesinden açılabilir.', false);
+      return withExtra('Ses kartı çalışıyor. Hoparlör kablosu çıkmış ya da hoparlör kapalı olabilir.', false);
+    case 'network':
+      if (c.latencyMs !== null && c.latencyMs > 1500) return withExtra(`Tahta sunucuya ulaşıyor ama bağlantı çok yavaş (${Math.round(c.latencyMs)} ms).`, false);
+      return withExtra('Tahta şu an sunucuya ulaşabiliyor. Kesinti geçici olabilir ya da sorun tarayıcıdadır.', false);
+    case 'power':
+      return withExtra('Tahta şu an açık ve yanıt veriyor. Açılma sorunu ara ara oluyor olabilir; elektrik bağlantısı denetlenmeli.', false);
+    default:
+      return extra.length ? { text: extra.join(' '), hardware: false } : { text: 'Tahtanın testinde sorun görünmüyor.', hardware: false };
+  }
+}

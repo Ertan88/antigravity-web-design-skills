@@ -31,7 +31,9 @@ export type BoardMessage =
   | { type: 'file' }
   | { type: 'link'; id: string; url: string; by: string | null }
   /** Programı tahtadan kaldır */
-  | { type: 'remove' };
+  | { type: 'remove' }
+  | { type: 'diagnose'; faultId: string }
+  | { type: 'restart' };
 
 /* ---------- Dosya gönderme ---------- */
 

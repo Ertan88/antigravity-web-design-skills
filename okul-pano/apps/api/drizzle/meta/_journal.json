@@ -526,6 +526,13 @@
       "when": 1798339200000,
       "tag": "0074_birth_day_only",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798425600000,
+      "tag": "0075_fault_diagnosis",
+      "breakpoints": true
     }
   ]
 }

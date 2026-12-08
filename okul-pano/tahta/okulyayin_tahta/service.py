@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import VERSION, crypto, outbox, planner, updater
+from . import VERSION, crypto, diagnostics, outbox, planner, updater
 
 CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
@@ -116,6 +116,7 @@ class Agent:
         self.usb_blocked = None  # USB bellek şu an engelli mi (değişince uygulanır)
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
+        self.muted = None  # ses kapalı mı (kilit ekranından)
         self.pairing = None
         self.online = False
         self.ever_online = False
@@ -561,6 +562,40 @@ class Agent:
             threading.Thread(target=self.fetch_plan, daemon=True).start()
         elif event == "update":
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
+        elif event == "diagnose":
+            threading.Thread(target=self.diagnose, args=(str((data or {}).get("faultId", ""))[:40],), daemon=True).start()
+        elif event == "restart":
+            threading.Thread(target=self.restart, daemon=True).start()
+
+    def diagnose(self, fault_id):
+        """Arıza bildirildi: tahta kendini test eder, sonucu arızanın yanına yazar (servis bilgisi dahil)"""
+        if not fault_id:
+            return
+        latency = diagnostics.timed(lambda: self.request("GET", "/api/health", timeout=10))
+        with self.lock:
+            muted = self.muted
+        body = {"faultId": fault_id, "checks": diagnostics.checks(latency, round(self.offset, 1), muted), "device": diagnostics.device(self.os_name(), VERSION)}
+        try:
+            self.request("POST", "/api/board/diagnosis", body)
+            log("arıza testi gönderildi")
+        except Exception as e:
+            log("arıza testi gönderilemedi:", e)
+
+    def restart(self):
+        """Panelden yeniden başlatma: yalnızca kilitliyken (ders sürerken açık tahta kapanmaz)"""
+        if self.is_open():
+            log("yeniden başlatma yapılmadı: tahta açık")
+            return
+        log("panelden yeniden başlatılıyor")
+        if os.environ.get("OYT_NO_POWEROFF"):
+            return
+        subprocess.run(["systemctl", "reboot"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def set_muted(self, muted):
+        """Kilit ekranı (oturum kullanıcısı) sesin kapalı olup olmadığını bildirir; arıza testinde kullanılır"""
+        with self.lock:
+            self.muted = muted if isinstance(muted, bool) else None
+        return {"ok": True}
 
     def set_link(self, data):
         """Telefondan gelen site: yalnızca tahta açıkken ve http/https ise; bir dakika içinde açılmazsa düşer"""
@@ -1098,6 +1133,8 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.outbox_send(msg.get("paths"))
             elif op == "extend":
                 out = agent.extend_now()
+            elif op == "audio":
+                out = agent.set_muted(msg.get("muted"))
             else:
                 out = {"error": "bilinmeyen istek"}
             self.wfile.write((json.dumps(out, ensure_ascii=False) + "\n").encode("utf-8"))

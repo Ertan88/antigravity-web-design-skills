@@ -28,6 +28,7 @@ export const ROUTES: Record<string, string> = {
   'cover-needed': '/gorevlendirme',
   // Tanıtım sitesinden gelen iletişim talebi (platform yöneticisi)
   contact: '/platform/iletisim',
+  'board-fault': '/tahta/arizalar',
 };
 
 /**

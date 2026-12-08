@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from okulyayin_tahta import crypto, outbox, planner, sessions  # noqa: E402
+from okulyayin_tahta import crypto, diagnostics, outbox, planner, sessions  # noqa: E402
 
 PERIODS = [
     {"no": 1, "start": "08:30", "end": "09:10"},
@@ -160,6 +160,25 @@ class NoiseTest(unittest.TestCase):
         self.assertAlmostEqual(planner.level_db(struct.pack("<4h", 16384, -16384, 16384, -16384)), -6.02, places=1)
         self.assertEqual(planner.level_db(b"\x00\x00" * 100), -90.0)
         self.assertEqual(planner.level_db(b""), -90.0)
+
+
+
+class DiagnosticsTest(unittest.TestCase):
+    def test_touch(self):
+        devices = (
+            'I: Bus=0003\nN: Name="ILITEK Multi-Touch"\nB: ABS=2608000 3\n\n'
+            'I: Bus=0011\nN: Name="AT Translated Set 2 keyboard"\nB: KEY=402000000 3803078f800d001\n\n'
+            'I: Bus=0003\nN: Name="Wacom Pen"\nB: ABS=3\n'
+        )
+        self.assertEqual(diagnostics.count_touch(devices), 2)
+        self.assertEqual(diagnostics.count_touch('N: Name="Mouse"\nB: REL=3\n'), 0)
+        self.assertIsNone(diagnostics.count_touch(None))
+
+    def test_display_audio(self):
+        self.assertEqual(diagnostics.count_displays(["connected\n", "disconnected\n", None]), 1)
+        self.assertIsNone(diagnostics.count_displays([]))
+        self.assertEqual(diagnostics.count_audio(" 0 [PCH            ]: HDA-Intel - HDA Intel PCH\n                      HDA Intel PCH at 0xf7f10000\n"), 1)
+        self.assertEqual(diagnostics.count_audio("--- no soundcards ---\n"), 0)
 
 
 if __name__ == "__main__":
