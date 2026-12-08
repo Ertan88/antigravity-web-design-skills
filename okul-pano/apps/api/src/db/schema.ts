@@ -1331,6 +1331,35 @@ export const boardCalls = pgTable(
   (t) => [index('board_calls_school_idx').on(t.schoolId, t.createdAt)],
 );
 
+/**
+ * Dersi önceden hazırlama (tasarım 4A): öğretmen ders programındaki bir derse dosya ya da bağlantı ekler; o derste
+ * tahtayı kendisi açınca tahtada "Bu ders için hazırladıklarınız" kartı çıkar. Görevlendirilen öğretmene ve internetsiz
+ * kodla açılışa çıkmaz. Dosya board_files'ta durur ve ders gününün sonunda silinir (silinince hazırlık da silinir).
+ */
+export const lessonPreps = pgTable(
+  'lesson_preps',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    classGroupId: uuid('class_group_id')
+      .notNull()
+      .references(() => classGroups.id, { onDelete: 'cascade' }),
+    date: date('date', { mode: 'string' }).notNull(),
+    periodNo: integer('period_no').notNull(),
+    kind: text('kind').$type<'file' | 'link'>().notNull(),
+    name: text('name').notNull(),
+    url: text('url'),
+    fileId: uuid('file_id').references(() => boardFiles.id, { onDelete: 'cascade' }),
+    /** Tahtaya gönderildi (aynı derste ikinci açılışta yeniden çıkmaz) */
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('lesson_preps_user_idx').on(t.userId, t.date, t.periodNo)],
+);
+
 export const boardFaults = pgTable(
   'board_faults',
   {

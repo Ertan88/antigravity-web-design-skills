@@ -328,6 +328,35 @@ describe('akıllı tahta', () => {
     }
   });
 
+  it('dersi önceden hazırlama: kendi dersine eklenir; dersin öğretmeni açınca tahtaya bir kez gider', async () => {
+    const date = '2026-12-02';
+    const lessons = (await as('Ayşe', 'GET', path(`boards/preps?date=${date}`), LESSON)).json() as { periodNo: number; classGroupId: string; items: unknown[] }[];
+    expect(lessons.map((l) => l.periodNo)).toEqual([2]);
+    const target = { date, periodNo: 2, classGroupId: classId };
+    expect((await as('Ayşe', 'POST', path('boards/preps/link'), LESSON, { ...target, periodNo: 3, url: 'geogebra.org/m/abc' })).statusCode).toBe(400);
+    expect((await as('Ayşe', 'POST', path('boards/preps/link'), LESSON, { ...target, date: '2026-11-30', url: 'geogebra.org/m/abc' })).statusCode).toBe(400);
+    expectStatus(await as('Ayşe', 'POST', path('boards/preps/link'), LESSON, { ...target, url: 'geogebra.org/m/abc' }), 201);
+    const m = multipartBody('file', 'Üslü sayılar.pdf', Buffer.from('pdf'), 'application/pdf');
+    expectStatus(await t.app.inject({ method: 'POST', url: `${path('boards/preps/file')}?date=${date}&periodNo=2&classGroupId=${classId}`, headers: { ...m.headers, authorization: `Bearer ${tokens['Ayşe']}`, 'x-test-now': LESSON }, payload: m.payload }), 201);
+    const items = (await as('Ayşe', 'GET', path(`boards/preps?date=${date}`), LESSON)).json()[0].items as { name: string; kind: string }[];
+    expect(items.map((i) => i.kind).sort()).toEqual(['file', 'link']);
+    // Başka öğretmen göremez
+    expect((await as('Cem', 'GET', path(`boards/preps?date=${date}`), LESSON)).json().flatMap((l: { items: unknown[] }) => l.items)).toEqual([]);
+    const sent = vi.spyOn(boardHub, 'send');
+    try {
+      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'lesson' });
+      const prep = sent.mock.calls.filter(([id, msg]) => id === boardId && msg.type === 'prep');
+      expect(prep).toHaveLength(1);
+      expect(prep[0]![1]).toMatchObject({ files: [{ name: 'Üslü sayılar.pdf' }], links: [{ url: 'https://geogebra.org/m/abc' }] });
+      sent.mockClear();
+      expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+      expect(sent.mock.calls.some(([, msg]) => msg.type === 'prep')).toBe(false);
+      expectStatus(await as('owner', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+    } finally {
+      sent.mockRestore();
+    }
+  });
+
   it('tahta sorumlusu: tahtaları yönetir, tahta ayarlarını değiştirir; okulun diğer ayarlarını ve sorumluları değiştiremez', async () => {
     const members = (await owner.get(path('members'))).json() as { email: string; userId: string }[];
     const cem = members.find((m) => m.email === 'cem@tahta.test')!.userId;

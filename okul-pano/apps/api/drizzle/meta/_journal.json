@@ -540,6 +540,13 @@
       "when": 1798512000000,
       "tag": "0076_board_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798598400000,
+      "tag": "0077_lesson_preps",
+      "breakpoints": true
     }
   ]
 }

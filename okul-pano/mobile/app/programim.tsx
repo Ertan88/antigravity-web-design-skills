@@ -7,7 +7,9 @@ import { useMeToday, useNow } from '../src/data.ts';
 import { classLabel, dateOfWeekday, lessonsOn, teacherDay, WEEKDAY_LONG, WEEKDAY_SHORT } from '../src/day.ts';
 import { ACCENT, classTones, CoverTag, daySlots, LiveLesson, toMin, type Lesson } from '../src/lesson.tsx';
 import { colors } from '../src/theme.ts';
-import { Card, Empty, ErrorNote, HolidayCard, Icon, Loading, Screen, T } from '../src/ui.tsx';
+import { Button, Card, Empty, ErrorNote, HolidayCard, Icon, Loading, Screen, T } from '../src/ui.tsx';
+import { router } from 'expo-router';
+import { useBoards } from '../src/boards.tsx';
 
 /*
  * Ders programım: bugün üstte şu anki ders büyük kartta (kalan süre, ilerleme) ve sıradaki ders; altında günün
@@ -24,6 +26,8 @@ export default function Programim() {
 /** Ders programım: Menü'den geri düğmeli, öğretmenin alt menüsünde (Program sekmesi) geri düğmesiz */
 export function ProgramimScreen({ back }: { back?: boolean }) {
   const q = useMeToday();
+  // Okulda akıllı tahta varsa derslere önceden içerik eklenir
+  const hasBoards = (useBoards().data?.length ?? 0) > 0;
   const now = useNow(30_000);
   const data = q.data;
   const today = data ? teacherDay(data, now) : null;
@@ -91,6 +95,11 @@ export function ProgramimScreen({ back }: { back?: boolean }) {
         </Card>
       )}
 
+      {data.teacher && hasBoards && (
+        <Button variant="secondary" icon="paperclip" onPress={() => router.push('/tahta/hazirla')}>
+          Derslerimi tahtaya hazırla
+        </Button>
+      )}
       <View style={{ flexDirection: 'row', gap: 6 }}>
         {days.map((d) => {
           const on = d === day;

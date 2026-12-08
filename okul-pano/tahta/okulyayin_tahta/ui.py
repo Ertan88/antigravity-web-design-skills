@@ -982,6 +982,19 @@ class FileToast(Gtk.Window):
         return False
 
 
+def stack_above(win, below):
+    """Pencereyi sağ alttaki görünür pencerelerin (kartlar, kutular) üstüne koyar"""
+    under = [w for w in below if w is not None and w is not win and w.get_mapped()]
+    if not under or not win.get_mapped():
+        return
+    top = min(w.get_position()[1] for w in under)
+    right = max(w.get_position()[0] + w.get_size()[0] for w in under)
+    w, h = win.get_size()
+    want = (max(0, right - w), max(0, top - h - int(18 * win.s)))
+    if win.get_position() != want:
+        win.move(*want)
+
+
 class CallToast(FileToast):
     """İdareden çağrı (tasarım A): sağ altta, düğmelerin üstünde kart; "Gördüm" ile kapanır. Öğrenci adı yazmaz."""
 
@@ -992,16 +1005,8 @@ class CallToast(FileToast):
         self.set_default_size(bw, bh)
 
     def keep_above_buttons(self):
-        """Gelen dosya kutusu da varsa onun üstünde, yoksa "Tahta açık" kartının üstünde durur"""
-        under = [w for w in (self.app.toast, self.app.open_card) if w is not None and w.get_mapped()]
-        if not under or not self.get_mapped():
-            return
-        top = min(w.get_position()[1] for w in under)
-        right = max(w.get_position()[0] + w.get_size()[0] for w in under)
-        w, h = self.get_size()
-        want = (max(0, right - w), max(0, top - h - int(18 * self.s)))
-        if self.get_position() != want:
-            self.move(*want)
+        """Gelen dosya ve ders hazırlığı kutuları da varsa onların üstünde, yoksa "Tahta açık" kartının üstünde durur"""
+        stack_above(self, (self.app.toast, self.app.prep_toast, self.app.open_card))
 
     def on_draw(self, widget, cr):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
@@ -1028,6 +1033,69 @@ class CallToast(FileToast):
         for (hx, hy, hw, hh), kind in self.hits:
             if hx <= x <= hx + hw and hy <= y <= hy + hh:
                 self.app.call_seen(self.call)
+                return True
+        return False
+
+
+class PrepToast(FileToast):
+    """Bu ders için hazırladıklarınız (tasarım 4A): öğretmenin önceden eklediği dosya ve bağlantılar tek kartta;
+    "Sonra" dosyaları "Gelen dosyalar"a koyar, "Hepsini aç" hepsini açar."""
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.prep = None
+        self.resize_for(1)
+
+    def keep_above_buttons(self):
+        """Gelen dosya kutusu da varsa onun üstünde, yoksa "Tahta açık" kartının üstünde durur"""
+        stack_above(self, (self.app.toast, self.app.open_card))
+
+    def resize_for(self, n):
+        bw, bh = int(680 * self.s), int((170 + 48 * min(n, 5)) * self.s)
+        self.set_default_size(bw, bh)
+        self.set_size_request(bw, bh)
+        self.resize(bw, bh)
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        s = self.s
+        items = (self.prep or {}).get("items") or []
+        self.hits = []
+        cr.set_source_rgb(0.11, 0.1, 0.09)
+        cr.paint()
+        text(cr, "Bu ders için hazırladıklarınız", 30 * s, 26 * s, 24 * s)
+        y = 74 * s
+        for it in items[:5]:
+            if it.get("kind") == "link":
+                label, info = it.get("name", ""), "bağlantı"
+            else:
+                pct = it.get("percent")
+                label, info = it.get("name", ""), ("" if it.get("path") else "iniyor" + (" %{}".format(pct) if pct is not None else "…"))
+            text(cr, label, 30 * s, y, 20 * s, weight=Pango.Weight.NORMAL, max_w=w - 220 * s)
+            if info:
+                text(cr, info, w - 30 * s, y + 2 * s, 17 * s, alpha=0.6, align="right", weight=Pango.Weight.NORMAL)
+            y += 48 * s
+        if len(items) > 5:
+            text(cr, "+{} içerik".format(len(items) - 5), 30 * s, y - 10 * s, 17 * s, alpha=0.6, weight=Pango.Weight.NORMAL)
+        ready = all(it.get("kind") == "link" or it.get("path") for it in items)
+        bw = (w - 30 * s * 2 - 16 * s) / 2
+        for i, (label, kind) in enumerate((("Sonra", "later"), ("Hepsini aç", "open"))):
+            x = 30 * s + i * (bw + 16 * s)
+            by = h - 30 * s - 72 * s
+            rrect(cr, x, by, bw, 72 * s, 16 * s)
+            if kind == "open":
+                cr.set_source_rgba(*(GOLD + ((1.0,) if ready else (0.45,))))
+            else:
+                cr.set_source_rgba(1, 1, 1, 0.12)
+            cr.fill()
+            text(cr, label, x + bw / 2, by + 18 * s, 24 * s, align="center", color=(0.11, 0.1, 0.09) if kind == "open" else INK)
+            if kind != "open" or ready:
+                self.hits.append(((x, by, bw, 72 * s), kind))
+
+    def press(self, x, y):
+        for (hx, hy, hw, hh), kind in self.hits:
+            if hx <= x <= hx + hw and hy <= y <= hy + hh:
+                self.app.prep_action(self.prep, kind)
                 return True
         return False
 
@@ -1729,6 +1797,7 @@ class App:
         self.notice = None
         self.toast = None
         self.call_toast = None
+        self.prep_toast = None
         self.files = []
         self.qr_deadline = 0.0
         self.qr_text = None
@@ -1875,6 +1944,20 @@ class App:
         self.out_tick(locked)
         if self.toast is not None:
             self.toast.keep_above_buttons()
+        # Bu ders için hazırladıklarınız: yalnızca tahta açıkken, sağ altta (dosya kutusunun yerinde)
+        prep = self.state.get("prep") if not locked else None
+        if prep and self.prep_toast is None:
+            self.prep_toast = PrepToast(self)
+            self.prep_toast.prep = prep
+            self.prep_toast.resize_for(len(prep.get("items") or []))
+            self.prep_toast.show_all()
+        elif not prep and self.prep_toast is not None:
+            self.prep_toast.destroy()
+            self.prep_toast = None
+        elif self.prep_toast is not None:
+            self.prep_toast.prep = prep
+            self.prep_toast.keep_above_buttons()
+            self.prep_toast.area.queue_draw()
         # İdareden çağrı: yalnızca tahta açıkken, sağ altta
         call = self.state.get("call") if not locked else None
         if call and self.call_toast is None:
@@ -2072,6 +2155,21 @@ class App:
             else:
                 p.area.queue_draw()
 
+    def prep_action(self, prep, kind):
+        """"Sonra": dosyalar "Gelen dosyalar"a; "Hepsini aç": dosyalar ve bağlantılar açılır"""
+        for it in (prep or {}).get("items") or []:
+            if it.get("kind") == "link":
+                url = planner.safe_link(it.get("url"))
+                if kind == "open" and url and shutil.which("xdg-open"):
+                    subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            elif it.get("path"):
+                self.file_action(it, kind, refresh=False)
+        self.client.call({"op": "prep-done"})
+        if self.prep_toast is not None:
+            self.prep_toast.destroy()
+            self.prep_toast = None
+        self.tick()
+
     def call_seen(self, call):
         if call and call.get("id"):
             self.client.call({"op": "call-ack", "id": call["id"]})
@@ -2079,7 +2177,7 @@ class App:
             self.call_toast.destroy()
             self.call_toast = None
 
-    def file_action(self, f, kind):
+    def file_action(self, f, kind, refresh=True):
         """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""
         if f and not f.get("path") and kind == "later":
             # İnmekte olan dosyanın kutusu kapatılır; inince "Gelen dosyalar"a düşer
@@ -2106,7 +2204,8 @@ class App:
         if kind == "open" and dest and shutil.which("xdg-open"):
             subprocess.Popen(["xdg-open", dest], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.client.call({"op": "file-ack", "id": f["id"]})
-        self.tick()
+        if refresh:
+            self.tick()
 
 
 def main():

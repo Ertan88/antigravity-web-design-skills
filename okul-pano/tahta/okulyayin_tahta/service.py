@@ -136,6 +136,8 @@ class Agent:
         self.link = None
         # İdareden çağrı (tahta açıkken sağ altta kart; 2 dakika): {"id", "title", "text", "until"}
         self.call = None
+        # Bu ders için hazırlananlar (öğretmen telefondan önceden ekledi): {"files": {id: ad}, "links": [{"url", "name"}]}
+        self.prep = None
         self.qr = None
         self.stop = False
 
@@ -270,15 +272,17 @@ class Agent:
 
         threading.Thread(target=run, daemon=True).start()
 
-    def file_rows(self):
-        """Kutuda gösterilecekler: önce inenler, sonra inmekte olanlar (yüzdeyle)"""
+    def file_rows(self, include_prep=False):
+        """Kutuda gösterilecekler: önce inenler, sonra inmekte olanlar (yüzdeyle). Ders hazırlığının dosyaları kendi
+        kartında gösterilir, dosya kutusunda çıkmaz."""
         with self.lock:
+            skip = set() if include_prep or not self.prep else set(self.prep["files"])
             done = [{"id": f["id"], "name": f["name"], "path": f["path"], "by": f.get("by"), "size": f.get("size")} for f in self.inbox]
             busy = [
                 {"id": fid, "name": p["name"], "path": None, "by": p.get("by"), "size": p.get("size"), "percent": min(99, int(p["got"] * 100 / p["size"])) if p.get("size") else None, "waiting": bool(p.get("waiting"))}
                 for fid, p in self.pending.items()
             ]
-        return done + busy
+        return [f for f in done + busy if f["id"] not in skip]
 
     def clean_files(self):
         """Gelen dosyalar gün sonunda silinir (ertesi derse kalmaz)"""
@@ -546,6 +550,8 @@ class Agent:
             with self.lock:
                 self.unlocked_until = None
                 self.link = None
+                self.prep = None
+                self.call = None
             if data and data.get("reason") == "key":
                 self.forget_key("panelden yenilendi")
             log("kilitlendi")
@@ -564,6 +570,8 @@ class Agent:
             threading.Thread(target=self.fetch_plan, daemon=True).start()
         elif event == "update":
             threading.Thread(target=self.check_update, args=(True,), daemon=True).start()
+        elif event == "prep":
+            self.set_prep(data or {})
         elif event == "call":
             self.set_call(data or {})
         elif event == "diagnose":
@@ -611,6 +619,32 @@ class Agent:
                 return
             self.link = {"id": str(data.get("id", ""))[:40], "url": url, "by": (str(data["by"])[:80] if data.get("by") else None), "until": now + 60}
         log("bağlantı geldi")
+
+    def set_prep(self, data):
+        """Dersin öğretmeni tahtayı açtı ve bu derse önceden içerik eklemişti: tek kartta gösterilir"""
+        files = {str(f.get("id", ""))[:40]: str(f.get("name", ""))[:160] for f in (data.get("files") or []) if f.get("id")}
+        links = []
+        for l in data.get("links") or []:
+            url = planner.safe_link(l.get("url"))
+            if url:
+                links.append({"url": url, "name": str(l.get("name") or url)[:120]})
+        with self.lock:
+            self.prep = {"files": files, "links": links} if files or links else None
+        log("ders hazırlığı geldi:", len(files), "dosya,", len(links), "bağlantı")
+
+    def prep_view(self):
+        """Kartta: dosyalar (inmişse yolu, inmiyorsa yüzdesi) ve bağlantılar"""
+        with self.lock:
+            if not self.prep:
+                return None
+            rows = {f["id"]: f for f in self.file_rows(include_prep=True)}
+            files = [dict(rows.get(fid) or {"id": fid, "name": name, "path": None}, kind="file") for fid, name in self.prep["files"].items()]
+            return {"items": files + [{"kind": "link", "url": l["url"], "name": l["name"]} for l in self.prep["links"]]}
+
+    def prep_done(self):
+        with self.lock:
+            self.prep = None
+        return {"ok": True}
 
     def set_call(self, data):
         """İdareden çağrı: yalnızca tahta açıkken; 2 dakika içinde "Gördüm"e dokunulmazsa kart kalkar"""
@@ -1096,6 +1130,8 @@ class Agent:
                 "lockBg": self.lock_bg_view(plan),
                 # Telefondan gelen site: yalnızca tahta açıkken
                 "link": {"id": self.link["id"], "url": self.link["url"], "by": self.link["by"]} if open_ and self.link and now < self.link["until"] else None,
+                # Bu ders için hazırladıklarınız: yalnızca tahta açıkken
+                "prep": self.prep_view() if open_ else None,
                 # İdareden çağrı: yalnızca tahta açıkken
                 "call": {"id": self.call["id"], "title": self.call["title"], "text": self.call["text"]} if open_ and self.call and now < self.call["until"] else None,
                 # Gelen dosyalar yalnızca tahta açıkken gösterilir (kilitliyken öğrenci açamasın); kilitliyken yalnızca sayısı
@@ -1163,6 +1199,8 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.outbox_send(msg.get("paths"))
             elif op == "extend":
                 out = agent.extend_now()
+            elif op == "prep-done":
+                out = agent.prep_done()
             elif op == "call-ack":
                 out = agent.ack_call(str(msg.get("id", ""))[:40])
             elif op == "audio":

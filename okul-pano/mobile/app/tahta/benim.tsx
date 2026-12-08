@@ -103,6 +103,9 @@ export default function TahtaBenim() {
       <Button variant={lesson ? 'secondary' : 'primary'} icon="qr-code-outline" onPress={() => router.push('/tahta/okut')}>
         Karekodu okut
       </Button>
+      <Button variant="secondary" icon="paperclip" onPress={() => router.push('/tahta/hazirla')}>
+        Derslerimi hazırla
+      </Button>
       {lesson && (
         <T size={12} color={colors.faint} style={{ textAlign: 'center' }}>
           Parmak iziyle açma yalnızca kendi dersinizin tahtasında çalışır.
