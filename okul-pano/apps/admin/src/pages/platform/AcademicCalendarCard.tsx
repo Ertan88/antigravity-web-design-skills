@@ -1,8 +1,10 @@
 import { DateInput } from '../../components/pickers.tsx';
-import { calendarLeaves, semesterBreak, type AcademicCalendarData, type LeafKind } from '@okulpano/shared';
+import { academicYearOf, calendarLeaves, semesterBreak, type AcademicCalendarData, type LeafKind } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Check, ExternalLink, Pencil, Plus, RefreshCw, Trash2, X } from '../../components/icons.tsx';
+import clsx from 'clsx';
 import { useState } from 'react';
+import { PanelRow, PanelSection } from '../../components/platformUi.tsx';
 import { useToast } from '../../components/Toast.tsx';
 import { Alert, Badge, Button, Card, Field, IconButton, Input, Modal } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
@@ -33,6 +35,27 @@ const SOURCE: Record<CalendarRow['source'], { label: string; tone: 'green' | 'bl
   manual: { label: 'Elle girildi', tone: 'blue' },
   builtin: { label: 'Kurulum verisi', tone: 'slate' },
 };
+
+/** Yıl sekmesindeki durum: yeni tarih bulundu, kontrol bekliyor ya da onaylı */
+function YearState({ r }: { r: CalendarRow }) {
+  if (r.pending)
+    return (
+      <Badge tone="amber" dot>
+        Yeni tarih bulundu
+      </Badge>
+    );
+  if (r.status === 'review')
+    return (
+      <Badge tone="amber" dot>
+        Kontrol bekliyor
+      </Badge>
+    );
+  return (
+    <Badge tone="green" dot>
+      Onaylı
+    </Badge>
+  );
+}
 
 /** Takvimin satır satır özeti (karşılaştırmada da kullanılır) */
 function Summary({ data, startYear }: { data: AcademicCalendarData; startYear: number }) {
@@ -141,7 +164,7 @@ const EMPTY_BREAK = { name: 'Birinci Dönem Ara Tatili', start: '', end: '' };
  * itibaren MEB'in sitesini her gün tarar; burada sonuç görülür, tarama elle başlatılır, farklar onaylanır ya da
  * tarihler elle düzeltilir.
  */
-export function AcademicCalendarCard() {
+export function AcademicCalendarCard({ standalone }: { standalone?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const list = useQuery({ queryKey: ['platform', 'academic-calendars'], queryFn: () => api<CalendarRow[]>('/api/platform/academic-calendars') });
@@ -149,6 +172,7 @@ export function AcademicCalendarCard() {
   const [scanUrl, setScanUrl] = useState<Record<number, string>>({});
   const [editing, setEditing] = useState<{ year: number; data: AcademicCalendarData } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
 
   const scan = useMutation({
     mutationFn: ({ year, url }: { year: number; url?: string }) => api<ScanResult>(`/api/platform/academic-calendars/${year}/scan`, { method: 'POST', body: url ? { url } : {} }),
@@ -183,6 +207,10 @@ export function AcademicCalendarCard() {
   const rows = list.data ?? [];
   const lastYear = rows.at(-1)?.startYear ?? new Date().getFullYear() - 1;
   const newYear = lastYear + 1;
+  // Açılışta seçili yıl (6A): kontrol bekleyen yıl, yoksa içinde bulunulan eğitim yılı, yoksa en yenisi
+  const thisYear = academicYearOf(todayIso());
+  const year = picked ?? (rows.find((r) => r.pending || r.status === 'review') ?? rows.find((r) => r.startYear === thisYear) ?? rows.at(-1))?.startYear;
+  const r = rows.find((x) => x.startYear === year) ?? null;
   const openEditor = (year: number, data?: AcademicCalendarData) => {
     setError(null);
     setEditing({
@@ -196,90 +224,106 @@ export function AcademicCalendarCard() {
 
   return (
     <Card>
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-          <CalendarRange className="size-4" />
-        </span>
-        {/* Dar ekranda yazı daralıp tek kelimelik satırlara inmesin: düğme alta iner ve tam genişlik olur */}
-        <div className="min-w-0 flex-1 basis-56">
-          <h2 className="font-semibold text-ink">MEB çalışma takvimi</h2>
-          <p className="text-sm text-slate-500">
-            Eğitim yılı 1 Eylül'de başlar. MEB takvimi haziran ortasından itibaren yayımlar; sunucu her gün tarar, bulunca ara tatil, yarıyıl ve yaz
-            tatilini bütün okullara işler.
-          </p>
-        </div>
-        <Button variant="secondary" icon={<Plus className="size-4" />} onClick={() => openEditor(newYear)} className="w-full sm:w-auto">
-          {newYear}-{newYear + 1} elle gir
-        </Button>
-      </div>
-      <ul className="divide-y divide-slate-100">
-        {rows.map((r) => (
-          <li key={r.startYear} className="grid gap-4 px-5 py-4 lg:grid-cols-[12rem_1fr_auto]">
-            <div className="space-y-1.5">
-              <div className="text-lg font-bold text-ink">{r.label}</div>
-              <Badge tone={SOURCE[r.source].tone}>{SOURCE[r.source].label}</Badge>
-              {r.status === 'review' && (
-                <div>
-                  <Badge tone="amber">Kontrol bekliyor</Badge>
-                </div>
-              )}
-              {r.sourceUrl && (
-                <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
-                  Duyuru <ExternalLink className="size-3" />
-                </a>
-              )}
-              {r.checkedAt && <div className="text-xs text-slate-400">Son tarama: {formatDateTime(r.checkedAt)}</div>}
-            </div>
-            <div className="min-w-0 space-y-3">
-              <Leaves data={r.data} startYear={r.startYear} />
-              {r.pending && (
-                <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
-                  <div className="mb-2 text-sm font-semibold text-amber-900">MEB duyurusunda farklı tarihler bulundu — onaylarsanız bunlar uygulanır:</div>
-                  <Summary data={r.pending.data} startYear={r.startYear} />
-                  <div className="mt-3 flex gap-2">
-                    <Button size="sm" icon={<Check className="size-4" />} loading={accept.isPending} onClick={() => accept.mutate(r.startYear)}>
-                      Yeni tarihleri uygula
-                    </Button>
-                    <Button size="sm" variant="secondary" icon={<X className="size-4" />} onClick={() => reject.mutate(r.startYear)}>
-                      Mevcut kalsın
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col gap-2 lg:w-64">
-              {r.status === 'review' && !r.pending && (
-                <Button size="sm" icon={<Check className="size-4" />} onClick={() => accept.mutate(r.startYear)}>
-                  Doğru, onayla
-                </Button>
-              )}
-              <div className="flex gap-2">
-                <Input
-                  aria-label={`${r.label} duyuru adresi`}
-                  placeholder="Duyuru adresi (isteğe bağlı)"
-                  value={scanUrl[r.startYear] ?? ''}
-                  onChange={(e) => setScanUrl({ ...scanUrl, [r.startYear]: e.target.value })}
-                  className="h-9 min-w-0 flex-1 text-xs"
-                />
-                <IconButton label="MEB'de şimdi tara" onClick={() => scan.mutate({ year: r.startYear, url: scanUrl[r.startYear] || undefined })}>
-                  <RefreshCw className={scan.isPending && scan.variables?.year === r.startYear ? 'size-4 animate-spin' : 'size-4'} />
-                </IconButton>
-              </div>
-              <Button size="sm" variant="secondary" icon={<Pencil className="size-4" />} onClick={() => openEditor(r.startYear, r.data)}>
-                Tarihleri düzelt
-              </Button>
-            </div>
-          </li>
-        ))}
-        <li className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm text-slate-500">
-          <span>
-            {newYear}-{newYear + 1} takvimi henüz yok. MEB yayımlayınca kendiliğinden eklenir.
+      {!standalone && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+            <CalendarRange className="size-4" />
           </span>
+          {/* Dar ekranda yazı daralıp tek kelimelik satırlara inmesin: düğme alta iner ve tam genişlik olur */}
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="font-semibold text-ink">MEB çalışma takvimi</h2>
+            <p className="text-sm text-slate-500">Bütün okulların ara tatil, yarıyıl ve yaz tatili bu takvimden gelir.</p>
+          </div>
+        </div>
+      )}
+      {/* Yıl sekmeleri (6A): durum sekmede; yeni yıl için tarama ve elle giriş sağda */}
+      <div className="flex flex-col gap-2 border-b border-slate-100 px-5 pt-3 sm:flex-row sm:items-end dark:border-white/10">
+        <div className="-mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto" role="tablist" aria-label="Eğitim yılı">
+          {rows.map((x) => (
+            <button
+              key={x.startYear}
+              type="button"
+              role="tab"
+              aria-selected={x.startYear === year}
+              onClick={() => setPicked(x.startYear)}
+              className={clsx(
+                'flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-bold whitespace-nowrap transition',
+                x.startYear === year ? 'border-ink text-ink dark:border-white' : 'border-transparent text-slate-500 hover:text-ink',
+              )}
+            >
+              {x.label.replace('-', '–')}
+              <YearState r={x} />
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2 pb-2.5">
           <Button size="sm" variant="secondary" icon={<RefreshCw className="size-4" />} loading={scan.isPending && scan.variables?.year === newYear} onClick={() => scan.mutate({ year: newYear })}>
-            Şimdi tara
+            {newYear}–{newYear + 1} için tara
           </Button>
-        </li>
-      </ul>
+          <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => openEditor(newYear)}>
+            {newYear}–{newYear + 1} elle gir
+          </Button>
+        </div>
+      </div>
+      {r ? (
+        <div className="grid gap-4 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0 space-y-3">
+            {r.pending && (
+              <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-500/30">
+                <div className="mb-2 text-sm font-semibold text-amber-900 dark:text-amber-200">MEB duyurusunda farklı tarihler bulundu. Onaylarsanız bunlar uygulanır:</div>
+                <Summary data={r.pending.data} startYear={r.startYear} />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" icon={<Check className="size-4" />} loading={accept.isPending} onClick={() => accept.mutate(r.startYear)}>
+                    Yeni tarihleri uygula
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={<X className="size-4" />} onClick={() => reject.mutate(r.startYear)}>
+                    Mevcut kalsın
+                  </Button>
+                </div>
+              </div>
+            )}
+            <Leaves data={r.data} startYear={r.startYear} />
+          </div>
+          <PanelSection title="Kaynak">
+            <PanelRow label="Geldiği yer">
+              <Badge tone={SOURCE[r.source].tone}>{SOURCE[r.source].label}</Badge>
+            </PanelRow>
+            {r.sourceUrl && (
+              <PanelRow label="Duyuru">
+                <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline dark:text-brand-300">
+                  Aç <ExternalLink className="size-3" />
+                </a>
+              </PanelRow>
+            )}
+            {r.checkedAt && <PanelRow label="Son tarama">{formatDateTime(r.checkedAt)}</PanelRow>}
+            {r.status === 'review' && !r.pending && (
+              <Button size="sm" className="w-full" icon={<Check className="size-4" />} loading={accept.isPending} onClick={() => accept.mutate(r.startYear)}>
+                Doğru, onayla
+              </Button>
+            )}
+            <div className="flex gap-2">
+              <Input
+                aria-label={`${r.label} duyuru adresi`}
+                placeholder="Duyuru adresi (isteğe bağlı)"
+                value={scanUrl[r.startYear] ?? ''}
+                onChange={(e) => setScanUrl({ ...scanUrl, [r.startYear]: e.target.value })}
+                className="h-9 min-w-0 flex-1 text-xs"
+              />
+              <IconButton label="MEB'de şimdi tara" onClick={() => scan.mutate({ year: r.startYear, url: scanUrl[r.startYear] || undefined })}>
+                <RefreshCw className={scan.isPending && scan.variables?.year === r.startYear ? 'size-4 animate-spin' : 'size-4'} />
+              </IconButton>
+            </div>
+            <Button size="sm" variant="secondary" className="w-full" icon={<Pencil className="size-4" />} onClick={() => openEditor(r.startYear, r.data)}>
+              Tarihleri düzelt
+            </Button>
+          </PanelSection>
+        </div>
+      ) : (
+        !list.isLoading && <p className="px-5 py-4 text-sm text-slate-500">Henüz takvim yok.</p>
+      )}
+      <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500 dark:border-white/10">
+        {newYear}–{newYear + 1} takvimi henüz yok. MEB takvimi haziran ortasından itibaren yayımlar; sunucu her gün tarar, bulunca ara tatil, yarıyıl ve yaz tatilini bütün okullara işler.
+      </p>
 
       <Modal
         open={editing !== null}

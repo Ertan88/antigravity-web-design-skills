@@ -3,6 +3,25 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (web: platform yöneticisinin diğer sayfaları, Abonelikler düzeninde)
+
+Yalnızca web paneli; sunucu ve mobil değişmedi. Her sayfa açık ve koyu temada, telefonda da denenir.
+
+- [ ] Genel Bakış: dört kutuya tıklanıyor ("Bekleyen iş" Yapılacaklar'a kaydırıyor). Sağda tek "Durum" kartı: denemesi
+      bitecek okullar, destek erişimi veren okullar, e-posta gönderimi ve MEB takvimi; e-posta ve MEB satırları ilgili sayfayı açıyor.
+- [ ] Destek talepleri: gelen kutusu satırları, yeni talebin başında nokta; arama (konu, okul, kişi) ve sayılı süzgeçler.
+      Talep sağdan açılan panelde: yazışma, ek görüntü, yanıt yazma, "Çözüldü". Esc ve karartmaya tıklama paneli kapatıyor.
+- [ ] Genel Bakış › Yapılacaklar'daki destek "Aç" düğmesi talebi doğrudan sağ panelde açıyor.
+- [ ] İletişim talepleri: aynı liste ve süzgeç; ayrıntı sağ panelde (kişi, e-posta, telefon, uygun zaman, mesaj).
+      "Yanıtlandı" ve "Yeniye al" çalışıyor; sil onay penceresiyle.
+- [ ] Tahta programları: programlar kart olarak; "Program ekle" pencerede açılıyor, yükleme yüzdesi görünüyor.
+      ⋯ menüsünde "SHA-256 kopyala" ve "Listeden kaldır" (onay penceresiyle). Kartın altındaki "Kopyala" da çalışıyor.
+- [ ] E-posta ayarları: üstte durum kartı (Ayarlı / Ayarlı değil / Anahtar çözülemedi, kaynak ve son değişiklik);
+      deneme e-postası buradan; ayarı silmek ⋯ menüsünde, onay penceresiyle. "Kendi alan adınız yoksa" açılır-kapanır.
+- [ ] MEB çalışma takvimi: tek başlık (üstte "Takvim ve Ders" yok); yıllar sekmede, kontrol bekleyen yıl açılışta seçili.
+      Sağdaki "Kaynak" kutusunda onaylama, duyuru adresiyle tarama ve "Tarihleri düzelt"; yeni yıl için tara ve elle gir sekmelerin yanında.
+- [ ] Abonelikler sayfası önceki gibi çalışıyor (menü ve sağ panel ortak bileşene taşındı).
+
 ## 8 Aralık 2026 (web: platform yöneticisi Abonelikler, tasarım B)
 
 Yalnızca web paneli; sunucu ve mobil değişmedi.

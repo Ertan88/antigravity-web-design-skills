@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Check, Inbox, Mail, Undo2 } from '../../components/icons.tsx';
+import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Check, HelpCircle, Inbox, Presentation, Receipt, Undo2 } from '../../components/icons.tsx';
+import { FilterChips, InboxRow, KindIcon, PanelRow, PanelSection, SearchBox, SidePanel } from '../../components/platformUi.tsx';
 import { useToast } from '../../components/Toast.tsx';
-import { Badge, Button, Card, DeleteButton, EmptyState, PageHeader, Segmented, Spinner } from '../../components/ui.tsx';
+import { Badge, Button, Card, DeleteButton, EmptyState, PageHeader, Spinner } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
-import { formatDateTime } from '../../lib/format.ts';
+import { formatDateTime, timeAgo } from '../../lib/format.ts';
 
 interface ContactRequest {
   id: string;
@@ -22,10 +24,10 @@ interface ContactRequest {
   createdAt: string;
 }
 
-const TOPIC: Record<ContactRequest['topic'], { label: string; tone: 'blue' | 'amber' | 'slate' }> = {
-  demo: { label: 'Tanıtım isteği', tone: 'blue' },
-  quote: { label: 'Fiyat teklifi', tone: 'amber' },
-  question: { label: 'Soru', tone: 'slate' },
+const TOPIC: Record<ContactRequest['topic'], { label: string; tone: 'green' | 'amber' | 'blue'; icon: ReactNode }> = {
+  demo: { label: 'Tanıtım isteği', tone: 'green', icon: <Presentation className="size-4" /> },
+  quote: { label: 'Fiyat teklifi', tone: 'amber', icon: <Receipt className="size-4" /> },
+  question: { label: 'Soru', tone: 'blue', icon: <HelpCircle className="size-4" /> },
 };
 
 /**
@@ -35,7 +37,9 @@ const TOPIC: Record<ContactRequest['topic'], { label: string; tone: 'blue' | 'am
 export function ContactRequestsPage() {
   const qc = useQueryClient();
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<'new' | 'done' | 'all'>('new');
+  const [query, setQuery] = useState('');
   const list = useQuery({ queryKey: ['platform', 'contact'], queryFn: () => api<ContactRequest[]>('/api/platform/contact'), refetchInterval: 60_000 });
   const refresh = () => qc.invalidateQueries({ queryKey: ['platform', 'contact'] });
   const setStatus = useMutation({
@@ -47,76 +51,112 @@ export function ContactRequestsPage() {
     mutationFn: (id: string) => api(`/api/platform/contact/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       toast.success('Talep silindi.');
+      setParams({});
       void refresh();
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
   const all = list.data ?? [];
-  const fresh = all.filter((r) => r.status === 'new').length;
-  const rows = all.filter((r) => filter === 'all' || r.status === filter);
+  const count = (k: 'new' | 'done') => all.filter((r) => r.status === k).length;
+  const q = query.trim().toLocaleLowerCase('tr');
+  const rows = all.filter((r) => (filter === 'all' || r.status === filter) && (!q || [r.school, r.name, r.city, r.email].some((t) => t.toLocaleLowerCase('tr').includes(q))));
+  const openId = params.get('id');
+  const open = all.find((r) => r.id === openId) ?? null;
 
   return (
     <div>
-      <PageHeader
-        title="İletişim talepleri"
-        description="Tanıtım sitesindeki iletişim formundan gelen tanıtım, teklif ve soru talepleri. Yanıtlananlar 1 yıl, yanıtlanmayanlar 2 yıl sonra kendiliğinden silinir."
-      />
-      <div className="mb-4">
-        <Segmented
+      <PageHeader title="İletişim talepleri" description="Tanıtım sitesindeki iletişim formundan gelen tanıtım, teklif ve soru talepleri." />
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <SearchBox value={query} onChange={setQuery} placeholder="Okul, kişi ya da il" label="Talep ara" />
+        <FilterChips
+          label="Duruma göre süz"
           value={filter}
           onChange={setFilter}
-          options={[
-            { value: 'new', label: `Yeni (${fresh})` },
-            { value: 'done', label: 'Yanıtlandı' },
-            { value: 'all', label: 'Tümü' },
+          items={[
+            { key: 'new', label: 'Yeni', count: count('new') },
+            { key: 'done', label: 'Yanıtlandı', count: count('done') },
+            { key: 'all', label: 'Tümü', count: all.length },
           ]}
         />
       </div>
       {list.isLoading ? (
         <Spinner />
       ) : !rows.length ? (
-        <EmptyState icon={<Inbox className="size-6" />} title={filter === 'new' ? 'Yeni talep yok' : 'Talep yok'} />
+        <Card>
+          <EmptyState icon={<Inbox className="size-6" />} title={q ? 'Bu aramaya uyan talep yok' : filter === 'new' ? 'Yeni talep yok' : 'Talep yok'} />
+        </Card>
       ) : (
-        <div className="space-y-3">
+        <Card className="overflow-hidden">
           {rows.map((r) => (
-            <Card key={r.id} className="p-5">
-              <div className="flex flex-wrap items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone={TOPIC[r.topic].tone}>{TOPIC[r.topic].label}</Badge>
-                    {r.status === 'done' && <Badge tone="green">Yanıtlandı</Badge>}
-                    <span className="text-xs font-semibold text-slate-500">{formatDateTime(r.createdAt)}</span>
-                  </div>
-                  <h3 className="mt-2 text-base font-extrabold text-ink">{r.school}</h3>
-                  <p className="text-sm font-semibold text-slate-600">
-                    {r.name} · {r.role} · {r.city}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {r.status === 'new' ? (
-                    <Button size="sm" variant="secondary" icon={<Check className="size-4" />} loading={setStatus.isPending && setStatus.variables?.id === r.id} onClick={() => setStatus.mutate({ id: r.id, status: 'done' })}>
-                      Yanıtlandı
-                    </Button>
-                  ) : (
-                    <Button size="sm" variant="ghost" icon={<Undo2 className="size-4" />} onClick={() => setStatus.mutate({ id: r.id, status: 'new' })}>
-                      Yeniye al
-                    </Button>
-                  )}
-                  <DeleteButton what="Bu talep" onConfirm={() => remove.mutate(r.id)} />
-                </div>
-              </div>
-              <p className="mt-3 whitespace-pre-line rounded-2xl bg-slate-50 p-3.5 text-sm text-slate-700 ring-1 ring-slate-200 dark:bg-white/5 dark:ring-white/10">{r.message}</p>
-              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm font-semibold text-slate-600">
-                <a className="inline-flex items-center gap-1.5 text-brand-700 hover:underline dark:text-slate-100" href={`mailto:${r.email}?subject=${encodeURIComponent('Okul Yayın')}`}>
-                  <Mail className="size-4" /> {r.email}
-                </a>
-                {r.phone && <a className="hover:underline" href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}>{r.phone}</a>}
-                {r.preferredTime && <span>Uygun zaman: {r.preferredTime}</span>}
-              </div>
-            </Card>
+            <InboxRow
+              key={r.id}
+              unread={r.status === 'new'}
+              selected={r.id === openId}
+              icon={<KindIcon tone={TOPIC[r.topic].tone} title={TOPIC[r.topic].label}>{TOPIC[r.topic].icon}</KindIcon>}
+              title={`${TOPIC[r.topic].label} · ${r.school}`}
+              sub={`${[r.name, r.role, r.city].filter(Boolean).join(' · ')} — ${r.message}`}
+              status={r.status === 'done' ? <Badge tone="green" dot>Yanıtlandı</Badge> : <Badge tone="red" dot>Yeni</Badge>}
+              time={timeAgo(r.createdAt)}
+              onOpen={() => setParams({ id: r.id })}
+            />
           ))}
-        </div>
+        </Card>
+      )}
+      <p className="mt-3 text-xs text-slate-500">Yanıtlananlar 1 yıl, yanıtlanmayanlar 2 yıl sonra kendiliğinden silinir.</p>
+
+      {open && (
+        <SidePanel
+          title={open.school}
+          onClose={() => setParams({})}
+          icon={<KindIcon tone={TOPIC[open.topic].tone}>{TOPIC[open.topic].icon}</KindIcon>}
+          head={
+            <div className="flex flex-wrap items-center gap-2">
+              {open.status === 'done' ? <Badge tone="green" dot>Yanıtlandı</Badge> : <Badge tone="red" dot>Yeni</Badge>}
+              <span className="text-xs text-slate-500">
+                {TOPIC[open.topic].label} · {formatDateTime(open.createdAt)}
+              </span>
+            </div>
+          }
+          footer={
+            <>
+              <DeleteButton what="Bu talep" onConfirm={() => remove.mutate(open.id)} />
+              {open.status === 'new' ? (
+                <Button icon={<Check className="size-4" />} loading={setStatus.isPending} onClick={() => setStatus.mutate({ id: open.id, status: 'done' })}>
+                  Yanıtlandı
+                </Button>
+              ) : (
+                <Button variant="secondary" icon={<Undo2 className="size-4" />} loading={setStatus.isPending} onClick={() => setStatus.mutate({ id: open.id, status: 'new' })}>
+                  Yeniye al
+                </Button>
+              )}
+            </>
+          }
+        >
+          <PanelSection title="Kişi">
+            <PanelRow label="Ad">{open.name}</PanelRow>
+            {open.role && <PanelRow label="Görev">{open.role}</PanelRow>}
+            {open.city && <PanelRow label="İl">{open.city}</PanelRow>}
+          </PanelSection>
+          <PanelSection title="İletişim">
+            <PanelRow label="E-posta">
+              <a className="font-semibold break-all text-brand-700 hover:underline dark:text-brand-300" href={`mailto:${open.email}?subject=${encodeURIComponent('Okul Yayın')}`}>
+                {open.email}
+              </a>
+            </PanelRow>
+            {open.phone && (
+              <PanelRow label="Telefon">
+                <a className="font-semibold text-brand-700 hover:underline dark:text-brand-300" href={`tel:${open.phone.replace(/[^\d+]/g, '')}`}>
+                  {open.phone}
+                </a>
+              </PanelRow>
+            )}
+            {open.preferredTime && <PanelRow label="Uygun zaman">{open.preferredTime}</PanelRow>}
+          </PanelSection>
+          <PanelSection title="Mesaj">
+            <p className="text-sm whitespace-pre-line text-ink">{open.message}</p>
+          </PanelSection>
+        </SidePanel>
       )}
     </div>
   );

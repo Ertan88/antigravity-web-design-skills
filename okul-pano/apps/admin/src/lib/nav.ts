@@ -1,4 +1,5 @@
 import type { Permission, SchoolSettings } from '@okulpano/shared';
+import { useAuth } from './auth.tsx';
 import {
   AlertTriangle,
   Lifebuoy2,
@@ -180,4 +181,25 @@ export function findNav(pathname: string): { group: string; item: NavItem } | nu
   const path = pathname.replace(/\/+$/, '') || '/';
   for (const g of NAV) for (const item of g.items) if (item.to === path) return { group: g.title, item };
   return null;
+}
+
+/** Platform görünümündeki (okul seçili değil) sayfa adları: üst çubukta gösterilir, okul menüsünün grubu ve simgesi gelmez */
+const PLATFORM_PAGES: Record<string, string> = {
+  '/': 'Genel Bakış',
+  '/platform': 'Abonelikler',
+  '/tatil-takvimi': 'MEB çalışma takvimi',
+  '/platform/destek': 'Destek talepleri',
+  '/platform/iletisim': 'İletişim talepleri',
+  '/platform/tahta-programlari': 'Tahta programları',
+  '/platform/e-posta': 'E-posta ayarları',
+};
+
+/** Sayfanın menü karşılığı; platform görünümünde okul menüsü yerine platform sayfa adı (grup ve simge yok) */
+export function usePageNav(pathname: string): { group: string | null; item: Pick<NavItem, 'label'> & Partial<NavItem> } | null {
+  const { me, school } = useAuth();
+  if (me?.user.isSuperAdmin && !school) {
+    const label = PLATFORM_PAGES[pathname.replace(/\/+$/, '') || '/'];
+    return label ? { group: null, item: { label } } : null;
+  }
+  return findNav(pathname);
 }

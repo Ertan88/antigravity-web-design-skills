@@ -3,17 +3,26 @@ import { useEffect, useState } from 'react';
 import { confirm } from '../../components/confirm.tsx';
 import { Mail, MailCheck, Trash2 } from '../../components/icons.tsx';
 import { useToast } from '../../components/Toast.tsx';
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, PasswordInput } from '../../components/ui.tsx';
+import { Alert, Button, Card, Field, Input, PageHeader, PasswordInput } from '../../components/ui.tsx';
+import { KindIcon, MoreMenu } from '../../components/platformUi.tsx';
 import { api } from '../../lib/api.ts';
 import { formatDateTime } from '../../lib/format.ts';
 
-interface MailView {
+export interface MailView {
   source: 'env' | 'panel' | null;
   envConfigured: boolean;
   keyMask: string | null;
   from: string | null;
   broken: boolean;
   updatedAt: string | null;
+}
+
+/** E-posta gönderiminin durumu (Genel Bakış'taki Durum kartı da kullanır) */
+export function mailState(d: MailView): { tone: 'green' | 'amber' | 'red'; short: string; title: string; detail: string } {
+  if (d.broken) return { tone: 'red', short: 'Anahtar çözülemedi', title: 'Gönderim çalışmıyor', detail: 'Kayıtlı anahtar çözülemedi. API anahtarını yeniden girip kaydedin.' };
+  if (d.source === 'env') return { tone: 'green', short: 'Ayarlı', title: 'Gönderim ayarlı', detail: 'Kaynak: sunucunun ortam değişkenleri' };
+  if (d.source === 'panel') return { tone: 'green', short: 'Ayarlı', title: 'Gönderim ayarlı', detail: `Kaynak: panelden girilen anahtar (${d.keyMask})` };
+  return { tone: 'amber', short: 'Ayarlı değil', title: 'E-posta gönderilmiyor', detail: 'Brevo API anahtarı ve gönderen adresi girilince gönderim başlar.' };
 }
 
 /**
@@ -74,36 +83,46 @@ export function MailSettingsPage() {
         description="Doğrulama kodları, davetler ve şifre yenileme e-postaları bu ayarla gönderilir. Sunucuya erişmeden buradan girilir; anahtar şifreli saklanır."
       />
 
-      <Card className="p-6">
-        <div className="mb-5 flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-slate-700">Durum:</span>
-          {d?.source === 'env' ? (
-            <Badge tone="green" dot>
-              Sunucu ortam değişkeniyle ayarlı
-            </Badge>
-          ) : d?.source === 'panel' ? (
-            <Badge tone="green" dot>
-              Etkin · {d.keyMask}
-            </Badge>
-          ) : (
-            <Badge tone="amber" dot>
-              Ayarlı değil · e-posta gönderilmiyor
-            </Badge>
+      {/* Durum kartı (5A): durum, kaynak, son değişiklik; deneme e-postası ve silme burada */}
+      {d && (
+        <Card className="mb-5 flex flex-wrap items-center gap-3 p-5">
+          <KindIcon tone={mailState(d).tone === 'green' ? 'green' : mailState(d).tone === 'red' ? 'red' : 'amber'}>
+            {mailState(d).tone === 'green' ? <MailCheck className="size-5" /> : <Mail className="size-5" />}
+          </KindIcon>
+          <div className="min-w-0 flex-1 basis-56">
+            <div className="font-bold text-ink">{mailState(d).title}</div>
+            <div className="text-xs text-slate-500">
+              {mailState(d).detail}
+              {d.updatedAt && ` · Son değişiklik ${formatDateTime(d.updatedAt)}`}
+            </div>
+          </div>
+          <Button variant="secondary" size="sm" icon={<MailCheck className="size-4" />} loading={test.isPending} disabled={!canSend} onClick={() => test.mutate()}>
+            Deneme e-postası gönder
+          </Button>
+          {d.source === 'panel' && (
+            <MoreMenu
+              label="E-posta ayarı: diğer işlemler"
+              items={[
+                {
+                  label: 'Ayarı sil',
+                  icon: <Trash2 className="size-4" />,
+                  danger: true,
+                  onClick: async () => {
+                    if (await confirm({ title: 'E-posta ayarı silinsin mi?', message: 'Doğrulama kodları ve davetler gönderilmez; hesaplar yetkilinin onayıyla açılır.', confirmLabel: 'Sil', tone: 'danger' })) remove.mutate();
+                  },
+                },
+              ]}
+            />
           )}
-          {d?.updatedAt && <span className="text-xs text-slate-500">Son değişiklik: {formatDateTime(d.updatedAt)}</span>}
-        </div>
+        </Card>
+      )}
 
+      <Card className="p-6">
         {d?.envConfigured && (
           <div className="mb-5">
             <Alert tone="blue">Sunucuda e-posta ortam değişkenleri tanımlı; onlar geçerlidir. Buradaki ayar yalnızca ortam değişkenleri kaldırılırsa kullanılır.</Alert>
           </div>
         )}
-        {d?.broken && (
-          <div className="mb-5">
-            <Alert tone="red">Kayıtlı anahtar çözülemedi (sunucunun gizli anahtarı değişmiş olabilir). API anahtarını yeniden girip kaydedin.</Alert>
-          </div>
-        )}
-
         <div className="grid gap-4">
           <Field
             label="Brevo API anahtarı"
@@ -129,33 +148,17 @@ export function MailSettingsPage() {
           <Button icon={<Mail className="size-4" />} loading={save.isPending} disabled={!canSend} onClick={() => save.mutate()}>
             Kaydet
           </Button>
-          <Button variant="secondary" icon={<MailCheck className="size-4" />} loading={test.isPending} disabled={!canSend} onClick={() => test.mutate()}>
-            Deneme e-postası gönder
-          </Button>
-          {d?.source === 'panel' && (
-            <Button
-              variant="delete"
-              className="ml-auto"
-              icon={<Trash2 className="size-4" />}
-              loading={remove.isPending}
-              onClick={async () => {
-                if (await confirm({ title: 'E-posta ayarı silinsin mi?', message: 'Doğrulama kodları ve davetler gönderilmez; hesaplar yetkilinin onayıyla açılır.', confirmLabel: 'Sil', tone: 'danger' })) remove.mutate();
-              }}
-            >
-              Sil
-            </Button>
-          )}
         </div>
       </Card>
 
-      <Card className="mt-5 p-6 text-sm text-slate-600">
-        <h2 className="mb-2 text-base font-bold text-ink">Kendi alan adınız yoksa</h2>
-        <p>
+      <details className="mt-5 rounded-3xl bg-surface p-5 text-sm text-slate-600 ring-1 ring-slate-200/70 dark:ring-white/10">
+        <summary className="cursor-pointer font-bold text-ink">Kendi alan adınız yoksa</summary>
+        <p className="mt-2">
           Gönderen olarak Gmail adresi kullanılabilir; Brevo bu adrese bir onay e-postası gönderir. Ancak Gmail adresiyle başka bir sunucudan giden e-postalar
           bazı okullarda <strong>istenmeyen</strong> klasörüne düşebilir. Kalıcı çözüm, bir alan adı (ör. okulyayin.com) alıp Brevo’da doğrulamaktır; o zaman
           gönderen “bildirim@alanadınız” olur.
         </p>
-      </Card>
+      </details>
     </div>
   );
 }

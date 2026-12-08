@@ -4,7 +4,9 @@ import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/Toast.tsx';
-import { Button, Spinner } from '../components/ui.tsx';
+import { Badge, Button, Spinner } from '../components/ui.tsx';
+import { ChevronRight } from '../components/icons.tsx';
+import { mailState, type MailView } from './platform/MailSettings.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { formatDate, timeAgo } from '../lib/format.ts';
@@ -66,6 +68,7 @@ export function PlatformHome() {
   const support = useQuery({ queryKey: ['platform', 'support'], queryFn: () => api<SupportTicket[]>('/api/platform/support') });
   const calendars = useQuery({ queryKey: ['platform', 'academic-calendars'], queryFn: () => api<Calendar[]>('/api/platform/academic-calendars') });
   const contact = useQuery({ queryKey: ['platform', 'contact'], queryFn: () => api<Contact[]>('/api/platform/contact') });
+  const mail = useQuery({ queryKey: ['platform', 'mail'], queryFn: () => api<MailView>('/api/platform/mail') });
   const approve = useMutation({
     mutationFn: (x: Signup) => api(`/api/platform/signups/${x.id}/approve`, { method: 'POST' }),
     onSuccess: async (_r, x) => {
@@ -142,9 +145,10 @@ export function PlatformHome() {
       title: newContacts.length === 1 ? `${TOPIC[newContacts[0]!.topic]} · ${newContacts[0]!.school}` : `${newContacts.length} yeni iletişim formu`,
       detail: newContacts.length === 1 ? newContacts[0]!.name : newContacts.map((c) => TOPIC[c.topic]).filter((v, i, a) => a.indexOf(v) === i).join(', '),
       at: newContacts[0]!.createdAt,
-      action: <LinkButton to="/platform/iletisim">Aç</LinkButton>,
+      action: <LinkButton to={newContacts.length === 1 ? `/platform/iletisim?id=${newContacts[0]!.id}` : '/platform/iletisim'}>Aç</LinkButton>,
     });
 
+  const calendarReview = (calendars.data ?? []).filter((c) => c.pending || c.status === 'review').length;
   const loading = schools.isLoading;
   const hour = new Date().getHours();
   const hello = hour < 6 ? 'İyi geceler' : hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';
@@ -167,12 +171,12 @@ export function PlatformHome() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi to="/platform" tone="bg-ink text-surface" label="Etkin okul" value={String(active.length)} sub={`${trials.length} deneme · ${active.length - trials.length} abone`} />
             <Kpi to="/platform" tone="bg-tile-mint text-tile-mint-ink" label="Panolar" value={`${screensOnline}/${screensTotal}`} sub="çevrimiçi" />
-            <Kpi tone="bg-tile-sun text-tile-sun-ink" label="Bekleyen iş" value={String(tasks.length)} sub="onay ve talep" />
+            <Kpi to="#yapilacaklar" tone="bg-tile-sun text-tile-sun-ink" label="Bekleyen iş" value={String(tasks.length)} sub="onay ve talep" />
             <Kpi to="/platform" tone="bg-tile-lilac text-tile-lilac-ink" label="Bu ay yeni okul" value={String(newThisMonth)} sub={waitingSignups.length ? `${waitingSignups.length} kayıt onayda` : 'kayıt onayı yok'} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-            <section className="rounded-3xl bg-surface p-5 ring-1 ring-slate-200/70 dark:ring-white/10">
+            <section id="yapilacaklar" className="scroll-mt-20 rounded-3xl bg-surface p-5 ring-1 ring-slate-200/70 dark:ring-white/10">
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-extrabold text-ink">Yapılacaklar</h2>
                 {tasks.length > 0 && <span className="rounded-full bg-tile-sun px-2 py-0.5 text-xs font-extrabold text-tile-sun-ink">{tasks.length}</span>}
@@ -195,61 +199,69 @@ export function PlatformHome() {
               )}
             </section>
 
-            <div className="space-y-4">
-              <section className="rounded-3xl bg-surface p-5 ring-1 ring-slate-200/70 dark:ring-white/10">
-                <h2 className="text-lg font-extrabold text-ink">Deneme süresi bitiyor</h2>
-                {!ending.length ? (
-                  <p className="mt-2 text-sm text-slate-500">Önümüzdeki 7 günde denemesi biten okul yok.</p>
-                ) : (
-                  <ul className="mt-1 divide-y divide-slate-100 dark:divide-white/10">
-                    {ending.map((s) => {
-                      const left = Math.max(1, Math.ceil((Date.parse(s.trialEndsAt!) - now) / DAY));
-                      return (
-                        <li key={s.id} className="flex items-center gap-3 py-2.5">
-                          <div className="min-w-0 flex-1 text-sm">
-                            <div className="truncate font-bold text-ink">{name(s)}</div>
-                            <div className="text-xs text-slate-500">
-                              {left} gün kaldı · {formatDate(s.trialEndsAt!.slice(0, 10))} · {s.screenCount} pano
-                            </div>
-                          </div>
-                          <LinkButton to="/platform">Paket</LinkButton>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-              <section className="rounded-3xl bg-surface p-5 ring-1 ring-slate-200/70 dark:ring-white/10">
-                <h2 className="text-lg font-extrabold text-ink">Destek erişimi açık</h2>
-                {!supportOpen.length ? (
-                  <p className="mt-2 text-sm text-slate-500">Şu an destek erişimi veren okul yok. Okul müdürü Genel Ayarlar › Destek sekmesinden süreli erişim verir.</p>
-                ) : (
-                  <ul className="mt-1 divide-y divide-slate-100 dark:divide-white/10">
-                    {supportOpen.map((s) => {
-                      const hours = Math.max(1, Math.round((Date.parse(s.supportAccessUntil!) - now) / 3600_000));
-                      return (
-                        <li key={s.id} className="flex items-center gap-3 py-2.5">
-                          <div className="min-w-0 flex-1 text-sm">
-                            <div className="truncate font-bold text-ink">{name(s)}</div>
-                            <div className="text-xs text-slate-500">{hours < 48 ? `${hours} saat kaldı` : `${Math.round(hours / 24)} gün kaldı`}</div>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setSchoolId(s.id);
-                              navigate('/');
-                            }}
-                          >
-                            Okulu aç
-                          </Button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-            </div>
+            {/* Durum (1A): boşken yer kaplayan ayrı kartlar yerine tek kart; dolu satırın altında okullar listelenir */}
+            <section className="self-start rounded-3xl bg-surface p-5 ring-1 ring-slate-200/70 dark:ring-white/10">
+              <h2 className="text-lg font-extrabold text-ink">Durum</h2>
+              <ul className="mt-1 divide-y divide-slate-100 dark:divide-white/10">
+                <StatusRow label="Denemesi bitecek okul" value={ending.length ? <Badge tone="amber">{ending.length} okul · 7 gün içinde</Badge> : <span className="text-xs text-slate-500">7 gün içinde yok</span>}>
+                  {ending.map((s) => {
+                    const left = Math.max(1, Math.ceil((Date.parse(s.trialEndsAt!) - now) / DAY));
+                    return (
+                      <SubRow key={s.id} title={name(s)} sub={`${left} gün kaldı · ${formatDate(s.trialEndsAt!.slice(0, 10))} · ${s.screenCount} pano`}>
+                        <LinkButton to="/platform">Paket</LinkButton>
+                      </SubRow>
+                    );
+                  })}
+                </StatusRow>
+                <StatusRow label="Destek erişimi veren okul" value={supportOpen.length ? <Badge tone="blue">{supportOpen.length} okul</Badge> : <span className="text-xs text-slate-500">yok</span>}>
+                  {supportOpen.map((s) => {
+                    const hours = Math.max(1, Math.round((Date.parse(s.supportAccessUntil!) - now) / 3600_000));
+                    return (
+                      <SubRow key={s.id} title={name(s)} sub={hours < 48 ? `${hours} saat kaldı` : `${Math.round(hours / 24)} gün kaldı`}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSchoolId(s.id);
+                            navigate('/');
+                          }}
+                        >
+                          Okulu aç
+                        </Button>
+                      </SubRow>
+                    );
+                  })}
+                </StatusRow>
+                <StatusRow
+                  label="E-posta gönderimi"
+                  to="/platform/e-posta"
+                  value={
+                    mail.data ? (
+                      <Badge tone={mailState(mail.data).tone} dot>
+                        {mailState(mail.data).short}
+                      </Badge>
+                    ) : null
+                  }
+                />
+                <StatusRow
+                  label="MEB takvimi"
+                  to="/tatil-takvimi#meb"
+                  value={
+                    calendars.data ? (
+                      calendarReview ? (
+                        <Badge tone="amber" dot>
+                          {calendarReview} yıl kontrol bekliyor
+                        </Badge>
+                      ) : (
+                        <Badge tone="green" dot>
+                          Güncel
+                        </Badge>
+                      )
+                    ) : null
+                  }
+                />
+              </ul>
+            </section>
           </div>
         </>
       )}
@@ -257,15 +269,60 @@ export function PlatformHome() {
   );
 }
 
+function StatusRow({ label, value, to, children }: { label: string; value: ReactNode; to?: string; children?: ReactNode }) {
+  const head = (
+    <div className="flex items-center justify-between gap-3 py-3 text-sm">
+      <span className="font-semibold text-ink">{label}</span>
+      <span className="inline-flex shrink-0 items-center gap-1">
+        {value}
+        {to && <ChevronRight className="size-4 text-slate-400" />}
+      </span>
+    </div>
+  );
+  return (
+    <li>
+      {to ? (
+        <Link to={to} className="-mx-2 block rounded-xl px-2 hover:bg-slate-50 dark:hover:bg-white/5">
+          {head}
+        </Link>
+      ) : (
+        head
+      )}
+      {children && <ul className="-mt-1 mb-2 space-y-1.5 border-l-2 border-slate-100 pl-3 dark:border-white/10">{children}</ul>}
+    </li>
+  );
+}
+
+function SubRow({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-3">
+      <div className="min-w-0 flex-1 text-sm">
+        <div className="truncate font-bold text-ink">{title}</div>
+        <div className="text-xs text-slate-500">{sub}</div>
+      </div>
+      {children}
+    </li>
+  );
+}
+
 function Kpi({ tone, label, value, sub, to }: { tone: string; label: string; value: string; sub: string; to?: string }) {
   const body = (
     <>
-      <div className="text-sm font-bold opacity-80">{label}</div>
+      <div className="flex items-center gap-1 text-sm font-bold opacity-80">
+        {label}
+        {to && <ChevronRight className="size-4" />}
+      </div>
       <div className="mt-1 text-4xl font-extrabold tracking-tight">{value}</div>
       <div className="mt-1 text-xs font-semibold opacity-75">{sub}</div>
     </>
   );
   const cls = clsx('block rounded-3xl p-5', tone);
+  if (to?.startsWith('#'))
+    return (
+      <button type="button" onClick={() => document.getElementById(to.slice(1))?.scrollIntoView({ behavior: 'smooth' })} className={clsx(cls, 'text-left transition hover:opacity-90')}>
+        {body}
+      </button>
+    );
   return to ? (
     <Link to={to} className={clsx(cls, 'transition hover:opacity-90')}>
       {body}

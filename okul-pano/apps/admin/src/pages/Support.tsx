@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bug, Bulb, HelpCircle, Lifebuoy2, Lock, MoodSad, Paperclip, Send, X } from '../components/icons.tsx';
+import { Bug, Bulb, Check, HelpCircle, Lifebuoy2, Lock, MoodSad, Paperclip, Send, X } from '../components/icons.tsx';
+import { FilterChips, InboxRow, KindIcon, SearchBox, SidePanel } from '../components/platformUi.tsx';
+import { timeAgo } from '../lib/format.ts';
 import { shrinkImage } from '../components/ImageUpload.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, EmptyState, Field, Input, Modal, PageHeader, Spinner, Textarea, UploadBar } from '../components/ui.tsx';
@@ -251,28 +253,158 @@ export function PlatformSupportPage() {
   const base = '/api/platform/support';
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<'open' | 'suggestion' | 'resolved' | 'all'>('open');
+  const [query, setQuery] = useState('');
   const list = useQuery({ queryKey: ['support', base, 'list'], queryFn: () => api<SupportTicket[]>(base), refetchInterval: 60_000 });
-  const rows = (list.data ?? []).filter((r) =>
-    filter === 'open' ? r.status !== 'resolved' : filter === 'suggestion' ? r.kind === 'suggestion' : filter === 'resolved' ? r.status === 'resolved' : true,
-  );
-  const open = (list.data ?? []).filter((r) => r.status !== 'resolved').length;
+  const all = list.data ?? [];
+  const match = (r: SupportTicket, f: typeof filter) => (f === 'open' ? r.status !== 'resolved' : f === 'suggestion' ? r.kind === 'suggestion' : f === 'resolved' ? r.status === 'resolved' : true);
+  const q = query.trim().toLocaleLowerCase('tr');
+  const rows = all.filter((r) => match(r, filter) && (!q || [r.subject, r.schoolName, r.userName].some((t) => (t ?? '').toLocaleLowerCase('tr').includes(q))));
+  const openId = params.get('id');
   return (
     <div>
       <PageHeader title="Destek talepleri" description="Okul müdürleri ve yöneticilerinden gelen sorun, öneri ve sorular. Yanıtınız gönderenin telefonuna ve bildirim kutusuna gider." />
-      <div className="mb-4 flex gap-1.5">
-        {([
-          ['open', `Açık (${open})`],
-          ['suggestion', 'Öneriler'],
-          ['resolved', 'Çözüldü'],
-          ['all', 'Tümü'],
-        ] as const).map(([k, l]) => (
-          <button key={k} type="button" onClick={() => setFilter(k)} className={clsx('rounded-full px-3.5 py-1.5 text-sm font-bold ring-1', filter === k ? 'bg-brand-600 text-white ring-brand-600' : 'bg-surface text-slate-600 ring-slate-200')}>
-            {l}
-          </button>
-        ))}
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <SearchBox value={query} onChange={setQuery} placeholder="Konu, okul ya da kişi" label="Talep ara" />
+        <FilterChips
+          label="Talepleri süz"
+          value={filter}
+          onChange={setFilter}
+          items={(
+            [
+              ['open', 'Açık'],
+              ['suggestion', 'Öneriler'],
+              ['resolved', 'Çözüldü'],
+              ['all', 'Tümü'],
+            ] as const
+          ).map(([key, label]) => ({ key, label, count: all.filter((r) => match(r, key)).length }))}
+        />
       </div>
-      {list.isLoading ? <Spinner /> : rows.length ? <TicketTable rows={rows} onOpen={(id) => setParams({ id })} platform /> : <EmptyState icon={<Lifebuoy2 className="size-6" />} title="Talep yok" />}
-      {params.get('id') && <TicketDialog id={params.get('id')!} base={base} platform onClose={() => setParams({})} />}
+      {list.isLoading ? (
+        <Spinner />
+      ) : !rows.length ? (
+        <div className="rounded-3xl bg-surface ring-1 ring-slate-200/70 dark:ring-white/10">
+          <EmptyState icon={<Lifebuoy2 className="size-6" />} title={q ? 'Bu aramaya uyan talep yok' : 'Talep yok'} />
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-3xl bg-surface ring-1 ring-slate-200/70 dark:ring-white/10">
+          {rows.map((r) => {
+            const Icon = KIND_ICON[r.kind];
+            return (
+              <InboxRow
+                key={r.id}
+                unread={r.status === 'new'}
+                selected={r.id === openId}
+                icon={
+                  <KindIcon tone={KIND_TONE[r.kind]} title={SUPPORT_KINDS[r.kind]}>
+                    <Icon className="size-4" />
+                  </KindIcon>
+                }
+                title={r.subject}
+                meta={r.schoolName ?? undefined}
+                sub={[r.userName, r.lastMessage].filter(Boolean).join(' — ')}
+                status={
+                  <Badge tone={STATUS_TONE[r.status]} dot>
+                    {SUPPORT_STATUSES[r.status]}
+                  </Badge>
+                }
+                time={timeAgo(r.updatedAt)}
+                onOpen={() => setParams({ id: r.id })}
+              />
+            );
+          })}
+        </div>
+      )}
+      {openId && <TicketPanel id={openId} base={base} onClose={() => setParams({})} />}
     </div>
+  );
+}
+
+/** Platform: talep sağdan açılan panelde (2A). Yazışma, ek görüntü, yanıt ve çözüldü olarak kapatma. */
+function TicketPanel({ id, base, onClose }: { id: string; base: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const key = ['support', base, id];
+  const q = useQuery({ queryKey: key, queryFn: () => api<SupportTicket>(`${base}/${id}`) });
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (method: 'POST' | 'PATCH', url: string, body: unknown) => {
+    setBusy(true);
+    try {
+      qc.setQueryData(key, await api<SupportTicket>(url, { method, body }));
+      void qc.invalidateQueries({ queryKey: ['support', base, 'list'] });
+      return true;
+    } catch (err) {
+      toast.error(errorText(err, 'Gönderilemedi'));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const t = q.data;
+  const Icon = t ? KIND_ICON[t.kind] : null;
+  const messages = (t?.messages ?? []).map((m) => ({ ...m, userName: m.fromPlatform ? 'Okul Yayın Destek' : m.userName }));
+  return (
+    <SidePanel
+      wide
+      title={t?.subject ?? 'Talep'}
+      onClose={onClose}
+      icon={
+        t && Icon ? (
+          <KindIcon tone={KIND_TONE[t.kind]} title={SUPPORT_KINDS[t.kind]}>
+            <Icon className="size-4" />
+          </KindIcon>
+        ) : undefined
+      }
+      head={
+        t ? (
+          <div className="space-y-1.5">
+            <div className="text-xs text-slate-500">
+              {t.schoolName} · {t.userName}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={STATUS_TONE[t.status]} dot>
+                {SUPPORT_STATUSES[t.status]}
+              </Badge>
+              <Badge tone="slate">{SUPPORT_AREAS[t.area]}</Badge>
+              <Badge tone="slate">{SUPPORT_KINDS[t.kind]}</Badge>
+            </div>
+          </div>
+        ) : undefined
+      }
+      footer={
+        t ? (
+          <div className="w-full space-y-2.5">
+            <Textarea value={reply} maxLength={2000} rows={3} placeholder="Yanıtınızı yazın…" aria-label="Yanıt" onChange={(e) => setReply(e.target.value)} />
+            <div className="flex items-center justify-between gap-2">
+              {t.status !== 'resolved' ? (
+                <Button size="sm" variant="secondary" icon={<Check className="size-4" />} disabled={busy} onClick={() => void send('PATCH', `${base}/${id}`, { status: 'resolved' })}>
+                  Çözüldü
+                </Button>
+              ) : (
+                <span />
+              )}
+              <Button icon={<Send className="size-4" />} loading={busy} disabled={!reply.trim()} onClick={() => void send('POST', `${base}/${id}/messages`, { body: reply }).then((ok) => ok && setReply(''))}>
+                Gönder
+              </Button>
+            </div>
+          </div>
+        ) : undefined
+      }
+    >
+      {!t ? (
+        <Spinner />
+      ) : (
+        <>
+          <Thread messages={messages} />
+          {messages
+            .filter((m) => m.attachmentUrl)
+            .map((m) => (
+              <a key={m.id} href={m.attachmentUrl!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 underline dark:text-brand-300">
+                <Paperclip className="size-3.5" /> Ek görüntü
+              </a>
+            ))}
+        </>
+      )}
+    </SidePanel>
   );
 }

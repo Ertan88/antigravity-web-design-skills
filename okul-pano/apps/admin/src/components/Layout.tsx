@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth.tsx';
 import { useInternshipAccess, useList, useSchool, type ClassGroup } from '../lib/data.ts';
 import { setClassNames } from '../lib/classLabel.ts';
 import { openCount, useCoverDay } from '../pages/covers/Covers.tsx';
-import { findNav, NAV, type NavItem } from '../lib/nav.ts';
+import { findNav, NAV, usePageNav, type NavItem } from '../lib/nav.ts';
 import { isPhoneWidth, openAppView, panelChosenOnPhone } from '../lib/appView.ts';
 import { useTheme } from '../lib/theme.ts';
 import { AccountSwitchButton } from './AccountSwitch.tsx';
@@ -305,7 +305,7 @@ function ThemeToggle() {
 
 function TopBar({ onMenu }: { onMenu: () => void }) {
   const { pathname } = useLocation();
-  const nav = findNav(pathname);
+  const nav = usePageNav(pathname);
   return (
     <header className="border-b border-slate-200/70 bg-slate-50/80 backdrop-blur-xl dark:bg-[#161412]/80">
       <div className="mx-auto flex h-14 w-full max-w-[1680px] items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-8">

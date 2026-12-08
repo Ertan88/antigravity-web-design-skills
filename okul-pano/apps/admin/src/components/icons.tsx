@@ -164,3 +164,5 @@ export const Paperclip = wrap(T.IconPaperclip, 'Paperclip');
 export const MessageCircle = wrap(T.IconMessageCircle, 'MessageCircle');
 export const Filter = wrap(T.IconFilter, 'Filter');
 export const Zap = wrap(T.IconBolt, 'Zap');
+export const Receipt = wrap(T.IconReceipt, 'Receipt');
+export const PackageIcon = wrap(T.IconPackage, 'PackageIcon');

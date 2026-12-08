@@ -23,7 +23,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { findNav } from '../lib/nav.ts';
+import { usePageNav } from '../lib/nav.ts';
 import { confirm } from './confirm.tsx';
 
 /* ---------- Düğmeler ---------- */
@@ -489,7 +489,7 @@ export function Segmented<T extends string | number>({
 
 /** Sayfa başlığı: menüdeki simge ve bölüm adı adresten otomatik bulunur */
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
-  const nav = findNav(useLocation().pathname);
+  const nav = usePageNav(useLocation().pathname);
   const Icon = nav?.item.icon;
   return (
     <div className="mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

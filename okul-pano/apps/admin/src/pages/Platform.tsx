@@ -3,14 +3,13 @@ import { HoldButton } from '../components/confirm.tsx';
 import { schoolFullName } from '@okulpano/shared';
 import { createSchoolSchema, PLANS, trialStatus, type Plan, errorText } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, Building2, CalendarPlus, Check, ChevronRight, Dots, Download, Inbox, Lock, Plus, Power, Search, Trash2, X } from '../components/icons.tsx';
-import { Popover } from '../components/pickers.tsx';
+import { ArrowLeftRight, Building2, CalendarPlus, Check, ChevronRight, Download, Inbox, Lock, Plus, Power, Search, Trash2 } from '../components/icons.tsx';
+import { FilterChips, MoreMenu, PanelRow, PanelSection, SearchBox, SidePanel } from '../components/platformUi.tsx';
 import clsx from 'clsx';
-import { createPortal } from 'react-dom';
 import { OwnerTransferDialog, type TransferResult } from '../components/OwnerTransferDialog.tsx';
 import { InviteDialog, type InviteResult } from './users/Credentials.tsx';
 import { AccountFinderDialog } from './platform/AccountFinder.tsx';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Table, Td, Toggle } from '../components/ui.tsx';
 import { closeSubscription, confirm } from '../components/confirm.tsx';
@@ -244,30 +243,13 @@ export function Platform() {
         <>
           {/* Arama ve süzgeç (tasarım B): okul adı, kurum kodu ya da kısa ad; duruma göre */}
           <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-            <label className="relative block lg:w-80">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Okul adı ya da kurum kodu" aria-label="Okul ara" className="pl-10" />
-            </label>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Duruma göre süz">
-              {FILTERS.map((f) => {
-                const n = f.key === 'all' ? list.data!.length : list.data!.filter((x) => statusOf(x).key === f.key).length;
-                if (f.key !== 'all' && !n) return null;
-                return (
-                  <button
-                    key={f.key}
-                    type="button"
-                    aria-pressed={filter === f.key}
-                    onClick={() => setFilter(f.key)}
-                    className={clsx(
-                      'h-9 rounded-full px-3.5 text-sm font-semibold ring-1 transition',
-                      filter === f.key ? 'bg-ink text-white ring-ink dark:bg-white dark:text-slate-900 dark:ring-white' : 'bg-surface text-slate-600 ring-slate-200 hover:text-ink',
-                    )}
-                  >
-                    {f.label} <span className="opacity-70">{n}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <SearchBox value={query} onChange={setQuery} placeholder="Okul adı ya da kurum kodu" label="Okul ara" />
+            <FilterChips
+              label="Duruma göre süz"
+              value={filter}
+              onChange={setFilter}
+              items={FILTERS.map((f) => ({ ...f, count: f.key === 'all' ? list.data!.length : list.data!.filter((x) => statusOf(x).key === f.key).length, hideEmpty: f.key !== 'all' }))}
+            />
           </div>
           {!shown.length ? (
             <Card>
@@ -503,49 +485,17 @@ function Box({ label, value, warn }: { label: string; value: string; warn?: bool
 }
 
 function SchoolMenu({ s, onOwner, onExtend, onActive, onExport, onDelete }: { s: Row; onOwner: () => void; onExtend: () => void; onActive: (x: boolean) => void; onExport: () => void; onDelete: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const item = (label: string, icon: ReactNode, onClick: () => void, danger = false) => (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={() => {
-        setOpen(false);
-        onClick();
-      }}
-      className={clsx(
-        'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold',
-        danger ? 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/10' : 'text-ink hover:bg-slate-100 dark:hover:bg-white/10',
-      )}
-    >
-      {icon}
-      {label}
-    </button>
-  );
   return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        aria-label={`${schoolFullName(s.name, s.settings?.schoolType)}: diğer işlemler`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-100 hover:text-ink dark:hover:bg-white/10"
-      >
-        <Dots className="size-4" />
-      </button>
-      <Popover anchor={ref.current} open={open} onClose={() => setOpen(false)} width={240}>
-        <div role="menu" className="grid gap-0.5">
-          {item('Müdürü değiştir', <ArrowLeftRight className="size-4" />, onOwner)}
-          {s.plan === 'trial' && item('Denemeyi 30 gün uzat', <CalendarPlus className="size-4" />, onExtend)}
-          {item(s.isActive ? 'Aboneliği kapat' : 'Aboneliği aç', <Power className="size-4" />, () => onActive(!s.isActive))}
-          {s.canOpen && item('Verileri dışa aktar', <Download className="size-4" />, onExport)}
-          <div className="my-1 border-t border-slate-100 dark:border-white/10" />
-          {item('Okulu sil', <Trash2 className="size-4" />, onDelete, true)}
-        </div>
-      </Popover>
-    </>
+    <MoreMenu
+      label={`${schoolFullName(s.name, s.settings?.schoolType)}: diğer işlemler`}
+      items={[
+        { label: 'Müdürü değiştir', icon: <ArrowLeftRight className="size-4" />, onClick: onOwner },
+        { label: 'Denemeyi 30 gün uzat', icon: <CalendarPlus className="size-4" />, onClick: onExtend, hidden: s.plan !== 'trial' },
+        { label: s.isActive ? 'Aboneliği kapat' : 'Aboneliği aç', icon: <Power className="size-4" />, onClick: () => onActive(!s.isActive) },
+        { label: 'Verileri dışa aktar', icon: <Download className="size-4" />, onClick: onExport, hidden: !s.canOpen },
+        { label: 'Okulu sil', icon: <Trash2 className="size-4" />, onClick: onDelete, danger: true },
+      ]}
+    />
   );
 }
 
@@ -569,45 +519,38 @@ function SchoolPanel({
   onExport: () => void;
   onDelete: () => void;
 }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, [onClose]);
   const st = statusOf(s);
   const t = trialStatus(s);
   const name = schoolFullName(s.name, s.settings?.schoolType);
-  const row = (label: string, value: ReactNode) => (
-    <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-slate-500">{label}</span>
-      <span className="min-w-0 text-right font-medium break-words text-ink">{value}</span>
-    </div>
-  );
-  const section = (title: string, children: ReactNode) => (
-    <section className="space-y-2.5 rounded-2xl bg-surface p-3.5 ring-1 ring-slate-200 dark:ring-white/10">
-      <h3 className="text-xs font-bold text-slate-500">{title}</h3>
-      {children}
-    </section>
-  );
-  return createPortal(
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-black/40 dark:bg-black/65" onClick={onClose} />
-      <aside role="dialog" aria-modal="true" aria-label={name} className="animate-toast relative flex h-full w-full flex-col bg-elevated shadow-2xl sm:max-w-md dark:ring-1 dark:ring-white/12">
-        <div className="flex items-start gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg leading-snug font-extrabold tracking-tight text-ink">{name}</h2>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <Badge tone={st.tone} dot>
-                {st.label}
-              </Badge>
-              <Access s={s} />
-            </div>
-          </div>
-          <IconButton label="Kapat" onClick={onClose} className="-mr-2">
-            <X className="size-5" />
-          </IconButton>
+  const row = (label: string, value: ReactNode) => <PanelRow label={label}>{value}</PanelRow>;
+  const section = (title: string, children: ReactNode) => <PanelSection title={title}>{children}</PanelSection>;
+  return (
+    <SidePanel
+      title={name}
+      onClose={onClose}
+      head={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={st.tone} dot>
+            {st.label}
+          </Badge>
+          <Access s={s} />
         </div>
-        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+      }
+      footer={
+        <>
+          {s.canOpen ? (
+            <Button variant="secondary" size="sm" icon={<Download className="size-4" />} onClick={onExport}>
+              Dışa aktar
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button variant="delete" size="sm" icon={<Trash2 className="size-4" />} onClick={onDelete}>
+            Okulu sil
+          </Button>
+        </>
+      }
+    >
           {!!s.trialFlags?.length && (
             <div className="rounded-2xl bg-tile-sun p-3.5 text-sm text-tile-sun-ink">
               <div className="font-semibold">Deneme onay bekliyor</div>
@@ -679,21 +622,6 @@ function SchoolPanel({
               {s.owner && <div className="text-xs break-all text-slate-500">{s.owner.email}</div>}
             </>,
           )}
-        </div>
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-3.5 dark:border-white/10">
-          {s.canOpen ? (
-            <Button variant="secondary" size="sm" icon={<Download className="size-4" />} onClick={onExport}>
-              Dışa aktar
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button variant="delete" size="sm" icon={<Trash2 className="size-4" />} onClick={onDelete}>
-            Okulu sil
-          </Button>
-        </div>
-      </aside>
-    </div>,
-    document.body,
+    </SidePanel>
   );
 }

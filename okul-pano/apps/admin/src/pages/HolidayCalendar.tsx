@@ -24,7 +24,7 @@ export function HolidayCalendar() {
   return (
     <>
       {platform && !school ? (
-        <PageHeader title="MEB Çalışma Takvimi" description="Bütün okulların ara tatil, yarıyıl ve yaz tatili bu takvimden gelir. Yeni yılın takvimini tarayıp onaylayın." />
+        <PageHeader title="MEB çalışma takvimi" description="Bütün okulların ara tatil, yarıyıl ve yaz tatili bu takvimden gelir. Yeni yılın takvimini tarayıp onaylayın." />
       ) : (
         <PageHeader
           title="Çalışma Takvimi"
@@ -33,7 +33,13 @@ export function HolidayCalendar() {
       )}
       <div className="space-y-6">
         {school && <HolidaysCard />}
-        {platform && (
+        {platform && !school && (
+          // Platform görünümü (6A): tek başlık; kart kendi başlığını göstermez
+          <section id="meb" className="scroll-mt-20">
+            <AcademicCalendarCard standalone />
+          </section>
+        )}
+        {platform && school && (
           <section id="meb" className="scroll-mt-20 space-y-2">
             <h2 className="flex items-center gap-2 text-xs font-bold tracking-wide text-slate-500 uppercase">
               <CalendarRange className="size-4" /> Platform yönetimi · bütün okullar için ortak
