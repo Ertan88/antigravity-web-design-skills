@@ -12,8 +12,11 @@ const TEAL = '#0E5E66';
 const YELLOW = '#F5B83D';
 /** Ekran çerçevesinin çevresi (yuvarlak köşeli dikdörtgen, 460 × 301, köşe 62) */
 const FRAME_LEN = 1420;
-/** Çerçeve çizilip simgeler belirene kadar geçen süre; açılış ekranı en az bu kadar kalır */
-export const SPLASH_INTRO_MS = 900;
+/**
+ * Açılış ekranı en az bu kadar kalır: çerçeve çizilir, simgeler ve yazı belirir (0,9 sn), ardından sarı noktadan ilk
+ * yayın dalgası baştan sona yayılır (0,8 + 1,6 sn). Animasyon yarıda kesilmeden görünsün.
+ */
+export const SPLASH_INTRO_MS = 2400;
 
 /**
  * Açılış ekranı (tasarım B + A'nın çizilen çerçevesi): ekran çerçevesi çizilerek belirir, içi ve oynat simgesi gelir,

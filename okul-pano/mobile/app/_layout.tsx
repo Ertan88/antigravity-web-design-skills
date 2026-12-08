@@ -26,9 +26,10 @@ import { BrandSplash, SPLASH_INTRO_MS } from '../src/BrandSplash.tsx';
 import { ThemeProvider, useThemeMode } from '../src/themeMode.tsx';
 
 /** Açılış ekranı en az bu kadar görünür: ekran çerçevesi çizilip logo tamamlanır (src/BrandSplash.tsx) */
-const SPLASH_MIN_MS = SPLASH_INTRO_MS;
+// Web sürümünde (/app) logo hareketsizdir: uzun beklemeye gerek yok
+const SPLASH_MIN_MS = Platform.OS === 'web' ? 900 : SPLASH_INTRO_MS;
 /** İlk ekranın verisi bundan uzun sürerse açılış ekranı yine kapanır */
-const SPLASH_MAX_MS = 2500;
+const SPLASH_MAX_MS = 3500;
 
 // Sistemin açılış ekranı yazı tipleri yüklenene kadar kalır: marka ekranı ilk karede doğru yazı tipiyle çizilir
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -53,14 +54,16 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   const [minDone, setMinDone] = useState(false);
   const [maxDone, setMaxDone] = useState(false);
   const [splashHidden, setSplashHidden] = useState(false);
+  // Süre, marka ekranı (ve animasyonu) yazı tipleri yüklenince başladığı için o andan sayılır
   useEffect(() => {
+    if (!fontsReady) return;
     const a = setTimeout(() => setMinDone(true), SPLASH_MIN_MS);
     const b = setTimeout(() => setMaxDone(true), SPLASH_MAX_MS);
     return () => {
       clearTimeout(a);
       clearTimeout(b);
     };
-  }, []);
+  }, [fontsReady]);
   useEffect(() => {
     if (fontsReady) void SplashScreen.hideAsync().catch(() => undefined);
   }, [fontsReady]);
