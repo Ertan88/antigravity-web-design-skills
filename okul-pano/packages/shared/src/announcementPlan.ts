@@ -23,6 +23,8 @@ export const UNTIL_PRESETS: { key: Exclude<UntilChoice, 'none' | 'date'>; label:
 
 /** Yeni duyurunun varsayılanı: 1 hafta (süresiz unutulan duyurular panoda birikmesin) */
 export const DEFAULT_UNTIL: UntilChoice = '7';
+/** Duyuru türlerinin adı: panelde ve telefonda aynı yazılır (kullanıcı kararı, 8 Aralık 2026) */
+export const ANNOUNCEMENT_KIND_LABELS = { image: 'Görsel', video: 'YouTube', text: 'Metin', design: 'Hazır şablon' } as const;
 
 export const PLAN_WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const WEEKDAY_LONG = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];

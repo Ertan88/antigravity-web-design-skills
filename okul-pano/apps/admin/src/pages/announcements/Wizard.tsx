@@ -1,6 +1,6 @@
 import { Stepper as NumberStepper } from '../../components/numberControls.tsx';
 import { DateInput, DateTimeInput, TimeInput } from '../../components/pickers.tsx';
-import { announcementSchema, autoSlideSeconds, designTemplate, endOfDay, hasAdvancedPlan, PLAN_WEEKDAYS, planConflict, planSentence, planSpan, presetEnd, UNTIL_PRESETS, untilChoiceOf, type UntilChoice, designTitle, parseYouTubeUrl, youTubeThumbnail, type AnnouncementDesign } from '@okulpano/shared';
+import { ANNOUNCEMENT_KIND_LABELS, announcementSchema, autoSlideSeconds, designTemplate, endOfDay, hasAdvancedPlan, PLAN_WEEKDAYS, planConflict, planSentence, planSpan, presetEnd, UNTIL_PRESETS, untilChoiceOf, type UntilChoice, designTitle, parseYouTubeUrl, youTubeThumbnail, type AnnouncementDesign } from '@okulpano/shared';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import type { ModalApi } from '../../components/CrudPage.tsx';
@@ -86,16 +86,16 @@ export function toAnnouncementPayload(f: AnnouncementForm) {
 export const hasContent = (f: AnnouncementForm) =>
   Boolean(f.title.trim() || f.body.trim() || f.imageUrl || f.youtubeUrl.trim() || Object.values(f.design.fields).some((v) => v?.trim()));
 
-export const KIND_LABEL: Record<AnnouncementForm['kind'], string> = { image: 'Görsel', video: 'YouTube', text: 'Metin', design: 'Hazır şablon' };
+export const KIND_LABEL: Record<AnnouncementForm['kind'], string> = ANNOUNCEMENT_KIND_LABELS;
 export const STEPS = ['Tür', 'İçerik', 'Nerede ve ne zaman', 'Kontrol ve gönder'] as const;
 /** Doğrulama hatasının hangi adımda düzeltileceği */
 const STEP_KEYS: string[][] = [['kind'], ['title', 'body', 'imageUrl', 'youtubeUrl', 'design'], ['screenIds', 'showOnScreens', 'showOnBoards', 'schedule', 'startsAt', 'endsAt', 'durationSec'], ['isActive']];
 
 const KINDS: { value: AnnouncementForm['kind']; label: string; text: string; icon: typeof ImageIcon; tone: string }[] = [
-  { value: 'image', label: 'Görsel', text: 'Fotoğraf ya da afiş', icon: ImageIcon, tone: 'bg-tile-sky text-tile-sky-ink' },
-  { value: 'video', label: 'YouTube', text: 'Video bağlantısı', icon: PlayCircle, tone: 'bg-tile-rose text-tile-rose-ink' },
-  { value: 'text', label: 'Metin', text: 'Başlık ve kısa yazı', icon: Type, tone: 'bg-tile-sun text-tile-sun-ink' },
-  { value: 'design', label: 'Hazır şablon', text: 'Doldurup gönderin', icon: LayoutTemplate, tone: 'bg-tile-mint text-tile-mint-ink' },
+  { value: 'image', label: KIND_LABEL.image, text: 'Fotoğraf ya da afiş', icon: ImageIcon, tone: 'bg-tile-sky text-tile-sky-ink' },
+  { value: 'video', label: KIND_LABEL.video, text: 'Video bağlantısı', icon: PlayCircle, tone: 'bg-tile-rose text-tile-rose-ink' },
+  { value: 'text', label: KIND_LABEL.text, text: 'Başlık ve kısa yazı', icon: Type, tone: 'bg-tile-sun text-tile-sun-ink' },
+  { value: 'design', label: KIND_LABEL.design, text: 'Doldurup gönderin', icon: LayoutTemplate, tone: 'bg-tile-mint text-tile-mint-ink' },
 ];
 
 export function AnnouncementWizard({

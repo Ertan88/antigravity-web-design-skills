@@ -1,3 +1,4 @@
+import { ANNOUNCEMENT_KIND_LABELS } from '@okulpano/shared/announcementPlan';
 import { DESIGN_PALETTES, designTitle, type AnnouncementDesign } from '@okulpano/shared/designs';
 import { parseYouTubeUrl, youTubeThumbnail } from '@okulpano/shared/youtube';
 import { useQueryClient } from '@tanstack/react-query';
@@ -134,7 +135,7 @@ function Drafts({ list }: { list: AnnouncementDraft[] }) {
   const path = useSchoolPath('announcement-drafts');
   const qc = useQueryClient();
   const STEPS = ['Tür', 'İçerik', 'Nerede ve ne zaman', 'Kontrol ve gönder'];
-  const KIND: Record<string, string> = { design: 'Hazır şablon', image: 'Fotoğraf', text: 'Yazı', video: 'YouTube' };
+  const KIND: Record<string, string> = ANNOUNCEMENT_KIND_LABELS;
   if (!list.length)
     return (
       <Card>

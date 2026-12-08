@@ -1,6 +1,6 @@
 import { TimeField } from '../src/timePick.tsx';
 import { galleryPermission } from '../src/gallery.ts';
-import { errorText } from '@okulpano/shared';
+import { ANNOUNCEMENT_KIND_LABELS, errorText } from '@okulpano/shared';
 import { parseYouTubeUrl } from '@okulpano/shared/youtube';
 import {
   ANNOUNCEMENT_TEMPLATES,
@@ -56,10 +56,10 @@ const EMPTY_SCHEDULE: PlanSchedule = { days: [], from: null, to: null, phase: 'a
 
 const STEPS = ['Tür', 'İçerik', 'Nerede ve ne zaman', 'Kontrol ve gönder'] as const;
 const KINDS: { value: Kind; label: string; text: string; icon: IconName; bg: string }[] = [
-  { value: 'design', label: 'Hazır şablon', text: 'Doldurup gönderin', icon: 'albums-outline', bg: '#d1fae5' },
-  { value: 'image', label: 'Fotoğraf', text: 'Fotoğraf ya da afiş', icon: 'image-outline', bg: '#dbeafe' },
-  { value: 'text', label: 'Yazı', text: 'Başlık ve kısa yazı', icon: 'text', bg: '#fef3c7' },
-  { value: 'video', label: 'YouTube', text: 'Video bağlantısı', icon: 'play', bg: '#fee2e2' },
+  { value: 'design', label: ANNOUNCEMENT_KIND_LABELS.design, text: 'Doldurup gönderin', icon: 'albums-outline', bg: '#d1fae5' },
+  { value: 'image', label: ANNOUNCEMENT_KIND_LABELS.image, text: 'Fotoğraf ya da afiş', icon: 'image-outline', bg: '#dbeafe' },
+  { value: 'text', label: ANNOUNCEMENT_KIND_LABELS.text, text: 'Başlık ve kısa yazı', icon: 'text', bg: '#fef3c7' },
+  { value: 'video', label: ANNOUNCEMENT_KIND_LABELS.video, text: 'Video bağlantısı', icon: 'play', bg: '#fee2e2' },
 ];
 const dayText = (d: Date) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }).format(d);
 

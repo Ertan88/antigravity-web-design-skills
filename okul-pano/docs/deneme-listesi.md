@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 8 Aralık 2026 (duyuru türü adları, 1.54.4)
+- [ ] Panelde duyuru listesi, duyuru ekleme ve telefonda duyuru ekleme aynı adları kullanıyor: Görsel, YouTube, Metin,
+      Hazır şablon. Telefonda eskiden "Fotoğraf" ve "Yazı" yazıyordu.
+- [ ] Ay ve gün adları her yerde eskisi gibi görünüyor (pano tarihi, takvim, nöbet, staj formları, bildirimler).
+
 ## 8 Aralık 2026 (telefon: uzun listeler, 1.54.2)
 - [ ] Menü › Öğrenciler (staj): yüzlerce öğrencide liste hemen açılıyor, hızlı kaydırınca takılmıyor; görünüş eskisiyle aynı.
 - [ ] Arama ve sınıf süzgeci çalışıyor; yazarken klavye kapanmıyor.

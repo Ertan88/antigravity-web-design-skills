@@ -76,7 +76,6 @@ function Thumb({ row }: { row: Announcement }) {
   );
 }
 
-const KIND_LABEL = { image: 'Görsel', video: 'Video', text: 'Metin', design: 'Şablon' };
 
 export function ApprovalBadge({ row }: { row: Announcement }) {
   if (row.approvalStatus === 'pending') return <Badge tone="amber">Onay bekliyor</Badge>;
@@ -309,7 +308,7 @@ export function Announcements() {
           header: 'Tür',
           cell: (r) => (
             <span className="text-slate-600">
-              {KIND_LABEL[r.kind]}
+              {FORM_KIND_LABEL[r.kind]}
               {r.kind === 'design' && r.design && <span className="block text-xs text-slate-400">{designTemplate(r.design.template).name}</span>}
             </span>
           ),
