@@ -2,6 +2,7 @@ import { computeBellStatus } from '@okulpano/shared';
 import { inArray, isNotNull } from 'drizzle-orm';
 import type { AppDeps } from '../context.ts';
 import { boards, schools } from '../db/schema.ts';
+import { effectiveChannel } from '../routes/boardReleases.ts';
 import { latestRelease, versionLess } from '../routes/boards/common.ts';
 import { activeExam, boardDay, boardHub, type Board } from './boards.ts';
 
@@ -69,7 +70,7 @@ type Latest = (channel: 'stable' | 'beta') => Promise<string | null>;
 export async function runBoardUpdateNudge(
   deps: Pick<AppDeps, 'db' | 'env'>,
   now = new Date(),
-  latestOf: Latest = (ch) => latestRelease(`${deps.env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${ch === 'beta' ? '-beta' : ''}/tahta.json`),
+  latestOf: Latest = async (ch) => latestRelease(`${deps.env.BOARD_RELEASES_URL.replace(/\/$/, '')}/okul-pano-tahta${(await effectiveChannel(deps, ch)) === 'beta' ? '-beta' : ''}/tahta.json`),
 ): Promise<number> {
   const rows = (await deps.db.select().from(boards).where(isNotNull(boards.tokenHash))).filter((b) => b.agentVersion && boardHub.isOnline(b.id));
   if (!rows.length) return 0;
@@ -89,7 +90,7 @@ export async function runBoardUpdateNudge(
     const u = (b.health as { update?: { state?: string; at?: string } } | null)?.update;
     const at = u?.at ? Date.parse(u.at) : NaN;
     if (u?.state === 'failed' && t - at < FAILED_WAIT_MS) continue;
-    if (u?.state === 'installing' && t - at < INSTALLING_WAIT_MS) continue;
+    if ((u?.state === 'installing' || u?.state === 'downloading') && t - at < INSTALLING_WAIT_MS) continue;
     if (t - (lastNudge.get(b.id) ?? 0) < NUDGE_EVERY_MS) continue;
     const school = schoolOf.get(b.schoolId);
     if (school) {

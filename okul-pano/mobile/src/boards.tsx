@@ -93,6 +93,20 @@ export function versionLess(a: string, b: string): boolean {
 /** Tahta programı kanalın son sürümünden geride mi */
 export const versionBehind = (b: Pick<BoardRow, 'agentVersion' | 'latestVersion'>) => Boolean(b.agentVersion && b.latestVersion && versionLess(b.agentVersion, b.latestVersion));
 
+/**
+ * Güncelleme sürüyor mu (tasarım 2A): tahta indirirken yüzdeyi, kurulum başlarken "installing" bildirir. 10 dakikadan
+ * eski bildirim ya da yeni sürümle açılmış tahta sürmüyor sayılır.
+ */
+export function updateProgress(b: Pick<BoardRow, 'agentVersion' | 'health'>): { state: 'downloading' | 'installing'; pct: number | null } | null {
+  const u = (b.health?.update ?? null) as { state?: string; latest?: string; at?: string; pct?: unknown } | null;
+  if (!u || (u.state !== 'downloading' && u.state !== 'installing')) return null;
+  const at = u.at ? Date.parse(u.at) : NaN;
+  if (!Number.isFinite(at) || Date.now() - at > 10 * 60_000) return null;
+  if (u.latest && b.agentVersion && !versionLess(b.agentVersion, u.latest)) return null;
+  const pct = typeof u.pct === 'number' ? Math.max(0, Math.min(100, Math.round(u.pct))) : null;
+  return { state: u.state, pct: u.state === 'downloading' ? pct : null };
+}
+
 export interface BoardExam {
   title: string | null;
   note: string | null;

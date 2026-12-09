@@ -1,6 +1,6 @@
 import { BoardJobs } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
-import { BioUnlockCard, CleanSessionsCard, FaultContactsCard, LockLookCard, FaultList, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
+import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, FaultList, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
 import { BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -151,9 +151,31 @@ const versionLess = (a: string, b: string) => {
   return false;
 };
 
-/** Kartta sürüm hapı: kapalı ve eski sürümdeki tahta kırmızı, açık ve eski sürümdeki turuncu, son sürümdeki yeşil (cam görünümü, iki temada) */
-function versionPill(b: Board): { label: string; tone: 'red' | 'amber' | 'green' } | null {
-  if (!b.paired || !b.agentVersion || !b.latestVersion) return null;
+/**
+ * Güncelleme sürüyor mu (tasarım 2A): tahta indirirken yüzdeyi, kurulum başlarken "installing" bildirir. Bildirim 10
+ * dakikadan eskiyse ya da tahta yeni sürümle açıldıysa sürmüyor sayılır (kurulumda hizmet yeniden başlar, kısa süre
+ * çevrimdışı görünebilir).
+ */
+export function updateProgress(b: Board): { state: 'downloading' | 'installing'; pct: number | null } | null {
+  const u = b.health?.update as { state?: string; latest?: string; at?: string; pct?: unknown } | undefined;
+  if (!u || (u.state !== 'downloading' && u.state !== 'installing')) return null;
+  const at = u.at ? Date.parse(u.at) : NaN;
+  if (!Number.isFinite(at) || Date.now() - at > 10 * 60_000) return null;
+  if (u.latest && b.agentVersion && !versionLess(b.agentVersion, u.latest)) return null;
+  const pct = typeof u.pct === 'number' ? Math.max(0, Math.min(100, Math.round(u.pct))) : null;
+  return { state: u.state, pct: u.state === 'downloading' ? pct : null };
+}
+
+/**
+ * Kartta sürüm hapı: kapalı ve eski sürümdeki tahta kırmızı, açık ve eski sürümdeki turuncu, son sürümdeki yeşil (cam
+ * görünümü, iki temada). Güncelleme sürerken mavi hap ilerlemeyle dolar; kurulumda çizgili görünür.
+ */
+function versionPill(b: Board): { label: string; tone: 'red' | 'amber' | 'green' | 'blue'; fill?: number | 'stripe' } | null {
+  if (!b.paired) return null;
+  const p = updateProgress(b);
+  if (p?.state === 'installing') return { label: 'Kuruluyor…', tone: 'blue', fill: 'stripe' };
+  if (p) return { label: p.pct === null ? 'Güncelleniyor' : `Güncelleniyor · %${p.pct}`, tone: 'blue', fill: p.pct ?? 0 };
+  if (!b.agentVersion || !b.latestVersion) return null;
   const old = versionLess(b.agentVersion, b.latestVersion);
   if (!old) return { label: `Güncel · ${b.agentVersion}`, tone: 'green' };
   if (!b.online) return { label: 'Açılınca güncellenecek', tone: 'red' };
@@ -165,7 +187,10 @@ const GLASS_TONE = {
   red: 'from-red-500/25 to-red-500/10 text-red-700 ring-red-500/35',
   amber: 'from-amber-500/25 to-amber-500/10 text-amber-800 ring-amber-500/40',
   green: 'from-emerald-500/25 to-emerald-500/10 text-emerald-700 ring-emerald-500/35',
+  blue: 'from-sky-500/20 to-sky-500/10 text-sky-800 ring-sky-500/40',
 };
+/** Kurulum aşaması: hapın içinde çizgili dolgu */
+const STRIPE = { backgroundImage: 'repeating-linear-gradient(45deg, rgb(14 165 233 / 0.35) 0 8px, rgb(14 165 233 / 0.15) 8px 16px)' };
 
 /** Çevrimdışı (tasarım 2A): kesik çizgili ve soluk; kilitli kart dolu ve yeşil noktalı, biçimden de ayrılır */
 const OFFLINE_CLS = {
@@ -350,18 +375,6 @@ function BoardForm({ value, onChange, classes, options }: { value: FormValue; on
       {settings?.boardNoise && (
         <Toggle checked={!value.noiseOff} onChange={(v) => onChange({ ...value, noiseOff: !v })} label="Gürültü uyarısı" description="Atölye, kütüphane gibi yerlerde kapatılabilir." />
       )}
-      <div>
-        <div className="mb-1.5 text-sm font-semibold text-slate-700">Güncelleme kanalı</div>
-        <Segmented
-          value={value.channel}
-          onChange={(v) => onChange({ ...value, channel: v })}
-          options={[
-            { value: 'stable', label: 'Kararlı' },
-            { value: 'beta', label: 'Deneme' },
-          ]}
-        />
-        <p className="mt-1.5 text-xs text-slate-500">Yeni sürüm önce deneme kanalındaki tahtalara gelir; sorun yoksa bütün tahtalara açılır.</p>
-      </div>
     </div>
   );
 }
@@ -714,7 +727,8 @@ export function BoardsPage() {
   const isAdmin = school?.role === 'owner' || school?.role === 'admin';
   // Tahta yönetimi: idare, "Ekranlar" yetkisi ve tahta sorumluları (Genel Ayarlar › Görev dağılımı › Görevlendirmeler)
   const manager = isAdmin || can('screens.manage') || Boolean(school?.boardManager);
-  const boards = useQuery({ queryKey: [schoolId, 'boards'], queryFn: () => api<Board[]>(path), refetchInterval: 20_000 });
+  // Güncelleme süren tahta varken ilerleme 3 saniyede bir yenilenir
+  const boards = useQuery({ queryKey: [schoolId, 'boards'], queryFn: () => api<Board[]>(path), refetchInterval: (q) => (q.state.data?.some((b) => updateProgress(b)) ? 3000 : 20_000) });
   const events = useQuery({ queryKey: [schoolId, 'boards', 'events'], queryFn: () => api<BoardEvent[]>(`${path}/events`), enabled: manager });
   const classes = useList<ClassGroup>('classes');
   const [floor, setFloor] = useState('');
@@ -771,8 +785,15 @@ export function BoardsPage() {
           <div className={clsx('truncate text-2xs opacity-70', openerLines(b).main ? 'mt-0.5' : 'mt-1')}>{[openerLines(b).sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
           {versionPill(b) && (
             <div className="mt-1.5">
-              <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone])}>
-                {versionPill(b)!.label}
+              <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone], versionPill(b)!.fill !== undefined && 'relative overflow-hidden')}>
+                {versionPill(b)!.fill !== undefined && (
+                  <span
+                    aria-hidden
+                    className={clsx('absolute inset-y-0 left-0 transition-[width] duration-700', versionPill(b)!.fill !== 'stripe' && 'bg-sky-500/30')}
+                    style={versionPill(b)!.fill === 'stripe' ? { ...STRIPE, width: '100%' } : { width: `${versionPill(b)!.fill as number}%` }}
+                  />
+                )}
+                <span className="relative">{versionPill(b)!.label}</span>
               </span>
             </div>
           )}
@@ -842,7 +863,7 @@ export function BoardsPage() {
     }
   };
 
-  const payload = () => ({ name: form.name.trim(), placeName: form.placeName.trim() || null, kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, channel: form.channel, volumeMax: form.volumeMax, noiseOff: form.noiseOff });
+  const payload = () => ({ name: form.name.trim(), placeName: form.placeName.trim() || null, kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, volumeMax: form.volumeMax, noiseOff: form.noiseOff });
 
   const save = async () => {
     setBusy(true);
@@ -1106,6 +1127,7 @@ export function BoardsPage() {
             {settingsTab === 'look' && <LockLookCard />}
             {settingsTab === 'sound' && (
               <>
+                <ChannelCard />
                 <VolumeCard />
                 <NoiseCard />
               </>

@@ -835,3 +835,62 @@ function Tile({ n, label, cls }: { n: string; label: string; cls: string }) {
     </div>
   );
 }
+
+/* ---------------- Güncelleme kanalı ---------------- */
+
+const CHANNEL_OPTIONS: { value: SchoolSettings['boardChannel']; title: string; text: string }[] = [
+  { value: 'stable', title: 'Kararlı', text: 'Yeni sürüm önce deneme kanalında birkaç gün denenir. Sorun çıkmazsa bütün tahtalara kendiliğinden gelir.' },
+  { value: 'beta', title: 'Deneme', text: 'Yeni sürüm yayımlanır yayımlanmaz gelir. Yeni özellikler önce bu tahtalarda görülür; sorun çıkabilir.' },
+];
+
+export function ChannelCard() {
+  const school = useSchool();
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const value = school.data?.settings.boardChannel ?? 'stable';
+  const choose = async (v: SchoolSettings['boardChannel']) => {
+    if (v === value || busy) return;
+    setBusy(true);
+    try {
+      const data = await api<School>(path, { method: 'PATCH', body: { settings: { boardChannel: v } } });
+      qc.setQueryData([schoolId, 'school'], data);
+      void qc.invalidateQueries({ queryKey: [schoolId, 'boards'] });
+      toast.success('Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Güncelleme kanalı</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Okulun bütün tahtaları ve sonradan eklenenler bu kanaldan güncellenir.</p>
+      <div className="mt-3 space-y-2" role="radiogroup" aria-label="Güncelleme kanalı">
+        {CHANNEL_OPTIONS.map((o) => {
+          const on = value === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={busy || !school.data}
+              onClick={() => void choose(o.value)}
+              className={clsx('flex w-full gap-3 rounded-xl border p-3 text-left transition-colors', on ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400')}
+            >
+              <span className={clsx('mt-0.5 size-4 shrink-0 rounded-full', on ? 'border-[5px] border-brand-600' : 'border-2 border-slate-400')} />
+              <span>
+                <span className="block text-sm font-bold">{o.title}</span>
+                <span className="block text-xs text-slate-500">{o.text}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}

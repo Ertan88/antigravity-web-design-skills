@@ -1,4 +1,5 @@
-import { BOARD_ALARM_EVENTS, boardEventText, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { effectiveChannel } from '../boardReleases.ts';
+import { BOARD_ALARM_EVENTS, boardEventText, schoolSettingsSchema, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
@@ -19,6 +20,7 @@ import {
   boards,
   classGroups,
   memberships,
+  schools,
   users,
 } from '../../db/schema.ts';
 import { activeExam, boardCondition, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, classNames, todayAt } from '../../lib/boards.ts';
@@ -106,7 +108,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       // Başka biri açınca (ve gün sonunda) tarayıcıdaki hesaplar kapatılır
       cleanSessions: empty ? false : (school.settings?.boardCleanSessions ?? true),
       afterHours: { minutes: school.settings?.boardAfterHoursMin ?? 30, shutdown: school.settings?.boardAutoShutdown ?? true },
-      update: { channel: board.channel, manifestUrl: manifestUrl(board.channel) },
+      update: { channel: board.channel, manifestUrl: manifestUrl(await effectiveChannel({ db, env }, board.channel)) },
       // Kilit ekranı arka planı: hazır tema ya da okulun görseli (yalnızca bu okulun yüklediği görsel)
       lockBg: lockBackground(school),
     };
@@ -309,9 +311,11 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!k) throw boardInvalid('Kurulum anahtarı geçersiz, süresi dolmuş ya da iptal edilmiş.');
     const token = randomToken(BOARD_TOKEN_PREFIX);
     const boardSecret = randomBytes(32).toString('base64url');
+    // Güncelleme kanalı okulun ayarından
+    const [owner] = await db.select({ settings: schools.settings }).from(schools).where(eq(schools.id, k.schoolId));
     const [board] = await db
       .insert(boards)
-      .values({ schoolId: k.schoolId, name: `Adı verilmedi${body.hostname ? ` (${body.hostname})` : ''}`.slice(0, 60), needsSetup: true, kind: 'class', tokenHash: sha256(token), secret: encryptSecret(boardSecret, env.JWT_SECRET), lastSeenAt: new Date(), lastIp: req.ip ?? null })
+      .values({ schoolId: k.schoolId, channel: schoolSettingsSchema.parse(owner?.settings ?? {}).boardChannel, name: `Adı verilmedi${body.hostname ? ` (${body.hostname})` : ''}`.slice(0, 60), needsSetup: true, kind: 'class', tokenHash: sha256(token), secret: encryptSecret(boardSecret, env.JWT_SECRET), lastSeenAt: new Date(), lastIp: req.ip ?? null })
       .returning({ id: boards.id });
     await db.update(boardEnrollKeys).set({ used: k.used + 1 }).where(eq(boardEnrollKeys.id, k.id));
     return reply.status(201).send({ token, secret: boardSecret, boardId: board!.id });

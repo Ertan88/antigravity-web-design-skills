@@ -92,7 +92,8 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 
 - Paket `.deb` olarak GitHub Actions'ta derlenir ve GPG ile imzalanır; imza anahtarı sunucuda değil, derleme hattının
   gizli değişkenindedir. Tahtada genel anahtar paketle gelir; imzası tutmayan paket kurulmaz (`gpgv`).
-- Kanal: kararlı ve deneme. Panelden bir tahta deneme kanalına alınır; yeni sürüm önce orada çalışır.
+- Kanal: kararlı ve deneme. Kanal okul ayarıdır (Akıllı tahtalar › Güncelleme kanalı); okulun bütün tahtaları
+  aynı kanalı izler, yeni bağlanan tahta da okulun kanalını alır. Ayrıntı: 6l.
 - Kurulum zamanı (0.20.0): sınavda, acil durumda, bilgisayar açıldıktan sonraki ilk 10 dakikada, dersin ilk 5
   dakikasında ve teneffüsün son 5 dakikasında yapılmaz. Kilitli tahtada bunun dışında her an kurulur. Açık tahtada
   yalnızca tahta açılalı 10 dakika olmuşsa, ses ya da video çalmıyorsa ve dosya inmiyor ya da telefona gönderilmiyorsa
@@ -308,6 +309,22 @@ tahtayı kullanması engellenmez.
   bağlanırsa işaret silinir ve kilit ekranı hemen döner.
 - 5 yanlış denemeden sonra 5 dakika beklenir (saat yanlış olabileceği için süre tahtanın saatinden bağımsız sayılır).
 - Amacı ilk kurulumda takılan tahtaya GRUB'a girmeden ulaşmaktır (saat, ağ, yeni sürüm kurma).
+
+## 6l. Kanal okul ayarı, kararlıya kendiliğinden geçiş, güncelleme ilerlemesi (0.23.0)
+
+- **Kanal okul ayarıdır.** Tahta düzenleme penceresinde kanal seçimi yoktur; Akıllı tahtalar sayfasındaki
+  "Güncelleme kanalı" kartından okulun bütün tahtaları için seçilir. Değişince tahtalar hemen yeni planı alır.
+  Geçişte deneme kanalında tahtası olan okul deneme kanalına alınmıştır.
+- **Kararlıya kendiliğinden geçiş.** Deneme kanalındaki sürüm platform ayarındaki gün kadar (varsayılan 3; Platform ›
+  Genel Bakış › Durum › Tahta programı: 1, 2, 3, 5 ya da 7 gün) yayında kaldıysa, en az bir tahtada çalışıyorsa ve
+  hiçbir tahtada kurulamadıysa kararlı kanaldaki tahtalar da onu alır. Karar sunucudadır: kararlı kanaldaki tahtaya
+  deneme bildirimi verilir, GitHub'daki kararlı sürüm sayfası değişmez. Bir tahtada kurulamazsa (ya da kurulum 30
+  dakikada bitmeyip eski sürümde kalınırsa) geçiş durur; o sırada henüz güncellenmemiş tahtalar eski sürümde kalır.
+  Süre, sunucunun deneme sürümünü ilk gördüğü andan sayılır. Elle kararlıya yükleme (`[tahta-kararli]`) aynen çalışır.
+- **İlerleme.** Tahta indirirken yüzdeyi en çok 3 saniyede bir, kurulum başlarken "installing" bildirir. Panelde
+  kartın sürüm hapı mavi olur ve yüzde kadar dolar ("Güncelleniyor · %45"), kurulumda çizgili "Kuruluyor…" görünür,
+  bitince "Güncel · sürüm" olur. Güncelleme süren tahta varken liste 3 saniyede bir yenilenir. Telefonda Tahtalar
+  listesinde aynı hap yalnızca güncelleme sürerken görünür. 10 dakikadan eski ilerleme bildirimi sürmüyor sayılır.
 
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 

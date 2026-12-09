@@ -2,7 +2,7 @@ import { boardOfflineState, errorText } from '@okulpano/shared';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { sharedRoomLabels } from '@okulpano/shared/schoolName';
 import { useSchoolInfo } from '../../src/data.ts';
@@ -12,7 +12,7 @@ import { FilePanel } from '../../src/boardFiles.tsx';
 import { SendPanel } from '../../src/boardLink.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { PlanPanel, type PlanRow } from '../../src/boardPlan.tsx';
-import { ExamPanel, isTrouble, NoticePanel, UnlockCard, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
+import { ExamPanel, isTrouble, NoticePanel, UnlockCard, updateProgress, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles, font } from '../../src/theme.ts';
@@ -49,6 +49,22 @@ function toneOf(b: BoardRow): Tone {
 
 const WORKSHOP = '__atolye__';
 
+/** Güncelleme sürerken ilerleme hapı (tasarım 2A): iniyorsa yüzde kadar dolar, kurulurken tam dolu ve soluk */
+function UpdatePill({ b }: { b: BoardRow }) {
+  const p = updateProgress(b);
+  if (!p) return null;
+  const label = p.state === 'installing' ? 'Kuruluyor…' : p.pct === null ? 'Güncelleniyor' : `Güncelleniyor · %${p.pct}`;
+  return (
+    <View
+      accessibilityLabel={label}
+      style={{ alignSelf: 'flex-start', marginTop: 5, borderRadius: 99, overflow: 'hidden', backgroundColor: colors.infoSoft, borderWidth: 1, borderColor: colors.info }}
+    >
+      <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${p.state === 'installing' ? 100 : (p.pct ?? 0)}%`, backgroundColor: colors.info, opacity: p.state === 'installing' ? 0.18 : 0.25 }} />
+      <Text style={{ paddingHorizontal: 9, paddingVertical: 2, fontSize: font.xs, fontWeight: '800', color: colors.info }}>{label}</Text>
+    </View>
+  );
+}
+
 function Cell({ n, label, bg, fg }: { n: number; label: string; bg: string; fg: string }) {
   return (
     <View style={{ flex: 1, borderRadius: 14, paddingVertical: 10, alignItems: 'center', backgroundColor: bg }}>
@@ -66,7 +82,11 @@ export default function Tahtalar() {
 }
 
 function TahtaListesi() {
-  const q = useBoards({ refetchInterval: 20_000 });
+  // Güncelleme süren tahta varken ilerleme 3 saniyede bir yenilenir
+  const [fast, setFast] = useState(false);
+  const q = useBoards({ refetchInterval: fast ? 3000 : 20_000 });
+  const updating = Boolean(q.data?.some((b) => updateProgress(b)));
+  useEffect(() => setFast(updating), [updating]);
   const { school, role, can } = useAuth();
   const admin = role === 'owner' || role === 'admin';
   // Tahta yönetimi (uzaktan aç, kaldır): idare ve tahta sorumluları
@@ -244,6 +264,7 @@ function TahtaListesi() {
                         {b.unlocked.by}
                       </T>
                     ) : null}
+                    <UpdatePill b={b} />
                   </View>
                   <View
                     style={{

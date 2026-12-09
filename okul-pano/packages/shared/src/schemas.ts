@@ -187,6 +187,11 @@ export const schoolSettingsSchema = z.object({
   boardAfterHoursMin: z.number().int().min(10).max(240).default(30),
   /** Akıllı tahta: son dersten bu süre sonra kilitli ve kullanılmayan tahta kendini kapatır */
   boardAutoShutdown: z.boolean().default(true),
+  /**
+   * Akıllı tahta: güncelleme kanalı (okulun bütün tahtaları). stable: kararlı; beta: deneme (yeni sürüm önce gelir).
+   * Deneme sürümü birkaç gün sorunsuz kalınca kendiliğinden kararlı kanala geçer.
+   */
+  boardChannel: z.enum(['stable', 'beta']).default('stable'),
   /** Akıllı tahta: ses üst sınırı (yüzde); 100 sınır yok. Tahtaya özel sınır tahtanın ayarında */
   boardVolumeMax: z.number().int().min(10).max(100).default(100),
   /** Akıllı tahta: USB bellek. locked: kilitliyken engellenir; always: her zaman (yalnızca idare açınca kullanılır); off */

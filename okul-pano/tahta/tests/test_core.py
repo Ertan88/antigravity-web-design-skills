@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from okulyayin_tahta import crypto, diagnostics, jobs, lifecycle, outbox, planner, sessions  # noqa: E402
+from okulyayin_tahta import crypto, diagnostics, jobs, lifecycle, outbox, planner, sessions, updater  # noqa: E402
 
 PERIODS = [
     {"no": 1, "start": "08:30", "end": "09:10"},
@@ -544,5 +544,24 @@ class DesktopEscapeTest(unittest.TestCase):
             self.assertTrue(g.active())
             g.clear()
             self.assertFalse(g.active())
+        finally:
+            shutil.rmtree(d)
+
+
+class UpdateProgressTest(unittest.TestCase):
+    """Güncelleme ilerlemesi (panelde dolan hap): indirme yüzdesi bildirilir"""
+
+    def test_download_reports_percent(self):
+        d = tempfile.mkdtemp()
+        try:
+            src = os.path.join(d, "paket.deb")
+            with open(src, "wb") as f:
+                f.write(b"x" * 200_000)
+            seen = []
+            updater.download("file://" + src, os.path.join(d, "indirilen.deb"), progress=lambda done, total: seen.append((done, total)))
+            self.assertEqual(seen[-1], (200_000, 200_000))
+            self.assertGreater(len(seen), 1)
+            with open(os.path.join(d, "indirilen.deb"), "rb") as f:
+                self.assertEqual(len(f.read()), 200_000)
         finally:
             shutil.rmtree(d)

@@ -282,6 +282,13 @@ describe('akıllı tahta', () => {
     const cur = (await owner.get(path('boards'))).json()[0];
     expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, volumeMax: 60 }), 200);
     expect((await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().volumeMax).toBe(60);
+    // Güncelleme kanalı okul ayarıdır: değişince bütün tahtalar onu izler
+    const planUpdate = async () => (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().update;
+    expect((await planUpdate()).channel).toBe('stable');
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardChannel: 'beta' } }), 200);
+    expect(await planUpdate()).toMatchObject({ channel: 'beta', manifestUrl: expect.stringMatching(/okul-pano-tahta-beta\/tahta\.json$/) });
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardChannel: 'stable' } }), 200);
+    expect((await planUpdate()).channel).toBe('stable');
     // Kat planı (krokiden): yer adı okulda tek; alan eklenir, tahta yerleşir; alan silinince tahta plandan çıkar
     expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, placeName: ' A-Kat1-02 ' }), 200);
     expect((await owner.get(path('boards'))).json()[0].placeName).toBe('A-Kat1-02');

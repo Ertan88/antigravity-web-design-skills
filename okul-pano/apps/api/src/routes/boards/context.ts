@@ -1,3 +1,4 @@
+import { effectiveChannel } from '../boardReleases.ts';
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -80,7 +81,7 @@ export function makeCtx(app: FastifyInstance) {
     // bildirdiği sürüm "güncel" sayılmaz. Yeni yayımdan hemen sonra (önbellek) tahtanın gördüğü daha yeni sürüm alınır.
     const latest = new Map<string, string | null>();
     for (const ch of new Set(rows.map((r) => r.channel))) {
-      let v = env.NODE_ENV === 'test' ? null : await latestRelease(manifestUrl(ch));
+      let v = env.NODE_ENV === 'test' ? null : await latestRelease(manifestUrl(await effectiveChannel({ db, env }, ch)));
       if (!v) {
         latest.set(ch, null);
         continue;

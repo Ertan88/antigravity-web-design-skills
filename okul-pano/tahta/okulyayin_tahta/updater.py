@@ -23,10 +23,22 @@ def parse_version(v):
     return tuple(out + [0] * (3 - len(out)))
 
 
-def download(url, path, timeout=120):
+def download(url, path, timeout=120, progress=None):
+    """progress(indirilen, toplam): toplam bilinmiyorsa 0"""
     req = urllib.request.Request(url, headers={"User-Agent": "okulyayin-tahta"})
     with urllib.request.urlopen(req, timeout=timeout) as r, open(path, "wb") as f:
-        shutil.copyfileobj(r, f)
+        if progress is None:
+            shutil.copyfileobj(r, f)
+            return
+        total = int(r.headers.get("Content-Length") or 0)
+        done = 0
+        while True:
+            chunk = r.read(1 << 16)
+            if not chunk:
+                break
+            f.write(chunk)
+            done += len(chunk)
+            progress(done, total)
 
 
 def sha256_of(path):
@@ -75,7 +87,8 @@ def install_audio():
     subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def check_and_install(manifest_url, current, state_dir, log):
+def check_and_install(manifest_url, current, state_dir, log, progress=None):
+    """progress(durum, yüzde, sürüm): "downloading" (0-100) ve kurulum başlarken "installing" (panelde ilerleme)"""
     with urllib.request.urlopen(urllib.request.Request(manifest_url, headers={"User-Agent": "okulyayin-tahta"}), timeout=30) as r:
         m = json.loads(r.read().decode("utf-8"))
     if parse_version(m["version"]) <= parse_version(current):
@@ -85,7 +98,9 @@ def check_and_install(manifest_url, current, state_dir, log):
     os.makedirs(work, exist_ok=True)
     deb = os.path.join(work, m["file"])
     sig = deb + ".sig"
-    download(base + "/" + m["file"], deb)
+    report = progress or (lambda *_: None)
+    report("downloading", 0, m["version"])
+    download(base + "/" + m["file"], deb, progress=lambda done, total: report("downloading", int(done * 100 / total) if total else None, m["version"]))
     download(base + "/" + m["sig"], sig)
     if sha256_of(deb) != m["sha256"]:
         raise RuntimeError("paket özeti tutmuyor")
@@ -100,6 +115,7 @@ def check_and_install(manifest_url, current, state_dir, log):
     with open(os.path.join(state_dir, "pending-update.json"), "w") as f:
         json.dump(pending, f)
     log("güncelleme kuruluyor:", current, "→", m["version"])
+    report("installing", None, m["version"])
     install(deb)
     return True, m["version"]
 

@@ -4,7 +4,8 @@ import { and, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzl
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { accessUser, audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, auditLogs, memberships, notifications, schools, screens, students, teachers, users } from '../db/schema.ts';
+import { announcements, auditLogs, boards, memberships, notifications, schools, screens, students, teachers, users } from '../db/schema.ts';
+import { boardHub } from '../lib/boards.ts';
 import { hashPassword } from '../lib/crypto.ts';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.ts';
 import { notifyUsers } from '../lib/push.ts';
@@ -93,6 +94,11 @@ export async function schoolRoutes(app: FastifyInstance) {
       .where(eq(schools.id, req.ctx.schoolId))
       .returning();
     await audit(req, 'update', 'Okul ayarları', req.ctx.schoolId, updated!.name);
+    // Güncelleme kanalı okulun ayarıdır: bütün tahtalar izler; tahtalar yeni planı (güncelleme adresi) hemen alır
+    if (merged && merged.boardChannel !== schoolSettingsSchema.parse(req.ctx.school.settings ?? {}).boardChannel) {
+      const changed = await db.update(boards).set({ channel: merged.boardChannel }).where(eq(boards.schoolId, req.ctx.schoolId)).returning({ id: boards.id });
+      for (const b of changed) boardHub.send(b.id, { type: 'plan' });
+    }
     if (updated!.institutionCode && updated!.institutionCode !== req.ctx.school.institutionCode) await warnDuplicateInstitution(app.deps, updated!).catch(() => false);
     bus.contentChanged(req.ctx.schoolId);
     return publicSchool(updated!, secrets(req));

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/Toast.tsx';
 import { confirm } from '../components/confirm.tsx';
-import { Badge, Button, Spinner } from '../components/ui.tsx';
+import { Badge, Button, Select, Spinner } from '../components/ui.tsx';
 import { ChevronRight } from '../components/icons.tsx';
 import { mailState, type MailView } from './platform/MailSettings.tsx';
 import { api } from '../lib/api.ts';
@@ -283,6 +283,7 @@ export function PlatformHome() {
                   }
                 />
                 <ServerRow />
+                <BoardReleaseRow />
               </ul>
             </section>
           </div>
@@ -440,6 +441,87 @@ function ServerRow() {
         {lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
+      </ul>
+    </li>
+  );
+}
+
+interface BoardRelease {
+  stable: string | null;
+  beta: string | null;
+  pending: string | null;
+  betaSince: string | null;
+  promoteDays: number;
+  running: number;
+  failed: number;
+  promoted: boolean;
+}
+
+/**
+ * Tahta programı (1B): deneme kanalındaki sürüm, ayardaki gün kadar sorunsuz çalışınca kararlı kanaldaki tahtalara da
+ * kendiliğinden gider. Bir tahtada kurulamazsa geçiş durur.
+ */
+function BoardReleaseRow() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['platform', 'board-release'], queryFn: () => api<BoardRelease>('/api/platform/board-release'), refetchInterval: 5 * 60_000 });
+  const save = useMutation({
+    mutationFn: (promoteDays: number) => api('/api/platform/board-release', { method: 'PUT', body: { promoteDays } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['platform', 'board-release'] }),
+    onError: (e) => toast.error(errorText(e)),
+  });
+  const v = q.data;
+  if (!v) return null;
+  const at = v.betaSince ? Date.parse(v.betaSince) + v.promoteDays * DAY : null;
+  const badge = !v.pending ? (
+    <Badge tone="green" dot>
+      Güncel · {v.stable ?? 'bilinmiyor'}
+    </Badge>
+  ) : v.promoted ? (
+    <Badge tone="green" dot>
+      Kararlıya geçti · {v.pending}
+    </Badge>
+  ) : v.failed ? (
+    <Badge tone="red" dot>
+      Geçiş durdu
+    </Badge>
+  ) : (
+    <Badge tone="blue" dot>
+      Denemede · {v.pending}
+    </Badge>
+  );
+  const lines = [
+    `Kararlı: ${v.stable ?? 'bilinmiyor'} · Deneme: ${v.beta ?? 'bilinmiyor'}`,
+    ...(!v.pending
+      ? ['Deneme kanalında yeni sürüm yok.']
+      : v.promoted
+        ? [`Kararlı kanaldaki tahtalar da ${v.pending} sürümünü alıyor.`]
+        : v.failed
+          ? [`${v.failed} tahtada kurulamadı. Kararlı kanaldaki tahtalar eski sürümde kalır.`]
+          : !v.running
+            ? ['Henüz hiçbir tahtada çalışmıyor. En az bir tahtada denenince geçiş sayılır.']
+            : [`${v.running} tahtada sorunsuz çalışıyor.${at ? ` Kararlıya geçiş: ${formatDate(new Date(at).toISOString().slice(0, 10))}` : ''}`]),
+  ];
+  return (
+    <li>
+      <div className="flex items-center justify-between gap-3 py-3 text-sm">
+        <span className="font-semibold text-ink">Tahta programı</span>
+        <span className="inline-flex shrink-0 items-center gap-2">{badge}</span>
+      </div>
+      <ul className="-mt-1 mb-2 space-y-0.5 border-l-2 border-slate-100 pl-3 text-xs text-slate-500 dark:border-white/10">
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+        <li className="flex items-center gap-2 pt-1">
+          <span>Kararlıya geçiş süresi</span>
+          <Select className="h-9 w-28" aria-label="Kararlıya geçiş süresi" value={v.promoteDays} disabled={save.isPending} onChange={(e) => save.mutate(Number(e.target.value))}>
+            {[1, 2, 3, 5, 7].map((n) => (
+              <option key={n} value={n}>
+                {n} gün
+              </option>
+            ))}
+          </Select>
+        </li>
       </ul>
     </li>
   );

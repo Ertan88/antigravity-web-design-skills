@@ -960,8 +960,22 @@ class Agent:
                 self.update_state = {"state": "waiting", "at": stamp}
                 self.post_status()
             return
+        last = {"at": 0.0, "pct": -1}
+
+        def progress(state, pct, version):
+            # Panelde ilerleme çubuğu: indirme yüzdesi en çok 3 saniyede bir, kurulumun başlaması hemen bildirilir
+            self.update_state = {"state": state, "latest": version, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **({"pct": pct} if pct is not None else {})}
+            now = time.monotonic()
+            if state == "downloading" and (now - last["at"] < 3 or pct == last["pct"]) and pct not in (0, 100):
+                return
+            last["at"], last["pct"] = now, pct
+            try:
+                self.post_status(timeout=5)
+            except Exception as e:
+                log("ilerleme bildirilemedi:", e)
+
         try:
-            installed, latest = updater.check_and_install(upd["manifestUrl"], VERSION, STATE_DIR, log)
+            installed, latest = updater.check_and_install(upd["manifestUrl"], VERSION, STATE_DIR, log, progress)
             self.update_state = {"state": "installing" if installed else "latest", "latest": latest, "at": stamp}
         except Exception as e:
             log("güncelleme olmadı:", e)

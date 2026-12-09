@@ -1,4 +1,5 @@
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { schoolSettingsSchema } from '@okulpano/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, UUID_RE } from '../../context.ts';
@@ -80,7 +81,7 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!pairing) throw badRequest('Kod bulunamadı ya da süresi doldu. Tahtadaki güncel kodu girin.');
     const [board] = await db
       .insert(boards)
-      .values({ schoolId: req.ctx.schoolId, ...placeOf(body), name: body.name, floor: body.floor || null, placeName: await placeNameFor(req, body.placeName, null), breakExempt: body.breakExempt ?? false, channel: body.channel ?? 'stable' })
+      .values({ schoolId: req.ctx.schoolId, ...placeOf(body), name: body.name, floor: body.floor || null, placeName: await placeNameFor(req, body.placeName, null), breakExempt: body.breakExempt ?? false, channel: schoolSettingsSchema.parse(req.ctx.school.settings ?? {}).boardChannel })
       .returning();
     await db.update(boardPairings).set({ boardId: board!.id }).where(eq(boardPairings.id, pairing.id));
     await audit(req, 'create', 'Akıllı tahta', board!.id, board!.name);
@@ -99,7 +100,6 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
         ...(body.floor !== undefined ? { floor: body.floor || null } : {}),
         ...(body.placeName !== undefined ? { placeName: await placeNameFor(req, body.placeName, b.id) } : {}),
         ...(body.breakExempt !== undefined ? { breakExempt: body.breakExempt } : {}),
-        ...(body.channel !== undefined ? { channel: body.channel } : {}),
         ...(body.volumeMax !== undefined ? { volumeMax: body.volumeMax } : {}),
         ...(body.noiseOff !== undefined ? { noiseOff: body.noiseOff } : {}),
       })
