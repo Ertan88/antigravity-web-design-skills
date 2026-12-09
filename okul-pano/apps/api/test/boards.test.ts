@@ -188,10 +188,14 @@ describe('akıllı tahta', () => {
 
   it('uzat: 2 dakika, dersin bitişinden en çok 10 dakika sonrasına kadar; kilitle: öğretmen ve nöbetçi', async () => {
     expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
-    const e1 = await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), LESSON);
+    // Kilitlenmeye 1 dakikadan çok varken uzatılamaz
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), LESSON), 400);
+    const e1 = await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), '2026-12-02T10:09:30+03:00');
     expect(e1.json().until).toBe(new Date('2026-12-02T10:12:00+03:00').toISOString());
-    for (let i = 0; i < 5; i++) await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), LESSON);
-    expect((await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), LESSON)).json().until).toBe(new Date('2026-12-02T10:20:00+03:00').toISOString());
+    // Her seferinde son dakikada: 10:14, 10:16, 10:18, 10:20 ve sınırda kalır
+    let until = Date.parse(e1.json().until);
+    for (let i = 0; i < 5; i++) until = Date.parse((await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), new Date(until - 30_000).toISOString())).json().until);
+    expect(new Date(until).toISOString()).toBe(new Date('2026-12-02T10:20:00+03:00').toISOString());
     // Teneffüste de tahtayı açabilen her öğretmen kilitleyebilir
     expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/lock`), BREAK), 200);
     expectStatus(await as('Burak', 'POST', path(`boards/${boardId}/lock`), BREAK), 200);
@@ -199,10 +203,21 @@ describe('akıllı tahta', () => {
     expect(list[0]).toMatchObject({ name: '10-A tahtası', unlocked: null, paired: true });
   });
 
+  it('karekod telefonun kamerasıyla okutulunca açma sayfası gelir', async () => {
+    for (const url of ['/tahta', '/tahta-bagla']) {
+      const r = await t.app.inject({ method: 'GET', url });
+      expectStatus(r, 200);
+      expect(r.headers['content-type']).toContain('text/html');
+      expect(r.body).toContain('Uygulamada aç');
+      expect(r.body).toContain('/app/tahta/ac?');
+    }
+  });
+
   it('tahtadan +2 dk ve şimdi kilitle; dersler bitince öğretmen karekodla açar', async () => {
     const board = (m: 'GET' | 'POST', url: string, now: string) => t.app.inject({ method: m, url, headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': now }, ...(m === 'POST' ? { payload: {} } : {}) });
     expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
-    const ext = (await board('POST', '/api/board/extend', LESSON)).json();
+    expect((await board('POST', '/api/board/extend', LESSON)).json()).toMatchObject({ ok: false });
+    const ext = (await board('POST', '/api/board/extend', '2026-12-02T10:09:20+03:00')).json();
     expect(ext.ok).toBe(true);
     expectStatus(await board('POST', '/api/board/lock', LESSON), 204);
     expect((await board('GET', '/api/board/plan', LESSON)).json().lock).toBeNull();

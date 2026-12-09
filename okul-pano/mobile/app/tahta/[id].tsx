@@ -13,7 +13,7 @@ import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { BoardRecent } from '../../src/boardRecent.tsx';
 import { BoardTile, TILE_BG } from '../../src/boardTiles.tsx';
 import { BigCard } from '../../src/lesson.tsx';
-import { setupMissing, setupOf, useBoards, useOutbox, type UnlockResult } from '../../src/boards.tsx';
+import { setupMissing, setupOf, useBoards, useExtendOpen, useOutbox, type UnlockResult } from '../../src/boards.tsx';
 import { rememberBoard, takeLastResult } from '../../src/lastBoard.ts';
 import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
@@ -52,6 +52,8 @@ export default function TahtaKontrol() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const b = q.data?.find((x) => x.id === id);
+  // "+2 dk uzat" yalnızca kilitlenmeye 1 dakika kala açılır
+  const canExtend = useExtendOpen(b?.unlocked?.until);
   const info = useSchoolInfo();
   const room = sharedRoomLabels(info.data?.name ?? '', info.data?.settings?.schoolType);
   useEffect(() => {
@@ -168,7 +170,7 @@ export default function TahtaKontrol() {
               <BoardTile locked={locked} icon="paperclip" bg={TILE_BG.send} title="Gönder" text="Dosya ya da site" onPress={() => router.push(`/tahta/dosya?id=${b.id}`)} />
             </View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <BoardTile locked={locked} icon="add" bg={TILE_BG.extend} title="+2 dk uzat" text={b.unlocked ? `${hhmm(b.unlocked.until)}'den sonra` : 'Tahta açık değil'} disabled={!b.unlocked || !b.lessonEnd || busy === 'extend'} onPress={() => void run('extend')} />
+              <BoardTile locked={locked} icon="add" bg={TILE_BG.extend} title="+2 dk uzat" text={!b.unlocked ? 'Tahta açık değil' : canExtend ? `${hhmm(b.unlocked.until)}'den sonra` : 'Kilitlenmeye 1 dk kala açılır'} disabled={!b.unlocked || !b.lessonEnd || !canExtend || busy === 'extend'} onPress={() => void run('extend')} />
               {admin ? (
                 <BoardTile icon="megaphone-outline" bg={TILE_BG.notice} title="Anons" text="Tahtaların üstünde" onPress={() => router.push('/tahta?anons=1')} />
               ) : (

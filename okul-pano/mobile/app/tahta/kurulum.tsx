@@ -129,6 +129,10 @@ export default function TahtaKurulum() {
   const placeOk = it.place === 'ok';
   const security = [it.vt, it.grub, it.bios, it.source, it.admin];
   const secMissing = security.filter((x) => x !== 'ok').length;
+  // Rozet: eksik olanlar ve sonraya bırakılanlar ayrı sayılır ("Sonra" bitirmeyi engellemez)
+  const secBad = security.filter((x) => x === 'todo' || x === 'bad').length;
+  const secLater = security.filter((x) => x === 'later').length;
+  const secPill = [secBad ? `${secBad} eksik` : null, secLater ? `${secLater} sonraya` : null].filter(Boolean).join(' · ');
   const secTodo = [it.bios, it.source, it.admin].some((x) => x === 'todo');
   const connOk = it.net === 'ok' && it.clock !== 'bad';
   const testOk = it.unlock === 'ok' && it.sound === 'ok';
@@ -144,6 +148,15 @@ export default function TahtaKurulum() {
   const firstMissing = [it.bios === 'todo' && 'BIOS şifresi', it.source === 'todo' && 'kaynak kilidi', it.admin === 'todo' && 'yönetici şifresi', it.grub === 'bad' && 'açılış menüsü şifresi', it.vt === 'bad' && 'konsola geçiş kilidi'].filter(Boolean) as string[];
   const laterList = [it.bios === 'later' && 'BIOS', it.source === 'later' && 'kaynak kilidi', it.admin === 'later' && 'yönetici şifresi'].filter(Boolean) as string[];
   const canFinish = placeOk && it.net === 'ok' && it.clock !== 'bad' && !secTodo && testOk;
+  // "Kurulumu bitir" kapalıyken nedeni düğmenin altında yazar
+  const testLeft = [it.unlock !== 'ok' && 'aç ve kilitle', it.sound !== 'ok' && 'ses'].filter(Boolean).join(', ');
+  const finishLeft = [
+    !placeOk && 'Tür ve yer',
+    it.net !== 'ok' && 'Bağlantı (tahta internete bağlı değil)',
+    it.clock === 'bad' && 'Saat (tahtanın saati yanlış)',
+    secTodo && 'Güvenlik (işaretlenmeyen adımlarda “Tamam” ya da “Sonra” seçin)',
+    !testOk && `Deneme (${testLeft})`,
+  ].filter(Boolean) as string[];
   const toggle = (k: string) => setOpen(open === k ? null : k);
 
   const finish = async () => {
@@ -175,12 +188,15 @@ export default function TahtaKurulum() {
         state={sections[2]!}
         title="Güvenlik"
         detail={firstMissing.length ? `${firstMissing[0]![0]!.toLocaleUpperCase('tr')}${firstMissing[0]!.slice(1)} ${firstMissing.length > 1 ? `ve ${firstMissing.length - 1} adım daha eksik` : 'eksik'}` : laterList.length ? `Sonraya bırakılan: ${laterList.join(', ')}` : 'Hepsi tamam'}
-        pill={secMissing ? <Pill tone={secTodo ? 'bad' : 'warn'}>{`${secMissing} eksik`}</Pill> : undefined}
+        pill={secPill ? <Pill tone={secTodo ? 'bad' : 'warn'}>{secPill}</Pill> : undefined}
         open={open === 'security'}
         onPress={() => toggle('security')}
       >
+        <T size={font.sm} color={colors.muted}>
+          Bitirmek için BIOS, kaynak kilidi ve yönetici şifresinde “Tamam” ya da “Sonra” seçmeniz yeterli. Diğer ikisini tahta kendisi denetler.
+        </T>
         <CheckRow title="Konsola geçiş kapalı" help={it.vt === 'bad' ? 'Tahta programını yeniden kurun; kilit ayarı programla gelir.' : it.vt === 'unknown' ? 'Tahta programı 0.21.0 ve sonrası denetler.' : 'Tahta denetler.'} item={it.vt} />
-        <CheckRow title="Açılış menüsü şifresi" help={it.grub === 'bad' ? 'Açılış menüsünden kurtarma kipine geçilip kilit atlatılabilir. Kurulum rehberindeki adımla şifre koyun.' : it.grub === 'unknown' ? 'Tahta programı 0.21.0 ve sonrası denetler.' : 'Tahta denetler.'} item={it.grub} />
+        <CheckRow title="Açılış menüsü şifresi" help={it.grub === 'bad' ? 'Açılış menüsünden kurtarma kipine geçilip kilit atlatılabilir. Tahtada terminali açıp “sudo okulyayin-tahta-grub-sifre” yazın; şifreyi iki kez sorar. Tahta yine şifresiz açılır.' : it.grub === 'unknown' ? 'Tahta programı 0.21.0 ve sonrası denetler.' : 'Tahta denetler.'} item={it.grub} />
         <CheckRow title="BIOS şifresi" help="USB'den başka sistem açılamasın. Şifreyi ilçe biliyorsa “Sonra” seçin." item={it.bios} mark={(v) => void mark('bios', v)} onMark={busy === 'mark-bios'} />
         <CheckRow title="Kaynak kilidi" help="Tahtanın kumandasından HDMI ya da Android'e geçiş kapalı." item={it.source} mark={(v) => void mark('source', v)} onMark={busy === 'mark-source'} />
         <CheckRow title="Yönetici şifresi değişti" help="Pardus'un etapadmin şifresi okulun bildiği yeni şifre." item={it.admin} mark={(v) => void mark('admin', v)} onMark={busy === 'mark-admin'} />
@@ -276,6 +292,11 @@ export default function TahtaKurulum() {
           <Button loading={busy === 'finish'} disabled={!canFinish || Boolean(busy)} onPress={() => void finish()}>
             Kurulumu bitir
           </Button>
+          {!canFinish && finishLeft.length > 0 && (
+            <T size={font.md} weight="700" color={colors.danger}>
+              {`Bitirmek için kalan: ${finishLeft.join(', ')}.`}
+            </T>
+          )}
         </>
       )}
     </Screen>

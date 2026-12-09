@@ -1,4 +1,4 @@
-import { errorText, type BoardStop } from '@okulpano/shared';
+import { errorText, extendOpen, type BoardStop } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -322,12 +322,25 @@ export function ExamPanel({ boardId, boardName, onClose }: { boardId: string; bo
   );
 }
 
+/** "+2 dk uzat" açık mı: yalnızca kilitlenmeye 1 dakika kala (sunucudaki kural); saniyede bir yeniden bakılır */
+export function useExtendOpen(until: string | null | undefined): boolean {
+  const [now, setNow] = useState(() => Date.now());
+  const at = until ? Date.parse(until) : NaN;
+  useEffect(() => {
+    if (!Number.isFinite(at)) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [at]);
+  return Number.isFinite(at) && extendOpen(at, now);
+}
+
 /** Açma sonucu: açık kalma süresi, uzat, şimdi kilitle; internet yoksa tahtaya girilecek kod */
 export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: () => void }) {
   const path = useSchoolPath(`boards/${result.boardId}`);
   const { school } = useAuth();
   const qc = useQueryClient();
   const [until, setUntil] = useState(result.ok ? result.until : null);
+  const canExtend = useExtendOpen(until);
   const [busy, setBusy] = useState<'extend' | 'lock' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exam, setExam] = useState(false);
@@ -398,8 +411,8 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {result.lessonEnd && (
-          <Button variant="secondary" loading={busy === 'extend'} disabled={Boolean(busy)} onPress={() => void run('extend')} style={{ flex: 1 }}>
-            +2 dk uzat
+          <Button variant="secondary" loading={busy === 'extend'} disabled={Boolean(busy) || !canExtend} onPress={() => void run('extend')} style={{ flex: 1 }}>
+            {canExtend ? '+2 dk uzat' : 'Uzat: son 1 dk'}
           </Button>
         )}
         <Button loading={busy === 'lock'} disabled={Boolean(busy)} onPress={() => void run('lock')} style={{ flex: 1 }}>

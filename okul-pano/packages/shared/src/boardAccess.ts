@@ -58,6 +58,17 @@ export const BOARD_EMERGENCY_MIN = 10;
 /** "+2 dk uzat": dersin bitişinden en çok bu kadar sonrasına kadar */
 export const BOARD_EXTEND_MAX_MIN = 10;
 export const BOARD_EXTEND_STEP_MIN = 2;
+/** "+2 dk" yalnızca kilitlenmeye bu kadar kala açılır (tahtada uyarı da o an çıkar); her an açık görünmesin */
+export const BOARD_EXTEND_WINDOW_SEC = 60;
+/** Sunucu saat farkına pay bırakır (telefonun ya da tahtanın saati birkaç saniye ileride olabilir) */
+export const BOARD_EXTEND_GRACE_SEC = 10;
+
+/** Uzatma açık mı: kilitlenmeye en çok BOARD_EXTEND_WINDOW_SEC (+ pay) kaldı */
+export function extendOpen(untilMs: number, nowMs: number, graceSec = 0): boolean {
+  const left = untilMs - nowMs;
+  return left > 0 && left <= (BOARD_EXTEND_WINDOW_SEC + graceSec) * 1000;
+}
+export const EXTEND_TOO_EARLY = 'Süre uzatma, kilitlenmeye 1 dakika kala açılır.';
 /** Dersler bittikten sonra açılan tahtanın varsayılan açık kalma süresi (dakika) */
 export const BOARD_AFTER_HOURS_MIN = 30;
 

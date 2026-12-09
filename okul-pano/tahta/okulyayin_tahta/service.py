@@ -1321,7 +1321,12 @@ class Agent:
     # ---------- Tahtadan kilitle ve uzat ----------
 
     def lock_now(self):
-        """Üstteki "Şimdi kilitle" ve görev çubuğundaki "Kilitle": hemen kilitlenir, sunucuya bildirilir"""
+        """Üstteki "Şimdi kilitle" ve görev çubuğundaki "Kilitle": hemen kilitlenir, sunucuya bildirilir. Bağlanmamış
+        tahtada "Masaüstüne dön" ile açılmış masaüstü de kapanır (bağlama ekranına dönülür)."""
+        if self.desktop.active():
+            self.desktop.clear()
+            log("masaüstü kilitlendi, bağlama ekranına dönüldü")
+            return {"ok": True}
         with self.lock:
             was_open = self.unlocked_until is not None
             self.unlocked_until = None
@@ -1355,6 +1360,8 @@ class Agent:
         with self.lock:
             nxt = planner.extend_target(self.unlocked_until, self.lesson_end, now, (self.plan or {}).get("utcOffsetMin", 180))
             if nxt is None:
+                if self.unlocked_until is not None and self.unlocked_until - now > planner.WARN_SEC:
+                    return {"ok": False, "message": "Süre uzatma, kilitlenmeye 1 dakika kala açılır."}
                 return {"ok": False, "message": "En çok dersin bitişinden 10 dakika sonrasına kadar uzatılır."}
             self.unlocked_until = nxt
             self.add_event({"action": "offline-unlock", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "note": "tahtadan +2 dk (internet yokken)"})
@@ -1431,6 +1438,7 @@ class Agent:
                 "qrNumber": crypto.offline_code(self.state["secret"], "scan", now),
                 "qrLeft": max(0, int(self.qr[1] - now)),
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
+                "offerOut": bool(open_ and planner.outbox_offer(self.unlocked_until, now)),
                 # "Tahta açık" kartı: kilitlenmeye kalan süre ve açanın adı
                 "openLeft": max(0, int(self.unlocked_until - now)) if open_ else None,
                 "openedBy": self.opened_by if open_ else None,

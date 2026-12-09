@@ -1,5 +1,5 @@
 import { effectiveChannel } from '../boardReleases.ts';
-import { BOARD_ALARM_EVENTS, boardEventText, schoolSettingsSchema, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_ALARM_EVENTS, BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, boardEventText, schoolSettingsSchema, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
@@ -204,6 +204,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const { board, school } = await resolveBoard(req);
     const now = nowFor(req);
     if (!board.unlockedUntil || board.unlockedUntil <= now || !board.lessonEnd) throw badRequest('Tahta açık değil ya da ders sonrası açılmış; uzatılamaz.');
+    if (!extendOpen(board.unlockedUntil.getTime(), now.getTime(), BOARD_EXTEND_GRACE_SEC)) return { ok: false, until: board.unlockedUntil.toISOString(), reason: EXTEND_TOO_EARLY };
     const cur = zonedParts(board.unlockedUntil, school.timezone);
     const hhmm = `${String(cur.hour).padStart(2, '0')}:${String(cur.minute).padStart(2, '0')}`;
     const next = todayAt(now, school.timezone, extendUntil(hhmm, board.lessonEnd));

@@ -85,8 +85,11 @@ class PlannerTest(unittest.TestCase):
         self.assertIsNone(planner.offline_unlock_until("remove", PLAN, at("10:15"), 180))
 
     def test_warn(self):
-        self.assertEqual(planner.warn_remaining(at("10:10"), at("10:08")), 120)
-        self.assertIsNone(planner.warn_remaining(at("10:10"), at("10:05")))
+        self.assertEqual(planner.warn_remaining(at("10:10"), at("10:09")), 60)
+        self.assertIsNone(planner.warn_remaining(at("10:10"), at("10:08")))
+        # Telefona gönderme sorusu 2 dk kala, uyarıdan önce
+        self.assertTrue(planner.outbox_offer(at("10:10"), at("10:08")))
+        self.assertFalse(planner.outbox_offer(at("10:10"), at("10:07")))
         self.assertIsNone(planner.warn_remaining(None, at("10:05")))
 
     def test_exam(self):
@@ -284,10 +287,12 @@ class AfterHoursTest(unittest.TestCase):
     def test_extend_two_minutes_capped(self):
         day0 = 1796158800  # okul saatiyle gece yarısı (offset 180)
         at = lambda hhmm: day0 + planner.clock_sec(hhmm)
-        now = at("09:58")
+        now = at("09:59")
         self.assertEqual(planner.extend_target(at("10:00"), "10:00", now, 180), at("10:02"))
-        self.assertEqual(planner.extend_target(at("10:09"), "10:00", now, 180), at("10:10"))
-        self.assertIsNone(planner.extend_target(at("10:10"), "10:00", now, 180))
+        # Kilitlenmeye 1 dakikadan çok varken uzatılamaz
+        self.assertIsNone(planner.extend_target(at("10:00"), "10:00", at("09:58"), 180))
+        self.assertEqual(planner.extend_target(at("10:09"), "10:00", at("10:08"), 180), at("10:10"))
+        self.assertIsNone(planner.extend_target(at("10:10"), "10:00", at("10:09"), 180))
         self.assertIsNone(planner.extend_target(at("10:05"), None, now, 180))
 
     def test_offline_teacher_code_after_lessons(self):

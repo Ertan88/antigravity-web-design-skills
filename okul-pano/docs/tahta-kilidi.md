@@ -350,6 +350,22 @@ tahtayı kullanması engellenmez.
   Kurulmuş tahtanın düzenlemesi "Son kontrol"den açılır; satıra dokunulunca o adıma gidilir. Panelin "Tahta ekle /
   düzenle" penceresinde de alan seçimi vardır.
 
+## 6o. Uzatma son dakikada, karekod sayfası, açılış menüsü şifresi (0.23.2, telefon 1.54.13)
+
+- **+2 dk:** Kilitlenmeye 1 dakika kala açılır; tahtadaki uyarı da o an çıkar (önceden 2 dk). Öncesinde tahtada ve
+  telefonda soluk görünür. Sunucu da aynı kuralı uygular (saat farkı için 10 sn pay). Bu derste kaydedilen dosyayı
+  "Telefona gönder" sorusu 2 dk kala gelmeye devam eder.
+- **Karekod sayfası:** Karekod telefonun kendi kamerasıyla okutulunca `/tahta` (ve `/tahta-bagla`) sayfası açılır:
+  "Uygulamada aç" uygulamanın `/tahta/ac` ekranını, "Tarayıcıda aç" web sürümünde aynı ekranı açar. İçerik adresin
+  `#` sonrasında olduğu için sunucuya gitmez; sayfadaki betik biçimini denetleyip bağlantıya koyar.
+- **Masaüstüne dön + Kilitle:** Bağlanmamış tahtada "Tahtayı kilitle" masaüstünü kapatıp bağlama ekranına döner.
+- **Açılış menüsü şifresi:** `sudo okulyayin-tahta-grub-sifre`. Pardus'un açılış satırları `--unrestricted` alır
+  (tahta şifresiz açılır, düzenleme ve kurtarma kipi şifreli). GRUB güncellemesi bu ayarı silerse apt her işten sonra
+  `--onar` ile yeniden uygular. Oluşan menüde ilk açılış satırı şifresiz değilse şifre geri alınır.
+- **Kurulum listesi:** "Kurulumu bitir" kapalıyken altında eksik kalan yazar; güvenlik rozetinde "Sonra" seçilenler
+  ayrı sayılır ("1 eksik · 3 sonraya").
+- Kilit ekranında "Karekod okunmuyor mu?"ya dokununca çıkan çapraz çizgi giderildi (çizim yolu sıfırlanmıyordu).
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

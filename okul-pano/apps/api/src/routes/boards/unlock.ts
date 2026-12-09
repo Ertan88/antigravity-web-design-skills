@@ -1,4 +1,4 @@
-import { PLAN_COLOR_KEYS, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
+import { BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, PLAN_COLOR_KEYS, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -309,7 +309,7 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     return { ok: true, count: target.length };
   });
 
-  /** +5 dk: açık tahtada, açabilen kişi; dersin bitişinden en çok 10 dk sonrasına kadar */
+  /** +2 dk: açık tahtada, açabilen kişi; kilitlenmeye 1 dk kala açılır, dersin bitişinden en çok 10 dk sonrasına kadar */
   app.post(`${base}/:id/extend`, member, async (req) => {
     const b = await loadBoard(req);
     const school = req.ctx.school as typeof schools.$inferSelect;
@@ -318,6 +318,7 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     const day = await boardDay(db, school, b, now);
     const allowed = boardAdmin(req) || accessFor(day, b, actorOf(req)).allowed || (req.ctx.teacherId && b.unlockedBy === req.ctx.userId);
     if (!allowed) throw forbidden('Bu tahtanın süresini uzatma yetkiniz yok.');
+    if (!extendOpen(b.unlockedUntil.getTime(), now.getTime(), BOARD_EXTEND_GRACE_SEC)) throw badRequest(EXTEND_TOO_EARLY);
     const cur = zonedParts(b.unlockedUntil, school.timezone);
     const hhmm = `${String(cur.hour).padStart(2, '0')}:${String(cur.minute).padStart(2, '0')}`;
     const next = todayAt(now, school.timezone, extendUntil(hhmm, b.lessonEnd));

@@ -565,6 +565,7 @@ class LockWindow(Gtk.Window):
         cr.new_path()
         cr.set_line_width(40 * s)
         cr.set_source_rgba(1, 1, 1, 0.12)
+        cr.new_sub_path()
         cr.arc(rx, ry, rr, 0, 2 * math.pi)
         cr.stroke()
         cr.new_path()
@@ -613,6 +614,7 @@ class LockWindow(Gtk.Window):
         cr.new_path()
         cr.set_line_width(22 * s)
         cr.set_source_rgba(1, 1, 1, 0.12)
+        cr.new_sub_path()
         cr.arc(rx, ry, rr, 0, 2 * math.pi)
         cr.stroke()
         if ring:
@@ -726,13 +728,17 @@ class LockWindow(Gtk.Window):
                 lw, _ = text(cr, label, -10000, -10000, 22 * s, weight=Pango.Weight.NORMAL)
                 dw, _ = text(cr, digits, -10000, -10000, 38 * s, weight=Pango.Weight.HEAVY)
                 ring = 30 * s
+                # Yazı ölçümü kalemi ekran dışına götürür; yeni yol açılmazsa halkaya oradan çizgi çekilir
+                cr.new_path()
                 nx = cxk + (cw - ring - 14 * s - lw - 14 * s - dw) / 2
                 rcx, rcy = nx + ring / 2, qy + qsize + 56 * s
                 cr.set_line_width(4 * s)
                 cr.set_source_rgba(1, 1, 1, 0.18)
+                cr.new_sub_path()
                 cr.arc(rcx, rcy, ring / 2 - 2 * s, 0, 2 * math.pi)
                 cr.stroke()
                 cr.set_source_rgb(*GREEN)
+                cr.new_path()
                 cr.arc(rcx, rcy, ring / 2 - 2 * s, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(1.0, left_n / NUMBER_SHOW_SEC))
                 cr.stroke()
                 text(cr, label, nx + ring + 14 * s, qy + qsize + 44 * s, 22 * s, alpha=0.75, weight=Pango.Weight.NORMAL)
@@ -1122,6 +1128,7 @@ class FileToast(Gtk.Window):
         text(cr, f.get("name", ""), 140 * s, 36 * s, 26 * s, max_w=w - 230 * s)
         # Sağ üstte kapatma (×): "Sonra" ile aynı; dosya "Gelen dosyalar"da kalır
         cx, cy, cr_ = w - 46 * s, 40 * s, 22 * s
+        cr.new_sub_path()
         cr.arc(cx, cy, cr_, 0, 2 * math.pi)
         cr.set_source_rgba(1, 1, 1, 0.12)
         cr.fill()
@@ -1313,6 +1320,7 @@ def draw_lock_icon(cr, x, y, size, color):
     cr.set_source_rgb(*color)
     cr.set_line_width(max(1.5, size * 0.13))
     r = size * 0.26
+    cr.new_sub_path()
     cr.arc(x + size / 2, y + size * 0.42, r, math.pi, 0)
     cr.stroke()
     rrect(cr, x + size * 0.14, y + size * 0.42, size * 0.72, size * 0.52, size * 0.1)
@@ -1352,7 +1360,7 @@ class _TapWindow(Gtk.Window):
 
 
 class WarnWindow(_TapWindow):
-    """Açık tahtada kilitlenmeye 2 dakika kala üstte ince hap: geri sayım, "+2 dk" ve "Şimdi kilitle" (tasarım A)"""
+    """Açık tahtada kilitlenmeye 1 dakika kala üstte ince hap: geri sayım, "+2 dk" ve "Şimdi kilitle" (tasarım A)"""
 
     def __init__(self, app, below_notice=False):
         super().__init__(app)
@@ -1456,6 +1464,7 @@ def draw_clock_plus_icon(cr, x, y, size, color):
     cr.set_line_cap(1)
     cr.set_line_join(1)
     cx, cy, r = x + size * 0.5, y + size * 0.54, size * 0.38
+    cr.new_sub_path()
     cr.arc(cx, cy, r, -math.pi * 0.25, math.pi * 1.5)
     cr.stroke()
     cr.move_to(cx, cy - r * 0.55)
@@ -1575,6 +1584,7 @@ class OpenCard(_TapWindow):
         cr.set_source_rgba(1, 1, 1, 0.45)
         for i in range(3):
             for j in range(2):
+                cr.new_sub_path()
                 cr.arc(pad + 4 * s + j * 7 * s, 18 * s + i * 7 * s, 1.8 * s, 0, 2 * math.pi)
                 cr.fill()
         tw, _ = text(cr, "Tahta açık", pad + 20 * s, 12 * s, 21 * s, weight=Pango.Weight.HEAVY)
@@ -2432,8 +2442,8 @@ class App:
         if not can:
             self.close_out_panel()
             return
-        # Kilitlenmeye 2 dk kala bu derste kaydedilen dosya varsa tahta kendisi sorar (bir kez)
-        if self.state.get("warn") and self.out_offered != ob.get("since") and self.out_panel is None:
+        # Kilitlenmeye 2 dk kala bu derste kaydedilen dosya varsa tahta kendisi sorar (bir kez; "+2 dk" uyarısından önce)
+        if self.state.get("offerOut") and self.out_offered != ob.get("since") and self.out_panel is None:
             self.out_offered = ob.get("since")
             self.open_out_panel(True)
         p = self.out_panel

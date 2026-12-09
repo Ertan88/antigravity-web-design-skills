@@ -9,7 +9,10 @@ import re
 import time
 
 LUNCH_MIN = 30
-WARN_SEC = 120
+# Kilitlenmeye bu kadar kala üstte uyarı çıkar ve "+2 dk" açılır (önce açık görünmez; sunucudaki kuralla aynı)
+WARN_SEC = 60
+# Bu derste kaydedilen dosyayı "Telefona gönder" sorusu daha önce gelir (göndermeye zaman kalsın)
+OUTBOX_OFFER_SEC = 120
 # Tahtadaki "+2 dk": sunucudaki kuralla aynı (dersin bitişinden en çok 10 dk sonrasına kadar)
 EXTEND_STEP_SEC = 120
 EXTEND_MAX_SEC = 600
@@ -120,8 +123,9 @@ def offline_unlock_until(kind, plan, now_utc, offset_min):
 
 
 def extend_target(unlocked_until, lesson_end, now_utc, offset_min):
-    """Tahtadan "+2 dk" (internet yokken): yeni bitiş ya da uzatılamıyorsa None"""
-    if unlocked_until is None or not lesson_end or unlocked_until <= now_utc:
+    """Tahtadan "+2 dk" (internet yokken): yeni bitiş ya da uzatılamıyorsa None. Yalnızca kilitlenmeye
+    WARN_SEC (1 dk) kala açılır."""
+    if unlocked_until is None or not lesson_end or unlocked_until <= now_utc or unlocked_until - now_utc > WARN_SEC:
         return None
     sec = school_seconds(now_utc, offset_min)
     cap = now_utc + (clock_sec(lesson_end) + EXTEND_MAX_SEC - sec)
@@ -332,6 +336,13 @@ def warn_remaining(unlocked_until, now_utc):
         return None
     left = unlocked_until - now_utc
     return int(left) if 0 < left <= WARN_SEC else None
+
+
+def outbox_offer(unlocked_until, now_utc):
+    """Kaydedilen dosyayı telefona gönderme sorusunun zamanı geldi mi (kilitlenmeye 2 dk ve daha az)"""
+    if unlocked_until is None:
+        return False
+    return 0 < unlocked_until - now_utc <= OUTBOX_OFFER_SEC
 
 
 # ---------- Gürültü uyarısı ----------

@@ -1,0 +1,146 @@
+#!/usr/bin/python3
+# Açılış menüsü (GRUB) şifresi: "sudo okulyayin-tahta-grub-sifre"
+#
+# Şifre yalnızca menüyü düzenlemeyi (e), komut satırını (c) ve "Gelişmiş seçenekler"deki kurtarma kipini korur;
+# tahta her açılışta şifre sormadan Pardus'u açar. Bunun için Pardus'un açılış satırları "--unrestricted" alır.
+# GRUB paketi güncellenince bu ayar silinebilir; apt her işten sonra "--onar" ile yeniden uygular (yoksa tahta her
+# açılışta şifre isterdi).
+#
+#   sudo okulyayin-tahta-grub-sifre           şifre koyar ya da değiştirir
+#   sudo okulyayin-tahta-grub-sifre --kaldir  şifreyi kaldırır
+#   okulyayin-tahta-grub-sifre --onar         (apt çağırır) güncellemeden sonra ayarı yeniden uygular
+import getpass
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+USER = "okul"
+PASS_SCRIPT = "/etc/grub.d/01_okulyayin_sifre"
+LINUX_SCRIPT = "/etc/grub.d/10_linux"
+BACKUP = "/var/lib/okulyayin-tahta/10_linux.yedek"
+APT_HOOK = "/etc/apt/apt.conf.d/99okulyayin-grub"
+GRUB_CFG = "/boot/grub/grub.cfg"
+HOOK_TEXT = 'DPkg::Post-Invoke { "if [ -x /usr/bin/okulyayin-tahta-grub-sifre ]; then /usr/bin/okulyayin-tahta-grub-sifre --onar; fi || true"; };\n'
+CLASS_RE = re.compile(r'^(CLASS="[^"\n]*)"', re.M)
+
+
+def pbkdf2(password):
+    """grub-mkpasswd-pbkdf2 ile aynı biçim: grub.pbkdf2.sha512.10000.<tuz>.<özet> (büyük harf onaltılık)"""
+    salt = os.urandom(64)
+    digest = hashlib.pbkdf2_hmac("sha512", password.encode("utf-8"), salt, 10000, 64)
+    return "grub.pbkdf2.sha512.10000.{}.{}".format(salt.hex().upper(), digest.hex().upper())
+
+
+def patch_linux():
+    """Pardus'un açılış satırlarına --unrestricted eklenir (şifresiz açılır). Değiştiyse True."""
+    with open(LINUX_SCRIPT, encoding="utf-8") as f:
+        text = f.read()
+    m = CLASS_RE.search(text)
+    if not m:
+        raise RuntimeError("{} beklenen biçimde değil; şifre konmadı.".format(LINUX_SCRIPT))
+    if "--unrestricted" in m.group(1):
+        return False
+    if not os.path.exists(BACKUP):
+        os.makedirs(os.path.dirname(BACKUP), exist_ok=True)
+        shutil.copy2(LINUX_SCRIPT, BACKUP)
+    text = text[: m.end(1)] + ' --unrestricted"' + text[m.end() :]
+    with open(LINUX_SCRIPT, "w", encoding="utf-8") as f:
+        f.write(text)
+    return True
+
+
+def update_grub():
+    subprocess.run(["update-grub"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def boots_without_password():
+    """Oluşan menüde ilk açılış satırı şifresiz mi (yoksa tahta her açılışta şifre sorar)"""
+    try:
+        with open(GRUB_CFG, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return False
+    first = next((ln for ln in text.splitlines() if ln.lstrip().startswith("menuentry ")), "")
+    return "password_pbkdf2" in text and "--unrestricted" in first
+
+
+def remove(quiet=False):
+    for p in (PASS_SCRIPT, APT_HOOK):
+        if os.path.exists(p):
+            os.remove(p)
+    if os.path.exists(BACKUP):
+        shutil.copy2(BACKUP, LINUX_SCRIPT)
+        os.remove(BACKUP)
+    update_grub()
+    if not quiet:
+        print("Açılış menüsü şifresi kaldırıldı.")
+
+
+def repair():
+    """apt işinden sonra: şifre konmuşsa ve GRUB güncellemesi ayarı sildiyse yeniden uygulanır"""
+    if not os.path.exists(PASS_SCRIPT):
+        return 0
+    try:
+        if patch_linux():
+            update_grub()
+    except Exception as e:  # apt'yi durdurmaz
+        print("okulyayin-tahta-grub-sifre: {}".format(e), file=sys.stderr)
+    return 0
+
+
+def main():
+    args = sys.argv[1:]
+    if os.geteuid() != 0:
+        if "--onar" in args:
+            return 0
+        print("Yönetici olarak çalıştırın: sudo okulyayin-tahta-grub-sifre")
+        return 1
+    if "--onar" in args:
+        return repair()
+    if "--kaldir" in args:
+        remove()
+        return 0
+    if not shutil.which("update-grub") or not os.path.exists(LINUX_SCRIPT):
+        print("Bu tahtada GRUB bulunamadı; şifre konmadı.")
+        return 1
+
+    print("Açılış menüsü şifresi")
+    print("Tahta yine şifresiz açılır. Şifre yalnızca menüyü düzenlemek ve kurtarma kipine girmek için sorulur.")
+    print('Kullanıcı adı: "{}". Şifreyi okulun yönetici şifreleriyle birlikte saklayın.\n'.format(USER))
+    while True:
+        pw = getpass.getpass("Yeni şifre (en az 6 karakter): ")
+        if len(pw) < 6:
+            print("Şifre en az 6 karakter olmalı.")
+            continue
+        if getpass.getpass("Şifreyi yeniden yazın: ") != pw:
+            print("Şifreler aynı değil, yeniden deneyin.")
+            continue
+        break
+
+    try:
+        patch_linux()
+        with open(PASS_SCRIPT, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\n# okulyayin-tahta-grub-sifre: açılış menüsü şifresi\ncat <<'EOF'\nset superusers=\"{}\"\npassword_pbkdf2 {} {}\nEOF\n".format(USER, USER, pbkdf2(pw)))
+        os.chmod(PASS_SCRIPT, 0o700)
+        with open(APT_HOOK, "w", encoding="utf-8") as f:
+            f.write(HOOK_TEXT)
+        update_grub()
+    except Exception as e:
+        print("Şifre konamadı: {}".format(e))
+        remove(quiet=True)
+        return 1
+    # Son denetim: tahta şifresiz açılmıyorsa hiçbir şey bırakılmaz (açılışta takılı kalmasın)
+    if not boots_without_password():
+        print("Açılış satırı beklendiği gibi oluşmadı; tahta açılışta takılmasın diye şifre geri alındı.")
+        remove(quiet=True)
+        return 1
+    print("\nTamam. Açılış menüsü şifrelendi; tahta yine şifresiz açılır.")
+    print("Telefondaki kurulum listesinde bu adım birkaç dakika içinde “Tamam” olur.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

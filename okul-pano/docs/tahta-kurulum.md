@@ -62,7 +62,7 @@ Kilit yalnızca Pardus'u kilitler. Aşağıdakiler yapılmazsa öğrenci kilidi 
 | Ne | Neden | Nasıl |
 |---|---|---|
 | BIOS şifresi | USB bellekten başka sistem açılmasın | Açılışta BIOS'a girin (Vestel'de çoğunlukla F2 / Del), yönetici şifresi koyun, USB'den açılışı kapatın |
-| Açılış menüsü (GRUB) şifresi | Açılışta "tek kullanıcı" moduna girilip kilit kapatılmasın | `sudo grub-mkpasswd-pbkdf2` ile şifre üretin, `/etc/grub.d/40_custom` dosyasına `set superusers` ve `password_pbkdf2` satırlarını ekleyin, `sudo update-grub` |
+| Açılış menüsü (GRUB) şifresi | Açılışta "tek kullanıcı" moduna girilip kilit kapatılmasın | Tahtada terminali açıp `sudo okulyayin-tahta-grub-sifre` yazın; şifreyi iki kez sorar (kullanıcı adı `okul`). Tahta yine şifresiz açılır; şifre yalnızca menüyü düzenlemek ve kurtarma kipi için sorulur. Kaldırmak için `sudo okulyayin-tahta-grub-sifre --kaldir`. Elle `set superusers` eklemeyin: Pardus'un açılış satırları da şifreye bağlanır ve tahta her açılışta şifre ister. |
 | Tahta kaynak kilidi | Öğrenci kumandayla ya da ön panelden tahtanın kendi Android'ine veya HDMI girişine geçip müzik açmasın | Tahta menüsünde (kumandadaki ayarlar) kaynak seçimini kilitleyin ya da tahta şifresi koyun; menü adı markaya göre değişir |
 | Ses tuşları | Donanım ses tuşları Pardus'tan bağımsızdır | Varsa tahta menüsünden ses üst sınırı ya da tuş kilidi |
 | Yönetici şifresi | Bilinen varsayılan şifreyle oturum açılmasın | `etapadmin` şifresini değiştirin; öğrencilerle paylaşmayın |
