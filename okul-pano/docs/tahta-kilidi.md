@@ -92,7 +92,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 
 - Paket `.deb` olarak GitHub Actions'ta derlenir ve GPG ile imzalanır; imza anahtarı sunucuda değil, derleme hattının
   gizli değişkenindedir. Tahtada genel anahtar paketle gelir; imzası tutmayan paket kurulmaz (`gpgv`).
-- Kanal: kararlı ve deneme. Kanal okul ayarıdır (Akıllı tahtalar › Güncelleme kanalı); okulun bütün tahtaları
+- Kanal: kararlı ve deneme. Kanal okul ayarıdır (Akıllı tahtalar › Ayarlar › Güncelleme); okulun bütün tahtaları
   aynı kanalı izler, yeni bağlanan tahta da okulun kanalını alır. Ayrıntı: 6l.
 - Kurulum zamanı (0.20.0): sınavda, acil durumda, bilgisayar açıldıktan sonraki ilk 10 dakikada, dersin ilk 5
   dakikasında ve teneffüsün son 5 dakikasında yapılmaz. Kilitli tahtada bunun dışında her an kurulur. Açık tahtada
@@ -312,8 +312,8 @@ tahtayı kullanması engellenmez.
 
 ## 6l. Kanal okul ayarı, kararlıya kendiliğinden geçiş, güncelleme ilerlemesi (0.23.0)
 
-- **Kanal okul ayarıdır.** Tahta düzenleme penceresinde kanal seçimi yoktur; Akıllı tahtalar sayfasındaki
-  "Güncelleme kanalı" kartından okulun bütün tahtaları için seçilir. Değişince tahtalar hemen yeni planı alır.
+- **Kanal okul ayarıdır.** Tahta düzenleme penceresinde kanal seçimi yoktur; Akıllı tahtalar › Ayarlar ›
+  "Güncelleme" bölümündeki "Güncelleme kanalı" kartından okulun bütün tahtaları için seçilir. Değişince tahtalar hemen yeni planı alır.
   Geçişte deneme kanalında tahtası olan okul deneme kanalına alınmıştır.
 - **Kararlıya kendiliğinden geçiş.** Deneme kanalındaki sürüm platform ayarındaki gün kadar (varsayılan 3; Platform ›
   Genel Bakış › Durum › Tahta programı: 1, 2, 3, 5 ya da 7 gün) yayında kaldıysa, en az bir tahtada çalışıyorsa ve
