@@ -256,14 +256,22 @@ def draw_header(cr, w, s, pad, v, logo):
         text(cr, v["date"], w - pad, pad + 90 * s, 22 * s, alpha=0.75, weight=Pango.Weight.SEMIBOLD, align="right")
 
 
-def draw_brand(cr, cx, y, s):
-    """okulyayın logosu ve yazısı (uygulamadaki renklerle)"""
-    m = 40 * s
+def pw_key(c, shift):
+    """Ekran klavyesindeki harf: Shift ile Türkçe büyük harf (i → İ, ı → I)"""
+    if not shift:
+        return c
+    return {"i": "İ", "ı": "I"}.get(c, c.upper())
+
+
+def draw_brand(cr, cx, y, s, left=False, size=1.0):
+    """okulyayın logosu ve yazısı (uygulamadaki renklerle); left=True ise cx sol kenardır"""
+    m = 40 * s * size
     k = m / 64.0
-    wd, _ = text(cr, "okul", -10000, -10000, 24 * s, weight=Pango.Weight.HEAVY)
-    wy, _ = text(cr, "yayın", -10000, -10000, 24 * s, weight=Pango.Weight.HEAVY)
-    total = m + 12 * s + wd + wy
-    x = cx - total / 2
+    fs = 24 * s * size
+    wd, _ = text(cr, "okul", -10000, -10000, fs, weight=Pango.Weight.HEAVY)
+    wy, _ = text(cr, "yayın", -10000, -10000, fs, weight=Pango.Weight.HEAVY)
+    total = m + 12 * s * size + wd + wy
+    x = cx if left else cx - total / 2
     cr.save()
     cr.translate(x, y)
     cr.scale(k, k)
@@ -294,9 +302,10 @@ def draw_brand(cr, cx, y, s):
     rrect(cr, 25, 50, 14, 3.5, 1.75)
     cr.fill()
     cr.restore()
-    tx = x + m + 12 * s
-    text(cr, "okul", tx, y + 2 * s, 24 * s, weight=Pango.Weight.HEAVY)
-    text(cr, "yayın", tx + wd, y + 2 * s, 24 * s, weight=Pango.Weight.HEAVY, color=(0.96, 0.72, 0.24))
+    tx = x + m + 12 * s * size
+    ty = y + (m - fs * 1.45) / 2
+    text(cr, "okul", tx, ty, fs, weight=Pango.Weight.HEAVY)
+    text(cr, "yayın", tx + wd, ty, fs, weight=Pango.Weight.HEAVY, color=(0.96, 0.72, 0.24))
 
 
 class LockWindow(Gtk.Window):
@@ -322,6 +331,7 @@ class LockWindow(Gtk.Window):
         self.add(self.area)
         self.hits = []
         self.monitor = monitor
+        self.connect("key-press-event", self.on_key)
 
     # ---------- çizim ----------
 
@@ -387,9 +397,20 @@ class LockWindow(Gtk.Window):
             text(cr, em["message"], x, h - 82 * s, 32 * s, max_w=w - 2 * x)
 
     def draw_pairing(self, cr, w, h, s, st):
-        """Okula bağlama: büyük karekod (telefonla okutulur); telefon yoksa paneldeki kod küçük yazılır"""
+        """Okula bağlama (tasarım A): üstte logo ve proje adı, solda büyük karekod, sağda üç adım. Telefon yoksa
+        paneldeki kod, bağlanamıyorsa nedeni yazar. Sol altta "Masaüstüne dön" (yönetici şifresiyle)."""
+        bar = 120 * s
+        pad = 64 * s
+        cr.rectangle(0, 0, w, bar)
+        cr.set_source_rgba(1, 1, 1, 0.05)
+        cr.fill()
+        cr.rectangle(0, bar - 1, w, 1)
+        cr.set_source_rgba(1, 1, 1, 0.08)
+        cr.fill()
+        draw_brand(cr, pad, (bar - 56 * s) / 2, s, left=True, size=1.4)
+        text(cr, "Akıllı tahta kurulumu", w - pad, bar / 2 - 17 * s, 25 * s, alpha=0.6, weight=Pango.Weight.SEMIBOLD, align="right")
         qsize = 460 * s
-        qx, qy = 180 * s, (h - qsize) / 2 - 20 * s
+        qx, qy = 180 * s, bar + (h - bar - qsize) / 2 - 30 * s
         rrect(cr, qx - 28 * s, qy - 28 * s, qsize + 56 * s, qsize + 56 * s, 32 * s)
         cr.set_source_rgb(1, 1, 1)
         cr.fill()
@@ -397,17 +418,123 @@ class LockWindow(Gtk.Window):
             draw_qr(cr, st["pairQr"], qx, qy, qsize)
         tx = qx + qsize + 120 * s
         tw = w - tx - 120 * s
-        text(cr, "OKUL YAYIN · AKILLI TAHTA", tx, qy + 10 * s, 24 * s, alpha=0.7)
-        _, th = text(cr, "Tahtayı okula bağlamak için telefonla okutun", tx, qy + 60 * s, 52 * s, max_w=tw, lines=3)
-        text(cr, "Okul Yayın uygulamasında ortadaki karekod düğmesine dokunun. Sınıfı ve katı seçince tahta kilit ekranına geçer.", tx, qy + 90 * s + th, 26 * s, alpha=0.8, weight=Pango.Weight.NORMAL, max_w=tw, lines=3)
+        _, th = text(cr, "Tahtayı okula bağlamak için telefonla okutun", tx, qy - 10 * s, 52 * s, max_w=tw, lines=3)
+        y = qy + th + 30 * s
+        steps = ["Okul Yayın uygulamasında ortadaki karekod düğmesine dokunun.", "Bu karekodu okutun.", "Sınıfı ve katı seçin. Tahta kilit ekranına geçer."]
+        for n, line in enumerate(steps, 1):
+            r = 24 * s
+            cr.new_path()
+            cr.arc(tx + r, y + r, r, 0, 2 * math.pi)
+            cr.set_source_rgba(GOLD[0], GOLD[1], GOLD[2], 0.18)
+            cr.fill()
+            text(cr, str(n), tx + r, y + r - 15 * s, 24 * s, color=GOLD, weight=Pango.Weight.HEAVY, align="center")
+            _, lh = text(cr, line, tx + 2 * r + 22 * s, y + 4 * s, 29 * s, alpha=0.9, weight=Pango.Weight.MEDIUM, max_w=tw - 2 * r - 22 * s, lines=2)
+            y += max(lh, 2 * r) + 22 * s
         code = st.get("code")
         # Sunucuya ulaşılamıyorsa nedeni (saat, engelleme, DNS…) ve sunucu adresi yazar
         err = st.get("netError")
         msg = "Telefon yoksa panelde Akıllı tahtalar › Tahta ekle ile bu kodu girin: {}".format(code) if code else err or "Sunucuya bağlanılıyor…"
-        text(cr, msg, tx, qy + qsize - 20 * s - (34 * s if err else 0), 22 * s, color=GOLD if err else INK, alpha=1 if err else 0.6, weight=Pango.Weight.NORMAL, max_w=tw, lines=2)
+        _, mh = text(cr, msg, tx, y + 14 * s, 22 * s, color=GOLD if err else INK, alpha=1 if err else 0.6, weight=Pango.Weight.NORMAL, max_w=tw, lines=2)
         if err:
-            text(cr, "Sunucu: {}".format(st.get("server", "")), tx, qy + qsize + 30 * s, 18 * s, alpha=0.5, weight=Pango.Weight.NORMAL, max_w=tw)
-        text(cr, "sürüm {}".format(st.get("version", "")), w - 30 * s, h - 50 * s, 18 * s, alpha=0.4, align="right", weight=Pango.Weight.NORMAL)
+            text(cr, "Sunucu: {}".format(st.get("server", "")), tx, y + 24 * s + mh, 18 * s, alpha=0.5, weight=Pango.Weight.NORMAL, max_w=tw)
+        # Sol alt: yönetici şifresiyle masaüstüne dönüş (yalnızca bağlanmamış tahtada)
+        lx, ly = pad, h - 66 * s
+        draw_lock_icon(cr, lx, ly + 2 * s, 24 * s, (0.6, 0.65, 0.68))
+        lw, _ = text(cr, "Masaüstüne dön", lx + 36 * s, ly - 2 * s, 23 * s, alpha=0.55, weight=Pango.Weight.SEMIBOLD)
+        self.hits.append(((lx - 24 * s, ly - 30 * s, lw + 84 * s, 84 * s), ("desk", None)))
+        text(cr, "sürüm {}".format(st.get("version", "")), w - pad, h - 64 * s, 18 * s, alpha=0.4, align="right", weight=Pango.Weight.NORMAL)
+        if self.app.pw is not None:
+            self.draw_desk_pw(cr, w, h, s)
+
+    # Ekran klavyesi (Türkçe Q); "?123" sembol katmanına geçer
+    PW_ROWS = ["1234567890", "qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç."]
+    PW_SYM = ["1234567890", "!@#$%&*()-_", "+=/\\:;\"',?", "<>[]{}|^~."]
+
+    def draw_desk_pw(self, cr, w, h, s):
+        """Masaüstüne dön: yönetici şifresi ekran klavyesiyle yazılır; 5 yanlıştan sonra 5 dakika beklenir"""
+        app = self.app
+        cr.rectangle(0, 0, w, h)
+        cr.set_source_rgba(0, 0, 0, 0.65)
+        cr.fill()
+        wait = max(0, int(math.ceil(app.pw_wait_until - time.monotonic())))
+        pw_ = (1080 if wait else 1190) * s
+        ph = (380 if wait else 880) * s
+        px, py = (w - pw_) / 2, (h - ph) / 2
+        rrect(cr, px, py, pw_, ph, 36 * s)
+        cr.set_source_rgb(0.11, 0.16, 0.19)
+        cr.fill_preserve()
+        cr.set_source_rgba(1, 1, 1, 0.14)
+        cr.set_line_width(2)
+        cr.stroke()
+        ix = px + 46 * s
+        iw = pw_ - 92 * s
+        if wait:
+            text(cr, "Masaüstüne dön", px + pw_ / 2, py + 44 * s, 44 * s, align="center")
+            text(cr, "5 kez yanlış şifre girildi.", px + pw_ / 2, py + 128 * s, 32 * s, color=GOLD, align="center")
+            text(cr, "{} dakika {} saniye sonra yeniden deneyebilirsiniz.".format(wait // 60, wait % 60), px + pw_ / 2, py + 180 * s, 27 * s, alpha=0.75, weight=Pango.Weight.NORMAL, align="center")
+            bw, bh = 260 * s, 76 * s
+            bx, by = px + (pw_ - bw) / 2, py + ph - bh - 40 * s
+            rrect(cr, bx, by, bw, bh, 18 * s)
+            cr.set_source_rgba(1, 1, 1, 0.12)
+            cr.fill()
+            text(cr, "Tamam", bx + bw / 2, by + bh / 2 - 18 * s, 29 * s, align="center")
+            self.hits.append(((bx, by, bw, bh), ("pclose", None)))
+            return
+        text(cr, "Masaüstüne dön", ix, py + 38 * s, 44 * s)
+        text(cr, "Tahtanın yönetici şifresini girin. Kilit ekranı bir sonraki açılışa kadar kapanır.", ix, py + 108 * s, 25 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=iw, lines=2)
+        fy, fh = py + 196 * s, 88 * s
+        rrect(cr, ix, fy, iw, fh, 18 * s)
+        cr.set_source_rgb(0.06, 0.10, 0.13)
+        cr.fill_preserve()
+        cr.set_source_rgb(*GOLD)
+        cr.set_line_width(3 * s)
+        cr.stroke()
+        shown = app.pw if app.pw_show else "•" * len(app.pw)
+        text(cr, shown or " ", ix + 28 * s, fy + 18 * s, 38 * s, max_w=iw - 200 * s)
+        sw, _ = text(cr, "Gizle" if app.pw_show else "Göster", ix + iw - 28 * s, fy + 27 * s, 25 * s, alpha=0.65, align="right")
+        self.hits.append(((ix + iw - sw - 56 * s, fy, sw + 56 * s, fh), ("pshow", None)))
+        if app.pw_msg:
+            text(cr, app.pw_msg, ix, fy + fh + 12 * s, 24 * s, color=GOLD, max_w=iw)
+        rows = self.PW_SYM if app.pw_sym else self.PW_ROWS
+        kh, gap = 72 * s, 12 * s
+        # En geniş sıra: ⇧ (1,6) + 10 tuş + Aç (2,2) = 13,8 tuş ve 11 boşluk
+        kw = (iw - 11 * gap) / 13.8
+        ky = fy + fh + 56 * s
+        for ri, row in enumerate(rows):
+            keys = [pw_key(c, app.pw_shift) for c in row]
+            if ri == 0:
+                keys.append("⌫")
+            if ri == 3:
+                keys = ["⇧"] + keys + ["Aç"]
+            widths = [kw * (1.6 if k in ("⌫", "⇧") else 2.2 if k == "Aç" else 1) for k in keys]
+            total = sum(widths) + gap * (len(keys) - 1)
+            kx = px + (pw_ - total) / 2
+            for k, kw_ in zip(keys, widths):
+                rrect(cr, kx, ky, kw_, kh, 14 * s)
+                if k == "Aç":
+                    cr.set_source_rgb(*GOLD)
+                elif k == "⇧" and app.pw_shift:
+                    cr.set_source_rgba(1, 1, 1, 0.32)
+                else:
+                    cr.set_source_rgba(1, 1, 1, 0.12)
+                cr.fill()
+                text(cr, k, kx + kw_ / 2, ky + kh / 2 - 18 * s, 29 * s, color=(0.08, 0.1, 0.11) if k == "Aç" else INK, align="center")
+                self.hits.append(((kx, ky, kw_, kh), ("pk", k)))
+                kx += kw_ + gap
+            ky += kh + gap
+        # Alt sıra: sembol katmanı ve boşluk
+        sx = px + (pw_ - (kw * 2.2 + gap + kw * 7)) / 2
+        for k, kw_ in (("abc" if app.pw_sym else "?123", kw * 2.2), ("boşluk", kw * 7)):
+            rrect(cr, sx, ky, kw_, kh, 14 * s)
+            cr.set_source_rgba(1, 1, 1, 0.12)
+            cr.fill()
+            text(cr, k, sx + kw_ / 2, ky + kh / 2 - 16 * s, 25 * s, alpha=0.85, align="center")
+            self.hits.append(((sx, ky, kw_, kh), ("pk", k)))
+            sx += kw_ + gap
+        by = py + ph - 74 * s
+        text(cr, "Kullanıcı: yönetici yetkili hesap", ix, by + 8 * s, 22 * s, alpha=0.55, weight=Pango.Weight.NORMAL)
+        vw, _ = text(cr, "Vazgeç", ix + iw, by + 2 * s, 29 * s, alpha=0.8, align="right")
+        self.hits.append(((ix + iw - vw - 40 * s, by - 20 * s, vw + 60 * s, 76 * s), ("pclose", None)))
 
     def draw_exam(self, cr, w, h, s, e):
         """Sınav sayacı (tasarım B): solda halka ve kalan süre, sağda sınav bilgisi. Dokunma kapalı."""
@@ -724,6 +851,26 @@ class LockWindow(Gtk.Window):
 
     def on_press(self, widget, ev):
         self.hit(ev.x, ev.y)
+        return True
+
+    def on_key(self, widget, ev):
+        """Takılı klavye: şifre penceresi açıkken yazılır (Enter açar, Esc kapatır)"""
+        app = self.app
+        if app.pw is None or time.monotonic() < app.pw_wait_until:
+            return True
+        name = Gdk.keyval_name(ev.keyval) or ""
+        if name == "Escape":
+            app.pw = None
+        elif name in ("Return", "KP_Enter"):
+            app.desk_key("Aç")
+        elif name == "BackSpace":
+            app.desk_key("⌫")
+        else:
+            code = Gdk.keyval_to_unicode(ev.keyval)
+            ch = chr(code) if code else ""
+            if ch.isprintable() and len(app.pw) < 128:
+                app.pw += ch
+        app.redraw()
         return True
 
     def on_touch(self, widget, ev):
@@ -1828,6 +1975,13 @@ class App:
         self.state = None
         self.keypad = None
         self.number_until = 0.0
+        # Masaüstüne dön (bağlanmamış tahta): yazılan şifre (None: pencere kapalı) ve klavye durumu
+        self.pw = None
+        self.pw_msg = ""
+        self.pw_show = False
+        self.pw_shift = False
+        self.pw_sym = False
+        self.pw_wait_until = 0.0
         self.message = ""
         self.windows = []
         self.warn = None
@@ -1864,8 +2018,46 @@ class App:
         self.tick()
         GLib.timeout_add(1000, self.tick)
 
+    def desk_key(self, k):
+        """Şifre penceresinde bir tuş (ekran klavyesi ya da takılı klavye)"""
+        if k == "⌫":
+            self.pw = self.pw[:-1]
+        elif k == "⇧":
+            self.pw_shift = not self.pw_shift
+        elif k in ("?123", "abc"):
+            self.pw_sym = k == "?123"
+        elif k == "Aç":
+            if not self.pw:
+                return
+            r = self.client.call({"op": "desktop", "password": self.pw}) or {}
+            self.pw = ""
+            self.pw_show = False
+            if r.get("ok"):
+                self.pw = None
+                self.pw_msg = ""
+            elif r.get("wait"):
+                self.pw_wait_until = time.monotonic() + int(r["wait"])
+                self.pw_msg = ""
+            else:
+                self.pw_msg = r.get("message") or "Hizmete ulaşılamadı."
+        elif len(self.pw) < 128:
+            self.pw += " " if k == "boşluk" else k
+            if self.pw_shift and len(k) == 1:
+                self.pw_shift = False
+
     def action(self, kind, arg):
-        if kind == "number":
+        if kind == "desk":
+            self.pw = ""
+            self.pw_msg = ""
+            self.pw_show = self.pw_shift = self.pw_sym = False
+        elif kind == "pclose":
+            self.pw = None
+        elif kind == "pshow" and self.pw is not None:
+            self.pw_show = not self.pw_show
+        elif kind == "pk" and self.pw is not None:
+            if time.monotonic() >= self.pw_wait_until:
+                self.desk_key(arg)
+        elif kind == "number":
             self.number_until = time.monotonic() + NUMBER_SHOW_SEC
         elif kind == "keypad":
             self.keypad = ""
@@ -1914,7 +2106,10 @@ class App:
             if planner.ui_keep_state(getattr(self, "state", None), self.miss):
                 st = self.state
         self.state = st if st else {"mode": "locked", "view": None, "online": False}
-        locked = self.state.get("mode") != "unlocked"
+        # "desktop": bağlanmamış tahtada yönetici şifresiyle masaüstüne dönüldü (bir sonraki açılışa kadar)
+        locked = self.state.get("mode") not in ("unlocked", "desktop")
+        if self.state.get("mode") != "pairing":
+            self.pw = None
         if locked and self.state.get("mode") == "locked" and self.state.get("view"):
             self.last_view = self.state["view"]
             self.last_logo = self.state.get("logo")

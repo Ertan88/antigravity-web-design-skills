@@ -296,6 +296,19 @@ tahtayı kullanması engellenmez.
   sunucunun şifresiz (http) yanıtının Date başlığından alır ve 5 dakikadan fazla kaymışsa sistem ve donanım saatini
   ayarlar (10 dakikada bir denenir). Okul ağı saat eşitlemeyi (NTP) engellediğinde de tahta böylece bağlanır.
 
+## 6k. Bağlama ekranı (tasarım A) ve "Masaüstüne dön" (0.22.0)
+
+- Bağlama ekranının üstünde ince bir bar vardır: solda okulyayın logosu ve adı, sağda "Akıllı tahta kurulumu".
+  Altında solda karekod, sağda başlık ve üç adım; telefon yoksa paneldeki kod ya da bağlanamama nedeni yazar.
+- Sol altta "Masaüstüne dön": **yalnızca tahta okula bağlı değilken** görünür. Tahtanın yönetici yetkili bir
+  hesabının (sudo, admin ya da wheel grubu; Pardus ETAP'ta etapadmin) şifresi ekran klavyesiyle (Türkçe Q, "?123"
+  sembol katmanı) ya da takılı klavyeyle yazılır. Şifre saklanmaz; hizmet /etc/shadow'daki özetle sistemin crypt
+  işleviyle karşılaştırır. Kilitli ve şifresiz hesaplar kabul edilmez.
+- Doğruysa kilit ekranı **bir sonraki açılışa kadar** kapanır (işaret /run altında durur). Tahta bu arada okula
+  bağlanırsa işaret silinir ve kilit ekranı hemen döner.
+- 5 yanlış denemeden sonra 5 dakika beklenir (saat yanlış olabileceği için süre tahtanın saatinden bağımsız sayılır).
+- Amacı ilk kurulumda takılan tahtaya GRUB'a girmeden ulaşmaktır (saat, ağ, yeni sürüm kurma).
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

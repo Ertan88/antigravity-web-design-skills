@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import VERSION, crypto, diagnostics, jobs, lifecycle, netcheck, outbox, planner, updater
+from . import VERSION, crypto, desktop, diagnostics, jobs, lifecycle, netcheck, outbox, planner, updater
 
 CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
@@ -132,6 +132,8 @@ class Agent:
         self.ever_online = False
         self.offline_since = None  # akış koptuğu an (kısa kopmalarda "İnternet bağlantısı yok" hemen çıkmaz)
         self.tries = []
+        # Bağlanmamış tahtada "Masaüstüne dön" (yönetici şifresiyle, bir sonraki açılışa kadar)
+        self.desktop = desktop.Gate(os.path.join(RUN_DIR, "masaustu"))
         # Sunucuya gönderilmeyi bekleyen olaylar: bağlantı yokken ve yeniden başlatmada kaybolmasın diye diskte
         self.events = load_json(EVENTS_PATH, [])
         if not isinstance(self.events, list):
@@ -354,6 +356,7 @@ class Agent:
             return False
         with self.lock:
             self.state = {"token": r["token"], "secret": r["secret"], "boardId": r["boardId"]}
+            self.desktop.clear()
             save_json(self.state_path, self.state)
             self.pairing = None
         try:
@@ -377,6 +380,7 @@ class Agent:
                 if r and r.get("status") == "paired":
                     with self.lock:
                         self.state = {"token": r["token"], "secret": r["secret"], "boardId": r["boardId"]}
+                        self.desktop.clear()
                         save_json(self.state_path, self.state)
                         self.pairing = None
                     log("eşleşti:", r["boardId"])
@@ -1253,6 +1257,16 @@ class Agent:
         self.after_unlock(None)
         return {"ok": True}
 
+    def to_desktop(self, password):
+        """Bağlanmamış tahtada yönetici şifresiyle masaüstüne dönüş (okula bağlı tahtada hiç çalışmaz)"""
+        with self.lock:
+            paired = bool(self.state.get("token"))
+        if paired:
+            return {"ok": False, "message": "Tahta okula bağlı. Telefonla açın."}
+        r = self.desktop.attempt(password, time.monotonic())
+        log("masaüstüne dönüş:", "açıldı" if r.get("ok") else "yanlış şifre")
+        return r
+
     def fetch_voice(self, name):
         """Sesli anons kaydını indirir (kilit ekranı programı çalar)"""
         safe = re.sub(r"[^A-Za-z0-9_.-]", "", name)[:80]
@@ -1375,6 +1389,9 @@ class Agent:
         sent = self.opener_sent_file()
         with self.lock:
             if not self.state.get("token"):
+                if self.desktop.active():
+                    # Yönetici şifresiyle masaüstüne dönüldü: bağlanana ya da yeniden açılışa kadar kilit ekranı yok
+                    return {"mode": "desktop", "version": VERSION}
                 code = (self.pairing or {}).get("code")
                 return {"mode": "pairing", "code": code, "pairQr": "{}/tahta-bagla#{}".format(self.server, code) if code else None, "server": self.server, "version": VERSION, "netError": netcheck.REASONS.get(self.net_error) if self.net_error and not code else None}
             plan = self.plan or {}
@@ -1484,6 +1501,8 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.prep_done()
             elif op == "call-ack":
                 out = agent.ack_call(str(msg.get("id", ""))[:40])
+            elif op == "desktop":
+                out = agent.to_desktop(str(msg.get("password", ""))[:200])
             elif op == "audio":
                 out = agent.set_audio(msg)
             else:

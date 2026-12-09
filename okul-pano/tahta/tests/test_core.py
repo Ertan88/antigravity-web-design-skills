@@ -506,3 +506,43 @@ def test_netcheck_classify_and_clock():
     assert netcheck.needs_fix(ts, ts - 4 * 365 * 86400)
     assert not netcheck.needs_fix(ts, ts - 20)
     assert not netcheck.needs_fix(None, ts)
+
+
+class DesktopEscapeTest(unittest.TestCase):
+    """Bağlanmamış tahtada "Masaüstüne dön": yönetici şifresi, kilitli hesap, 5 yanlıştan sonra bekleme"""
+
+    def test_password_and_gate(self):
+        from okulyayin_tahta import desktop
+
+        d = tempfile.mkdtemp()
+        try:
+            h = desktop._crypt("Gizli42", "$6$deneme12$")
+            with open(os.path.join(d, "shadow"), "w") as f:
+                f.write("root:!:19000::::::\netapadmin:{}:19000::::::\nogrenci:{}:19000::::::\nkilitli:!{}:19000::::::\n".format(h, h, h))
+            with open(os.path.join(d, "group"), "w") as f:
+                f.write("sudo:x:27:etapadmin,kilitli\nusers:x:100:ogrenci\n")
+            sh, gr = os.path.join(d, "shadow"), os.path.join(d, "group")
+            self.assertEqual(desktop.admin_users(gr), ["etapadmin", "kilitli"])
+            self.assertTrue(desktop.check_password("Gizli42", sh, gr))
+            self.assertFalse(desktop.check_password("gizli42", sh, gr))
+            self.assertFalse(desktop.check_password("", sh, gr))
+            # Yönetici olmayan hesabın şifresi geçmez
+            with open(gr, "w") as f:
+                f.write("sudo:x:27:kilitli\n")
+            self.assertFalse(desktop.check_password("Gizli42", sh, gr))
+
+            flag = os.path.join(d, "run", "masaustu")
+            g = desktop.Gate(flag)
+            chk = lambda pw: pw == "dogru"  # noqa: E731
+            for i in range(4):
+                self.assertIn("kaldı", g.attempt("yanlis", 100 + i, chk)["message"])
+            self.assertEqual(g.attempt("yanlis", 104, chk)["wait"], 297)
+            # Beklerken doğru şifre de denenmez
+            self.assertFalse(g.attempt("dogru", 200, chk)["ok"])
+            self.assertFalse(g.active())
+            self.assertEqual(g.attempt("dogru", 401, chk), {"ok": True})
+            self.assertTrue(g.active())
+            g.clear()
+            self.assertFalse(g.active())
+        finally:
+            shutil.rmtree(d)
