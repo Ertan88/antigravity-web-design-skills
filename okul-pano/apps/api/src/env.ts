@@ -43,6 +43,14 @@ const schema = z.object({
    * panelden "Güncelle" denince "istek" dosyası bırakılır. Boşsa (ör. Render) panelde sunucu satırı görünmez.
    */
   SERVER_STATUS_DIR: z.string().optional().transform((v) => v?.trim() || undefined),
+  /**
+   * Render'da sunucu güncellemesinin durumu: Render'ın API anahtarı (Render panelinde Account Settings › API Keys).
+   * Yalnızca Render'ın Environment bölümüne yazılır. RENDER_SERVICE_ID ve RENDER_GIT_COMMIT'i Render kendisi verir.
+   */
+  RENDER_API_KEY: z.string().optional().transform((v) => v?.trim() || undefined),
+  RENDER_SERVICE_ID: z.string().optional().transform((v) => v?.trim() || undefined),
+  RENDER_GIT_COMMIT: z.string().optional().transform((v) => v?.trim() || undefined),
+  RENDER_API_URL: z.string().default('https://api.render.com/v1'),
   /** Çalışan sürüm (git kısa özeti, imaja derlenirken yazılır) */
   APP_VERSION: z.string().optional().transform((v) => v?.trim() || undefined),
   BOARD_RELEASES_URL: z.string().default('https://github.com/Ertan88/antigravity-web-design-skills/releases/download'),

@@ -145,11 +145,16 @@ export function PlatformHome() {
       tag: 'Sunucu',
       tone: 'bg-tile-lilac text-tile-lilac-ink',
       title: `Sunucu güncellemesi · ${server.data!.available ?? 'yeni sürüm'}`,
-      detail: !server.data!.auto
-        ? 'Otomatik güncelleme kapalı'
-        : server.data!.state === 'failed' || server.data!.state === 'rolledback'
-          ? `Gece kurulamadı: ${server.data!.message ?? 'bilinmeyen neden'}`
-          : 'Gece kendiliğinden kurulmadı',
+      detail:
+        server.data!.host === 'render'
+          ? server.data!.state === 'failed'
+            ? `Render'da yüklenemedi: ${server.data!.message ?? 'bilinmeyen neden'}`
+            : 'Render yeni sürümü yüklüyor'
+          : !server.data!.auto
+            ? 'Otomatik güncelleme kapalı'
+            : server.data!.state === 'failed' || server.data!.state === 'rolledback'
+              ? `Gece kurulamadı: ${server.data!.message ?? 'bilinmeyen neden'}`
+              : 'Gece kendiliğinden kurulmadı',
       at: server.data!.availableSince ?? '',
       action: <ServerTaskAction />,
     });
@@ -289,6 +294,8 @@ export function PlatformHome() {
 
 interface ServerView {
   enabled: boolean;
+  /** render: her gönderimde Render yükler; vps: gece 03.45'te oto-guncelle.sh kurar */
+  host?: 'render' | 'vps';
   current: string | null;
   available?: string | null;
   state?: 'latest' | 'ok' | 'updating' | 'failed' | 'rolledback' | null;
@@ -314,6 +321,8 @@ function lastNightly(now = new Date()): number {
 
 /** Yeni sürüm gece kendiliğinden kurulmadı (kapalı, başarısız ya da gece görevi çalışmadı): "Yapılacaklar"a düşer */
 function serverMissed(v: ServerView | undefined): boolean {
+  // Render her gönderimde kendisi yükler: yalnızca son yükleme başarısızsa yapılacak iş vardır
+  if (v?.host === 'render') return v.state === 'failed';
   if (!v?.enabled || !v.available) return false;
   if (!v.auto || v.state === 'failed' || v.state === 'rolledback') return true;
   return Boolean(v.availableSince && Date.parse(v.availableSince) < lastNightly());
@@ -334,7 +343,7 @@ function useServer() {
     mutationFn: () => api<ServerView>('/api/platform/server/update', { method: 'POST' }),
     onSuccess: (v) => {
       qc.setQueryData(['platform', 'server'], v);
-      toast.success('Güncelleme 1 dakika içinde başlayacak');
+      toast.success(v.host === 'render' ? 'Güncelleme başladı' : 'Güncelleme 1 dakika içinde başlayacak');
     },
     onError: (e) => toast.error(errorText(e, 'Güncelleme başlatılamadı')),
   });
@@ -344,7 +353,9 @@ function useServer() {
     const ok = await confirm({
       title: 'Sunucu güncellensin mi?',
       message:
-        'Önce yedek alınır. Uygulama 1 dakika içinde yeniden başlar; panolar, tahtalar ve telefonlar 30 saniye kadar bağlantıyı kaybeder ve kendiliğinden yeniden bağlanır. Yeni sürüm açılmazsa önceki sürüme dönülür.',
+        v?.host === 'render'
+          ? 'Render yeni sürümü derleyip açar (3-5 dakika). Bu sırada eski sürüm çalışmaya devam eder; yeni sürüm açılmazsa eski sürüm kalır.'
+          : 'Önce yedek alınır. Uygulama 1 dakika içinde yeniden başlar; panolar, tahtalar ve telefonlar 30 saniye kadar bağlantıyı kaybeder ve kendiliğinden yeniden bağlanır. Yeni sürüm açılmazsa önceki sürüme dönülür.',
       confirmLabel: 'Güncelle',
       tone: 'warning',
     });
@@ -376,7 +387,7 @@ function ServerRow() {
     <Badge tone="blue" dot>
       Güncelleniyor
     </Badge>
-  ) : v.available ? (
+  ) : v.available && v.host !== 'render' ? (
     <Badge tone="amber" dot>
       Yeni sürüm var
     </Badge>
@@ -395,7 +406,21 @@ function ServerRow() {
   );
   const lines = [
     `Çalışan: ${v.current ?? 'bilinmiyor'}${v.available ? ` · Yeni: ${v.available}` : ''}`,
-    busy ? 'Uygulama birazdan yeniden başlar (1-2 dakika)' : !v.auto ? 'Otomatik güncelleme kapalı' : v.available ? 'Kendiliğinden: bu gece 03.45' : `Son bakış: ${timeAgo(v.checkedAt)}`,
+    busy
+      ? v.host === 'render'
+        ? 'Render derliyor (3-5 dakika)'
+        : 'Uygulama birazdan yeniden başlar (1-2 dakika)'
+      : v.host === 'render'
+        ? v.state === 'failed'
+          ? 'Son yükleme başarısız; çalışan sürüm devam ediyor'
+          : v.at
+            ? `Son yükleme: ${timeAgo(v.at)}`
+            : 'Her gönderimde kendiliğinden yüklenir'
+        : !v.auto
+          ? 'Otomatik güncelleme kapalı'
+          : v.available
+            ? 'Kendiliğinden: bu gece 03.45'
+            : `Son bakış: ${timeAgo(v.checkedAt)}`,
     ...((v.state === 'failed' || v.state === 'rolledback') && v.message && !busy ? [`${v.message} (${timeAgo(v.at)})`] : []),
   ];
   return (
@@ -404,7 +429,7 @@ function ServerRow() {
         <span className="font-semibold text-ink">Sunucu</span>
         <span className="inline-flex shrink-0 items-center gap-2">
           {badge}
-          {v.available && !busy && (
+          {(v.available || (v.host === 'render' && v.state === 'failed')) && !busy && (
             <Button size="sm" variant="secondary" loading={update.isPending} onClick={() => void ask()}>
               Güncelle
             </Button>

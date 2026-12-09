@@ -116,6 +116,19 @@ bildirim gitmez. Sabah açılmayan pano için "bugün henüz bağlanmadı" yazar
 `render.yaml` içinde `autoDeploy: true` olduğu için GitHub'a gönderilen her değişiklik birkaç dakika içinde
 kendiliğinden yayına girer. Veritabanı değişiklikleri (migration) açılışta otomatik uygulanır; veriler korunur.
 
+## Sunucu güncellemesinin durumu (platform yöneticisi)
+
+Render her gönderimde yeni sürümü kendisi derleyip yayınlar. Bir yükleme başarısız olursa (derleme hatası, yeni
+sürümün açılmaması) eski sürüm çalışmaya devam eder; bunu görmek için:
+
+1. Render'da sağ üstten **Account Settings › API Keys › Create API Key** ile bir anahtar oluşturun.
+2. Servisin **Environment** bölümüne `RENDER_API_KEY` adıyla yapıştırın ve kaydedin.
+
+Platform yöneticisinin **Genel Bakış › Durum** kartında "Sunucu" satırı çıkar (Güncel / Güncelleniyor /
+Güncellenemedi). Son yükleme başarısızsa **Yapılacaklar**'a düşer; "Güncelle" yeni bir yükleme başlatır ve aynı yerde
+"Güncelleme devam ediyor" yazar. Anahtar Render hesabının tamamına erişir: yalnızca Render'ın kendi ayarına yazılır,
+kimseyle paylaşılmaz.
+
 ## Okullara satmaya başlayınca
 
 - Render'da **Starter** plana geçmek (aylık ~7 $) uykuyu kaldırır; Neon'da veri büyüdükçe ücretli plana geçilir.

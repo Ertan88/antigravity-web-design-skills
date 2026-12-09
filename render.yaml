@@ -50,3 +50,7 @@ services:
       # destek erişimiyle girer. Kendi okul(lar)ınızın kısa adlarını virgülle yazın; açılışta okul sahibi olarak eklenirsiniz.
       - key: PLATFORM_OWNER_SCHOOLS
         sync: false
+      # Platform yöneticisi › Durum › Sunucu: son yüklemenin durumu ve başarısızsa "Güncelle". Render'da
+      # Account Settings › API Keys bölümünden anahtar oluşturup buraya yazın. Boşsa sunucu satırı görünmez.
+      - key: RENDER_API_KEY
+        sync: false
