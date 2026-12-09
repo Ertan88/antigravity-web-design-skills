@@ -3,5 +3,7 @@
 cd /opt/okulyayin-tahta || exit 1
 while true; do
   /usr/bin/python3 -m okulyayin_tahta.ui
+  # Bilgisayar kapanırken yeniden açılmaz (kapanma görüntüsünün arkasında kilit ekranı görünmesin)
+  [ "$(systemctl is-system-running 2>/dev/null)" = "stopping" ] && exit 0
   sleep 1
 done

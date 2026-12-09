@@ -326,6 +326,14 @@ tahtayı kullanması engellenmez.
   bitince "Güncel · sürüm" olur. Güncelleme süren tahta varken liste 3 saniyede bir yenilenir. Telefonda Tahtalar
   listesinde aynı hap yalnızca güncelleme sürerken görünür. 10 dakikadan eski ilerleme bildirimi sürmüyor sayılır.
 
+## 6m. Kapanışta kilit ekranı, yazı boyutu (0.23.1)
+
+- Bilgisayar kapanırken ya da yeniden başlarken kilit ekranı kendini gizler (logind "PrepareForShutdown"; hizmet
+  yanıt vermiyorsa `systemctl is-system-running` "stopping"). Başlatıcı betik kapanışta kilit ekranını yeniden açmaz.
+  Böylece kapanma görüntüsünün arkasında kilit ekranı görünmez.
+- Yazı boyutları piksel olarak verilir (96 dpi karşılığı). Sistemin yazı ölçeği ya da dpi ayarı değişse de (ilk
+  kurulumda Pardus bunu açılıştan sonra ayarlayabiliyor) yazılar büyüyüp küçülmez, düzen kaymaz.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

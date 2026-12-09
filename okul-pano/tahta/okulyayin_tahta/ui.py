@@ -25,12 +25,31 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
 from . import VERSION, outbox, planner, qrcodegen, sessions  # noqa: E402
 
 SOCKET_PATH = os.environ.get("OYT_SOCKET", "/run/okulyayin-tahta/ui.sock")
 FONT = "Plus Jakarta Sans, Noto Sans, DejaVu Sans"
+# Yazı boyutu piksel olarak verilir (96 dpi'deki punto karşılığı): sistemin yazı ölçeği ya da dpi ayarı değişince
+# (ilk kurulumda Pardus bunu açılıştan sonra ayarlayabiliyor) yazılar büyüyüp küçülmez, düzen kaymaz
+PX_PER_PT = 96 / 72.0
+
+
+def font_desc(size, weight):
+    desc = Pango.FontDescription.from_string(FONT)
+    desc.set_absolute_size(max(1, int(size)) * PX_PER_PT * Pango.SCALE)
+    desc.set_weight(weight)
+    return desc
+
+
+def system_stopping():
+    """Bilgisayar kapanıyor ya da yeniden başlıyor mu"""
+    try:
+        out = subprocess.run(["systemctl", "is-system-running"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=2, universal_newlines=True).stdout
+        return out.strip() == "stopping"
+    except Exception:
+        return False
 
 INK = (1, 1, 1)
 GOLD = (0.96, 0.72, 0.24)
@@ -77,8 +96,7 @@ class Client:
 
 def text(cr, s, x, y, size, color=INK, weight=Pango.Weight.BOLD, alpha=1.0, align="left", max_w=None, lines=None, spacing=0):
     layout = PangoCairo.create_layout(cr)
-    desc = Pango.FontDescription.from_string("{} {}".format(FONT, max(1, int(size))))
-    desc.set_weight(weight)
+    desc = font_desc(size, weight)
     layout.set_font_description(desc)
     layout.set_text(s, -1)
     if spacing:
@@ -110,8 +128,7 @@ def text(cr, s, x, y, size, color=INK, weight=Pango.Weight.BOLD, alpha=1.0, alig
 def measure_wrap(cr, s, size, max_w, weight=Pango.Weight.BOLD):
     """Sözcükten kırılınca yükseklik, satır sayısı ve bir sözcüğün genişliğe sığmayıp sığmadığı"""
     layout = PangoCairo.create_layout(cr)
-    desc = Pango.FontDescription.from_string("{} {}".format(FONT, max(1, int(size))))
-    desc.set_weight(weight)
+    desc = font_desc(size, weight)
     layout.set_font_description(desc)
     layout.set_text(s, -1)
     layout.set_width(int(max_w * Pango.SCALE))
@@ -1388,8 +1405,7 @@ def measure(label, size, weight=Pango.Weight.HEAVY):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
     cr = cairo.Context(surf)
     layout = PangoCairo.create_layout(cr)
-    desc = Pango.FontDescription.from_string("{} {}".format(FONT, max(1, int(size))))
-    desc.set_weight(weight)
+    desc = font_desc(size, weight)
     layout.set_font_description(desc)
     layout.set_text(label, -1)
     return layout.get_pixel_size()[0]
@@ -2015,8 +2031,26 @@ class App:
         for i in range(display.get_n_monitors()):
             m = display.get_monitor(i)
             self.windows.append(LockWindow(self, m, m == primary))
+        # Kapanışta kilit ekranı gizlenir: yoksa kapanma görüntüsünün arkasında görünür
+        self.shutting_down = False
+        try:
+            bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            bus.signal_subscribe("org.freedesktop.login1", "org.freedesktop.login1.Manager", "PrepareForShutdown", "/org/freedesktop/login1", None, Gio.DBusSignalFlags.NONE, self.on_prepare_shutdown)
+        except Exception as e:
+            print("kapanış bildirimi dinlenemedi:", e, file=sys.stderr)
         self.tick()
         GLib.timeout_add(1000, self.tick)
+
+    def on_prepare_shutdown(self, _conn, _sender, _path, _iface, _signal, params):
+        if params.unpack()[0]:
+            self.go_dark()
+
+    def go_dark(self):
+        """Bilgisayar kapanıyor: bütün pencereler gizlenir, dokunma serbest kalır, bir daha açılmaz"""
+        self.shutting_down = True
+        self.ungrab()
+        for t in Gtk.Window.list_toplevels():
+            t.hide()
 
     def desk_key(self, k):
         """Şifre penceresinde bir tuş (ekran klavyesi ya da takılı klavye)"""
@@ -2080,7 +2114,13 @@ class App:
         self.redraw()
 
     def tick(self):
+        if self.shutting_down:
+            return False
         st = self.client.call({"op": "state"})
+        # Hizmet yanıt vermiyorsa bilgisayar kapanıyor olabilir (hizmet önce durur): kilit ekranı yeniden çizilmez
+        if not st and system_stopping():
+            self.go_dark()
+            return False
         # Ses üst sınırı üç saniyede bir denetlenir
         self.vol_tick = getattr(self, "vol_tick", 0) + 1
         if st and self.vol_tick % 3 == 0:
