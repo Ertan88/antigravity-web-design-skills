@@ -3,13 +3,14 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { Text } from './text.tsx';
 import { api } from './api.ts';
-import { membershipLabel, useAuth } from './auth.tsx';
+import { useAuth } from './auth.tsx';
 import { usePlatformSchools, useSignups } from './data.ts';
-import { fullDate, timeAgo } from './day.ts';
+import { timeAgo } from './day.ts';
 import { colors, tiles, type TileTone, font } from './theme.ts';
 import { Glass, HomeHero, IconChip, Lift, heroTop } from './hero.tsx';
 import { NotificationsButton } from './teacher.tsx';
-import { Button, Card, Empty, ErrorNote, ListRow, Loading, Screen, SectionTitle, T, type IconName } from './ui.tsx';
+import { PlatformStatus, PlatformTasks } from './platformStatus.tsx';
+import { Button, Card, Empty, ErrorNote, Loading, Screen, T, type IconName } from './ui.tsx';
 
 /** Üyesi olduğu okula (üyelik rolüyle) ya da destek erişimi süren bir okula geçer */
 export function useOpenSchool() {
@@ -21,21 +22,14 @@ export function useOpenSchool() {
   };
 }
 
-/** Platform yöneticisinin ana ekranı (tasarım B): renkli başlıkta okul özeti; deneme ve kayıt kartları, okullar, kayıt onayları, destek erişimleri (MEB takvimi kendi sekmesinde) */
+/** Platform yöneticisinin ana ekranı: renkli başlıkta okul özeti, deneme ve kayıt kartları, Yapılacaklar ve Durum (webdeki Genel Bakış ile aynı) */
 export function PlatformHome() {
   const { me } = useAuth();
   const schools = usePlatformSchools();
   const signups = useSignups();
-  const openSchool = useOpenSchool();
-  const membership = (id: string) => {
-    const access = me?.schools.find((s) => s.id === id);
-    return access ? membershipLabel(access) : 'Okul';
-  };
 
   const list = schools.data ?? [];
   const now = Date.now();
-  const own = list.filter((s) => s.member);
-  const support = list.filter((s) => !s.member && s.canOpen);
   const trials = list.filter((s) => s.plan === 'trial' && s.isActive);
   const ending = trials.filter((s) => s.trialEndsAt && Date.parse(s.trialEndsAt) - now < 7 * 86400_000);
   const waiting = (signups.data ?? []).filter((s) => !s.expired);
@@ -53,79 +47,15 @@ export function PlatformHome() {
         ) : (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <StatCard icon="hourglass-outline" tone="sky" value={trials.length} caption={ending.length ? `okul denemede, ${ending.length} tanesi bu hafta bitiyor` : 'okul denemede'} onPress={() => router.push('/okullar')} />
-            <StatCard icon="person-add-outline" tone="peach" value={waiting.length} caption={waiting.length ? 'kayıt onay bekliyor' : 'bekleyen kayıt yok'} warn={waiting.length > 0} />
+            <StatCard icon="person-add-outline" tone="peach" value={waiting.length} caption={waiting.length ? 'kayıt onay bekliyor' : 'bekleyen kayıt yok'} warn={waiting.length > 0} onPress={waiting.length ? () => router.push('/kayit-onaylari') : undefined} />
           </View>
         )}
       </Lift>
       <ErrorNote error={schools.error} />
       {!schools.isLoading && (
         <>
-          {own.length > 0 && (
-            <>
-              <SectionTitle>Okullarım</SectionTitle>
-              <Card style={{ paddingVertical: 4 }}>
-                {own.map((s, i) => (
-                  <ListRow
-                    key={s.id}
-                    icon="swap-horizontal-outline"
-                    title={s.name}
-                    subtitle={`${membership(s.id)} görünümüne geç`}
-                    onPress={() => void openSchool(s.id)}
-                    last={i === own.length - 1}
-                  />
-                ))}
-              </Card>
-            </>
-          )}
-
-          <SectionTitle>Destek erişimi olan okullar</SectionTitle>
-          <Card style={{ paddingVertical: 4 }}>
-            {support.length ? (
-              support.map((s, i) => (
-                <ListRow
-                  key={s.id}
-                  icon="key-outline"
-                  title={s.name}
-                  subtitle={`Müdür onayıyla · ${fullDate(s.supportAccessUntil!)} tarihine kadar`}
-                  onPress={() => void openSchool(s.id)}
-                  last={i === support.length - 1}
-                />
-              ))
-            ) : (
-              <Empty
-                icon="lock-closed-outline"
-                title="Açık destek erişimi yok"
-                text="Bir okulun verilerine yalnızca müdürün verdiği süreli erişimle girebilirsiniz."
-              />
-            )}
-          </Card>
-
-          {waiting.length > 0 && (
-            <>
-              <SectionTitle>Kayıt onayları</SectionTitle>
-              <SignupList />
-            </>
-          )}
-
-          {ending.length > 0 && (
-            <>
-              <SectionTitle>Denemesi bitmek üzere</SectionTitle>
-              <Card style={{ paddingVertical: 4 }}>
-                {ending.map((s, i) => (
-                  <ListRow
-                    key={s.id}
-                    icon="time-outline"
-                    iconTone="warning"
-                    title={s.name}
-                    subtitle={`Deneme ${fullDate(s.trialEndsAt!)} tarihinde bitiyor`}
-                    onPress={() => router.push('/okullar')}
-                    last={i === ending.length - 1}
-                  />
-                ))}
-              </Card>
-            </>
-          )}
-
+          <PlatformTasks />
+          <PlatformStatus />
         </>
       )}
     </Screen>

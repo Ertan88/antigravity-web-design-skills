@@ -364,6 +364,7 @@ export interface PlatformSchool {
 export interface Signup {
   id: string;
   schoolName: string;
+  schoolType?: string | null;
   ownerName: string;
   email: string;
   city: string | null;
