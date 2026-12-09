@@ -3,7 +3,8 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/Ertan88/antigravity-web-design-skills/claude/okul-dijital-pano-4oao0y/okul-pano/deploy/kurulum.sh | sudo bash
 #
-# Kurar: Docker, PostgreSQL, Okul Pano, otomatik HTTPS (Caddy), her gece 03.30'da veritabanı yedeği.
+# Kurar: Docker, PostgreSQL, Okul Pano, otomatik HTTPS (Caddy), her gece 03.30'da veritabanı yedeği ve 03.45'te
+# otomatik güncelleme (yeni sürüm açılmazsa önceki sürüme dönülür).
 # Sorular yerine ortam değişkeni de verilebilir: DOMAIN, ADMIN_EMAIL, ADMIN_PASSWORD, SEED_DEMO (evet/hayir).
 # Yeniden çalıştırılırsa kurulumu bozmaz; uygulamayı günceller.
 set -euo pipefail
@@ -148,6 +149,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-Okulyayın <bildirim@okulyayin.local>}
+      # Otomatik güncellemenin durumu ve panelden güncelleme isteği (oto-guncelle.sh ile paylaşılır)
+      SERVER_STATUS_DIR: /durum
+    volumes:
+      - ./durum:/durum
     depends_on:
       db:
         condition: service_healthy
@@ -173,6 +178,7 @@ volumes:
   caddy_config:
 YAML
 
+  mkdir -p "$DIR/durum" && chown 1000:1000 "$DIR/durum"
   cat >"$DIR/Caddyfile" <<'CADDY'
 {$DOMAIN} {
 	encode zstd gzip
@@ -240,11 +246,17 @@ fi
 if ! grep -q 'FIREBASE_SERVICE_ACCOUNT' docker-compose.yml; then
   sed -i '/PUSH_ACCESS_TOKEN:/a\      FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}' docker-compose.yml
 fi
+# Eski kurulumlarda otomatik güncellemenin durum klasörü uygulamaya bağlı değildi: eksikse eklenir
+if ! grep -q 'SERVER_STATUS_DIR' docker-compose.yml; then
+  sed -i '/FIREBASE_SERVICE_ACCOUNT:/a\      SERVER_STATUS_DIR: /durum' docker-compose.yml
+  sed -i '0,/^    depends_on:/s//    volumes:\n      - .\/durum:\/durum\n    depends_on:/' docker-compose.yml
+fi
+mkdir -p durum && chown 1000:1000 durum
 image=$(grep '^OKULPANO_IMAGE=' .env | cut -d= -f2-)
 if [ "$image" = okul-pano:yerel ]; then
   branch=$(grep '^OKULPANO_BRANCH=' .env | cut -d= -f2-)
   git -C kaynak fetch --depth 1 origin "$branch" && git -C kaynak reset --hard FETCH_HEAD
-  docker build -t okul-pano:yerel kaynak/okul-pano
+  docker build --build-arg APP_VERSION="$(git -C kaynak rev-parse --short=7 HEAD)" -t okul-pano:yerel kaynak/okul-pano
 elif ! docker compose pull app; then
   echo "Uyarı: yeni sürüm indirilemedi, mevcut sürümle devam ediliyor."
 fi
@@ -252,7 +264,145 @@ docker compose up -d
 docker image prune -f >/dev/null
 echo "Güncellendi."
 SH
+
+  cat >"$DIR/oto-guncelle.sh" <<'SH'
+#!/usr/bin/env bash
+# Otomatik güncelleme (cron çalıştırır):
+#   kontrol : saatte bir yeni sürüme bakar (varsa indirir, kurmaz)
+#   gece    : her gece 03.45'te yeni sürüm varsa kurar (.env'de OTO_GUNCELLEME=hayir ise kurmaz)
+#   istek   : dakikada bir; platform yöneticisi panelden "Güncelle" dediyse hemen kurar
+#   simdi   : elle hemen kurar
+# Kurmadan önce yedek alınır. Yeni sürüm açılmazsa önceki sürüme dönülür ve o sürüm bir daha denenmez.
+# Durum durum/sunucu.json'a yazılır; panel buradan okur.
+set -uo pipefail
+cd /opt/okul-pano
+mkdir -p durum
+chown 1000:1000 durum 2>/dev/null || true
+mode=${1:-kontrol}
+if [ "$mode" = istek ] && [ ! -e durum/istek ]; then
+  exit 0
+fi
+exec 9>durum/.kilit
+flock -n 9 || exit 0
+
+image=$(grep '^OKULPANO_IMAGE=' .env | cut -d= -f2-)
+auto=$(grep '^OTO_GUNCELLEME=' .env | cut -d= -f2- || true)
+stamp() { date -u +%FT%TZ; }
+log() { echo "$(date '+%F %T') $*"; }
+ver_of() { docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null | sed -n 's/^APP_VERSION=//p' | head -1; }
+running() { docker inspect -f '{{.Image}}' "$(docker compose ps -q app)" 2>/dev/null; }
+get() { cat "durum/$1" 2>/dev/null || true; }
+put() { printf '%s' "$2" >"durum/$1"; }
+healthy() {
+  for _ in $(seq 1 90); do
+    docker compose exec -T app wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 && return 0
+    sleep 2
+  done
+  return 1
+}
+# Durum dosyası (yalnızca bu betiğin ürettiği kısa metinler; tırnak içermez)
+write_status() {
+  cat >durum/sunucu.json.tmp <<JSON
+{"current":"$(ver_of "$(running)")","available":"$(get yeni)","state":"$(get durum)","message":"$(get mesaj)","at":"$(get zaman)","checkedAt":"$(get bakildi)","auto":$([ "$auto" = hayir ] && echo false || echo true)}
+JSON
+  mv durum/sunucu.json.tmp durum/sunucu.json
+  chmod 644 durum/sunucu.json
+}
+finish() {
+  put durum "$1"
+  put mesaj "$2"
+  put zaman "$(stamp)"
+  log "$2"
+  write_status
+}
+
+# Yeni sürüm var mı: hazır imaj indirilir (kurulmaz), yerel derlemede kaynak kod karşılaştırılır
+check() {
+  put bakildi "$(stamp)"
+  if [ "$image" = okul-pano:yerel ]; then
+    branch=$(grep '^OKULPANO_BRANCH=' .env | cut -d= -f2-)
+    git -C kaynak fetch -q --depth 1 origin "$branch" 2>/dev/null || return 0
+    remote=$(git -C kaynak rev-parse --short=7 FETCH_HEAD)
+    if [ "$remote" != "$(ver_of "$(running)")" ] && [ "$remote" != "$(get atla)" ]; then put yeni "$remote"; else put yeni ""; fi
+    return 0
+  fi
+  docker pull -q "$image" >/dev/null 2>&1 || return 0
+  id=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null)
+  if [ -n "$id" ] && [ "$id" != "$(running)" ] && [ "$id" != "$(get atla)" ]; then
+    put yeni "$(ver_of "$image")"
+    put yeni-id "$id"
+  else
+    put yeni ""
+  fi
+}
+
+update() {
+  check
+  if [ -z "$(get yeni)" ]; then
+    [ "$1" = elle ] && finish latest "Yeni sürüm yok"
+    write_status
+    return 0
+  fi
+  prev=$(running)
+  put durum updating
+  put mesaj "Güncelleniyor"
+  write_status
+  log "güncelleme başlıyor ($(ver_of "$prev") → $(get yeni))"
+  if ! ./yedekle.sh >/dev/null; then
+    finish failed "Yedek alınamadı; güncelleme yapılmadı"
+    return 1
+  fi
+  [ -n "$prev" ] && docker tag "$prev" okul-pano:onceki
+  if [ "$image" = okul-pano:yerel ]; then
+    git -C kaynak reset -q --hard FETCH_HEAD
+    if ! docker build -q --build-arg APP_VERSION="$(get yeni)" -t okul-pano:yerel kaynak/okul-pano >/dev/null; then
+      put atla "$(get yeni)"
+      put yeni ""
+      finish failed "Yeni sürüm derlenemedi; çalışan sürüm korundu"
+      return 1
+    fi
+  fi
+  docker compose up -d app >/dev/null 2>&1
+  if healthy; then
+    put yeni ""
+    finish ok "Güncellendi"
+    docker image prune -f >/dev/null 2>&1
+    return 0
+  fi
+  # Yeni sürüm açılmadı: önceki sürüme dönülür, bu sürüm bir daha kendiliğinden denenmez
+  if [ "$image" = okul-pano:yerel ]; then put atla "$(get yeni)"; else put atla "$(get yeni-id)"; fi
+  put yeni ""
+  docker compose logs --tail 80 app >durum/son-hata.log 2>&1
+  OKULPANO_IMAGE=okul-pano:onceki docker compose up -d app >/dev/null 2>&1
+  if healthy; then
+    finish rolledback "Yeni sürüm açılmadı; önceki sürüme dönüldü"
+  else
+    finish failed "Yeni sürüm açılmadı ve önceki sürüm de açılamadı"
+  fi
+  return 1
+}
+
+case "$mode" in
+  kontrol) check; write_status ;;
+  gece) if [ "$auto" = hayir ]; then check; write_status; else update gece; fi ;;
+  istek) rm -f durum/istek; update elle ;;
+  simdi) update elle ;;
+  *) echo "Kullanım: oto-guncelle.sh kontrol|gece|istek|simdi" >&2; exit 2 ;;
+esac
+SH
   chmod 700 "$DIR"/*.sh
+}
+
+# Her gece yedek, gece güncellemesi, saatlik sürüm denetimi ve panelden gelen güncelleme isteği
+write_cron() {
+  cat >/etc/cron.d/okul-pano <<CRON
+# Okul Pano (kurulum.sh tarafından yazıldı)
+30 3 * * * root $DIR/yedekle.sh >>/var/log/okul-pano-yedek.log 2>&1
+45 3 * * * root $DIR/oto-guncelle.sh gece >>/var/log/okul-pano-guncelleme.log 2>&1
+7 * * * * root $DIR/oto-guncelle.sh kontrol >>/var/log/okul-pano-guncelleme.log 2>&1
+* * * * * root $DIR/oto-guncelle.sh istek >>/var/log/okul-pano-guncelleme.log 2>&1
+CRON
+  mkdir -p "$DIR/durum" && chown 1000:1000 "$DIR/durum"
 }
 
 # ---------------------------------------------------------------------------
@@ -264,7 +414,10 @@ if [ -f "$DIR/.env" ]; then
   say "Kurulum zaten var: uygulama güncelleniyor"
   install_docker
   write_files
+  write_cron
   ./guncelle.sh
+  ./oto-guncelle.sh kontrol || true
+  say "Otomatik güncelleme açık: her gece 03.45 (panelden de güncellenebilir)"
   exit 0
 fi
 
@@ -321,10 +474,8 @@ wait_healthy
 say "HTTPS bekleniyor"
 wait_https
 
-cat >/etc/cron.d/okul-pano <<CRON
-# Okul Pano: her gece veritabanı yedeği
-30 3 * * * root $DIR/yedekle.sh >>/var/log/okul-pano-yedek.log 2>&1
-CRON
+write_cron
+"$DIR/oto-guncelle.sh" kontrol || true
 "$DIR/yedekle.sh" >/dev/null && say "İlk yedek alındı ($DIR/yedekler)"
 
 say "Kurulum tamam"
@@ -339,7 +490,8 @@ cat <<DONE
 $(if [ "$SEED_DEMO" = true ]; then echo "  Örnek okul: mudur@okulpano.local / ogretmen@okulpano.local (şifre aynı)"; fi)
 
   Yedekler  : $DIR/yedekler (her gece 03.30, son 14 gün)
-  Güncelleme: sudo $DIR/guncelle.sh
+  Güncelleme: kendiliğinden her gece 03.45 ya da panelden (Genel Bakış › Durum › Sunucu)
+              elle: sudo $DIR/guncelle.sh · kapatmak için .env'e OTO_GUNCELLEME=hayir
   Geri yükle: sudo $DIR/geri-yukle.sh $DIR/yedekler/<dosya>.dump
 
 DONE

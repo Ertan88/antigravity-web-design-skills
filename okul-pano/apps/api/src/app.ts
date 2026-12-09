@@ -39,6 +39,7 @@ import { memberRoutes } from './routes/members.ts';
 import { enrollRoutes } from './routes/enroll.ts';
 import { platformBoardDebRoutes } from './routes/platformBoardDebs.ts';
 import { loadPlatformMail, platformSettingsRoutes } from './routes/platformSettings.ts';
+import { platformServerRoutes } from './routes/platformServer.ts';
 import { platformAccountsRoutes } from './routes/platformAccounts.ts';
 import { runContactRetention, siteRoutes } from './routes/site.ts';
 import { runExamReminders } from './lib/examReminders.ts';
@@ -233,6 +234,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   await app.register(examScheduleRoutes);
   await app.register(issueRoutes);
   await app.register(platformSettingsRoutes);
+  await app.register(platformServerRoutes);
   await app.register(platformAccountsRoutes);
   // Tanıtım sitesi (kök adres, iletişim ve yasal sayfalar) ve iletişim formu
   await app.register(siteRoutes);

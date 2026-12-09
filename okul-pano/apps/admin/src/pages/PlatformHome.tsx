@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../components/Toast.tsx';
+import { confirm } from '../components/confirm.tsx';
 import { Badge, Button, Spinner } from '../components/ui.tsx';
 import { ChevronRight } from '../components/icons.tsx';
 import { mailState, type MailView } from './platform/MailSettings.tsx';
@@ -260,12 +261,108 @@ export function PlatformHome() {
                     ) : null
                   }
                 />
+                <ServerRow />
               </ul>
             </section>
           </div>
         </>
       )}
     </div>
+  );
+}
+
+interface ServerView {
+  enabled: boolean;
+  current: string | null;
+  available?: string | null;
+  state?: 'latest' | 'ok' | 'updating' | 'failed' | 'rolledback' | null;
+  message?: string | null;
+  at?: string | null;
+  checkedAt?: string | null;
+  auto?: boolean;
+  requestedAt?: string | null;
+}
+
+/**
+ * Sunucu (VPS): otomatik güncellemenin durumu. Kurulum her gece 03.45'te kendiliğinden yapılır; yeni sürüm varsa
+ * buradan hemen de kurulabilir (sunucudaki zamanlanmış görev en geç 1 dakikada başlar). Yalnızca VPS kurulumunda görünür.
+ */
+function ServerRow() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({
+    queryKey: ['platform', 'server'],
+    queryFn: () => api<ServerView>('/api/platform/server'),
+    // Güncellenirken uygulama yeniden başlar: durum birkaç saniyede bir yenilenir (bağlantı kopsa da sürer)
+    refetchInterval: (query) => (query.state.data?.requestedAt || query.state.data?.state === 'updating' ? 5000 : false),
+    retry: true,
+  });
+  const update = useMutation({
+    mutationFn: () => api<ServerView>('/api/platform/server/update', { method: 'POST' }),
+    onSuccess: (v) => {
+      qc.setQueryData(['platform', 'server'], v);
+      toast.success('Güncelleme 1 dakika içinde başlayacak');
+    },
+    onError: (e) => toast.error(errorText(e, 'Güncelleme başlatılamadı')),
+  });
+  const v = q.data;
+  if (!v?.enabled) return null;
+  const busy = Boolean(v.requestedAt) || v.state === 'updating';
+  const badge = busy ? (
+    <Badge tone="blue" dot>
+      Güncelleniyor
+    </Badge>
+  ) : v.available ? (
+    <Badge tone="amber" dot>
+      Yeni sürüm var
+    </Badge>
+  ) : v.state === 'rolledback' ? (
+    <Badge tone="red" dot>
+      Önceki sürüme dönüldü
+    </Badge>
+  ) : v.state === 'failed' ? (
+    <Badge tone="red" dot>
+      Güncellenemedi
+    </Badge>
+  ) : (
+    <Badge tone="green" dot>
+      Güncel
+    </Badge>
+  );
+  const ask = async () => {
+    const ok = await confirm({
+      title: 'Sunucu güncellensin mi?',
+      message:
+        'Önce yedek alınır. Uygulama 1 dakika içinde yeniden başlar; panolar, tahtalar ve telefonlar 30 saniye kadar bağlantıyı kaybeder ve kendiliğinden yeniden bağlanır. Yeni sürüm açılmazsa önceki sürüme dönülür.',
+      confirmLabel: 'Güncelle',
+      tone: 'warning',
+    });
+    if (ok) update.mutate();
+  };
+  const lines = [
+    `Çalışan: ${v.current ?? 'bilinmiyor'}${v.available ? ` · Yeni: ${v.available}` : ''}`,
+    busy ? 'Uygulama birazdan yeniden başlar (1-2 dakika)' : !v.auto ? 'Otomatik güncelleme kapalı' : v.available ? 'Kendiliğinden: bu gece 03.45' : `Son bakış: ${timeAgo(v.checkedAt)}`,
+    ...((v.state === 'failed' || v.state === 'rolledback') && v.message && !busy ? [`${v.message} (${timeAgo(v.at)})`] : []),
+  ];
+  return (
+    <li>
+      <div className="flex items-center justify-between gap-3 py-3 text-sm">
+        <span className="font-semibold text-ink">Sunucu</span>
+        <span className="inline-flex shrink-0 items-center gap-2">
+          {badge}
+          {v.available && !busy && (
+            <Button size="sm" variant="secondary" loading={update.isPending} onClick={() => void ask()}>
+              Güncelle
+            </Button>
+          )}
+        </span>
+      </div>
+      <ul className="-mt-1 mb-2 space-y-0.5 border-l-2 border-slate-100 pl-3 text-xs text-slate-500 dark:border-white/10">
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+    </li>
   );
 }
 

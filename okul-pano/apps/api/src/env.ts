@@ -38,6 +38,13 @@ const schema = z.object({
    * Akıllı tahta programının güncelleme adresi: sonuna "<kanal>/tahta.json" eklenir (kararlı: okul-pano-tahta, deneme:
    * okul-pano-tahta-beta). Paket ve imzası aynı yerdedir; tahta imzayı kendi genel anahtarıyla denetler.
    */
+  /**
+   * VPS kurulumunda otomatik güncellemenin durum klasörü (oto-guncelle.sh ile paylaşılır): sunucu.json okunur,
+   * panelden "Güncelle" denince "istek" dosyası bırakılır. Boşsa (ör. Render) panelde sunucu satırı görünmez.
+   */
+  SERVER_STATUS_DIR: z.string().optional().transform((v) => v?.trim() || undefined),
+  /** Çalışan sürüm (git kısa özeti, imaja derlenirken yazılır) */
+  APP_VERSION: z.string().optional().transform((v) => v?.trim() || undefined),
   BOARD_RELEASES_URL: z.string().default('https://github.com/Ertan88/antigravity-web-design-skills/releases/download'),
   CONTACT_EMAIL: z.string().optional().transform((v) => v?.trim() || undefined),
   CONTACT_PHONE: z.string().optional().transform((v) => v?.trim() || undefined),

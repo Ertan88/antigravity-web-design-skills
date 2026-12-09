@@ -66,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: İmajı derle
-        run: docker build -t okul-pano:ci okul-pano
+        run: docker build --build-arg APP_VERSION="${GITHUB_SHA::7}" -t okul-pano:ci okul-pano
       - name: Açılışı dene (boş PostgreSQL, görseller veritabanında, örnek okul kurulur)
         run: |
           docker run -d --name app --network host \
@@ -161,6 +161,16 @@ jobs:
           for i in $(seq 1 60); do curl -fsk https://localhost/api/health >/dev/null && break; sleep 2; done
           curl -fsk https://localhost/api/health
           echo " · güncelleme sonrası açık"
+          # Otomatik güncelleme: zamanlanmış görevler kurulu, panelden istek işlenir, durum dosyası yazılır
+          grep -q 'oto-guncelle.sh gece' /etc/cron.d/okul-pano
+          cd /opt/okul-pano
+          sudo touch durum/istek
+          sudo ./oto-guncelle.sh istek
+          test ! -e durum/istek
+          cat durum/sunucu.json
+          python3 -c 'import json,os;d=json.load(open("durum/sunucu.json"));assert d["current"]==os.environ["GITHUB_SHA"][:7] and d["state"] in ("latest","ok") and d["auto"] is True,d'
+          sudo docker compose exec -T app sh -c 'cat /durum/sunucu.json && touch /durum/istek && rm /durum/istek'
+          echo "otomatik güncelleme tamam"
 
       - name: GitHub Container Registry'ye gönder
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'

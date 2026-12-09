@@ -42,6 +42,7 @@ istenmediği. Gerisini kendisi yapar:
 - PostgreSQL + Okul Pano + otomatik HTTPS (Caddy) başlatır
 - Rastgele veritabanı şifresi ve oturum anahtarı üretir; ilk yönetici oluştuktan sonra şifreyi sunucudan siler
 - Her gece 03.30'da veritabanını (görseller dahil) yedekler, son 14 günü tutar
+- Otomatik güncellemeyi kurar (aşağıda)
 
 Bitince adresler ekrana yazılır: `https://alanadiniz/admin/` (panel), `/display/` (TV), `/app/` (mobil web).
 
@@ -49,7 +50,9 @@ Bitince adresler ekrana yazılır: `https://alanadiniz/admin/` (panel), `/displa
 
 | Ne | Komut |
 |---|---|
-| Uygulamayı güncelle | `sudo /opt/okul-pano/guncelle.sh` (önce yedek alır) |
+| Uygulamayı hemen güncelle | Panel › Genel Bakış › Durum › Sunucu › Güncelle, ya da `sudo /opt/okul-pano/oto-guncelle.sh simdi` |
+| Elle güncelle (eski yol) | `sudo /opt/okul-pano/guncelle.sh` (önce yedek alır) |
+| Güncelleme kaydı | `sudo tail -50 /var/log/okul-pano-guncelleme.log` |
 | Elle yedek al | `sudo /opt/okul-pano/yedekle.sh` |
 | Yedekten geri dön | `sudo /opt/okul-pano/geri-yukle.sh /opt/okul-pano/yedekler/<dosya>.dump` |
 | Kayıtlara bak | `cd /opt/okul-pano && sudo docker compose logs -f app` |
@@ -58,6 +61,28 @@ Bitince adresler ekrana yazılır: `https://alanadiniz/admin/` (panel), `/displa
 Yedekler sunucunun kendi diskindedir. Sunucu tamamen kaybolursa yedekler de gider; haftada bir yedek dosyasını
 bilgisayarınıza indirin (`scp root@SUNUCU_IP_ADRESI:/opt/okul-pano/yedekler/*.dump .`) ya da sağlayıcının
 "otomatik yedek / snapshot" hizmetini açın. Yedekleri Türkiye dışındaki bir servise koymayın (KVKK).
+
+## Otomatik güncelleme
+
+Sunucu kendini günceller; elle komut gerekmez. `oto-guncelle.sh` zamanlanmış görevlerle çalışır:
+
+- Saatte bir yeni sürüme bakar; varsa indirir, kurmaz.
+- Her gece 03.45'te (yedekten sonra) yeni sürüm varsa kurar.
+- Platform yöneticisi panelden "Güncelle" derse 1 dakika içinde kurar. Uygulamaya Docker yetkisi verilmez; panel
+  yalnızca `durum/istek` dosyasını bırakır, kurulumu sunucudaki görev yapar.
+- Kurmadan önce yedek alınır. Yeni sürüm 3 dakika içinde açılmazsa önceki sürüme dönülür ve o sürüm bir daha
+  kendiliğinden denenmez; hata kaydı `durum/son-hata.log`'a yazılır. Panelde kırmızı "Önceki sürüme dönüldü" görünür.
+- Kapatmak için `.env`'e `OTO_GUNCELLEME=hayir` yazın (yeni sürüm yine panelde görünür, panelden kurulabilir).
+
+Not: Veritabanı değişikliği içeren bir sürüm açılamazsa önceki sürüme dönülür; değişiklikler eklemeli olduğundan
+önceki sürüm çalışmaya devam eder. Gerekirse o geceki yedekten geri dönülebilir.
+
+**Eski kurulumlar:** Bu özellik kurulum betiğiyle gelir. Kurulum betiğini bir kez yeniden çalıştırın (veriler
+korunur, uygulama da güncellenir):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Ertan88/antigravity-web-design-skills/claude/okul-dijital-pano-4oao0y/okul-pano/deploy/kurulum.sh | sudo bash
+```
 
 ## Sunucu taşırken
 

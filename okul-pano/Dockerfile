@@ -28,6 +28,9 @@ FROM node:22-alpine
 LABEL org.opencontainers.image.source=https://github.com/Ertan88/antigravity-web-design-skills
 LABEL org.opencontainers.image.description="Okul Pano: okullar için dijital pano, yönetim paneli ve mobil uygulama"
 ENV NODE_ENV=production
+# Sürüm (git kısa özeti): panelde ve otomatik güncellemede görünür
+ARG APP_VERSION=
+ENV APP_VERSION=$APP_VERSION
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/
