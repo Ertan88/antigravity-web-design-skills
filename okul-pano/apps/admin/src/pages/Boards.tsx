@@ -119,11 +119,15 @@ function updateText(b: Board): string | null {
   const v = b.agentVersion ? `sürüm ${b.agentVersion}` : '';
   if (u.state === 'latest') return `${v} · güncel`;
   if (u.state === 'installing') return `güncelleniyor${u.latest ? ` → ${u.latest}` : ''}`;
-  // Bekleme nedeni: açık tahta kilitlenince, kilitli tahta ilk uygun anda (eski sürümler yalnızca teneffüste ve ders dışında) kurar
-  if (u.state === 'waiting') return `${v} · ${b.unlocked ? 'kilitlenince güncellenecek' : 'teneffüste güncellenecek'}`;
+  // Bekleme nedeni: kilitli tahta ilk uygun anda kurar; açık tahta 0.20.0'dan önce kilitlenince, sonra uygun anda
+  // (açılalı 10 dakika olmuşsa, ses çalmıyorsa ve dosya aktarılmıyorsa) kurar
+  if (u.state === 'waiting') return `${v} · ${b.unlocked && (!b.agentVersion || versionLess(b.agentVersion, OPEN_UPDATE_FROM)) ? 'kilitlenince güncellenecek' : 'birazdan güncellenecek'}`;
   if (u.state === 'failed') return `${v} · güncelleme olmadı`;
   return v || null;
 }
+
+/** Açık tahtada da güncelleme kuran ilk tahta programı sürümü */
+const OPEN_UPDATE_FROM = '0.20.0';
 
 const versionLess = (a: string, b: string) => {
   const pa = a.split('.').map((x) => Number(x) || 0);

@@ -9,6 +9,9 @@ WorkingDirectory=/opt/okulyayin-tahta
 ExecStart=/usr/bin/python3 -m okulyayin_tahta.service
 Restart=always
 RestartSec=3
+# Hizmet yeniden başlarken (güncelleme) kilit ekranı kapanmaz: yalnızca hizmetin kendisi durdurulur. Kilit ekranı
+# hizmetin yeni sürümünü görünce kendini yeni sürümle yeniden açar; kaldırmada prerm kapatır.
+KillMode=process
 RuntimeDirectory=okulyayin-tahta
 RuntimeDirectoryMode=0755
 StateDirectory=okulyayin-tahta

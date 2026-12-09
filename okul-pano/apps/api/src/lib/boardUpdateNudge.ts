@@ -9,7 +9,7 @@ import { activeExam, boardDay, boardHub, type Board } from './boards.ts';
  * Eski sürümdeki tahtalara güncelleme hatırlatması. Tahta programı yeni sürüme kendisi bakar, ama 0.12.8'den eski
  * sürümler güncellemeye 10 dakikada bir bakar ve yalnızca teneffüsün ilk dakikalarında kurar; zil düzeni 10 dakikanın
  * katıysa bakış her gün aynı dakikaya düşer ve tahta hiç güncellenemez. Sunucu bu yüzden çevrimiçi, kilitli ve eski
- * sürümdeki tahtaya birkaç dakikada bir "güncelle" der; tahta kendi kuralına göre (derste, sınavda, açıkken kurmaz)
+ * sürümdeki tahtaya birkaç dakikada bir "güncelle" der; tahta kendi kuralına göre (sınavda, dersin ilk 5 dakikasında kurmaz; 0.20.0'dan eskisi açıkken de kurmaz)
  * uygun ilk anda kurar.
  */
 
@@ -29,6 +29,8 @@ const lastNudge = new Map<string, number>();
  * (tahta "gün bitti" sanıp açık hesapları kapatmasın); kilit, sınav ve acil durum gerçek plandaki gibidir.
  */
 export const EMPTY_PLAN_BELOW = '0.12.8';
+/** Açık tahtada da güncelleme kuran ilk sürüm (açılalı 10 dakika olmuşsa, ses çalmıyorsa ve dosya aktarılmıyorsa) */
+export const OPEN_UPDATE_FROM = '0.20.0';
 /** Boş planın geçerli kaldığı süre */
 export const EMPTY_PLAN_MS = 90_000;
 /** Boş plan gönderildikten sonra "güncelle" komutuna kadar beklenir (tahta planı alsın) */
@@ -81,8 +83,9 @@ export async function runBoardUpdateNudge(
   for (const b of rows) {
     const v = latest.get(b.channel);
     if (!v || !versionLess(b.agentVersion!, v)) continue;
-    // Açık tahta ve süren sınav: tahta zaten kurmaz
-    if ((b.unlockedUntil && b.unlockedUntil > now) || activeExam(b, now)) continue;
+    // Süren sınav: tahta kurmaz. Açık tahta: 0.20.0'dan eskisi kurmaz; yenisi uygun anı kendisi seçer
+    if (activeExam(b, now)) continue;
+    if (b.unlockedUntil && b.unlockedUntil > now && versionLess(b.agentVersion!, OPEN_UPDATE_FROM)) continue;
     const u = (b.health as { update?: { state?: string; at?: string } } | null)?.update;
     const at = u?.at ? Date.parse(u.at) : NaN;
     if (u?.state === 'failed' && t - at < FAILED_WAIT_MS) continue;

@@ -289,19 +289,41 @@ def exam_view(exam, plan, now_utc, offset_min):
 
 
 UPDATE_BREAK_MIN_SEC = 5 * 60
+# Açık tahtada kurulum için tahtanın en az bu kadar süredir açık olması gerekir (öğretmen dersi yeni başlatıyorsa beklenir)
+OPEN_UPDATE_MIN_SEC = 10 * 60
+# Tahta açıldıktan (bilgisayar) sonra bu kadar süre kurulmaz: açılış kilidi ve ilk işler bitsin
+BOOT_UPDATE_MIN_SEC = 10 * 60
+# Hizmete ulaşılamazken (güncellemede yeniden başlıyor) kilit ekranının son durumu koruduğu süre (saniye, tik)
+UI_KEEP_OPEN_SEC = 60
+UI_KEEP_SEC = 4
 
 
-def update_allowed(st, is_open, busy):
-    """Güncelleme kurulabilir mi: tahta kilitli, sınav ve acil durum yok. Kurulum yarım dakika kadar sürer ve o sırada
-    kilit ekranı yeniden başlar; kilitli tahtada (boş derste de) kimseyi engellemez. Yalnızca öğretmenin tahtayı açacağı
-    anlar atlanır: teneffüsün son 5 dakikası ve dersin ilk 5 dakikası."""
-    if is_open or busy:
+def update_allowed(st, is_open, busy, open_safe=False):
+    """Güncelleme kurulabilir mi: sınav, acil durum yok; tahta kilitli ya da açıkken kurulması güvenli (bkz.
+    open_update_safe). Kurulum yarım dakika kadar sürer; kilit ekranı açık kalır, yalnızca hizmet yeniden başlar.
+    Öğretmenin tahtayı açacağı anlar atlanır: teneffüsün son 5 dakikası ve dersin ilk 5 dakikası."""
+    if busy or (is_open and not open_safe):
         return False
     if st["kind"] in ("after", "off", "before"):
         return True
     if st["kind"] == "lesson":
         return st.get("total", 0) - st.get("remaining", 0) >= UPDATE_BREAK_MIN_SEC
     return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= UPDATE_BREAK_MIN_SEC
+
+
+def open_update_safe(opened_for, playing, transferring):
+    """Açık tahtada kurulum güvenli mi: açılalı en az 10 dakika olmuş, ses ya da video çalmıyor, dosya inmiyor ya da
+    telefona gönderilmiyor. Açılış anı bilinmiyorsa (hizmet yeniden başladıysa) beklenir."""
+    return opened_for is not None and opened_for >= OPEN_UPDATE_MIN_SEC and not playing and not transferring
+
+
+def ui_keep_state(last, miss):
+    """Hizmet yanıt vermiyorsa kilit ekranı son durumu korur mu. Güncellemede hizmet birkaç saniye yeniden başlar:
+    açık tahtada 1 dakikaya kadar açık kalır (öğretmenin ekranı kilitlenmesin), diğer durumlarda 4 saniye; sonra
+    güvenli taraf: kilitli."""
+    if not last:
+        return False
+    return miss <= (UI_KEEP_OPEN_SEC if last.get("mode") == "unlocked" else UI_KEEP_SEC)
 
 
 def warn_remaining(unlocked_until, now_utc):

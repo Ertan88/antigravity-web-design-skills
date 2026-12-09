@@ -8,6 +8,8 @@ if [ "$1" = "remove" ]; then
     systemctl disable --now okulyayin-tahta.service || true
   fi
   pkill -f okulyayin-tahta-kilit 2>/dev/null || true
+  pkill -f okulyayin_tahta.ui 2>/dev/null || true
 fi
-pkill -f okulyayin_tahta.ui 2>/dev/null || true
+# Güncellemede kilit ekranı kapatılmaz (açık tahtada öğretmenin ekranı kilitlenmesin): hizmetin yeni sürümünü
+# görünce kendisi yeni sürümle yeniden açılır
 exit 0

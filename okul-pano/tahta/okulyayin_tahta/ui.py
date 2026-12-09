@@ -27,7 +27,7 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
-from . import outbox, planner, qrcodegen, sessions  # noqa: E402
+from . import VERSION, outbox, planner, qrcodegen, sessions  # noqa: E402
 
 SOCKET_PATH = os.environ.get("OYT_SOCKET", "/run/okulyayin-tahta/ui.sock")
 FONT = "Plus Jakarta Sans, Noto Sans, DejaVu Sans"
@@ -1584,6 +1584,17 @@ def enforce_volume(limit):
         pass
 
 
+def sink_playing():
+    """Ses ya da video çalıyor mu (duraklatılmamış ses akışı var mı); bilinmiyorsa False"""
+    if not shutil.which("pactl"):
+        return False
+    try:
+        out = subprocess.run(["pactl", "list", "sink-inputs"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=3, env=dict(os.environ, LC_ALL="C")).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "Corked: no" in out
+
+
 def sink_muted():
     """Varsayılan ses çıkışı kapalı mı (pactl); bilinmiyorsa None"""
     if not shutil.which("pactl"):
@@ -1852,15 +1863,25 @@ class App:
         self.vol_tick = getattr(self, "vol_tick", 0) + 1
         if st and self.vol_tick % 3 == 0:
             enforce_volume(st.get("volumeMax"))
-        # Sesin kapalı olup olmadığı yarım dakikada bir hizmete bildirilir (arıza testi)
-        if st and self.vol_tick % 30 == 1:
-            self.client.call({"op": "audio", "muted": sink_muted()})
-        # Hizmet bir an yanıt vermezse (yoğunluk) son durum birkaç saniye korunur; uzun sürerse güvenli taraf: kilitli kal
+        # Ses çalıyor mu 5 saniyede bir (açık tahtada güncelleme bekler), ses kapalı mı yarım dakikada bir (arıza testi)
+        if st and self.vol_tick % 5 == 1:
+            audio = {"op": "audio", "playing": sink_playing()}
+            if self.vol_tick % 30 == 1:
+                audio["muted"] = sink_muted()
+            self.client.call(audio)
+        # Hizmet güncellendi: kilit ekranı yeni sürümle yeniden açılır (başlatıcı betik 1 sn içinde açar). Hizmet
+        # yeniden başlarken kilit ekranı kapanmaz (KillMode=process); yalnızca bu kısa geçiş olur.
+        if st and st.get("version") and st["version"] != VERSION:
+            print("hizmet yeni sürümde (%s), kilit ekranı yeniden açılıyor" % st["version"], file=sys.stderr)
+            Gtk.main_quit()
+            return False
+        # Hizmet yanıt vermezse (yoğunluk ya da güncellemede yeniden başlama) son durum korunur: açık tahtada 1 dakika,
+        # diğerlerinde birkaç saniye; uzun sürerse güvenli taraf: kilitli kal
         if st:
             self.miss = 0
         else:
             self.miss = getattr(self, "miss", 0) + 1
-            if self.miss <= 4 and getattr(self, "state", None):
+            if planner.ui_keep_state(getattr(self, "state", None), self.miss):
                 st = self.state
         self.state = st if st else {"mode": "locked", "view": None, "online": False}
         locked = self.state.get("mode") != "unlocked"

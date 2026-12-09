@@ -93,7 +93,14 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - Paket `.deb` olarak GitHub Actions'ta derlenir ve GPG ile imzalanır; imza anahtarı sunucuda değil, derleme hattının
   gizli değişkenindedir. Tahtada genel anahtar paketle gelir; imzası tutmayan paket kurulmaz (`gpgv`).
 - Kanal: kararlı ve deneme. Panelden bir tahta deneme kanalına alınır; yeni sürüm önce orada çalışır.
-- Kurulum ders saatinde yapılmaz (gece 03.00 ya da ders dışı); yeni sürüm açılmazsa eski sürüme dönülür.
+- Kurulum zamanı (0.20.0): sınavda, acil durumda, bilgisayar açıldıktan sonraki ilk 10 dakikada, dersin ilk 5
+  dakikasında ve teneffüsün son 5 dakikasında yapılmaz. Kilitli tahtada bunun dışında her an kurulur. Açık tahtada
+  yalnızca tahta açılalı 10 dakika olmuşsa, ses ya da video çalmıyorsa ve dosya inmiyor ya da telefona gönderilmiyorsa
+  kurulur. Yeni sürüm açılmazsa eski sürüme dönülür.
+- Kurulum sırasında kilit ekranı kapanmaz (hizmet `KillMode=process`): yalnızca hizmet yeniden başlar. Hizmete
+  ulaşılamazken kilit ekranı son durumu korur (açık tahtada 1 dakika, kilitlide 4 saniye; sonra kilitli). Hizmetin yeni
+  sürümünü görünce kilit ekranı kendini 1 saniyede yeni sürümle yeniden açar. Bu davranış 0.20.0'dan sonraki
+  güncellemelerde geçerlidir (0.20.0'a geçişte eski paketin betiği kilit ekranını bir kez kapatıp açar).
 - Sunucu, çevrimiçi, kilitli ve eski sürümdeki tahtaya 3 dakikada bir "güncelle" der. 0.12.8'den eski sürümler
   güncellemeye 10 dakikada bir bakar ve yalnızca teneffüsün ilk dakikalarında kurar; zil düzeni 10 dakikanın katıysa
   bakış her gün aynı dakikaya düşer ve tahta kendiliğinden hiç güncellenemez. Kurulum olmadıysa yarım saat beklenir.

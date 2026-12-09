@@ -144,6 +144,9 @@ class Agent:
         # Tahtayı açanın izi (telefondan açılışta): "Telefona gönder" yalnızca o kişi tahtaya dosya gönderdiyse görünür
         self.opened_who = None
         self.outbox_state = None  # {"total", "done", "error", "busy", "at"}
+        # Kilit ekranının bildirdiği ses çalma durumu (açık tahtada güncelleme bunun bitmesini bekler)
+        self.playing = False
+        self.playing_at = 0.0
         # Telefondan gelen site adresi (tahta açıkken tarayıcıda açılır): {"id", "url", "by", "until"}
         self.link = None
         # İdareden çağrı (tahta açıkken sağ altta kart; 2 dakika): {"id", "title", "text", "until"}
@@ -622,10 +625,15 @@ class Agent:
         self.own_stop = "reboot-remote"
         subprocess.run(["systemctl", "reboot"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    def set_muted(self, muted):
-        """Kilit ekranı (oturum kullanıcısı) sesin kapalı olup olmadığını bildirir; arıza testinde kullanılır"""
+    def set_audio(self, msg):
+        """Kilit ekranı (oturum kullanıcısı) sesin kapalı olup olmadığını (arıza testi) ve ses çalıp çalmadığını
+        (açık tahtada güncelleme beklenir) bildirir"""
         with self.lock:
-            self.muted = muted if isinstance(muted, bool) else None
+            if "muted" in msg:
+                self.muted = msg["muted"] if isinstance(msg["muted"], bool) else None
+            if "playing" in msg:
+                self.playing = msg["playing"] is True
+                self.playing_at = time.time()
         return {"ok": True}
 
     def set_link(self, data):
@@ -910,7 +918,7 @@ class Agent:
         st = planner.bell_status(plan.get("periods"), sec)
         # Açık tahtada, sınavda ve acil durumda kurulmaz; dersin ilk ve teneffüsün son 5 dakikasında da beklenir
         stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        if not planner.update_allowed(st, self.is_open(), self.in_exam() or bool(plan.get("emergency"))):
+        if not self.update_ok(st, plan, allow_open=True):
             # Panelden "Şimdi güncelle" denince neden beklediği görünsün
             if force:
                 self.update_state = {"state": "waiting", "at": stamp}
@@ -924,6 +932,22 @@ class Agent:
             self.update_state = {"state": "failed", "error": str(e)[:120], "at": stamp}
         if force or (self.update_state or {}).get("state") == "installing":
             self.post_status()
+
+    def update_ok(self, st, plan, allow_open=False):
+        """Kurulum için uygun an mı. Sınav, acil durum ve bilgisayar açıldıktan sonraki ilk 10 dakika beklenir. Tahta
+        programı güncellemesi açık tahtada da kurulur (allow_open): açılalı 10 dakika olmuşsa, ses çalmıyorsa ve dosya
+        aktarılmıyorsa; kilit ekranı açık kalır. Başka programların kurulumu yalnızca kilitli tahtada yapılır."""
+        busy = self.in_exam() or bool(plan.get("emergency")) or uptime_sec() < planner.BOOT_UPDATE_MIN_SEC
+        open_ = self.is_open()
+        safe = False
+        if open_ and allow_open:
+            now = self.now()
+            with self.lock:
+                opened = self.opened_at
+                playing = bool(self.playing) and time.time() - self.playing_at < 60
+                transferring = self.files_lock.locked() or bool((self.outbox_state or {}).get("busy"))
+            safe = planner.open_update_safe(now - opened if opened else None, playing, transferring)
+        return planner.update_allowed(st, open_, busy, safe)
 
     def update_loop(self):
         # Açılıştan 2 dakika sonra, sonra 10 dakikada bir (kapalıyken yayımlanan sürüm açılınca alınır). Panelden
@@ -940,7 +964,7 @@ class Agent:
             return
         sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
-        if not planner.update_allowed(st, self.is_open(), self.in_exam() or bool(plan.get("emergency"))):
+        if not self.update_ok(st, plan):
             return "blocked"
         try:
             _, rows = self.request("GET", "/api/board/jobs")
@@ -1429,7 +1453,7 @@ class Handler(socketserver.StreamRequestHandler):
             elif op == "call-ack":
                 out = agent.ack_call(str(msg.get("id", ""))[:40])
             elif op == "audio":
-                out = agent.set_muted(msg.get("muted"))
+                out = agent.set_audio(msg)
             else:
                 out = {"error": "bilinmeyen istek"}
             self.wfile.write((json.dumps(out, ensure_ascii=False) + "\n").encode("utf-8"))

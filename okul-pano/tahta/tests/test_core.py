@@ -116,6 +116,25 @@ class PlannerTest(unittest.TestCase):
         self.assertFalse(planner.update_allowed(st("09:45"), True, False))  # derste açık tahta
         self.assertFalse(planner.update_allowed(st("13:00"), True, False))  # açık tahta
         self.assertFalse(planner.update_allowed(st("13:00"), False, True))  # sınav ya da acil durum
+        # Açık tahta: yalnızca kurulum güvenliyse (açılalı 10 dk, ses yok, aktarım yok)
+        self.assertTrue(planner.update_allowed(st("09:45"), True, False, True))
+        self.assertFalse(planner.update_allowed(st("09:31"), True, False, True))  # dersin ilk 5 dakikası yine beklenir
+        self.assertFalse(planner.update_allowed(st("09:45"), True, True, True))  # sınav
+
+    def test_open_update_safe(self):
+        self.assertTrue(planner.open_update_safe(11 * 60, False, False))
+        self.assertFalse(planner.open_update_safe(3 * 60, False, False))  # öğretmen dersi yeni başlattı
+        self.assertFalse(planner.open_update_safe(None, False, False))  # açılış anı bilinmiyor
+        self.assertFalse(planner.open_update_safe(30 * 60, True, False))  # video ya da ses çalıyor
+        self.assertFalse(planner.open_update_safe(30 * 60, False, True))  # dosya iniyor ya da gönderiliyor
+
+    def test_ui_keep_state(self):
+        # Hizmet güncellemede yeniden başlarken açık tahta 1 dakikaya kadar açık kalır; kilitli tahta kısa sürede kilitli
+        self.assertTrue(planner.ui_keep_state({"mode": "unlocked"}, 30))
+        self.assertFalse(planner.ui_keep_state({"mode": "unlocked"}, 61))
+        self.assertTrue(planner.ui_keep_state({"mode": "locked"}, 3))
+        self.assertFalse(planner.ui_keep_state({"mode": "locked"}, 5))
+        self.assertFalse(planner.ui_keep_state(None, 1))
 
     def test_lock_view_announcements(self):
         plan = dict(PLAN, announcements=[{"title": "Veli toplantısı", "body": None}])

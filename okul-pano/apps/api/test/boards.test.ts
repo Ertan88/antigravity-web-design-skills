@@ -839,6 +839,11 @@ describe('akıllı tahta', () => {
       await db.update(boards).set({ agentVersion: '0.12.4' }).where(eq(boards.id, boardId));
       expect(await runBoardUpdateNudge(t.app.deps, later, async () => null)).toBe(0);
       expect(await runBoardUpdateNudge(t.app.deps, later, latest)).toBe(1);
+      // 0.20.0 ve sonrası açık tahtada da uygun anı kendisi seçer: hatırlatma gider
+      const later2 = new Date(later.getTime() + NUDGE_EVERY_MS + 1000);
+      await db.update(boards).set({ agentVersion: '0.20.0', unlockedUntil: new Date(later2.getTime() + 600_000) }).where(eq(boards.id, boardId));
+      expect(await runBoardUpdateNudge(t.app.deps, later2, async () => '0.21.0')).toBe(1);
+      await db.update(boards).set({ agentVersion: '0.12.4', unlockedUntil: null }).where(eq(boards.id, boardId));
     } finally {
       off();
     }
