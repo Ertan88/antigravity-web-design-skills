@@ -80,6 +80,36 @@ describe('akıllı tahta', () => {
     expectStatus(await poll(), 404);
   });
 
+  it('ilk kurulum listesi: güvenlik adımları Sonra olabilir, denemeler yapılmadan bitmez', async () => {
+    const one = async () => (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === boardId);
+    expect((await one()).setup).toMatchObject({ done: false, legacy: false, items: { place: 'ok', net: 'bad', unlock: 'todo', sound: 'todo' } });
+    // Öğretmen işaretleyemez; denemeler sonraya bırakılamaz
+    expectStatus(await as('Ayşe', 'PUT', path(`boards/${boardId}/setup`), LESSON, { item: 'bios', value: 'ok' }), 403);
+    expectStatus(await owner.put(path(`boards/${boardId}/setup`), { item: 'sound', value: 'later' }), 400);
+    const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
+    const sent = vi.spyOn(boardHub, 'send');
+    try {
+      expectStatus(await owner.post(path(`boards/${boardId}/setup/sound`)), 200);
+      expect(sent).toHaveBeenCalledWith(boardId, expect.objectContaining({ type: 'notice', beep: true }));
+      expect((await owner.post(path(`boards/${boardId}/setup/finish`))).json().message).toMatch(/Güvenlik adımlarını/);
+      for (const item of ['bios', 'source']) expectStatus(await owner.put(path(`boards/${boardId}/setup`), { item, value: 'ok' }), 200);
+      expectStatus(await owner.put(path(`boards/${boardId}/setup`), { item: 'admin', value: 'later' }), 200);
+      expect((await owner.post(path(`boards/${boardId}/setup/finish`))).json().message).toMatch(/açıp kilitleme/);
+      for (const item of ['unlock', 'sound']) expectStatus(await owner.put(path(`boards/${boardId}/setup`), { item, value: 'ok' }), 200);
+      const done = await owner.post(path(`boards/${boardId}/setup/finish`));
+      expectStatus(done, 200);
+      expect(done.json().setup).toMatchObject({ done: true, required: 0, items: { admin: 'later' } });
+      expect(done.json().setup.later).toBeGreaterThan(0);
+    } finally {
+      online.mockRestore();
+      sent.mockRestore();
+    }
+    // Öğretmen yalnızca kurulup kurulmadığını görür
+    const forTeacher = (await as('Ayşe', 'GET', path('boards'), LESSON)).json();
+    const mine = (Array.isArray(forTeacher) ? forTeacher : forTeacher.boards ?? []).find((b: { id: string }) => b.id === boardId);
+    if (mine) expect(mine.setup).toEqual({ done: true });
+  });
+
   it('günün planı: zil, sınıfın dersleri, nöbetçi', async () => {
     const r = await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } });
     expectStatus(r, 200);

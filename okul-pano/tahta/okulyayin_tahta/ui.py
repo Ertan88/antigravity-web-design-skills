@@ -1921,6 +1921,10 @@ class App:
         if n.get("id") and n.get("id") != getattr(self, "played_notice", None):
             self.played_notice = n["id"]
             play_notice(n)
+            # İlk kurulumdaki ses denemesi: uyarı sesi üç kez (telefonda "Duydum" işaretlenir)
+            if n.get("beep"):
+                for i in range(3):
+                    GLib.timeout_add(i * 900, lambda: (play_beep(), False)[1])
         # Tahta açıkken anons ayrı pencerede (kilitliyken kilit ekranının içinde çizilir)
         notice = self.state.get("notice") if not locked else None
         kind = (notice or {}).get("full")

@@ -83,7 +83,7 @@ function ClassPicker({ classes, selected, onToggle, single }: { classes: { id: s
 }
 
 export default function TahtaBagla() {
-  const { kod, id, oda } = useLocalSearchParams<{ kod?: string; id?: string; oda?: string }>();
+  const { kod, id, oda, geri } = useLocalSearchParams<{ kod?: string; id?: string; oda?: string; geri?: string }>();
   const { school } = useAuth();
   const qc = useQueryClient();
   const base = useSchoolPath('boards');
@@ -132,17 +132,23 @@ export default function TahtaBagla() {
   const save = async () => {
     setBusy(true);
     setError(null);
+    let paired: string | null = null;
     try {
       const subjects = roomSubjects.filter((x) => offered.includes(x));
       if (roomOnly && id) {
         await api(`${base}/${id}/room`, { method: 'PUT', body: { roomClassIds: roomClasses, roomSubjects: subjects } });
       } else {
         const body = { name: name.trim(), kind, classGroupId: kind === 'class' ? classId : null, floor: kind === 'class' ? floor : null, roomClassIds: roomClasses, roomSubjects: subjects };
-        if (kod) await api(`${base}/pair`, { method: 'POST', body: { ...body, code: kod } });
+        if (kod) paired = (await api<{ id: string }>(`${base}/pair`, { method: 'POST', body: { ...body, code: kod } })).id;
         else if (id) await api(`${base}/${id}`, { method: 'PUT', body });
       }
       await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
-      if (id) router.replace(`/tahta/${id}`);
+      // Yeni bağlanan ya da kurulumu bitmemiş tahta: kurulum listesine (tasarım B) devam edilir
+      const unfinished = board && !roomOnly && !(board.setup?.done ?? true);
+      if (geri === '1') router.back();
+      else if (paired) router.replace(`/tahta/kurulum?id=${paired}`);
+      else if (id && unfinished) router.replace(`/tahta/kurulum?id=${id}`);
+      else if (id) router.replace(`/tahta/${id}`);
       else router.replace('/tahta');
     } catch (e) {
       setError(errorText(e, 'Kaydedilemedi'));

@@ -268,6 +268,25 @@ hizmeti mi durdurulmuş, ayrılmazdı. Artık tahta bunları ayırır:
   sırasıyla görünür. "Hizmet durduruldu" ve bekçinin müdahalesi idareye kurcalama bildirimi olarak gider.
 - "Bağlantı yok", "kilit yok" demek değildir: kilit internetsiz de çalışır.
 
+## 6i. İlk kurulum kontrol listesi (tasarım B, 0.21.0)
+
+Tahta bağlanınca (karekod ya da kurulum anahtarı) telefonda altı bölümlük liste açılır; bölümler istenen sırada
+doldurulur. Yalnızca idare ve tahta sorumluları açar.
+
+1. **Tür ve yer** (zorunlu): sınıf ya da atölye, sınıf/kullanan sınıflar ve dersler, kat.
+2. **Kurallar**: teneffüste açık kalma, ses üst sınırı, gürültü uyarısı; okulun ayarıyla dolu gelir.
+3. **Güvenlik**: konsola geçiş kapalı (`vtLock`) ve açılış menüsü şifresi (`grubPassword`) tahtanın kendisi
+   denetler ve sağlık bildiriminde gönderir (0.21.0 öncesi "bilinmiyor"). BIOS şifresi, kaynak kilidi ve yönetici
+   şifresi tahtadan doğrulanamaz: kurulumu yapan "Tamam" ya da "Sonra" işaretler.
+4. **Bağlantı ve saat** (zorunlu): tahta bağlı, saat farkı 1 dakikadan az.
+5. **Deneme** (zorunlu): telefondan aç, kilitle; ses denemesinde tahta üç kez uyarı sesi çalar ("Duydum").
+6. **Sürüm**: tahta programı güncel mi.
+
+Zorunlular bitmeden "Kurulumu bitir" açılmaz. Sonraya bırakılan ya da tahtanın bulduğu güvenlik eksikleri panelde
+kartta "Kurulum eksik" rozetiyle kalır; telefonda listeden işaretlenince kalkar. Bu özellikten önce kurulmuş tahtalar
+eksik sayılmaz (`setup.legacy`), listeleri yine açılabilir. Öğretmen kurulumu bitmemiş tahtada yalnızca bilgi görür;
+tahtayı kullanması engellenmez.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

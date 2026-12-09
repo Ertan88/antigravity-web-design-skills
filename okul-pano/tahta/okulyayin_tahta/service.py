@@ -542,6 +542,7 @@ class Agent:
                 "by": data.get("by"),
                 "until": self.now() + min(120, int(data.get("seconds") or 20)),
                 "voice": voice,
+                "beep": bool(data.get("beep")),
             }
         log("anons:", "tam ekran" if self.notice["full"] else "bant")
 
@@ -729,6 +730,8 @@ class Agent:
             h["uiAlive"] = alive
         if self.update_state:
             h["update"] = self.update_state
+        # İlk kurulum listesi: konsola geçiş kapalı mı, GRUB şifreli mi (okunamıyorsa gönderilmez: "bilinmiyor")
+        h.update(lifecycle.security_checks())
         return h
 
     def os_name(self):
@@ -1355,7 +1358,7 @@ class Agent:
                 return {"mode": "emergency", "online": self.online_view(), "emergency": em, "version": VERSION}
             notice = None
             if self.notice and now < self.notice["until"]:
-                notice = {"id": self.notice.get("id"), "text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now), "voice": self.notice.get("voice")}
+                notice = {"id": self.notice.get("id"), "text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now), "voice": self.notice.get("voice"), "beep": self.notice.get("beep", False)}
             if planner.exam_active(self.exam, now):
                 return {"mode": "exam", "online": self.online_view(), "exam": planner.exam_view(self.exam, plan, now, offset_min), "notice": notice, "version": VERSION}
             open_ = planner.is_unlocked(self.unlocked_until, now)

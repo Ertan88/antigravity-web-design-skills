@@ -17,6 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { encryptedText } from './encrypted.ts';
+import type { BoardSetup } from '../lib/boardSetup.ts';
 
 /*
  * Çok kiracılı (multi-tenant) şema: her içerik tablosu school_id taşır ve tüm sorgular
@@ -1154,6 +1155,8 @@ export const boards = pgTable(
     roomSubjects: jsonb('room_subjects').$type<string[]>(),
     /** Kurulum anahtarıyla kendiliğinden bağlandı; sınıfı ve katı henüz seçilmedi */
     needsSetup: boolean('needs_setup').notNull().default(false),
+    /** İlk kurulum kontrol listesi (adımlar, "Sonra" denenler, bitiş) */
+    setup: jsonb('setup').$type<BoardSetup | null>(),
     /** Programın tahtadan kaldırılması istendi (tahta açılınca kaldırır) */
     removeRequestedAt: timestamp('remove_requested_at', { withTimezone: true }),
     /** Tahtaya özel ses üst sınırı (yüzde); boşsa okulun sınırı */

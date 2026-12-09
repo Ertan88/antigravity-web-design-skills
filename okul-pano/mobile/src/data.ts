@@ -19,7 +19,7 @@ export interface SchoolInfo {
   logoUrl: string | null;
   timezone: string;
   supportAccessUntil?: string | null;
-  settings: { requireApproval?: boolean; schoolType?: string; lunchThresholdMin?: number; specialDays?: unknown; slideDurationSec?: number; slideMaxDurationSec?: number };
+  settings: { requireApproval?: boolean; schoolType?: string; lunchThresholdMin?: number; specialDays?: unknown; slideDurationSec?: number; slideMaxDurationSec?: number; boardVolumeMax?: number; boardNoise?: boolean };
 }
 
 export interface MeToday {

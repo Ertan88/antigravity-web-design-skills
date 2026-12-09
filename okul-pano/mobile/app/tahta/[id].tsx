@@ -13,7 +13,7 @@ import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { BoardRecent } from '../../src/boardRecent.tsx';
 import { BoardTile, TILE_BG } from '../../src/boardTiles.tsx';
 import { BigCard } from '../../src/lesson.tsx';
-import { useBoards, useOutbox, type UnlockResult } from '../../src/boards.tsx';
+import { setupMissing, setupOf, useBoards, useOutbox, type UnlockResult } from '../../src/boards.tsx';
 import { rememberBoard, takeLastResult } from '../../src/lastBoard.ts';
 import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
@@ -112,6 +112,28 @@ export default function TahtaKontrol() {
         />
       ) : (
         <BigCard tone="paper" kicker={b.condition === 'ui' ? 'Kilit ekranı çalışmıyor' : b.online ? 'Tahta kilitli' : boardOfflineState(b).label} title="Kilitli" subtitle="Açmak için tahtadaki karekodu okutun" />
+      )}
+
+      {/* İlk kurulum (tasarım B): bitmediyse ya da sonraya bırakılan adım varsa yönetene liste, öğretmene bilgi */}
+      {manager && setupMissing(b) && (
+        <Card tone="warning" style={{ gap: 8 }}>
+          <T size={font.md} weight="800">
+            {setupOf(b)?.done ? 'Kurulum eksik' : 'Kurulum bitmedi'}
+          </T>
+          <T size={font.md} color={colors.muted}>
+            {setupOf(b)?.done ? 'Sonraya bırakılan güvenlik adımları var.' : 'Güvenlik, deneme ve diğer adımlar tamamlanmadı.'}
+          </T>
+          <Button variant="secondary" icon="clipboard-check" onPress={() => router.push(`/tahta/kurulum?id=${b.id}`)}>
+            {setupOf(b)?.done ? 'Eksikleri gör' : 'Kuruluma devam et'}
+          </Button>
+        </Card>
+      )}
+      {!manager && b.setup && !b.setup.done && !setupOf(b) && (
+        <Card tone="warning">
+          <T size={font.md} color={colors.muted}>
+            Bu tahtanın kurulumu henüz bitmedi. Sorun yaşarsanız idareye bildirin.
+          </T>
+        </Card>
       )}
 
       {result && !result.ok && (

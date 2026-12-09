@@ -91,5 +91,9 @@ Böyle bir durum varsa kullanıcı **onaylanmaz**. Yanlış açıkça söylenir;
 
 ## 6. Teslim
 
+- **Üretim sunucusu Render'dadır** (`render.yaml`, veritabanı Supabase). Bu dala her gönderimde kendiliğinden
+  güncellenir; kullanıcıya VPS, SSH ya da `guncelle.sh` komutu verilmez. (`deploy/kurulum.sh` yalnızca ürünü kendi
+  sunucusuna kuracak müşteriler içindir.)
+
 - Mobil değişikliklerden sonra `mobile/app.json` içindeki version ve versionCode artırılır, commit ve push yapılır, APK derlemesi beklenir ve indirme bağlantısı paylaşılır.
 - Pull request yalnızca kullanıcı isterse açılır.

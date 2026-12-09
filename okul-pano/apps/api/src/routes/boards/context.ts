@@ -5,6 +5,7 @@ import type { BoardStop } from '@okulpano/shared';
 import { schoolGuard, UUID_RE } from '../../context.ts';
 import { boardDebs, boardJobResults, boardJobs, lessonPreps, boardEvents, boardFaults, boardFileTargets, boards, schools, users } from '../../db/schema.ts';
 import { accessFor, activeExam, boardCondition, inSchoolHours, boardDay, boardHub, classNames, todayAt, type Board } from '../../lib/boards.ts';
+import { setupView } from '../../lib/boardSetup.ts';
 import { decryptSecret, sha256 } from '../../lib/crypto.ts';
 import { forbidden, notFound, unauthorized } from '../../lib/errors.ts';
 import { BOARD_TOKEN_PREFIX, EVENT_KEEP_DAYS, boardSchema, versionLess, latestRelease, boardInvalid } from './common.ts';
@@ -123,6 +124,8 @@ export function makeCtx(app: FastifyInstance) {
       roomClassIds: b.roomClassIds ?? [],
       roomSubjects: b.roomSubjects ?? [],
       needsSetup: b.needsSetup,
+      /** İlk kurulum kontrol listesi: yönetene ayrıntı, öğretmene yalnızca kurulup kurulmadığı */
+      setup: showWho ? setupView(b, boardHub.isOnline(b.id)) : { done: setupView(b, false).done },
       removeRequested: Boolean(b.removeRequestedAt),
       paired: Boolean(b.tokenHash),
       online: boardHub.isOnline(b.id),

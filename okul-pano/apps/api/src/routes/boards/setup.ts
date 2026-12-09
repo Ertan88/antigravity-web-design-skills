@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { audit, UUID_RE } from '../../context.ts';
 import { boardEnrollKeys, boardEvents, boardPairings, boards } from '../../db/schema.ts';
 import { boardHub, offlineCode } from '../../lib/boards.ts';
+import { canFinish, setupView, SETUP_LATER_OK, SETUP_MANUAL, type BoardSetup } from '../../lib/boardSetup.ts';
 import { pairingCode, sha256 } from '../../lib/crypto.ts';
 import { badRequest, forbidden, notFound, parse } from '../../lib/errors.ts';
 import { boardSchema } from './common.ts';
@@ -106,6 +107,40 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
       .returning();
     await audit(req, 'update', 'Akıllı tahta', b.id, body.name);
     boardHub.send(b.id, { type: 'plan' });
+    return (await toPublic([updated!], req))[0];
+  });
+
+  /* ---------- İlk kurulum kontrol listesi (tasarım B) ---------- */
+
+  /** Elle işaretlenen adım: güvenlik adımları "Tamam" ya da "Sonra"; denemeler yalnızca "Tamam"; null geri alır */
+  app.put(`${base}/:id/setup`, manage, async (req) => {
+    const b = await loadBoard(req);
+    const body = parse(z.object({ item: z.enum(SETUP_MANUAL), value: z.enum(['ok', 'later']).nullable() }), req.body);
+    if (body.value === 'later' && !SETUP_LATER_OK.includes(body.item)) throw badRequest('Bu adım sonraya bırakılamaz.');
+    const cur = (b.setup ?? {}) as BoardSetup;
+    const items = { ...(cur.items ?? {}) };
+    if (body.value) items[body.item] = body.value;
+    else delete items[body.item];
+    const [updated] = await db.update(boards).set({ setup: { ...cur, items } }).where(eq(boards.id, b.id)).returning();
+    return (await toPublic([updated!], req))[0];
+  });
+
+  /** Ses denemesi: tahta kısa bir uyarı sesi çalar ve bandında "Ses denemesi" yazar; telefonda "Duydum" işaretlenir */
+  app.post(`${base}/:id/setup/sound`, { ...manage, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const b = await loadBoard(req);
+    if (!boardHub.isOnline(b.id)) throw badRequest('Tahta şu an bağlı değil.');
+    boardHub.send(b.id, { type: 'notice', text: 'Ses denemesi', full: false, seconds: 10, by: null, beep: true });
+    return { ok: true };
+  });
+
+  /** Kurulumu bitir: zorunlu adımlar tamamsa; "Sonra" denenler panelde "Kurulum eksik" olarak kalır */
+  app.post(`${base}/:id/setup/finish`, manage, async (req) => {
+    const b = await loadBoard(req);
+    const why = canFinish(setupView(b, boardHub.isOnline(b.id)));
+    if (why) throw badRequest(why);
+    const cur = (b.setup ?? {}) as BoardSetup;
+    const [updated] = await db.update(boards).set({ setup: { ...cur, legacy: false, doneAt: new Date().toISOString() } }).where(eq(boards.id, b.id)).returning();
+    await audit(req, 'update', 'Akıllı tahta kurulumu', b.id, b.name);
     return (await toPublic([updated!], req))[0];
   });
 

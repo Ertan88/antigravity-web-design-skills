@@ -26,7 +26,8 @@ export type BoardMessage =
   | { type: 'update' }
   | { type: 'exam'; exam: PublicExam | null }
   /** İdareden anons: üstte bant (20 sn) ya da tam ekran (60 sn) */
-  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null; voice?: string }
+  /** beep: ilk kurulumdaki ses denemesi (tahta uyarı sesi çalar) */
+  | { type: 'notice'; text: string; full: boolean; seconds: number; by: string | null; voice?: string; beep?: boolean }
   /** Tahtaya dosya gönderildi: tahta bekleyen dosyaları indirir */
   | { type: 'file' }
   | { type: 'link'; id: string; url: string; by: string | null }

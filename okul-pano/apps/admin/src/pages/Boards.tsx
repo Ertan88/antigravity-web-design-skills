@@ -57,6 +57,21 @@ interface Board {
   roomSubjects: string[];
   needsSetup: boolean;
   removeRequested: boolean;
+  /** İlk kurulum kontrol listesi (telefonda yapılır); yalnızca yönetene ayrıntılı gelir */
+  setup?: { done: boolean; later?: number; legacy?: boolean; items?: Record<string, 'ok' | 'later' | 'todo' | 'bad' | 'unknown'> };
+}
+
+const SETUP_LABELS: Record<string, string> = { vt: 'konsola geçiş kilidi', grub: 'açılış menüsü şifresi', bios: 'BIOS şifresi', source: 'kaynak kilidi', admin: 'yönetici şifresi', unlock: 'aç-kilitle denemesi', sound: 'ses denemesi' };
+
+/** "Kurulum eksik": telefondaki kurulum bitmedi ya da sonraya bırakılan adım var (eski tahtalar sayılmaz) */
+function setupGap(b: Board): string | null {
+  const s = b.setup;
+  if (!s?.items || b.needsSetup || s.legacy) return null;
+  if (s.done && !s.later) return null;
+  const miss = Object.entries(s.items)
+    .filter(([k, v]) => SETUP_LABELS[k] && (v === 'todo' || v === 'later' || v === 'bad'))
+    .map(([k]) => SETUP_LABELS[k]);
+  return `${s.done ? 'Sonraya bırakılan' : 'Kurulum bitmedi'}${miss.length ? `: ${miss.join(', ')}` : ''}. Telefonda tahtanın kurulum listesinden tamamlanır.`;
 }
 
 interface BoardOptions {
@@ -756,6 +771,11 @@ export function BoardsPage() {
           )}
           {/* Çevrimiçi ve eski sürümdeki tahtada hapın altında sürüm ve bekleme nedeni */}
           {(!versionPill(b) || versionPill(b)!.tone === 'amber') && updateText(b) && <div className={clsx('truncate text-2xs opacity-70', versionPill(b) && 'mt-1')}>{updateText(b)}</div>}
+          {setupGap(b) && (
+            <div className="mt-1.5 inline-flex max-w-full rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-extrabold text-amber-800" title={setupGap(b)!}>
+              <span className="truncate">Kurulum eksik</span>
+            </div>
+          )}
           {Boolean(b.openFaults?.length) && (
             <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-2xs font-extrabold text-red-700">
               <span className="truncate">Arıza: {b.openFaults!.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ')}</span>

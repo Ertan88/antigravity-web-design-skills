@@ -477,3 +477,12 @@ class LifecycleTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_security_checks(tmp_path):
+    from okulyayin_tahta import lifecycle
+    xorg, grub = tmp_path / "x.conf", tmp_path / "grub.cfg"
+    assert lifecycle.security_checks(str(xorg), str(grub)) == {"vtLock": False, "grubPassword": False}
+    xorg.write_text('Section "ServerFlags"\n    Option "DontVTSwitch" "true"\nEndSection\n')
+    grub.write_text("set superusers=\"root\"\npassword_pbkdf2 root grub.pbkdf2.sha512.10000.AA\n")
+    assert lifecycle.security_checks(str(xorg), str(grub)) == {"vtLock": True, "grubPassword": True}

@@ -40,7 +40,7 @@ export default function TahtaOkut() {
   const done = useRef(false);
 
   const finish = async (r: ScanResult) => {
-    if ('setup' in r) return router.replace(`/tahta/bagla?id=${r.boardId}`);
+    if ('setup' in r) return router.replace(`/tahta/kurulum?id=${r.boardId}`);
     // Sonuç tahta kontrol ekranında gösterilir (internetsiz kod ya da açılmama nedeni)
     setLastResult(r);
     router.replace(`/tahta/${r.boardId}`);

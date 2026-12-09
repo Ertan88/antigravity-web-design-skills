@@ -52,7 +52,46 @@ export interface BoardRow {
   lessonEnd: string | null;
   /** Açık arıza türleri (bildirilmiş, henüz giderilmemiş) */
   openFaults?: string[];
+  /** Kanalın son sürümü (bilinmiyorsa null) */
+  latestVersion?: string | null;
+  volumeMax?: number | null;
+  noiseOff?: boolean;
+  /** Yalnızca yönetene: tahtanın bildirdiği sağlık bilgisi (saat farkı vb.) */
+  health?: Record<string, unknown> | null;
+  /** İlk kurulum kontrol listesi: yönetene ayrıntı, öğretmene yalnızca kurulup kurulmadığı */
+  setup?: BoardSetup | { done: boolean };
 }
+
+export type BoardSetupItem = 'ok' | 'later' | 'todo' | 'bad' | 'unknown';
+export interface BoardSetup {
+  items: Record<'place' | 'vt' | 'grub' | 'bios' | 'source' | 'admin' | 'net' | 'clock' | 'unlock' | 'sound', BoardSetupItem>;
+  required: number;
+  later: number;
+  done: boolean;
+  doneAt: string | null;
+  legacy: boolean;
+}
+
+/** Kurulum listesinin ayrıntısı (yönetene gelir) */
+export const setupOf = (b: Pick<BoardRow, 'setup'>): BoardSetup | null => (b.setup && 'items' in b.setup ? b.setup : null);
+
+/** Kurulum bitmedi (eski tahtalar sayılmaz) ya da sonraya bırakılan adım var: panelde ve listede "Kurulum eksik" */
+export const setupMissing = (b: Pick<BoardRow, 'setup' | 'needsSetup'>) => {
+  const s = setupOf(b);
+  if (!s || b.needsSetup) return false;
+  return s.legacy ? false : !s.done || s.later > 0;
+};
+
+/** "0.12.8" < "0.12.10": sürümler sayı sayı karşılaştırılır */
+export function versionLess(a: string, b: string): boolean {
+  const pa = a.split('-')[0]!.split('.').map((x) => Number(x) || 0);
+  const pb = b.split('-')[0]!.split('.').map((x) => Number(x) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0);
+  return false;
+}
+
+/** Tahta programı kanalın son sürümünden geride mi */
+export const versionBehind = (b: Pick<BoardRow, 'agentVersion' | 'latestVersion'>) => Boolean(b.agentVersion && b.latestVersion && versionLess(b.agentVersion, b.latestVersion));
 
 export interface BoardExam {
   title: string | null;

@@ -139,3 +139,31 @@ def read_watchdog(path):
 def trim(events):
     """Uzun süre bağlantısız kalan tahtada en eski olaylar düşer (disk dolmasın)"""
     return events[-MAX_PENDING:]
+
+
+XORG_CONF = "/etc/X11/xorg.conf.d/90-okulyayin-tahta.conf"
+GRUB_CFG = "/boot/grub/grub.cfg"
+
+
+def security_checks(xorg=XORG_CONF, grub=GRUB_CFG):
+    """İlk kurulum listesindeki kendiliğinden denetlenen adımlar. vtLock: konsola geçiş (Ctrl+Alt+F1…) kapalı;
+    grubPassword: açılış menüsü şifreli (menüden kurtarma kipine geçilip kilit atlatılamaz). Dosya okunamazsa
+    o adım gönderilmez, sunucu "bilinmiyor" gösterir."""
+    out = {}
+    try:
+        with open(xorg, encoding="utf-8") as f:
+            text = f.read()
+        out["vtLock"] = '"DontVTSwitch" "true"' in text
+    except FileNotFoundError:
+        out["vtLock"] = False
+    except OSError:
+        pass
+    try:
+        with open(grub, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        out["grubPassword"] = "password_pbkdf2" in text or "\npassword " in text
+    except FileNotFoundError:
+        out["grubPassword"] = False
+    except OSError:
+        pass
+    return out
