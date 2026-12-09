@@ -119,6 +119,7 @@ export function makeCtx(app: FastifyInstance) {
       classGroupId: b.classGroupId,
       className: b.classGroupId ? (names.get(b.classGroupId) ?? null) : null,
       floor: b.floor,
+      zone: b.kind === 'workshop' ? (b.zone ?? null) : null,
       breakExempt: b.breakExempt,
       channel: b.channel,
       kind: b.kind,

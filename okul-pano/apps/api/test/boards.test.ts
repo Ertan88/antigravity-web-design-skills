@@ -307,6 +307,20 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, name: 'Ana Bina · Zemin' }], boards: [{ id: boardId, area: areas[0].id, x: 50, y: 80, vertical: true }] }), 200);
     const again = (await owner.get(path('boards/plan'))).json();
     expect(again.map((a: { id: string; name: string }) => [a.id, a.name])).toEqual([[areas[0].id, 'Ana Bina · Zemin']]);
+    // Atölyenin alanı: elle kurulmuş planda bu adla alan açılır, tahta boş bir yere dizilir; yazım farkı yeni alan açmaz
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, kind: 'workshop', roomClassIds: [classId], roomSubjects: [], zone: ' Atölye  binası ' }), 200);
+    const zoned = (await owner.get(path('boards'))).json()[0];
+    expect(zoned.zone).toBe('Atölye binası');
+    const withZone = (await owner.get(path('boards/plan'))).json() as { id: string; name: string; color: string }[];
+    expect(withZone.map((a) => a.name)).toEqual(['Ana Bina · Zemin', 'Atölye binası']);
+    expect(zoned.plan).toEqual({ areaId: withZone[1]!.id, x: 17, y: 22, vertical: false });
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, zone: 'atölye BİNASI' }), 200);
+    expect((await owner.get(path('boards'))).json()[0].zone).toBe('Atölye binası');
+    expect((await owner.get(path('boards/plan'))).json()).toHaveLength(2);
+    expect((await owner.get(path(`boards/options`))).json().zones).toEqual(['Atölye binası']);
+    // Sınıfa dönünce alan silinir; katının adında alan yoksa tahta plandan çıkar ("Yerleştirilmemiş")
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, kind: 'class', classGroupId: classId }), 200);
+    expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ zone: null, plan: null });
     expectStatus(await owner.put(path('boards/plan'), { areas: [], boards: [] }), 200);
     expect((await owner.get(path('boards/plan'))).json()).toEqual([]);
     expect((await owner.get(path('boards'))).json()[0].plan).toBeNull();

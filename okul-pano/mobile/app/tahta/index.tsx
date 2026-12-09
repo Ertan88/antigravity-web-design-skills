@@ -1,4 +1,4 @@
-import { boardOfflineState, errorText } from '@okulpano/shared';
+import { boardOfflineState, errorText, zoneKey, zoneNames } from '@okulpano/shared';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -48,6 +48,8 @@ function toneOf(b: BoardRow): Tone {
 }
 
 const WORKSHOP = '__atolye__';
+/** Atölye alanı süzgeci: önek + alan adı */
+const ZONE = '__alan__';
 
 /** Güncelleme sürerken ilerleme hapı (tasarım 2A): iniyorsa yüzde kadar dolar, kurulurken tam dolu ve soluk */
 function UpdatePill({ b }: { b: BoardRow }) {
@@ -107,11 +109,18 @@ function TahtaListesi() {
   const [error, setError] = useState<string | null>(null);
   const all = useMemo(() => q.data ?? [], [q.data]);
   const floors = useMemo(() => [...new Set(all.map((b) => b.floor).filter((f): f is string => Boolean(f)))].sort((a, b) => a.localeCompare(b, 'tr')), [all]);
-  const hasWorkshop = all.some((b) => b.kind === 'workshop');
+  // Atölye alanları (ör. "Atölye binası"): her biri ayrı süzgeç ve başlık; alansız atölyeler "Atölye" süzgecinde
+  const zones = useMemo(() => zoneNames(all), [all]);
+  const inZone = (b: BoardRow, z: string) => b.kind === 'workshop' && Boolean(b.zone) && zoneKey(b.zone!) === zoneKey(z);
+  const hasWorkshop = all.some((b) => b.kind === 'workshop' && !b.zone);
+  const zoneOf = floor?.startsWith(ZONE) ? floor.slice(ZONE.length) : null;
   const info = useSchoolInfo();
   const room = sharedRoomLabels(info.data?.name ?? '', info.data?.settings?.schoolType);
-  // Süzgeç: kat adı ya da WORKSHOP (atölye ve laboratuvarlar)
-  const rows = all.filter((b) => (floor === WORKSHOP ? b.kind === 'workshop' : !floor || b.floor === floor));
+  // Süzgeç: kat adı, alan ya da WORKSHOP (alanı olmayan atölye ve laboratuvarlar)
+  const rows = all.filter((b) => (zoneOf !== null ? inZone(b, zoneOf) : floor === WORKSHOP ? b.kind === 'workshop' && !b.zone : !floor || b.floor === floor));
+  // Bütün okul gösterilirken her alan kendi başlığı altında listelenir
+  const sections: { title: string | null; rows: BoardRow[] }[] =
+    !floor && zones.length ? [{ title: null, rows: rows.filter((b) => !(b.kind === 'workshop' && b.zone)) }, ...zones.map((z) => ({ title: z, rows: rows.filter((b) => inZone(b, z)) }))].filter((x) => x.rows.length) : [{ title: null, rows }];
   const count = {
     // Sınavdaki tahta kilitlidir
     locked: rows.filter((b) => b.online && !b.unlocked).length,
@@ -138,10 +147,10 @@ function TahtaListesi() {
   };
 
   const lockAll = async () => {
-    const where = floor === WORKSHOP ? room.inMany : floor ? `${floor}'taki` : 'Okuldaki';
+    const where = zoneOf !== null ? `“${zoneOf}” alanındaki` : floor === WORKSHOP ? room.inMany : floor ? `${floor}'taki` : 'Okuldaki';
     if (!(await confirm({ title: `${where} bütün tahtalar kilitlensin mi?`, message: `${rows.length} tahta hemen kilitlenir; açık derslerde öğretmen yeniden okutarak açar.`, tone: 'danger', hold: true, holdLabel: 'Kilitlemek için basılı tutun' }))) return;
     try {
-      await api(`${base}/lock-all`, { method: 'POST', body: floor === WORKSHOP ? { kind: 'workshop' } : { floor } });
+      await api(`${base}/lock-all`, { method: 'POST', body: zoneOf !== null ? { kind: 'workshop', zone: zoneOf } : floor === WORKSHOP ? { kind: 'workshop', zone: zones.length ? '' : undefined } : { floor } });
       await refresh();
     } catch (e) {
       setError(errorText(e, 'Kilitlenemedi'));
@@ -229,11 +238,14 @@ function TahtaListesi() {
             />
           ) : (
             <>
-          {(floors.length > 0 || hasWorkshop) && (
+          {(floors.length > 0 || hasWorkshop || zones.length > 0) && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
               <Chip label="Bütün okul" selected={!floor} onPress={() => setFloor(null)} />
               {floors.map((f) => (
                 <Chip key={f} label={f} selected={floor === f} onPress={() => setFloor(f)} />
+              ))}
+              {zones.map((z) => (
+                <Chip key={z} label={z} selected={zoneOf !== null && zoneKey(zoneOf) === zoneKey(z)} onPress={() => setFloor(`${ZONE}${z}`)} />
               ))}
               {hasWorkshop && <Chip label={room.short} selected={floor === WORKSHOP} onPress={() => setFloor(WORKSHOP)} />}
             </ScrollView>
@@ -243,8 +255,15 @@ function TahtaListesi() {
               {error}
             </T>
           )}
+          {sections.map((sec) => (
+          <View key={sec.title ?? ''} style={{ gap: 8 }}>
+          {sec.title && (
+            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted, marginTop: 6, marginLeft: 4 }} accessibilityRole="header">
+              {sec.title}
+            </Text>
+          )}
           <Card style={{ padding: 0, borderRadius: 22, overflow: 'hidden' }}>
-            {rows.map((b, i) => {
+            {sec.rows.map((b, i) => {
               const t = toneOf(b);
               return (
                 <Pressable
@@ -283,6 +302,8 @@ function TahtaListesi() {
               );
             })}
           </Card>
+          </View>
+          ))}
             </>
           )}
         </>

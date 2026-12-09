@@ -1,4 +1,4 @@
-import { PLAN_COLOR_KEYS, type PlanColor, extendUntil, zonedParts } from '@okulpano/shared';
+import { PLAN_COLOR_KEYS, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -294,9 +294,10 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
 
   /** Kattaki (ya da okuldaki) bütün tahtaları kilitle: idare ve bugünün nöbetçisi */
   app.post(`${base}/lock-all`, member, async (req) => {
-    const { floor, kind } = parse(z.object({ floor: z.string().trim().max(40).nullable().optional(), kind: z.enum(['class', 'workshop']).nullable().optional() }), req.body ?? {});
+    // zone: listedeki alan başlığı (atölye alanı; boş yazı: alanı girilmemiş atölyeler)
+    const { floor, kind, zone } = parse(z.object({ floor: z.string().trim().max(40).nullable().optional(), kind: z.enum(['class', 'workshop']).nullable().optional(), zone: z.string().max(40).optional() }), req.body ?? {});
     const rows = await db.select().from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
-    const target = rows.filter((b) => (!floor || b.floor === floor) && (!kind || b.kind === kind));
+    const target = rows.filter((b) => (!floor || b.floor === floor) && (!kind || b.kind === kind) && (zone === undefined || (b.kind === 'workshop' && zoneKey(b.zone ?? '') === zoneKey(zone))));
     if (!boardAdmin(req)) {
       if (!target.length || !(await canLock(req, target[0]!))) throw forbidden('Tahtaları kilitleme yetkiniz yok.');
     }

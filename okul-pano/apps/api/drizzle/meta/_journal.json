@@ -589,6 +589,13 @@
       "when": 1799116800000,
       "tag": "0083_board_channel_school",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1799203200000,
+      "tag": "0084_board_zone",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
-import { BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, classDisplayName, mainClassProgram, normalizeName } from '@okulpano/shared';
-import { and, desc, eq, gte, inArray, isNull, lt } from 'drizzle-orm';
+import { BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, classDisplayName, mainClassProgram, normalizeName, zoneNames } from '@okulpano/shared';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, UUID_RE } from '../../context.ts';
@@ -240,8 +240,11 @@ export function callsRoutes(app: FastifyInstance, ctx: Ctx) {
       if (r.subject.trim() && !list.includes(r.subject.trim())) list.push(r.subject.trim());
     }
     for (const k of Object.keys(classSubjects)) classSubjects[k]!.sort((a, b) => a.localeCompare(b, 'tr'));
+    // Atölye alanları (ör. "Atölye binası"): daha önce girilenler, yeni tahtada listeden seçilir
+    const zoneRows = await db.select({ kind: boards.kind, zone: boards.zone }).from(boards).where(and(eq(boards.schoolId, school.id), isNotNull(boards.zone)));
     return {
       areas,
+      zones: zoneNames(zoneRows),
       floors: areas.filter((a) => !outdoor.has(normalizeName(a))),
       // Seçili olanlar listedeki yazımla döner (seçim düğmeleri doğru işaretlensin)
       outdoorAreas: areas.filter((a) => outdoor.has(normalizeName(a))),

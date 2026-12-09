@@ -1,9 +1,10 @@
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
-import { schoolSettingsSchema } from '@okulpano/shared';
+import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { freeSpot, schoolSettingsSchema, zoneKey } from '@okulpano/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, UUID_RE } from '../../context.ts';
-import { boardEnrollKeys, boardEvents, boardPairings, boards } from '../../db/schema.ts';
+import { boardEnrollKeys, boardEvents, boardPairings, boardPlanAreas, boards } from '../../db/schema.ts';
+import type { Board } from '../../lib/boards.ts';
 import { boardHub, offlineCode } from '../../lib/boards.ts';
 import { canFinish, setupView, SETUP_LATER_OK, SETUP_MANUAL, type BoardSetup } from '../../lib/boardSetup.ts';
 import { pairingCode, sha256 } from '../../lib/crypto.ts';
@@ -74,15 +75,70 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
     return name;
   }
 
+  /** Atölye alanı: okulda aynı alan başka yazımla girildiyse (ör. "atölye binası") o yazım kullanılır; boşsa null */
+  async function zoneFor(req: FastifyRequest, raw: string | null | undefined) {
+    const name = raw?.trim().replace(/\s+/g, ' ') || null;
+    if (!name) return null;
+    const rows = await db.selectDistinct({ zone: boards.zone }).from(boards).where(and(eq(boards.schoolId, req.ctx.schoolId), isNotNull(boards.zone)));
+    return rows.find((r) => r.zone && zoneKey(r.zone) === zoneKey(name))?.zone ?? name;
+  }
+
+  /**
+   * Elle kurulmuş kat planında tahtanın yeri: atölye alanının, sınıf katının adıyla aynı alanda boş bir yere konur. Atölye
+   * alanı planda yoksa bu adla yeni alan açılır; sınıfın katı adında alan yoksa tahta "Yerleştirilmemiş"te kalır. Plan
+   * hiç düzenlenmemiş okulda bir şey yazılmaz (plan katlara ve alanlara göre kendiliğinden kurulur). Panelde elle başka
+   * bir alana taşınmış tahtaya, alanı ya da katı değişmedikçe dokunulmaz.
+   */
+  async function autoPlace(b: Board, before: Board | null): Promise<Board> {
+    const target = (b.kind === 'workshop' ? b.zone : b.floor)?.trim();
+    const areas = await db.select().from(boardPlanAreas).where(eq(boardPlanAreas.schoolId, b.schoolId));
+    if (!areas.length) return b;
+    const current = b.plan ? areas.find((a) => a.id === b.plan!.areaId) : undefined;
+    if (current && target && zoneKey(current.name) === zoneKey(target)) return b;
+    // Tahta eski alanının ya da katının adındaki alanda duruyorsa yeni yerine taşınır; gidecek yer yoksa plandan çıkar
+    const prev = before ? (before.kind === 'workshop' ? before.zone : before.floor) : null;
+    const followsPrev = Boolean(current && prev && zoneKey(current.name) === zoneKey(prev));
+    const unplace = async () => (await db.update(boards).set({ plan: null }).where(eq(boards.id, b.id)).returning())[0] ?? b;
+    // Alan ya da kat değişmediyse panelde elle verilen yer korunur; değiştiyse tahta yeni alanına gider
+    const changed = !before || zoneKey(prev ?? '') !== zoneKey(target ?? '');
+    if (current && !changed) return b;
+    if (!target) return followsPrev ? unplace() : b;
+    let area = areas.find((a) => zoneKey(a.name) === zoneKey(target));
+    if (!area) {
+      if (b.kind !== 'workshop') return followsPrev ? unplace() : b;
+      [area] = await db
+        .insert(boardPlanAreas)
+        .values({ schoolId: b.schoolId, name: target, color: 'fuchsia', doors: [{ x: 0, y: 50, vertical: true }], sort: Math.max(0, ...areas.map((a) => a.sort)) + 1 })
+        .returning();
+    }
+    const others = await db.select({ id: boards.id, plan: boards.plan }).from(boards).where(eq(boards.schoolId, b.schoolId));
+    const spots = others.filter((o) => o.id !== b.id && o.plan?.areaId === area!.id).map((o) => o.plan!);
+    const [placed] = await db.update(boards).set({ plan: { areaId: area!.id, ...freeSpot(spots) } }).where(eq(boards.id, b.id)).returning();
+    return placed ?? b;
+  }
+
   /** Tahtada görünen 6 haneli kodla eşleştirme */
   app.post(`${base}/pair`, manage, async (req, reply) => {
     const body = parse(boardSchema.extend({ code: z.string().trim().toUpperCase().length(6, 'Tahtadaki 6 haneli kodu girin.') }), req.body);
     const [pairing] = await db.select().from(boardPairings).where(and(eq(boardPairings.code, body.code), isNull(boardPairings.boardId), gt(boardPairings.expiresAt, new Date())));
     if (!pairing) throw badRequest('Kod bulunamadı ya da süresi doldu. Tahtadaki güncel kodu girin.');
-    const [board] = await db
+    const place = placeOf(body);
+    const [inserted] = await db
       .insert(boards)
-      .values({ schoolId: req.ctx.schoolId, ...placeOf(body), name: body.name, floor: body.floor || null, placeName: await placeNameFor(req, body.placeName, null), breakExempt: body.breakExempt ?? false, channel: schoolSettingsSchema.parse(req.ctx.school.settings ?? {}).boardChannel })
+      .values({
+        schoolId: req.ctx.schoolId,
+        ...place,
+        name: body.name,
+        floor: body.floor || null,
+        zone: place.kind === 'workshop' ? await zoneFor(req, body.zone) : null,
+        placeName: await placeNameFor(req, body.placeName, null),
+        breakExempt: body.breakExempt ?? false,
+        ...(body.volumeMax !== undefined ? { volumeMax: body.volumeMax } : {}),
+        ...(body.noiseOff !== undefined ? { noiseOff: body.noiseOff } : {}),
+        channel: schoolSettingsSchema.parse(req.ctx.school.settings ?? {}).boardChannel,
+      })
       .returning();
+    const board = await autoPlace(inserted!, null);
     await db.update(boardPairings).set({ boardId: board!.id }).where(eq(boardPairings.id, pairing.id));
     await audit(req, 'create', 'Akıllı tahta', board!.id, board!.name);
     return reply.status(201).send((await toPublic([board!], req))[0]);
@@ -91,12 +147,15 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
   app.put(`${base}/:id`, manage, async (req) => {
     const b = await loadBoard(req);
     const body = parse(boardSchema, req.body);
-    const [updated] = await db
+    const place = body.kind !== undefined || body.classGroupId !== undefined ? placeOf(body) : null;
+    const kind = place?.kind ?? b.kind;
+    const [saved] = await db
       .update(boards)
       .set({
         name: body.name,
         needsSetup: false,
-        ...(body.kind !== undefined || body.classGroupId !== undefined ? placeOf(body) : {}),
+        ...(place ?? {}),
+        ...(kind === 'class' ? { zone: null } : body.zone !== undefined ? { zone: await zoneFor(req, body.zone) } : {}),
         ...(body.floor !== undefined ? { floor: body.floor || null } : {}),
         ...(body.placeName !== undefined ? { placeName: await placeNameFor(req, body.placeName, b.id) } : {}),
         ...(body.breakExempt !== undefined ? { breakExempt: body.breakExempt } : {}),
@@ -105,6 +164,7 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
       })
       .where(eq(boards.id, b.id))
       .returning();
+    const updated = await autoPlace(saved!, b);
     await audit(req, 'update', 'Akıllı tahta', b.id, body.name);
     boardHub.send(b.id, { type: 'plan' });
     return (await toPublic([updated!], req))[0];

@@ -1146,6 +1146,8 @@ export const boards = pgTable(
     classGroupId: uuid('class_group_id').references(() => classGroups.id, { onDelete: 'set null' }),
     /** Kat ya da bölüm: nöbet yeriyle eşleşir (ör. "1. Kat") */
     floor: text('floor'),
+    /** Atölye ve laboratuvarın alanı (ör. "Atölye binası"): kat planında bu adla alan, listede başlık. Sınıfta boş */
+    zone: text('zone'),
     /** Teneffüste de açık kalabilir (ör. kütüphane) */
     breakExempt: boolean('break_exempt').notNull().default(false),
     /** Sınıf tahtası ya da atölye / laboratuvar (gün içinde farklı sınıflar gelir) */

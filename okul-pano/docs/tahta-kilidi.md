@@ -334,6 +334,22 @@ tahtayı kullanması engellenmez.
 - Yazı boyutları piksel olarak verilir (96 dpi karşılığı). Sistemin yazı ölçeği ya da dpi ayarı değişse de (ilk
   kurulumda Pardus bunu açılıştan sonra ayarlayabiliyor) yazılar büyüyüp küçülmez, düzen kaymaz.
 
+## 6n. Atölye alanı ve adım adım kurulum (telefon 1.54.12)
+
+- **Alan:** Atölye ve laboratuvar tahtasına "Hangi alanda?" sorulur (ör. "Atölye binası"). Daha önce girilen alanlar
+  listeden seçilir, yoksa "Yeni alan" ile yazılır. Aynı ad farklı yazılsa da (büyük/küçük harf, boşluk) tek alan
+  sayılır ve ilk yazım kullanılır. Sınıf tahtasında alan yoktur, kat sorulur. Alan isteğe bağlıdır.
+- **Kat planı:** Okulun planı yoksa (kendiliğinden düzen) her alan ayrı bölüm olur; alanı olmayan atölyeler
+  "Atölye / laboratuvar" bölümünde kalır. Plan elle kurulmuşsa yeni alan için bölüm açılır, tahta boş bir yere
+  konur. Sınıf tahtası katının adıyla aynı bölüme kendiliğinden yerleşir. Tür, alan ya da kat değişmediyse elle
+  verilen yer korunur.
+- **Listeler:** Panelde ve telefonda tahtalar alan başlıkları altında listelenir; her alan ayrı süzgeçtir. "Hepsini
+  kilitle" seçili alanın tahtalarını kilitler.
+- **Telefonda kurulum (tasarım A):** Her ekranda bir soru. Sınıf: Tahta nerede → Sınıf → Kat → Ad ve yer → Kullanım →
+  Son kontrol. Atölye: Tahta nerede → Ad ve yer → Kullanan sınıflar → Dersler → Hangi alanda → Kullanım → Son kontrol.
+  Kurulmuş tahtanın düzenlemesi "Son kontrol"den açılır; satıra dokunulunca o adıma gidilir. Panelin "Tahta ekle /
+  düzenle" penceresinde de alan seçimi vardır.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

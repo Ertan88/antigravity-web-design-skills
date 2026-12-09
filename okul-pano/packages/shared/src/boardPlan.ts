@@ -53,6 +53,8 @@ export interface PlanBoardLike {
   id: string;
   name: string;
   floor: string | null;
+  /** Atölye ve laboratuvarın alanı (ör. "Atölye binası") */
+  zone?: string | null;
   kind: 'class' | 'workshop';
   className?: string | null;
   placeName?: string | null;
@@ -99,6 +101,43 @@ function corridor(list: PlanBoardLike[]): { spots: BuiltArea['spots']; boxW: num
 }
 
 export const PLAN_AUTO_WORKSHOP = 'auto:workshop';
+/** Alanı girilmiş atölyelerin kendiliğinden alanı: auto:zone:<alan adı> */
+export const PLAN_AUTO_ZONE = 'auto:zone:';
+
+/** Alan adı karşılaştırması: büyük-küçük harf, Türkçe harf ve boşluk farkı yok sayılır */
+export const zoneKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
+
+/** Atölye alanları: girilen ilk yazımla, sıralı ve tekrarsız */
+export function zoneNames(boards: Pick<PlanBoardLike, 'kind' | 'zone'>[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const b of boards) {
+    const z = b.kind === 'workshop' ? b.zone?.trim().replace(/\s+/g, ' ') : '';
+    if (z && !byKey.has(zoneKey(z))) byKey.set(zoneKey(z), z);
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
+}
+
+/**
+ * Elle kurulmuş planda yeni tahtanın yeri: alandaki kutularla çakışmayan ilk yer (önce koridorun üst sırası, sonra alt
+ * sırası, sonra ortası; soldan sağa). Hiç boş yer yoksa alt sıranın sonuna konur (panelde sürüklenir).
+ */
+export function freeSpot(spots: { x: number; y: number; vertical: boolean }[]): { x: number; y: number; vertical: boolean } {
+  const w = PLAN_BOX_W;
+  const h = PLAN_BOX_H;
+  const clash = (x: number, y: number) =>
+    spots.some((s) => {
+      const sw = s.vertical ? h / PLAN_ASPECT : w;
+      const sh = s.vertical ? w * PLAN_ASPECT : h;
+      return Math.abs(s.x - x) < (sw + w) / 2 && Math.abs(s.y - y) < (sh + h) / 2;
+    });
+  for (const y of [22, 78, 50]) {
+    for (let i = 0; i < 4; i++) {
+      const x = 6 + ((i + 0.5) * 88) / 4;
+      if (!clash(x, y)) return { x, y, vertical: false };
+    }
+  }
+  return { x: 94 - w / 2, y: 78, vertical: false };
+}
 export const PLAN_AUTO_NONE = 'auto:none';
 export const PLAN_AUTO_UNPLACED = 'auto:unplaced';
 
@@ -131,7 +170,12 @@ export function buildPlan(areas: PlanArea[], boards: PlanBoardLike[], labels: { 
     auto: true,
     ...corridor(boards.filter((b) => b.kind === 'class' && b.floor === f)),
   }));
-  const ws = boards.filter((b) => b.kind === 'workshop');
+  // Atölyeler alanlarına göre (ör. "Atölye binası"); alanı girilmemiş olanlar tek "Atölyeler" alanında
+  zoneNames(boards).forEach((z, i) => {
+    const list = boards.filter((b) => b.kind === 'workshop' && b.zone && zoneKey(b.zone) === zoneKey(z));
+    out.push({ id: `${PLAN_AUTO_ZONE}${z}`, name: z, building: null, color: 'fuchsia', doors: [{ x: 0, y: 50, vertical: true }], imageUrl: null, sort: 800 + i, auto: true, ...corridor(list) });
+  });
+  const ws = boards.filter((b) => b.kind === 'workshop' && !b.zone?.trim());
   if (ws.length) out.push({ id: PLAN_AUTO_WORKSHOP, name: labels.workshop, building: null, color: 'fuchsia', doors: [{ x: 0, y: 50, vertical: true }], imageUrl: null, sort: 900, auto: true, ...corridor(ws) });
   const none = boards.filter((b) => b.kind === 'class' && !b.floor);
   if (none.length) out.push({ id: PLAN_AUTO_NONE, name: labels.noFloor, building: null, color: 'slate', doors: [], imageUrl: null, sort: 950, auto: true, ...corridor(none) });

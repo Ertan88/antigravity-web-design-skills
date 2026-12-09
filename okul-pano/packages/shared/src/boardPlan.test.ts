@@ -1,10 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlan, planBoxText, planBuildings, planState, PLAN_AUTO_UNPLACED, PLAN_AUTO_WORKSHOP, type PlanArea, type PlanBoardLike } from './boardPlan.ts';
+import { buildPlan, freeSpot, planBoxText, planBuildings, planState, zoneNames, PLAN_AUTO_UNPLACED, PLAN_AUTO_WORKSHOP, type PlanArea, type PlanBoardLike } from './boardPlan.ts';
 
 const L = { workshop: 'Atölyeler', noFloor: 'Katı seçilmemiş', unplaced: 'Plana yerleştirilmemiş', other: 'Diğer' };
 const b = (id: string, extra: Partial<PlanBoardLike> = {}): PlanBoardLike => ({ id, name: id, floor: '1. Kat', kind: 'class', ...extra });
 
 describe('kat planı', () => {
+  it('atölyeler alanlarına göre ayrı alanda; alanı olmayanlar Atölyeler alanında', () => {
+    const w = (id: string, zone: string | null) => b(id, { kind: 'workshop', floor: null, zone });
+    const plan = buildPlan([], [b('a'), w('e', 'Atölye binası'), w('k', ' atölye  BİNASI'), w('m', 'Bahçe atölyeleri'), w('x', null)], L);
+    expect(plan.map((a) => [a.name, a.spots.length])).toEqual([
+      ['1. Kat', 1],
+      ['Atölye binası', 2],
+      ['Bahçe atölyeleri', 1],
+      ['Atölyeler', 1],
+    ]);
+    expect(zoneNames([w('e', 'Atölye binası'), w('k', 'atölye binası'), b('c', { zone: 'Sınıfta yok sayılır' })])).toEqual(['Atölye binası']);
+  });
+
+  it('boş yer: kutularla çakışmayan ilk yer', () => {
+    expect(freeSpot([])).toEqual({ x: 17, y: 22, vertical: false });
+    expect(freeSpot([{ x: 17, y: 22, vertical: false }])).toEqual({ x: 39, y: 22, vertical: false });
+    const full = [17, 39, 61, 83].map((x) => ({ x, y: 22, vertical: false }));
+    expect(freeSpot(full)).toEqual({ x: 17, y: 78, vertical: false });
+  });
+
   it('alan yoksa katlara göre koridorun iki yanına dizer', () => {
     const plan = buildPlan([], [b('a'), b('b'), b('c'), b('w', { kind: 'workshop', floor: null }), b('n', { floor: null })], L);
     expect(plan.map((a) => a.name)).toEqual(['1. Kat', 'Atölyeler', 'Katı seçilmemiş']);

@@ -32,6 +32,10 @@ export interface BoardRow {
   condition?: BoardCondition;
   className: string | null;
   floor: string | null;
+  /** Atölye ve laboratuvarın alanı (ör. "Atölye binası"); sınıfta null */
+  zone?: string | null;
+  /** Yer adı (krokideki kod) */
+  placeName?: string | null;
   breakExempt: boolean;
   online: boolean;
   lastSeenAt: string | null;

@@ -19,6 +19,8 @@ export const boardSchema = z.object({
   roomClassIds: z.array(z.uuid()).max(60).optional(),
   roomSubjects: z.array(z.string().trim().min(1).max(80)).max(60).optional(),
   floor: z.string().trim().max(40).nullable().optional(),
+  /** Atölye ve laboratuvarın alanı (ör. "Atölye binası"); sınıfta yok sayılır */
+  zone: z.string().trim().max(40).nullable().optional(),
   /** Yer adı (krokideki kod, ör. "A-Kat1-02") */
   placeName: z.string().trim().max(30).nullable().optional(),
   breakExempt: z.boolean().optional(),

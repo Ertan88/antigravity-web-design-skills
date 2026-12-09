@@ -1,7 +1,7 @@
 import { BoardJobs } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
 import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, FaultList, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
-import { BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
+import { BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -28,6 +28,8 @@ interface Board {
   classGroupId: string | null;
   className: string | null;
   floor: string | null;
+  /** Atölye ve laboratuvarın alanı (ör. "Atölye binası") */
+  zone?: string | null;
   breakExempt: boolean;
   channel: 'stable' | 'beta';
   paired: boolean;
@@ -76,13 +78,15 @@ function setupGap(b: Board): string | null {
 
 interface BoardOptions {
   areas: string[];
+  /** Daha önce girilen atölye alanları */
+  zones?: string[];
   floors: string[];
   outdoorAreas: string[];
   subjects: string[];
   classSubjects?: Record<string, string[]>;
 }
 
-type FormValue = { name: string; placeName: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; breakExempt: boolean; channel: 'stable' | 'beta'; volumeMax: number | null; noiseOff: boolean };
+type FormValue = { name: string; placeName: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; zone: string; breakExempt: boolean; channel: 'stable' | 'beta'; volumeMax: number | null; noiseOff: boolean };
 
 const chip = (on: boolean) => clsx('inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors', on ? 'border-ink bg-ink text-surface' : 'border-slate-200 text-slate-600 hover:border-slate-400');
 
@@ -254,6 +258,48 @@ function useRoomLabels() {
   return sharedRoomLabels(info.data?.name ?? '', info.data?.settings?.schoolType);
 }
 
+/**
+ * Atölyenin alanı (ör. "Atölye binası"): daha önce girilen alanlar seçilir, yoksa "Yeni alan" yazılır. Kat planında bu
+ * adla alan olur, Tahtalar listesinde tahta bu başlığın altında durur.
+ */
+function ZoneField({ value, zones, onChange }: { value: string; zones: string[]; onChange: (v: string) => void }) {
+  const list = zones;
+  const known = list.some((z) => zoneKey(z) === zoneKey(value));
+  const [typing, setTyping] = useState(Boolean(value.trim()) && !known);
+  return (
+    <div>
+      <div className="mb-1.5 text-sm font-semibold text-slate-700">Hangi alanda?</div>
+      <p className="mb-1.5 text-xs text-slate-500">Kat planında bu adla alan açılır; tahta listede bu başlığın altında durur.</p>
+      <div className="flex flex-wrap gap-1.5">
+        {list.map((z) => (
+          <button
+            key={z}
+            type="button"
+            className={chip(!typing && zoneKey(z) === zoneKey(value))}
+            onClick={() => {
+              setTyping(false);
+              onChange(zoneKey(z) === zoneKey(value) && !typing ? '' : z);
+            }}
+          >
+            {z}
+          </button>
+        ))}
+        <button
+          type="button"
+          className={clsx(chip(typing), !typing && 'border-dashed')}
+          onClick={() => {
+            setTyping(true);
+            onChange('');
+          }}
+        >
+          + Yeni alan
+        </button>
+      </div>
+      {typing && <Input className="mt-2" aria-label="Yeni alanın adı" value={value} onChange={(e) => onChange(e.target.value)} placeholder="ör. Atölye binası" maxLength={40} autoFocus />}
+    </div>
+  );
+}
+
 function BoardForm({ value, onChange, classes, options }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined }) {
   const room = useRoomLabels();
   const settings = useSchool().data?.settings;
@@ -338,6 +384,7 @@ function BoardForm({ value, onChange, classes, options }: { value: FormValue; on
               ))}
             </div>
           </div>
+          <ZoneField value={value.zone} zones={options?.zones ?? []} onChange={(zone) => onChange({ ...value, zone })} />
         </>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -575,6 +622,8 @@ function RulesCard() {
 
 /** Süzgeç ve gruplar: kat adı ya da atölye ve laboratuvarlar */
 const WORKSHOP = '__atolye__';
+/** Liste grubu: atölye alanı (ör. "__alan__Atölye binası") */
+const ZONE = '__alan__';
 const FILE_MAX_MB = 50;
 
 /** Tahtaların üstünde anons: üstte bant ya da tam ekran; bütün okula ya da bir kata */
@@ -734,7 +783,7 @@ export function BoardsPage() {
   const [floor, setFloor] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Board | null>(null);
-  const empty: FormValue & { code: string } = { code: '', name: '', placeName: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', breakExempt: false, channel: 'stable', volumeMax: null, noiseOff: false };
+  const empty: FormValue & { code: string } = { code: '', name: '', placeName: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', zone: '', breakExempt: false, channel: 'stable', volumeMax: null, noiseOff: false };
   const [form, setForm] = useState<FormValue & { code: string }>(empty);
   const options = useQuery({ queryKey: [schoolId, 'boards', 'options'], queryFn: () => api<BoardOptions>(`${path}/options`) });
   const [busy, setBusy] = useState(false);
@@ -757,7 +806,9 @@ export function BoardsPage() {
     for (const f of floors) g.push({ key: f, title: f, rows: all.filter((b) => b.kind === 'class' && b.floor === f) });
     const noFloor = all.filter((b) => b.kind === 'class' && !b.floor);
     if (noFloor.length) g.push({ key: '', title: floors.length ? 'Katı seçilmemiş' : 'Sınıflar', rows: noFloor });
-    const ws = all.filter((b) => b.kind === 'workshop');
+    // Atölye ve laboratuvarlar alanlarına göre (ör. "Atölye binası"); alanı girilmemiş olanlar tek grupta
+    for (const z of zoneNames(all)) g.push({ key: `${ZONE}${z}`, title: z, rows: all.filter((b) => b.kind === 'workshop' && b.zone && zoneKey(b.zone) === zoneKey(z)) });
+    const ws = all.filter((b) => b.kind === 'workshop' && !b.zone?.trim());
     if (ws.length) g.push({ key: WORKSHOP, title: room.many, rows: ws });
     return g.filter((x) => x.rows.length);
   }, [all, floors, room.many]);
@@ -841,7 +892,7 @@ export function BoardsPage() {
   const [settingsTab, setSettingsTab] = useState<BoardSettingsTab>('open');
   const [fileOpen, setFileOpen] = useState(false);
   const openEdit = (b: Board) => {
-    setForm({ code: '', name: b.needsSetup ? '' : b.name, placeName: b.placeName ?? '', kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null, noiseOff: b.noiseOff ?? false });
+    setForm({ code: '', name: b.needsSetup ? '' : b.name, placeName: b.placeName ?? '', kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', zone: b.zone ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null, noiseOff: b.noiseOff ?? false });
     setError(null);
     setEditing(b);
   };
@@ -851,11 +902,12 @@ export function BoardsPage() {
     setAdding(true);
   };
   const lockAll = async () => {
-    const target = floor === WORKSHOP ? room.inMany : floor ? `${floor}'taki` : 'Okuldaki';
+    const zoneOf = floor.startsWith(ZONE) ? floor.slice(ZONE.length) : null;
+    const target = floor === WORKSHOP ? room.inMany : zoneOf !== null ? `“${zoneOf}” alanındaki` : floor ? `${floor}'taki` : 'Okuldaki';
     const n = floor ? (groups.find((x) => x.key === floor)?.rows.length ?? 0) : all.length;
     if (!(await confirm({ title: `${target} bütün tahtalar kilitlensin mi?`, message: `${n} tahta hemen kilitlenir; açık derslerde öğretmen karekodu yeniden okutarak açar.`, tone: 'danger', confirmLabel: 'Kilitle', icon: Lock, hold: true, holdLabel: 'Kilitlemek için basılı tutun' }))) return;
     try {
-      const r = await api<{ count: number }>(`${path}/lock-all`, { method: 'POST', body: floor === WORKSHOP ? { kind: 'workshop' } : { floor: floor || null } });
+      const r = await api<{ count: number }>(`${path}/lock-all`, { method: 'POST', body: floor === WORKSHOP ? { kind: 'workshop', zone: '' } : zoneOf !== null ? { kind: 'workshop', zone: zoneOf } : { floor: floor || null } });
       toast.success(`${r.count} tahta kilitlendi`);
       await refresh();
     } catch (e) {
@@ -863,7 +915,7 @@ export function BoardsPage() {
     }
   };
 
-  const payload = () => ({ name: form.name.trim(), placeName: form.placeName.trim() || null, kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, breakExempt: form.breakExempt, volumeMax: form.volumeMax, noiseOff: form.noiseOff });
+  const payload = () => ({ name: form.name.trim(), placeName: form.placeName.trim() || null, kind: form.kind, classGroupId: form.kind === 'class' ? form.classGroupId || null : null, roomClassIds: form.roomClassIds, roomSubjects: form.roomSubjects, floor: form.floor.trim() || null, zone: form.kind === 'workshop' ? form.zone.trim() || null : null, breakExempt: form.breakExempt, volumeMax: form.volumeMax, noiseOff: form.noiseOff });
 
   const save = async () => {
     setBusy(true);
