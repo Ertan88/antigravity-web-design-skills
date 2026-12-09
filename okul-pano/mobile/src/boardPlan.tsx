@@ -1,4 +1,4 @@
-import { BOARD_FAULT_LABELS, buildPlan, errorText, type BoardFaultKind, planBoxText, planState, PLAN_ASPECT, PLAN_BOX_H, PLAN_COLORS, PLAN_STATE_COLOR, PLAN_STATE_LABEL, type BuiltArea, type PlanItem, type PlanArea, type PlanColor } from '@okulpano/shared';
+import { BOARD_FAULT_LABELS, buildPlan, doorSize, errorText, type BoardFaultKind, planBoxText, planState, PLAN_ASPECT, PLAN_BOX_H, PLAN_COLORS, PLAN_STATE_COLOR, PLAN_STATE_LABEL, type BuiltArea, type PlanItem, type PlanArea, type PlanColor } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -137,8 +137,8 @@ function Room({ area, byId, onBox, selected, big }: { area: BuiltArea; byId: Map
             </View>
           )}
           {area.doors.map((d, i) => {
-            const dw = d.vertical ? 6 : w * 0.3;
-            const dh = d.vertical ? h * 0.36 : 6;
+            const dw = d.vertical ? 6 : (w * doorSize(d)) / 100;
+            const dh = d.vertical ? (h * doorSize(d)) / 100 : 6;
             return <View key={i} pointerEvents="none" style={{ position: 'absolute', left: (d.x / 100) * w - dw / 2, top: (d.y / 100) * h - dh / 2, width: dw, height: dh, borderRadius: 3, backgroundColor: '#e11d48' }} />;
           })}
           {area.spots.map((s) => {

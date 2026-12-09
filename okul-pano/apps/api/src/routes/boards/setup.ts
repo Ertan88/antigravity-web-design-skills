@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { freeSpot, schoolSettingsSchema, zoneKey } from '@okulpano/shared';
+import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, UUID_RE } from '../../context.ts';
@@ -9,11 +10,15 @@ import { boardHub, offlineCode } from '../../lib/boards.ts';
 import { canFinish, setupView, SETUP_LATER_OK, SETUP_MANUAL, type BoardSetup } from '../../lib/boardSetup.ts';
 import { pairingCode, sha256 } from '../../lib/crypto.ts';
 import { badRequest, forbidden, notFound, parse } from '../../lib/errors.ts';
-import { boardSchema } from './common.ts';
+import { beepWav } from '../../lib/beepWav.ts';
+import { boardSchema, versionLess } from './common.ts';
 import type { Ctx } from './context.ts';
 
+/** Bu sürümden başlayarak tahta ses denemesinde sesi kapalıysa açar ("beep") */
+const SOUND_TEST_FROM = '0.24.1';
+
 export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
-  const { db, secretOf, nowFor, base, member, manage, boardAdmin, loadBoard, toPublic, placeOf } = ctx;
+  const { db, voiceClips, secretOf, nowFor, base, member, manage, boardAdmin, loadBoard, toPublic, placeOf } = ctx;
 
   const ENROLL_KEEP_DAYS = 7;
   app.get(`${base}/enroll-keys`, manage, async (req) => {
@@ -187,11 +192,20 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
     return (await toPublic([updated!], req))[0];
   });
 
-  /** Ses denemesi: tahta kısa bir uyarı sesi çalar ve bandında "Ses denemesi" yazar; telefonda "Duydum" işaretlenir */
+  /**
+   * Ses denemesi: tahta üç kez uyarı sesi çalar ve bandında "Ses denemesi" yazar; telefonda "Duydum" işaretlenir.
+   * Ses, sesli anons gibi kayıt olarak gönderilir: anonsu çalabilen her tahta sürümü bunu da çalar (uyarı sesi
+   * yalnızca 0.20 ve sonrasında vardı, kararlı kanaldaki eski sürümler sessiz kalıyordu). 0.24.1 ve sonrası
+   * "beep" ile sesi kapalıysa açar ve kayıt inmezse kendi uyarı sesini çalar.
+   */
   app.post(`${base}/:id/setup/sound`, { ...manage, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const b = await loadBoard(req);
     if (!boardHub.isOnline(b.id)) throw badRequest('Tahta şu an bağlı değil.');
-    boardHub.send(b.id, { type: 'notice', text: 'Ses denemesi', full: false, seconds: 10, by: null, beep: true });
+    const id = randomBytes(12).toString('base64url');
+    voiceClips.set(id, { data: beepWav(), ext: 'wav', boards: new Set([b.id]), expires: Date.now() + 10 * 60_000 });
+    for (const [k, v] of voiceClips) if (v.expires < Date.now()) voiceClips.delete(k);
+    const beep = !b.agentVersion || !versionLess(b.agentVersion, SOUND_TEST_FROM);
+    boardHub.send(b.id, { type: 'notice', text: 'Ses denemesi', full: false, seconds: 20, by: null, voice: `${id}.wav`, beep });
     return { ok: true };
   });
 

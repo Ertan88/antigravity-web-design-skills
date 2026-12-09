@@ -90,7 +90,12 @@ describe('akıllı tahta', () => {
     const sent = vi.spyOn(boardHub, 'send');
     try {
       expectStatus(await owner.post(path(`boards/${boardId}/setup/sound`)), 200);
-      expect(sent).toHaveBeenCalledWith(boardId, expect.objectContaining({ type: 'notice', beep: true }));
+      expect(sent).toHaveBeenCalledWith(boardId, expect.objectContaining({ type: 'notice', beep: true, seconds: 20, voice: expect.stringMatching(/\.wav$/) }));
+      // Ses kayıt olarak gider: anonsu çalabilen eski tahta sürümleri de çalar
+      const voice = (sent.mock.calls.at(-1)![1] as { voice: string }).voice;
+      const wav = await t.app.inject({ method: 'GET', url: `/api/board/voice/${voice}`, headers: { authorization: `Bearer ${boardToken}` } });
+      expectStatus(wav, 200);
+      expect(wav.rawPayload.subarray(0, 4).toString()).toBe('RIFF');
       expect((await owner.post(path(`boards/${boardId}/setup/finish`))).json().message).toMatch(/Güvenlik adımlarını/);
       for (const item of ['bios', 'source']) expectStatus(await owner.put(path(`boards/${boardId}/setup`), { item, value: 'ok' }), 200);
       expectStatus(await owner.put(path(`boards/${boardId}/setup`), { item: 'admin', value: 'later' }), 200);
@@ -308,7 +313,7 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, placeName: ' A-Kat1-02 ' }), 200);
     expect((await owner.get(path('boards'))).json()[0].placeName).toBe('A-Kat1-02');
     const planBody = (imageUrl: string | null = null) => ({
-      areas: [{ key: 'yeni-1', name: 'Ana Bina · Kat 1', building: 'Ana Bina', color: 'indigo', doors: [{ x: 0, y: 50, vertical: true }], imageUrl }],
+      areas: [{ key: 'yeni-1', name: 'Ana Bina · Kat 1', building: 'Ana Bina', color: 'indigo', doors: [{ x: 0, y: 50, vertical: true }, { x: 50, y: 100, vertical: false, size: 15 }], imageUrl }],
       boards: [{ id: boardId, area: 'yeni-1', x: 27, y: 22, vertical: false }],
     });
     expectStatus(await owner.put(path('boards/plan'), planBody('/uploads/00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000.png')), 400);
@@ -316,7 +321,7 @@ describe('akıllı tahta', () => {
     expectStatus(await as('Ayşe', 'PUT', path('boards/plan'), LESSON, planBody()), 403);
     expectStatus(await owner.put(path('boards/plan'), planBody()), 200);
     const areas = (await owner.get(path('boards/plan'))).json();
-    expect(areas).toEqual([expect.objectContaining({ name: 'Ana Bina · Kat 1', building: 'Ana Bina', color: 'indigo', doors: [{ x: 0, y: 50, vertical: true }] })]);
+    expect(areas).toEqual([expect.objectContaining({ name: 'Ana Bina · Kat 1', building: 'Ana Bina', color: 'indigo', doors: [{ x: 0, y: 50, vertical: true }, { x: 50, y: 100, vertical: false, size: 15 }] })]);
     expect((await owner.get(path('boards'))).json()[0].plan).toEqual({ areaId: areas[0].id, x: 27, y: 22, vertical: false });
     // Var olan alan kimliğiyle güncellenir (yeni alan açılmaz)
     expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, name: 'Ana Bina · Zemin' }], boards: [{ id: boardId, area: areas[0].id, x: 50, y: 80, vertical: true }] }), 200);

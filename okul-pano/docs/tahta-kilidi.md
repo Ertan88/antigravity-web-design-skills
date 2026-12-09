@@ -281,7 +281,10 @@ doldurulur. Yalnızca idare ve tahta sorumluları açar.
    denetler ve sağlık bildiriminde gönderir (0.21.0 öncesi "bilinmiyor"). BIOS şifresi, kaynak kilidi ve yönetici
    şifresi tahtadan doğrulanamaz: kurulumu yapan "Tamam" ya da "Sonra" işaretler.
 4. **Bağlantı ve saat** (zorunlu): tahta bağlı, saat farkı 1 dakikadan az.
-5. **Deneme** (zorunlu): telefondan aç, kilitle; ses denemesinde tahta üç kez uyarı sesi çalar ("Duydum").
+5. **Deneme** (zorunlu): telefondan aç, kilitle; ses denemesinde tahta üç kez uyarı sesi çalar ("Duydum"). Ses, sesli
+   anons gibi kayıt (WAV) olarak gönderilir; böylece kararlı kanaldaki eski sürümler de çalar (uyarı sesi 0.20'de
+   eklenmişti, öncekiler sessiz kalıyordu). Bant 20 saniye görünür. 0.24.1 ve sonrası ses kapalıysa açar, çok kısıksa
+   okulun ses sınırını aşmadan %50'ye çıkarır; çalıcı olarak sırayla `paplay`, `pw-play`, `aplay`, GStreamer denenir.
 6. **Sürüm**: tahta programı güncel mi.
 
 Zorunlular bitmeden "Kurulumu bitir" açılmaz. Sonraya bırakılan ya da tahtanın bulduğu güvenlik eksikleri panelde

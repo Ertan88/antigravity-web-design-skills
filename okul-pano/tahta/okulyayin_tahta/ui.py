@@ -1976,6 +1976,11 @@ def play_notice(n):
             players.append(["cvlc", "--play-and-exit", "--quiet", path])
         if shutil.which("mplayer"):
             players.append(["mplayer", "-really-quiet", "-novideo", path])
+        # WAV (ses denemesi) GStreamer ya da medya oynatıcısı olmadan da çalar
+        if path.lower().endswith(".wav"):
+            players.extend([p, path] for p in ("paplay", "pw-play") if shutil.which(p))
+            if shutil.which("aplay"):
+                players.append(["aplay", "-q", path])
         for args in players:
             try:
                 r = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
@@ -2147,15 +2152,50 @@ def beep_file():
     return BEEP_PATH
 
 
+def beep_players(path):
+    """Uyarı sesini çalabilecek programlar, denenme sırasıyla (biri çalamazsa sıradaki denenir)"""
+    out = []
+    for name in ("paplay", "pw-play"):
+        if shutil.which(name):
+            out.append([name, path])
+    if shutil.which("aplay"):
+        out.append(["aplay", "-q", path])
+    if shutil.which("gst-play-1.0"):
+        out.append(["gst-play-1.0", "--no-interactive", path])
+    return out
+
+
 def play_beep():
     path = beep_file()
-    player = shutil.which("paplay") or shutil.which("gst-play-1.0") or shutil.which("aplay")
-    if not path or not player:
+    if not path:
         return
-    args = [player, "--no-interactive", path] if player.endswith("gst-play-1.0") else [player, "-q", path] if player.endswith("aplay") else [player, path]
+
+    def run():
+        for args in beep_players(path):
+            try:
+                if subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode == 0:
+                    return
+                print("uyarı sesi çalınamadı:", args[0], file=sys.stderr)
+            except (OSError, subprocess.SubprocessError) as e:
+                print("uyarı sesi çalınamadı:", args[0], e, file=sys.stderr)
+        print("uyarı sesi çalınamadı: çalıcı program yok", file=sys.stderr)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def ensure_audible(limit, floor=50):
+    """Ses denemesi: varsayılan çıkış kapalıysa açılır, sesi çok kısıksa okulun ses sınırını aşmadan yükseltilir"""
+    if not shutil.which("pactl"):
+        return
     try:
-        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    except OSError:
+        if sink_muted():
+            subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+        out = subprocess.run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, timeout=3).stdout
+        levels = [int(x) for x in re.findall(r"(\d+)%", out)]
+        target = min(floor, int(limit)) if limit else floor
+        if levels and max(levels) < target:
+            subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "{}%".format(target)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except (OSError, subprocess.SubprocessError, ValueError):
         pass
 
 
@@ -2415,11 +2455,14 @@ class App:
         n = self.state.get("notice") or {}
         if n.get("id") and n.get("id") != getattr(self, "played_notice", None):
             self.played_notice = n["id"]
-            play_notice(n)
-            # İlk kurulumdaki ses denemesi: uyarı sesi üç kez (telefonda "Duydum" işaretlenir)
+            # İlk kurulumdaki ses denemesi (telefonda "Duydum" işaretlenir): ses kapalıysa ya da çok kısıksa açılır.
+            # Ses kayıt olarak gelir; kayıt inmediyse uyarı sesi üç kez çalar.
             if n.get("beep"):
-                for i in range(3):
-                    GLib.timeout_add(i * 900, lambda: (play_beep(), False)[1])
+                ensure_audible(self.state.get("volumeMax"))
+                if not n.get("voice"):
+                    for i in range(3):
+                        GLib.timeout_add(i * 900, lambda: (play_beep(), False)[1])
+            play_notice(n)
         # Tahta açıkken anons ayrı pencerede (kilitliyken kilit ekranının içinde çizilir)
         notice = self.state.get("notice") if not locked else None
         kind = (notice or {}).get("full")

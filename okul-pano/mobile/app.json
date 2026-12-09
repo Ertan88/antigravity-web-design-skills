@@ -3,7 +3,7 @@
     "name": "Okul Yayın",
     "slug": "okul-pano",
     "scheme": "okulpano",
-    "version": "1.54.16",
+    "version": "1.54.17",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#f7f6f3",
@@ -35,7 +35,7 @@
         "RECORD_AUDIO",
         "USE_BIOMETRIC"
       ],
-      "versionCode": 1259,
+      "versionCode": 1260,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0E5E66"

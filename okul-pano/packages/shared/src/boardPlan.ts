@@ -52,7 +52,7 @@ export const PLAN_ITEM_LABELS: Record<PlanItemType, string> = {
 export const PLAN_ITEM_DEFAULTS: Record<PlanItemType, { w: number; h: number; name: string | null }> = {
   room: { w: 18, h: 26, name: 'Oda' },
   hall: { w: 60, h: 14, name: null },
-  stairs: { w: 10, h: 20, name: null },
+  stairs: { w: 8, h: 30, name: null },
   lift: { w: 6, h: 11, name: null },
   wc: { w: 9, h: 16, name: null },
   exit: { w: 3, h: 14, name: null },
@@ -66,7 +66,16 @@ export interface PlanDoor {
   x: number;
   y: number;
   vertical: boolean;
+  /** Uzunluk: yatay girişte alan genişliğinin, dik girişte yüksekliğinin yüzdesi (yoksa hazır "Orta") */
+  size?: number;
 }
+
+/** Giriş boyutları: Dar / Orta / Geniş (alanın yüzdesi); Orta eski girişlerin boyutudur */
+export const PLAN_DOOR_SIZES = { narrow: { h: 15, v: 18 }, medium: { h: 30, v: 36 }, wide: { h: 50, v: 60 } } as const;
+export type PlanDoorPreset = keyof typeof PLAN_DOOR_SIZES;
+export const PLAN_DOOR_MIN = 5;
+/** Girişin uzunluğu (yüzde) */
+export const doorSize = (d: Pick<PlanDoor, 'vertical' | 'size'>) => d.size ?? (d.vertical ? PLAN_DOOR_SIZES.medium.v : PLAN_DOOR_SIZES.medium.h);
 
 export interface PlanArea {
   id: string;

@@ -1,4 +1,4 @@
-import { BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, PLAN_COLOR_KEYS, PLAN_ITEM_MAX, PLAN_ITEM_TYPES, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
+import { BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, PLAN_COLOR_KEYS, PLAN_DOOR_MIN, PLAN_ITEM_MAX, PLAN_ITEM_TYPES, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -204,7 +204,7 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
           name: z.string().trim().min(1, 'Alana bir ad verin.').max(60),
           building: z.string().trim().max(40).nullable().optional(),
           color: z.enum(PLAN_COLOR_KEYS as [PlanColor, ...PlanColor[]]),
-          doors: z.array(z.object({ x: pct, y: pct, vertical: z.boolean() })).max(6),
+          doors: z.array(z.object({ x: pct, y: pct, vertical: z.boolean(), size: z.number().min(PLAN_DOOR_MIN).max(100).optional() })).max(6),
           items: z
             .array(z.object({ id: z.string().min(1).max(40), type: z.enum(PLAN_ITEM_TYPES), x: pct, y: pct, w: z.number().min(1).max(100), h: z.number().min(1).max(100), name: z.string().trim().max(40).nullable() }))
             .max(PLAN_ITEM_MAX, `Bir alanda en çok ${PLAN_ITEM_MAX} öğe olabilir.`)
