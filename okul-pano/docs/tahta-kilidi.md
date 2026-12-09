@@ -94,6 +94,11 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   gizli değişkenindedir. Tahtada genel anahtar paketle gelir; imzası tutmayan paket kurulmaz (`gpgv`).
 - Kanal: kararlı ve deneme. Panelden bir tahta deneme kanalına alınır; yeni sürüm önce orada çalışır.
 - Kurulum ders saatinde yapılmaz (gece 03.00 ya da ders dışı); yeni sürüm açılmazsa eski sürüme dönülür.
+- Sunucu, çevrimiçi, kilitli ve eski sürümdeki tahtaya 3 dakikada bir "güncelle" der. 0.12.8'den eski sürümler
+  güncellemeye 10 dakikada bir bakar ve yalnızca teneffüsün ilk dakikalarında kurar; zil düzeni 10 dakikanın katıysa
+  bakış her gün aynı dakikaya düşer ve tahta kendiliğinden hiç güncellenemez. Kurulum olmadıysa yarım saat beklenir.
+- Panel: çevrimiçi ve eski sürümdeki tahtada turuncu "Güncelleme bekliyor", kapalı olanda kırmızı "Açılınca
+  güncellenecek". Son sürüm bilinmiyorsa (yayım bildirimi okunamadı) "Güncel" yazılmaz.
 
 ## 6b. Ses sınırı, kullanım raporu, kat planı, kurcalama
 

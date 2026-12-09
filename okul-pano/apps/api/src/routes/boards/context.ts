@@ -75,10 +75,15 @@ export function makeCtx(app: FastifyInstance) {
     // Ders saatleri okulun genel ziliyle (kapalı tahta ders dışında sorun sayılmaz)
     const hours = rows.length ? inSchoolHours(await boardDay(db, req.ctx.school as typeof schools.$inferSelect, { ...rows[0]!, classGroupId: null, floor: null, kind: 'class' }, now)) : false;
     const showWho = req.ctx.boardManager;
-    // Son sürüm: yayım bildirimi (testte ağa çıkılmaz) ya da tahtaların son denetimde bildirdiği en yeni sürüm
+    // Son sürüm: yayım bildirimi (testte ağa çıkılmaz). Bildirim okunamadıysa son sürüm bilinmez: tahtaların eskiden
+    // bildirdiği sürüm "güncel" sayılmaz. Yeni yayımdan hemen sonra (önbellek) tahtanın gördüğü daha yeni sürüm alınır.
     const latest = new Map<string, string | null>();
     for (const ch of new Set(rows.map((r) => r.channel))) {
       let v = env.NODE_ENV === 'test' ? null : await latestRelease(manifestUrl(ch));
+      if (!v) {
+        latest.set(ch, null);
+        continue;
+      }
       for (const r of rows) {
         const seen = ((r.health as { update?: { latest?: unknown } } | null)?.update?.latest ?? null) as string | null;
         if (r.channel === ch && typeof seen === 'string' && (!v || versionLess(v, seen))) v = seen;
@@ -102,7 +107,7 @@ export function makeCtx(app: FastifyInstance) {
         .where(and(eq(boardEvents.schoolId, req.ctx.schoolId), inArray(boardEvents.action, ['unlock', 'offline-unlock']), gte(boardEvents.createdAt, dayStart)))
         .orderBy(asc(boardEvents.createdAt));
       for (const e of ev) {
-        const how = e.action === 'offline-unlock' ? 'code' : e.note === 'uzaktan' ? 'remote' : e.note === 'parmak izi' ? 'bio' : 'scan';
+        const how = e.action === 'offline-unlock' || e.note === 'internetsiz kod' ? 'code' : e.note === 'uzaktan' ? 'remote' : e.note === 'parmak izi' ? 'bio' : 'scan';
         opens.set(e.boardId, { by: e.by ?? null, at: e.at, how });
       }
     }

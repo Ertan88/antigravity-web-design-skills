@@ -1,3 +1,6 @@
+import { NUDGE_EVERY_MS, runBoardUpdateNudge } from '../src/lib/boardUpdateNudge.ts';
+import { eq } from 'drizzle-orm';
+import { boards } from '../src/db/schema.ts';
 import { runBoardUsage } from '../src/lib/boardUsage.ts';
 import { boardCondition, boardHub } from '../src/lib/boards.ts';
 import { boardLink } from '../src/routes/boards.ts';
@@ -808,6 +811,46 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardLockImageUrl: own } }), 200);
     expect(await plan()).toEqual({ theme: 'image', imageUrl: own, dim: 2 });
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardLockTheme: 'teal', boardLockImageUrl: null, boardLockDim: 3 } }), 200);
+  });
+
+  it('eski sürümdeki kilitli ve bağlı tahtaya güncelleme hatırlatması gider; açık, güncel ya da kurulumu yeni olmamış tahtaya gitmez', async () => {
+    const { db } = t.app.deps;
+    const got: string[] = [];
+    const off = boardHub.subscribe(boardId, (m) => got.push(m.type));
+    try {
+      const latest = async () => '0.19.0';
+      const now = new Date('2026-12-02T09:45:00+03:00');
+      await db.update(boards).set({ agentVersion: '0.12.4', unlockedUntil: null, exam: null, health: {} }).where(eq(boards.id, boardId));
+      expect(await runBoardUpdateNudge(t.app.deps, now, latest)).toBe(1);
+      expect(got.filter((x) => x === 'update')).toHaveLength(1);
+      // Birkaç dakika dolmadan yeniden gönderilmez
+      expect(await runBoardUpdateNudge(t.app.deps, new Date(now.getTime() + 60_000), latest)).toBe(0);
+      // Kurulum olmadıysa yarım saat beklenir
+      const later = new Date(now.getTime() + NUDGE_EVERY_MS + 1000);
+      await db.update(boards).set({ health: { update: { state: 'failed', at: later.toISOString() } } }).where(eq(boards.id, boardId));
+      expect(await runBoardUpdateNudge(t.app.deps, later, latest)).toBe(0);
+      // Açık tahta
+      await db.update(boards).set({ health: {}, unlockedUntil: new Date(later.getTime() + 600_000) }).where(eq(boards.id, boardId));
+      expect(await runBoardUpdateNudge(t.app.deps, later, latest)).toBe(0);
+      // Güncel tahta
+      await db.update(boards).set({ unlockedUntil: null, agentVersion: '0.19.0' }).where(eq(boards.id, boardId));
+      expect(await runBoardUpdateNudge(t.app.deps, later, latest)).toBe(0);
+      // Son sürüm bilinmiyorsa
+      await db.update(boards).set({ agentVersion: '0.12.4' }).where(eq(boards.id, boardId));
+      expect(await runBoardUpdateNudge(t.app.deps, later, async () => null)).toBe(0);
+      expect(await runBoardUpdateNudge(t.app.deps, later, latest)).toBe(1);
+    } finally {
+      off();
+    }
+  });
+
+  it('bağlantısı olmayan tahtada karekodla açılış panelde "internetsiz kodla" görünür', async () => {
+    const res = (await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json();
+    expect(res).toMatchObject({ ok: true, online: false });
+    expect(res.offlineCode).toBeTruthy();
+    const card = (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === boardId);
+    expect(card.lastOpen).toMatchObject({ by: 'Ayşe Yılmaz', how: 'code' });
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
   });
 
   it('anahtar yenilenince tahta eski anahtarla bağlanamaz', async () => {

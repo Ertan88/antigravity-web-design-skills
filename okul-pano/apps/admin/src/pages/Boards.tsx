@@ -108,7 +108,8 @@ function openerLines(b: Board): { main: string | null; sub: string | null } {
   if (b.unlocked || b.exam) return { main: null, sub: b.unlocked?.by ?? b.exam?.by ?? null };
   if (!b.paired || b.needsSetup || b.lastOpen === undefined) return { main: null, sub: null };
   if (!o) return { main: null, sub: 'Bugün açılmadı' };
-  return { main: null, sub: `Son açan: ${o.by ? formalName(o.by) : 'internetsiz kod'} (${hhmm(o.at)})` };
+  if (!o.by) return { main: null, sub: `Son açılış: internetsiz kodla (${hhmm(o.at)})` };
+  return { main: null, sub: `Son açan: ${formalName(o.by)} (${hhmm(o.at)}${o.how === 'code' ? ', internetsiz kodla' : ''})` };
 }
 
 /** Son güncelleme denetiminin sonucu (tahta bildirir): panelde "Hepsini güncelle" sonrası ne olduğu görünsün */
@@ -118,7 +119,8 @@ function updateText(b: Board): string | null {
   const v = b.agentVersion ? `sürüm ${b.agentVersion}` : '';
   if (u.state === 'latest') return `${v} · güncel`;
   if (u.state === 'installing') return `güncelleniyor${u.latest ? ` → ${u.latest}` : ''}`;
-  if (u.state === 'waiting') return `${v} · kilitlenince güncellenecek`;
+  // Bekleme nedeni: açık tahta kilitlenince, kilitli tahta ilk uygun anda (eski sürümler yalnızca teneffüste ve ders dışında) kurar
+  if (u.state === 'waiting') return `${v} · ${b.unlocked ? 'kilitlenince güncellenecek' : 'teneffüste güncellenecek'}`;
   if (u.state === 'failed') return `${v} · güncelleme olmadı`;
   return v || null;
 }
@@ -130,18 +132,19 @@ const versionLess = (a: string, b: string) => {
   return false;
 };
 
-/** Kartta sürüm hapı: kapalı ve eski sürümdeki tahta kırmızı, son sürümdeki yeşil (cam görünümü, iki temada) */
-function versionPill(b: Board): { label: string; tone: 'red' | 'green' } | null {
+/** Kartta sürüm hapı: kapalı ve eski sürümdeki tahta kırmızı, açık ve eski sürümdeki turuncu, son sürümdeki yeşil (cam görünümü, iki temada) */
+function versionPill(b: Board): { label: string; tone: 'red' | 'amber' | 'green' } | null {
   if (!b.paired || !b.agentVersion || !b.latestVersion) return null;
   const old = versionLess(b.agentVersion, b.latestVersion);
   if (!old) return { label: `Güncel · ${b.agentVersion}`, tone: 'green' };
   if (!b.online) return { label: 'Açılınca güncellenecek', tone: 'red' };
-  return null;
+  return { label: 'Güncelleme bekliyor', tone: 'amber' };
 }
 
 const GLASS = 'inline-flex max-w-full items-center rounded-2xl leading-tight bg-linear-to-b px-2.5 py-0.5 text-2xs font-extrabold ring-1 backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_3px_rgb(0_0_0/0.4)]';
 const GLASS_TONE = {
   red: 'from-red-500/25 to-red-500/10 text-red-700 ring-red-500/35',
+  amber: 'from-amber-500/25 to-amber-500/10 text-amber-800 ring-amber-500/40',
   green: 'from-emerald-500/25 to-emerald-500/10 text-emerald-700 ring-emerald-500/35',
 };
 
@@ -740,15 +743,15 @@ export function BoardsPage() {
           <div className="mt-0.5 text-xs font-bold">{st.label}</div>
           {openerLines(b).main && <div className="mt-1 truncate text-xs font-extrabold">{openerLines(b).main}</div>}
           <div className={clsx('truncate text-2xs opacity-70', openerLines(b).main ? 'mt-0.5' : 'mt-1')}>{[openerLines(b).sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
-          {versionPill(b) ? (
+          {versionPill(b) && (
             <div className="mt-1.5">
               <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone])}>
                 {versionPill(b)!.label}
               </span>
             </div>
-          ) : (
-            updateText(b) && <div className="truncate text-2xs opacity-70">{updateText(b)}</div>
           )}
+          {/* Çevrimiçi ve eski sürümdeki tahtada hapın altında sürüm ve bekleme nedeni */}
+          {(!versionPill(b) || versionPill(b)!.tone === 'amber') && updateText(b) && <div className={clsx('truncate text-2xs opacity-70', versionPill(b) && 'mt-1')}>{updateText(b)}</div>}
           {Boolean(b.openFaults?.length) && (
             <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-2xs font-extrabold text-red-700">
               <span className="truncate">Arıza: {b.openFaults!.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ')}</span>

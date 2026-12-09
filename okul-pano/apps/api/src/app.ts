@@ -1,3 +1,4 @@
+import { runBoardUpdateNudge } from './lib/boardUpdateNudge.ts';
 import { runBoardUsage, runBoardUsageRetention } from './lib/boardUsage.ts';
 import { runSpecialDayNotices } from './lib/specialDayNotices.ts';
 import { existsSync } from 'node:fs';
@@ -268,6 +269,8 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       void runScreenOfflineAlerts(deps).catch((err) => app.log.error(err, 'pano kopma bildirimi'));
       // Akıllı tahta kullanım raporu: ders saatinde tahta başına dakika sayımı
       void runBoardUsage(deps).catch((err) => app.log.error(err, 'tahta kullanım sayımı'));
+      // Eski sürümdeki kilitli tahtalara güncelleme hatırlatması (eski sürümler kendiliğinden güncellenemeyebilir)
+      void runBoardUpdateNudge(deps).catch((err) => app.log.error(err, 'tahta güncelleme hatırlatması'));
     }, 60_000);
     minutely.unref();
     first.unref();

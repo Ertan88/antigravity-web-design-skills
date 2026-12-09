@@ -57,7 +57,15 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     // Açanın adı tahtadaki "Tahta açık" kartında görünür (sınıfta zaten bulunan öğretmen ya da idareci)
     const [opener] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
     boardHub.send(b.id, { type: 'unlock', until: until.toISOString(), by: opener?.fullName ?? null, lessonEnd, admin: access.as === 'admin', who: sha256(`${b.id}:${req.ctx.userId}`).slice(0, 16) });
-    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'unlock', via: access.as, note: how === 'remote' ? 'uzaktan' : how === 'bio' ? 'parmak izi' : null });
+    await db.insert(boardEvents).values({
+      schoolId: b.schoolId,
+      boardId: b.id,
+      userId: req.ctx.userId,
+      action: 'unlock',
+      via: access.as,
+      // Tahta çevrimdışıysa açılış telefona verilen internetsiz kodla olur (panelde "internetsiz kodla"); komut tahtaya ulaşmaz
+      note: how === 'bio' ? 'parmak izi' : !online && secretOf(b) ? 'internetsiz kod' : how === 'remote' ? 'uzaktan' : null,
+    });
     // Dersi önceden hazırlama: dersin kendi öğretmeni açtıysa o derse eklediği içerik tahtaya gider
     const p = periodNow(day);
     if (access.as === 'lesson' && p) await sendPreps(b, req.ctx.userId, day.date, p.no);
