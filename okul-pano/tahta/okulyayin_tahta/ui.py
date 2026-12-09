@@ -607,103 +607,108 @@ class LockWindow(Gtk.Window):
         pad = 64 * s
         # Üst: logo, okul, derslik, saat
         draw_header(cr, w, s, pad, v, st.get("logo"))
-        # Sol: halka, durum, sıradaki ders
-        top = 300 * s
-        ring = v.get("ring")
-        rx, ry, rr = pad + 150 * s, top + 150 * s, 140 * s
-        cr.new_path()
-        cr.set_line_width(22 * s)
-        cr.set_source_rgba(1, 1, 1, 0.12)
-        cr.new_sub_path()
-        cr.arc(rx, ry, rr, 0, 2 * math.pi)
-        cr.stroke()
-        if ring:
-            cr.new_path()
-            cr.set_source_rgb(*GOLD)
-            cr.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, ring[1])))
-            cr.stroke()
-            text(cr, v.get("ring_label", ""), rx, ry - 60 * s, 18 * s, alpha=0.7, align="center")
-            text(cr, ring[0], rx, ry - 30 * s, 46 * s, align="center")
+        # Teneffüste ve ders dışında pano bilgileri (tasarım C); derste ve pano kapalıyken bugünkü düzen
+        self.ticker_rect = None
+        if v.get("pano"):
+            self.draw_pano_left(cr, w, h, s, v, offline=not st.get("online"))
         else:
-            text(cr, "KİLİTLİ", rx, ry - 22 * s, 34 * s, alpha=0.8, align="center")
-        lx = rx + rr + 60 * s
-        pw, _ = text(cr, "TAHTA KİLİTLİ", -10000, -10000, 24 * s)  # yalnızca genişlik ölçümü
-        rrect(cr, lx, top + 40 * s, pw + 52 * s, 56 * s, 28 * s)
-        cr.set_source_rgba(RED[0], RED[1], RED[2], 0.2)
-        cr.fill()
-        text(cr, "TAHTA KİLİTLİ", lx + 26 * s, top + 50 * s, 24 * s, color=RED)
-        col_w = w - pad - 520 * s - 60 * s - lx
-        text(cr, v.get("headline", ""), lx, top + 124 * s, 42 * s, max_w=col_w)
-        y = top + 200 * s
-        if v.get("subline"):
-            text(cr, v["subline"], lx, y, 28 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w, lines=2)
-            y += 50 * s
-        # Sınıf, ders, öğretmen alt alta; başta başlığı
-        for label, value in v.get("details") or []:
-            text(cr, label, lx, y + 7 * s, 19 * s, alpha=0.55, weight=Pango.Weight.SEMIBOLD)
-            # Uzun ders adı iki satıra bölünür
-            _, th = text(cr, value, lx + 190 * s, y, 27 * s, max_w=col_w - 190 * s, lines=2)
-            y += max(48 * s, th + 14 * s)
-        content_top = max(top + 330 * s, y + 24 * s)
-        # Duyuru varsa geniş duyuru alanı (tasarım B; nöbetçi üst satırda), yoksa nöbetçi kartı
-        anns = v.get("announcements") or []
-        duty = v.get("duty")
-        if anns:
-            i = int(time.time() // 8) % len(anns)
-            a = anns[i]
-            ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
-            ah = max(200 * s, h - 60 * s - ay)
-            glass(cr, ax, ay, aw, ah, 28 * s)
-            label = "DUYURU" + (" · {} / {}".format(i + 1, len(anns)) if len(anns) > 1 else "")
-            text(cr, label, ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
-            _, th = text(cr, a.get("title", ""), ax + 40 * s, ay + 66 * s, 34 * s, max_w=aw - 80 * s, lines=2)
-            # Atölyede duyurunun altında tek satır: sonraki dersler (sıradaki ders zaten üstte yazıyor)
-            later = [r for r in (v.get("today") or []) if r[2] == "later"][:2]
-            room = ay + ah - (110 if later else 50) * s - (ay + 76 * s + th)
-            if a.get("body") and room > 30 * s:
-                text(cr, a["body"], ax + 40 * s, ay + 76 * s + th, 22 * s, alpha=0.78, weight=Pango.Weight.NORMAL, max_w=aw - 80 * s, lines=1 if room < 70 * s else 2)
-            if later:
-                cr.set_source_rgba(1, 1, 1, 0.12)
-                cr.rectangle(ax + 40 * s, ay + ah - 96 * s, aw - 80 * s, 1.5 * s)
-                cr.fill()
-                line = "   ·   ".join("{} {}".format(r[0].split("–")[0], r[1]) for r in later)
-                tw, _ = text(cr, "Sonra", ax + 40 * s, ay + ah - 80 * s, 20 * s, color=GOLD)
-                text(cr, line, ax + 40 * s + tw + 14 * s, ay + ah - 80 * s, 20 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=aw - 100 * s - tw)
-            if len(anns) > 1:
-                for k in range(len(anns)):
-                    rrect(cr, ax + 40 * s + k * 30 * s + (26 * s if k > i else 0), ay + ah - 36 * s, (40 if k == i else 14) * s, 12 * s, 6 * s)
-                    cr.set_source_rgba(1, 1, 1, 1 if k == i else 0.3)
+            # Sol: halka, durum, sıradaki ders
+            top = 300 * s
+            ring = v.get("ring")
+            rx, ry, rr = pad + 150 * s, top + 150 * s, 140 * s
+            cr.new_path()
+            cr.set_line_width(22 * s)
+            cr.set_source_rgba(1, 1, 1, 0.12)
+            cr.new_sub_path()
+            cr.arc(rx, ry, rr, 0, 2 * math.pi)
+            cr.stroke()
+            if ring:
+                cr.new_path()
+                cr.set_source_rgb(*GOLD)
+                cr.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, ring[1])))
+                cr.stroke()
+                text(cr, v.get("ring_label", ""), rx, ry - 60 * s, 18 * s, alpha=0.7, align="center")
+                text(cr, ring[0], rx, ry - 30 * s, 46 * s, align="center")
+            else:
+                text(cr, "KİLİTLİ", rx, ry - 22 * s, 34 * s, alpha=0.8, align="center")
+            lx = rx + rr + 60 * s
+            pw, _ = text(cr, "TAHTA KİLİTLİ", -10000, -10000, 24 * s)  # yalnızca genişlik ölçümü
+            rrect(cr, lx, top + 40 * s, pw + 52 * s, 56 * s, 28 * s)
+            cr.set_source_rgba(RED[0], RED[1], RED[2], 0.2)
+            cr.fill()
+            text(cr, "TAHTA KİLİTLİ", lx + 26 * s, top + 50 * s, 24 * s, color=RED)
+            col_w = w - pad - 520 * s - 60 * s - lx
+            text(cr, v.get("headline", ""), lx, top + 124 * s, 42 * s, max_w=col_w)
+            y = top + 200 * s
+            if v.get("subline"):
+                text(cr, v["subline"], lx, y, 28 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w, lines=2)
+                y += 50 * s
+            # Sınıf, ders, öğretmen alt alta; başta başlığı
+            for label, value in v.get("details") or []:
+                text(cr, label, lx, y + 7 * s, 19 * s, alpha=0.55, weight=Pango.Weight.SEMIBOLD)
+                # Uzun ders adı iki satıra bölünür
+                _, th = text(cr, value, lx + 190 * s, y, 27 * s, max_w=col_w - 190 * s, lines=2)
+                y += max(48 * s, th + 14 * s)
+            content_top = max(top + 330 * s, y + 24 * s)
+            # Duyuru varsa geniş duyuru alanı (tasarım B; nöbetçi üst satırda), yoksa nöbetçi kartı
+            anns = v.get("announcements") or []
+            duty = v.get("duty")
+            if anns:
+                i = int(time.time() // 8) % len(anns)
+                a = anns[i]
+                ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
+                ah = max(200 * s, h - 60 * s - ay)
+                glass(cr, ax, ay, aw, ah, 28 * s)
+                label = "DUYURU" + (" · {} / {}".format(i + 1, len(anns)) if len(anns) > 1 else "")
+                text(cr, label, ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
+                _, th = text(cr, a.get("title", ""), ax + 40 * s, ay + 66 * s, 34 * s, max_w=aw - 80 * s, lines=2)
+                # Atölyede duyurunun altında tek satır: sonraki dersler (sıradaki ders zaten üstte yazıyor)
+                later = [r for r in (v.get("today") or []) if r[2] == "later"][:2]
+                room = ay + ah - (110 if later else 50) * s - (ay + 76 * s + th)
+                if a.get("body") and room > 30 * s:
+                    text(cr, a["body"], ax + 40 * s, ay + 76 * s + th, 22 * s, alpha=0.78, weight=Pango.Weight.NORMAL, max_w=aw - 80 * s, lines=1 if room < 70 * s else 2)
+                if later:
+                    cr.set_source_rgba(1, 1, 1, 0.12)
+                    cr.rectangle(ax + 40 * s, ay + ah - 96 * s, aw - 80 * s, 1.5 * s)
                     cr.fill()
-        elif v.get("today") is not None:
-            # Bugünkü dersler (sınıfta ve atölyede); uzun ders adı uygun yerden ikinci satıra geçer
-            rows = v["today"]
-            ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
-            ah = max(200 * s, h - 60 * s - ay)
-            glass(cr, ax, ay, aw, ah, 28 * s)
-            text(cr, v.get("todayTitle") or "BUGÜNKÜ DERSLER", ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
-            if not rows:
-                text(cr, "Bugün ders yok", ax + 40 * s, ay + 76 * s, 26 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
-            # Sürüyor ya da sıradaki ders hep görünür: sığmayan geçmiş satırlar düşer
-            cur = next((i for i, r in enumerate(rows) if r[2] != "past"), len(rows))
-            heights = [max(52 * s, text(cr, r[1], -10000, -10000, 25 * s, max_w=aw - 290 * s, lines=2)[1] + 22 * s) for r in rows]
-            room_h = ah - 90 * s
-            start = 0
-            while start < cur and sum(heights[start:]) > room_h:
-                start += 1
-            ry = ay + 76 * s
-            for k in range(start, len(rows)):
-                span, label, state = rows[k]
-                if ry + heights[k] - 22 * s > ay + ah - 14 * s:
-                    break
-                col = GOLD if state == "now" else INK
-                al = 0.45 if state == "past" else 1.0
-                text(cr, span, ax + 40 * s, ry + 3 * s, 20 * s, color=col, alpha=al * (0.9 if state != "now" else 1), weight=Pango.Weight.SEMIBOLD)
-                text(cr, label, ax + 250 * s, ry, 25 * s, color=col, alpha=al, weight=Pango.Weight.BOLD if state == "now" else Pango.Weight.NORMAL, max_w=aw - 290 * s, lines=2)
-                if k < len(rows) - 1:
-                    cr.set_source_rgba(1, 1, 1, 0.08)
-                    cr.rectangle(ax + 40 * s, ry + heights[k] - 8 * s, aw - 80 * s, 1.5 * s)
-                    cr.fill()
-                ry += heights[k]
+                    line = "   ·   ".join("{} {}".format(r[0].split("–")[0], r[1]) for r in later)
+                    tw, _ = text(cr, "Sonra", ax + 40 * s, ay + ah - 80 * s, 20 * s, color=GOLD)
+                    text(cr, line, ax + 40 * s + tw + 14 * s, ay + ah - 80 * s, 20 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=aw - 100 * s - tw)
+                if len(anns) > 1:
+                    for k in range(len(anns)):
+                        rrect(cr, ax + 40 * s + k * 30 * s + (26 * s if k > i else 0), ay + ah - 36 * s, (40 if k == i else 14) * s, 12 * s, 6 * s)
+                        cr.set_source_rgba(1, 1, 1, 1 if k == i else 0.3)
+                        cr.fill()
+            elif v.get("today") is not None:
+                # Bugünkü dersler (sınıfta ve atölyede); uzun ders adı uygun yerden ikinci satıra geçer
+                rows = v["today"]
+                ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
+                ah = max(200 * s, h - 60 * s - ay)
+                glass(cr, ax, ay, aw, ah, 28 * s)
+                text(cr, v.get("todayTitle") or "BUGÜNKÜ DERSLER", ax + 40 * s, ay + 30 * s, 20 * s, color=GREEN)
+                if not rows:
+                    text(cr, "Bugün ders yok", ax + 40 * s, ay + 76 * s, 26 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
+                # Sürüyor ya da sıradaki ders hep görünür: sığmayan geçmiş satırlar düşer
+                cur = next((i for i, r in enumerate(rows) if r[2] != "past"), len(rows))
+                heights = [max(52 * s, text(cr, r[1], -10000, -10000, 25 * s, max_w=aw - 290 * s, lines=2)[1] + 22 * s) for r in rows]
+                room_h = ah - 90 * s
+                start = 0
+                while start < cur and sum(heights[start:]) > room_h:
+                    start += 1
+                ry = ay + 76 * s
+                for k in range(start, len(rows)):
+                    span, label, state = rows[k]
+                    if ry + heights[k] - 22 * s > ay + ah - 14 * s:
+                        break
+                    col = GOLD if state == "now" else INK
+                    al = 0.45 if state == "past" else 1.0
+                    text(cr, span, ax + 40 * s, ry + 3 * s, 20 * s, color=col, alpha=al * (0.9 if state != "now" else 1), weight=Pango.Weight.SEMIBOLD)
+                    text(cr, label, ax + 250 * s, ry, 25 * s, color=col, alpha=al, weight=Pango.Weight.BOLD if state == "now" else Pango.Weight.NORMAL, max_w=aw - 290 * s, lines=2)
+                    if k < len(rows) - 1:
+                        cr.set_source_rgba(1, 1, 1, 0.08)
+                        cr.rectangle(ax + 40 * s, ry + heights[k] - 8 * s, aw - 80 * s, 1.5 * s)
+                        cr.fill()
+                    ry += heights[k]
         # Sağ: karekod kartı (karekod, yenilenme çubuğu, "İnternet yoksa kod girin")
         cw = 520 * s
         cxk, cyk = w - pad - cw, 220 * s
@@ -828,6 +833,68 @@ class LockWindow(Gtk.Window):
                 text(cr, "{} dosya geldi".format(waiting), fx + 76 * s, fy + 12 * s, 22 * s, color=GREEN, max_w=fw - 90 * s)
                 text(cr, "Tahta açılınca sağ altta açılır", fx + 76 * s, fy + 42 * s, 16 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=fw - 90 * s)
         # Alttaki sabit açıklama yok: ekranın tamamı bilgiye ayrılır
+
+    def draw_pano_left(self, cr, w, h, s, v, offline=False):
+        """Tasarım C: üstte durum şeridi (küçük halka, kilit hapı, sıradaki ders), ortada duyuru (görselli), altta
+        nöbetçi ve sınav kartları, en altta kayan yazı. Karekod kartı ve üst satır değişmez."""
+        pv = v["pano"]
+        pad = 64 * s
+        lw_ = w - pad - 520 * s - 60 * s - pad
+        y = 220 * s
+        glass(cr, pad, y, lw_, 104 * s, 26 * s)
+        rx, ry, rr = pad + 52 * s, y + 52 * s, 32 * s
+        cr.new_path()
+        cr.set_line_width(8 * s)
+        cr.set_source_rgba(1, 1, 1, 0.12)
+        cr.new_sub_path()
+        cr.arc(rx, ry, rr, 0, 2 * math.pi)
+        cr.stroke()
+        ring = v.get("ring")
+        if ring:
+            cr.new_path()
+            cr.set_source_rgb(*GOLD)
+            cr.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, ring[1])))
+            cr.stroke()
+            text(cr, v.get("ring_label", ""), pad + 104 * s, y + 18 * s, 18 * s, alpha=0.7)
+            text(cr, ring[0], pad + 104 * s, y + 42 * s, 36 * s)
+        else:
+            text(cr, "KİLİTLİ", pad + 104 * s, y + 36 * s, 26 * s, alpha=0.8)
+        hx = pad + 300 * s
+        pw, _ = text(cr, "TAHTA KİLİTLİ", -10000, -10000, 20 * s)
+        rrect(cr, hx, y + 30 * s, pw + 40 * s, 44 * s, 22 * s)
+        cr.set_source_rgba(RED[0], RED[1], RED[2], 0.2)
+        cr.fill()
+        text(cr, "TAHTA KİLİTLİ", hx + 20 * s, y + 39 * s, 20 * s, color=RED)
+        tx = hx + pw + 70 * s
+        text(cr, v.get("headline", ""), tx, y + 22 * s, 28 * s, max_w=pad + lw_ - 24 * s - tx)
+        if v.get("strip"):
+            text(cr, v["strip"], tx, y + 60 * s, 21 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=pad + lw_ - 24 * s - tx)
+        # Kayan yazı karekod kartının alt kenarıyla aynı hizada biter
+        tick_h = 72 * s
+        ticker = pv.get("ticker")
+        tick_y = h - 60 * s - tick_h
+        bottom = (tick_y if ticker else h - 60 * s) - 20 * s
+        y2 = y + 128 * s
+        cards = [c for c in (("duty", pv.get("duty")), ("exam", pv.get("exams"))) if c[1] is not None]
+        cards_h = 190 * s if cards else 0
+        ah = bottom - y2 - (cards_h + 20 * s if cards else 0)
+        anns = pv.get("announcements") or []
+        if anns:
+            i = int(time.time() // 10) % len(anns)
+            pano_ann_card(cr, pad, y2, lw_, ah, s, anns, i)
+        else:
+            # Duyuru yoksa günün dersleri (bugünkü düzendeki gibi)
+            pano_today_card(cr, pad, y2, lw_, ah, s, v)
+        if cards:
+            cw2 = (lw_ - 20 * s * (len(cards) - 1)) / len(cards)
+            for k, (kind, data) in enumerate(cards):
+                cx = pad + k * (cw2 + 20 * s)
+                if kind == "duty":
+                    pano_duty_card(cr, cx, bottom - cards_h, cw2, cards_h, s, data)
+                else:
+                    pano_exam_card(cr, cx, bottom - cards_h, cw2, cards_h, s, data)
+        if ticker:
+            self.ticker_rect = draw_ticker(cr, pad, tick_y, lw_, tick_h, s, ticker, offline)
 
     def draw_keypad(self, cr, w, h, s):
         cr.rectangle(0, 0, w, h)
@@ -973,6 +1040,159 @@ def draw_clip(cr, x, y, size, color):
     cr.line_to(21, 13)
     cr.stroke()
     cr.restore()
+
+
+_pano_img_cache = {}
+BLUE = (0.45, 0.7, 1.0)
+ORANGE_SOFT = (0.98, 0.55, 0.24)
+
+
+def draw_image_cover(cr, path, x, y, w, h, r):
+    """Duyuru görseli kutuyu kaplar (ortadan kırpılır), köşeleri yuvarlak; açılamazsa False"""
+    try:
+        key = (path, os.path.getmtime(path), int(w), int(h))
+        pix = _pano_img_cache.get(key)
+        if pix is None:
+            _, pw, ph = GdkPixbuf.Pixbuf.get_file_info(path)
+            k = max(w / float(pw), h / float(ph))
+            pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, max(1, int(pw * k + 1)), max(1, int(ph * k + 1)), False)
+            if len(_pano_img_cache) > 8:
+                _pano_img_cache.clear()
+            _pano_img_cache[key] = pix
+    except Exception:
+        return False
+    cr.save()
+    rrect(cr, x, y, w, h, r)
+    cr.clip()
+    Gdk.cairo_set_source_pixbuf(cr, pix, x + (w - pix.get_width()) / 2.0, y + (h - pix.get_height()) / 2.0)
+    cr.paint()
+    cr.restore()
+    return True
+
+
+def pano_ann_card(cr, x, y, w, h, s, anns, i):
+    """Duyuru kartı: başlık, metin, görsel (varsa sağda), sıra noktaları"""
+    glass(cr, x, y, w, h, 28 * s)
+    a = anns[i]
+    label = "DUYURU" + (" · {} / {}".format(i + 1, len(anns)) if len(anns) > 1 else "")
+    text(cr, label, x + 40 * s, y + 30 * s, 20 * s, color=GREEN)
+    tw = w - 80 * s
+    if a.get("image"):
+        iw = min(h * 1.25, w * 0.36)
+        if draw_image_cover(cr, a["image"], x + w - iw - 24 * s, y + 24 * s, iw, h - 48 * s, 20 * s):
+            tw = w - iw - 104 * s
+    _, th = text(cr, a.get("title", ""), x + 40 * s, y + 66 * s, (34 if tw > 600 * s else 29) * s, max_w=tw, lines=2 if h < 330 * s else 3)
+    room = y + h - 50 * s - (y + 76 * s + th)
+    if a.get("body") and room > 30 * s:
+        text(cr, a["body"], x + 40 * s, y + 76 * s + th, 22 * s, alpha=0.78, weight=Pango.Weight.NORMAL, max_w=tw, lines=max(1, min(4, int(room // (30 * s)))))
+    if len(anns) > 1:
+        for k in range(len(anns)):
+            rrect(cr, x + 40 * s + k * 30 * s + (26 * s if k > i else 0), y + h - 36 * s, (40 if k == i else 14) * s, 12 * s, 6 * s)
+            cr.set_source_rgba(1, 1, 1, 1 if k == i else 0.3)
+            cr.fill()
+
+
+def pano_today_card(cr, x, y, w, h, s, v):
+    """Duyuru yokken günün dersleri: sürüyor ya da sıradaki ders hep görünür"""
+    glass(cr, x, y, w, h, 28 * s)
+    text(cr, v.get("todayTitle") or "BUGÜNKÜ DERSLER", x + 40 * s, y + 30 * s, 20 * s, color=GREEN)
+    rows = v.get("today") or []
+    if not rows:
+        text(cr, "Bugün ders yok", x + 40 * s, y + 76 * s, 26 * s, alpha=0.7, weight=Pango.Weight.NORMAL)
+        return
+    fit = max(1, int((h - 90 * s) // (52 * s)))
+    cur = next((k for k, r in enumerate(rows) if r[2] != "past"), len(rows))
+    start = max(0, min(cur, len(rows) - fit))
+    ry = y + 76 * s
+    for span, label, state in rows[start:start + fit]:
+        col = GOLD if state == "now" else INK
+        al = 0.45 if state == "past" else 1.0
+        text(cr, span, x + 40 * s, ry + 3 * s, 20 * s, color=col, alpha=al, weight=Pango.Weight.SEMIBOLD)
+        text(cr, label, x + 250 * s, ry, 25 * s, color=col, alpha=al, weight=Pango.Weight.BOLD if state == "now" else Pango.Weight.NORMAL, max_w=w - 290 * s)
+        ry += 52 * s
+
+
+def pano_duty_card(cr, x, y, w, h, s, duty):
+    """Nöbetçiler: tahtanın katı başta ve mavi; sığmayanların sayısı"""
+    glass(cr, x, y, w, h, 24 * s)
+    text(cr, "NÖBETÇİLER", x + 28 * s, y + 22 * s, 18 * s, color=BLUE)
+    rows = duty["rows"]
+    fit = max(1, int((h - 66 * s) // (34 * s)))
+    shown = rows if len(rows) <= fit else rows[:fit - 1]
+    aw = max([text(cr, a, -10000, -10000, 18 * s, weight=Pango.Weight.SEMIBOLD)[0] for a, _ in shown] + [0])
+    aw = min(aw, w * 0.45)
+    ry = y + 56 * s
+    for area, name in shown:
+        mine = area == duty.get("own")
+        text(cr, area, x + 28 * s, ry + 2 * s, 18 * s, color=BLUE if mine else INK, alpha=1 if mine else 0.6, weight=Pango.Weight.SEMIBOLD, max_w=aw)
+        text(cr, name, x + 28 * s + aw + 18 * s, ry, 21 * s, max_w=w - aw - 74 * s)
+        ry += 34 * s
+    if len(shown) < len(rows):
+        text(cr, "ve {} nöbet yeri daha".format(len(rows) - len(shown)), x + 28 * s, ry + 2 * s, 17 * s, alpha=0.55, weight=Pango.Weight.NORMAL)
+
+
+def pano_exam_card(cr, x, y, w, h, s, exams):
+    """Sınıfın yaklaşan sınavları (7 gün): gün, ders, ders saati; yarınki turuncu"""
+    glass(cr, x, y, w, h, 24 * s)
+    text(cr, "YAKLAŞAN SINAVLAR", x + 28 * s, y + 22 * s, 18 * s, color=ORANGE_SOFT)
+    ry = y + 56 * s
+    if not exams:
+        text(cr, "Yaklaşan sınav yok", x + 28 * s, ry, 20 * s, alpha=0.65, weight=Pango.Weight.NORMAL)
+        return
+    fit = max(1, int((h - 66 * s) // (34 * s)))
+    dw = max(text(cr, d, -10000, -10000, 18 * s, weight=Pango.Weight.SEMIBOLD)[0] for d, _, _ in exams[:fit])
+    pw = max(text(cr, p, -10000, -10000, 18 * s, weight=Pango.Weight.NORMAL)[0] for _, _, p in exams[:fit])
+    for day, subject, period in exams[:fit]:
+        soon = day in ("Bugün", "Yarın")
+        text(cr, day, x + 28 * s, ry + 2 * s, 18 * s, color=ORANGE_SOFT if soon else INK, alpha=1 if soon else 0.6, weight=Pango.Weight.SEMIBOLD)
+        text(cr, subject, x + 28 * s + dw + 18 * s, ry, 21 * s, max_w=w - dw - pw - 92 * s)
+        text(cr, period, x + w - 28 * s, ry + 2 * s, 18 * s, alpha=0.6, align="right", weight=Pango.Weight.NORMAL)
+        ry += 34 * s
+
+
+TICKER_SPEED = 70  # piksel / saniye (1080p'de)
+TICKER_GAP = "      •      "
+
+
+def draw_ticker(cr, x, y, w, h, s, items, offline=False):
+    """Kayan yazı (panodaki metin): sığarsa durur, sığmazsa akar. Akarken yeniden çizilecek bölge döner.
+    İnternet yokken sağda "Son kayıtlı bilgi" yazar (gösterilen, tahtanın son aldığı bilgidir)."""
+    rrect(cr, x, y, w, h, h / 2)
+    cr.set_source_rgba(0, 0, 0, 0.32)
+    cr.fill_preserve()
+    cr.set_source_rgba(1, 1, 1, 0.12)
+    cr.set_line_width(1.5 * s)
+    cr.stroke()
+    rrect(cr, x + 18 * s, y + 20 * s, 8 * s, h - 40 * s, 4 * s)
+    cr.set_source_rgb(*GOLD)
+    cr.fill()
+    msg = TICKER_GAP.join(items)
+    size = 26 * s
+    tw, _ = text(cr, msg, -10000, -10000, size, weight=Pango.Weight.SEMIBOLD)
+    tx, room = x + 44 * s, w - 44 * s - h / 2
+    if offline:
+        ow, _ = text(cr, "Son kayıtlı bilgi", -10000, -10000, 18 * s)
+        room -= ow + 60 * s
+    ty = y + (h - size * 1.4) / 2
+    if offline:
+        ox = x + w - ow - 58 * s
+        rrect(cr, ox, y + 14 * s, ow + 44 * s, 44 * s, 22 * s)
+        cr.set_source_rgba(1, 1, 1, 0.1)
+        cr.fill()
+        text(cr, "Son kayıtlı bilgi", ox + 22 * s, y + 24 * s, 18 * s, alpha=0.75)
+    if tw <= room:
+        text(cr, msg, tx, ty, size, alpha=0.92, weight=Pango.Weight.SEMIBOLD)
+        return None
+    gw, _ = text(cr, TICKER_GAP, -10000, -10000, size, weight=Pango.Weight.SEMIBOLD)
+    loop = tw + gw
+    off = (time.monotonic() * TICKER_SPEED * s) % loop
+    cr.save()
+    cr.rectangle(tx, y, room, h)
+    cr.clip()
+    text(cr, msg, tx - off, ty, size, alpha=0.92, weight=Pango.Weight.SEMIBOLD)
+    text(cr, msg, tx - off + loop, ty, size, alpha=0.92, weight=Pango.Weight.SEMIBOLD)
+    cr.restore()
+    return (int(tx), int(y), int(room) + 1, int(h) + 1)
 
 
 def draw_notice_band(cr, w, s, n):
@@ -2366,7 +2586,7 @@ class App:
             self.toast.area.queue_draw()
 
     def smooth(self):
-        """Yalnızca karekod çubuğunun bölgesi yeniden çizilir (tam ekranı yormaz); açılış geçişinde tam ekran"""
+        """Yalnızca karekod çubuğunun ve kayan yazının bölgesi yeniden çizilir (tam ekranı yormaz); açılış geçişinde tam ekran"""
         if self.opening_until:
             if time.monotonic() >= self.opening_until:
                 self.tick()
@@ -2376,7 +2596,7 @@ class App:
                         w.area.queue_draw()
                 return True
         for w in self.windows:
-            for name in ("bar_rect", "pulse_rect"):
+            for name in ("bar_rect", "pulse_rect", "ticker_rect"):
                 r = getattr(w, name, None)
                 if r and w.get_visible() and w.primary:
                     w.area.queue_draw_area(*r)

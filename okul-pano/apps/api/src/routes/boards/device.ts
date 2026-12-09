@@ -29,7 +29,7 @@ import { emptyPlanFor } from '../../lib/boardUpdateNudge.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../../lib/crypto.ts';
 import { badRequest, HttpError, notFound, parse } from '../../lib/errors.ts';
 import { tell } from '../../lib/push.ts';
-import { BOARD_TOKEN_PREFIX, PAIRING_TTL_MS, CALL_SEEN_MS, statusSchema, pkgChecks, boardInvalid, lockAnnouncements, lockBackground } from './common.ts';
+import { BOARD_TOKEN_PREFIX, PAIRING_TTL_MS, CALL_SEEN_MS, statusSchema, pkgChecks, boardInvalid, lockAnnouncements, lockBackground, lockPano } from './common.ts';
 import type { Ctx } from './context.ts';
 
 export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -111,6 +111,8 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       update: { channel: board.channel, manifestUrl: manifestUrl(await effectiveChannel({ db, env }, board.channel)) },
       // Kilit ekranı arka planı: hazır tema ya da okulun görseli (yalnızca bu okulun yüklediği görsel)
       lockBg: lockBackground(school),
+      // Kilit ekranında pano bilgileri (teneffüste ve ders dışında); kapalıysa null ve kilit ekranı eski hâlinde
+      pano: empty ? null : await lockPano(db, school, board, day.date, now, day.dutyAll),
     };
   });
 

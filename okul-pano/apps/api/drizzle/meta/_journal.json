@@ -603,6 +603,13 @@
       "when": 1799289600000,
       "tag": "0085_board_plan_items",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1799376000000,
+      "tag": "0086_board_pano_off",
+      "breakpoints": true
     }
   ]
 }

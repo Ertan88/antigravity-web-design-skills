@@ -220,6 +220,8 @@ export interface BoardDay {
   /** Bugün tahtanın katında nöbetçi olanlar (kat seçilmemişse bütün nöbetçiler) */
   dutyTeacherIds: string[];
   duty: { area: string; teacherName: string }[];
+  /** Bugün okulun bütün nöbet yerleri (kilit ekranındaki nöbet kartı; izinlinin yerine görevlendirilen yazılır) */
+  dutyAll: { area: string; teacherName: string }[];
   lunchThresholdMin: number;
   /** Dersler bittikten sonra açılan tahtanın açık kalma süresi (okul ayarı) */
   afterHoursMin: number;
@@ -271,7 +273,7 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
   }
   const dd = await dutyDay(db, school.id, date);
   const entries = dd.entries.filter((e) => !board.floor || sameArea(e.area, board.floor));
-  const onDuty = (e: (typeof entries)[number]) => (e.substitute ? e.substitute : e.onLeave ? null : { teacherId: e.teacherId, teacherName: e.teacherName });
+  const onDuty = (e: (typeof dd.entries)[number]) => (e.substitute ? e.substitute : e.onLeave ? null : { teacherId: e.teacherId, teacherName: e.teacherName });
   const dutyPeople = entries.map((e) => ({ area: e.area, who: onDuty(e) })).filter((x): x is { area: string; who: { teacherId: string; teacherName: string } } => Boolean(x.who));
   return {
     date,
@@ -281,6 +283,10 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
     covers,
     dutyTeacherIds: dutyPeople.map((x) => x.who.teacherId),
     duty: dutyPeople.map((x) => ({ area: x.area, teacherName: x.who.teacherName })),
+    dutyAll: dd.entries.flatMap((e) => {
+      const who = onDuty(e);
+      return who ? [{ area: e.area, teacherName: who.teacherName }] : [];
+    }),
     lunchThresholdMin: ctx.settings.lunchThresholdMin ?? 30,
     afterHoursMin: (ctx.settings as { boardAfterHoursMin?: number }).boardAfterHoursMin ?? 30,
     staff: new Map(ctx.staff.map((s) => [s.id, s.fullName])),

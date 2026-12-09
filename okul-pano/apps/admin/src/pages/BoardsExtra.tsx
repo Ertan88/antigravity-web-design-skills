@@ -654,6 +654,81 @@ export function LockLookCard() {
   );
 }
 
+/* ---------------- Kilit ekranında pano bilgileri (tasarım C) ---------------- */
+
+type PanoSettings = SchoolSettings['boardPano'];
+const PANO_DEFAULT: PanoSettings = { on: true, announcements: true, ticker: true, duty: true, exams: true };
+const PANO_PARTS: { key: Exclude<keyof PanoSettings, 'on'>; label: string; description: string }[] = [
+  { key: 'announcements', label: 'Duyurular', description: '“Akıllı tahtalarda göster” seçilen duyurular, görselleriyle.' },
+  { key: 'ticker', label: 'Kayan yazı', description: 'Panodaki kayan yazı metni.' },
+  { key: 'duty', label: 'Nöbetçiler', description: 'Tahtanın katı başta. Atölye ve laboratuvarda gösterilmez.' },
+  { key: 'exams', label: 'Yaklaşan sınavlar', description: 'Yalnızca o sınıfın önümüzdeki 7 gündeki sınavları.' },
+];
+
+export function LockPanoCard() {
+  const school = useSchool();
+  const { busy, save } = useSaveSettings();
+  const cur: PanoSettings = { ...PANO_DEFAULT, ...(school.data?.settings.boardPano ?? {}) };
+  const set = (patch: Partial<PanoSettings>) => void save({ boardPano: { ...cur, ...patch } });
+  const theme = LOCK_THEMES.find((x) => x.key === school.data?.settings.boardLockTheme) ?? LOCK_THEMES[0]!;
+  const cards = cur.on && (cur.duty || cur.exams);
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Pano bilgileri</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Teneffüste ve ders dışında kilit ekranı panodaki bilgileri gösterir. Derste kilit ekranı değişmez.</p>
+      <div className="mt-3 grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <div className="grid gap-3">
+          <Toggle
+            checked={cur.on}
+            disabled={busy || !school.data}
+            onChange={(v) => set({ on: v })}
+            label="Pano bilgilerini göster"
+            description="Kapalıyken kilit ekranı eskisi gibidir. Tek bir tahtada kapatmak için tahtanın kendi ayarını kullanın."
+          />
+          {cur.on && (
+            <div className="grid gap-3 border-t border-slate-100 pt-3 dark:border-white/10">
+              {PANO_PARTS.map((p) => (
+                <Toggle key={p.key} checked={cur[p.key]} disabled={busy || !school.data} onChange={(v) => set({ [p.key]: v })} label={p.label} description={p.description} />
+              ))}
+            </div>
+          )}
+        </div>
+        <div>
+          <div className="text-xs font-semibold text-slate-600">Önizleme (teneffüs)</div>
+          <div className="relative mt-1.5 aspect-video overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-white/10" style={{ background: theme.css }} aria-hidden>
+            <span className="absolute top-[6%] left-[4%] text-[8px] font-extrabold tracking-wide text-white/90">OKUL ADI</span>
+            <span className="absolute top-[3%] right-[4%] text-xs font-extrabold text-white">10:44</span>
+            <span className="absolute top-[22%] right-[3%] bottom-[6%] w-[27%] rounded-md bg-white/10 ring-1 ring-white/15">
+              <span className="absolute top-[8%] left-1/2 size-8 -translate-x-1/2 rounded bg-white" />
+            </span>
+            {cur.on ? (
+              <>
+                <span className="absolute top-[21%] left-[3%] h-[9%] w-[64%] rounded bg-white/10 ring-1 ring-white/15" />
+                <span className={clsx('absolute top-[33%] left-[3%] w-[64%] rounded bg-white/10 ring-1 ring-white/15', cards ? (cur.ticker ? 'h-[33%]' : 'h-[40%]') : cur.ticker ? 'h-[50%]' : 'h-[59%]')}>
+                  <span className="absolute top-[14%] left-[5%] text-[7px] font-bold text-emerald-300">{cur.announcements ? 'DUYURU' : 'BUGÜNKÜ DERSLER'}</span>
+                  {cur.announcements && <span className="absolute top-[12%] right-[4%] bottom-[12%] w-[34%] rounded bg-gradient-to-br from-sky-500/70 to-violet-500/70" />}
+                </span>
+                {cards && (
+                  <span className={clsx('absolute left-[3%] flex h-[16%] w-[64%] gap-[3%]', cur.ticker ? 'top-[69%]' : 'top-[76%]')}>
+                    {cur.duty && <span className="flex-1 rounded bg-white/10 px-1 pt-0.5 text-[6px] font-bold text-sky-300 ring-1 ring-white/15">NÖBETÇİLER</span>}
+                    {cur.exams && <span className="flex-1 rounded bg-white/10 px-1 pt-0.5 text-[6px] font-bold text-orange-300 ring-1 ring-white/15">SINAVLAR</span>}
+                  </span>
+                )}
+                {cur.ticker && <span className="absolute bottom-[6%] left-[3%] h-[8%] w-[64%] rounded-full bg-black/30 ring-1 ring-white/15" />}
+              </>
+            ) : (
+              <>
+                <span className="absolute top-[28%] left-[4%] size-[22%] rounded-full border-4 border-white/15 border-t-amber-400" />
+                <span className="absolute top-[63%] left-[3%] h-[31%] w-[64%] rounded bg-white/10 ring-1 ring-white/15" />
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 /* ---------------- USB bellek ---------------- */
 
 const USB_OPTIONS: { value: SchoolSettings['boardUsb']; title: string; text: string }[] = [

@@ -447,6 +447,7 @@ class Agent:
         self.set_exam(plan.get("exam"))
         threading.Thread(target=self.fetch_logo, args=((plan.get("school") or {}).get("logoUrl"),), daemon=True).start()
         threading.Thread(target=self.fetch_lock_image, args=(planner.lock_bg(plan.get("lockBg"))["imageUrl"],), daemon=True).start()
+        threading.Thread(target=self.fetch_pano_images, args=(planner.pano_image_urls(plan),), daemon=True).start()
         if plan.get("remove"):
             threading.Thread(target=self.uninstall, args=("panelden",), daemon=True).start()
         return True
@@ -458,6 +459,51 @@ class Agent:
     def fetch_lock_image(self, url):
         """Kilit ekranı arka plan görseli (okulun yüklediği): bir kez iner, değişince yenilenir"""
         self.fetch_image(url, "kilit", "kilit-kaynak", 11)
+
+    def fetch_pano_images(self, urls):
+        """Kilit ekranındaki duyuru görselleri (tasarım C): adresin özeti dosya adıdır; artık kullanılmayanlar silinir.
+        İnternet yokken son inenler gösterilir."""
+        folder = os.path.join(LOGO_DIR, "duyuru")
+        try:
+            os.makedirs(folder, exist_ok=True)
+            os.chmod(folder, 0o755)
+        except OSError as e:
+            log("duyuru görselleri klasörü:", e)
+            return
+        keep = set()
+        for url in urls:
+            name = hashlib.sha256(url.encode("utf-8")).hexdigest()[:20]
+            keep.add(name)
+            path = os.path.join(folder, name)
+            if os.path.exists(path):
+                continue
+            try:
+                full = url if url.startswith("http") else self.server + url
+                req = urllib.request.Request(full, headers={"User-Agent": "okulyayin-tahta/" + VERSION})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    data = r.read(8 * 1024 * 1024)
+                with open(path + ".part", "wb") as out:
+                    out.write(data)
+                os.chmod(path + ".part", 0o644)
+                os.replace(path + ".part", path)
+            except Exception as e:
+                log("duyuru görseli alınamadı:", e)
+        for f in os.listdir(folder):
+            if f.split(".")[0] not in keep:
+                try:
+                    os.remove(os.path.join(folder, f))
+                except OSError:
+                    pass
+
+    def pano_images(self, plan):
+        """İnmiş duyuru görselleri: adres → dosya yolu"""
+        folder = os.path.join(LOGO_DIR, "duyuru")
+        out = {}
+        for url in planner.pano_image_urls(plan):
+            path = os.path.join(folder, hashlib.sha256(url.encode("utf-8")).hexdigest()[:20])
+            if os.path.exists(path):
+                out[url] = path
+        return out
 
     def fetch_image(self, url, name, mark_name, max_mb):
         path = os.path.join(LOGO_DIR, name)
@@ -1432,7 +1478,7 @@ class Agent:
             return {
                 "mode": "unlocked" if open_ else "locked",
                 "online": self.online_view(),
-                "view": planner.lock_view(plan, now, offset_min) if plan else None,
+                "view": planner.lock_view(plan, now, offset_min, self.pano_images(plan)) if plan else None,
                 "qr": self.qr[0],
                 # Karekodun yazılabilen biçimi: kamera okumazsa öğretmen bu sayıyı telefona yazar (30 sn'de bir değişir)
                 "qrNumber": crypto.offline_code(self.state["secret"], "scan", now),

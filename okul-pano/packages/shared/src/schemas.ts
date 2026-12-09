@@ -198,6 +198,20 @@ export const schoolSettingsSchema = z.object({
   boardUsb: z.enum(['locked', 'always', 'off']).default('locked'),
   /** Akıllı tahta: gürültü uyarısı (kilitliyken teneffüs, öğle arası, boş ders); tahtanın ayarından tek tek kapatılabilir */
   boardNoise: z.boolean().default(false),
+  /**
+   * Akıllı tahta: kilit ekranında pano bilgileri (tasarım C). Teneffüste ve ders dışında duyurular (görselleriyle),
+   * kayan yazı, nöbetçiler ve sınıfın yaklaşan sınavları; derste ekran değişmez. on kapalıysa kilit ekranı eski
+   * hâlindedir. Tahtanın kendi ayarından tek tek kapatılabilir.
+   */
+  boardPano: z
+    .object({
+      on: z.boolean().default(true),
+      announcements: z.boolean().default(true),
+      ticker: z.boolean().default(true),
+      duty: z.boolean().default(true),
+      exams: z.boolean().default(true),
+    })
+    .default({ on: true, announcements: true, ticker: true, duty: true, exams: true }),
   /** Gürültü uyarısının hassasiyeti: low az (yalnızca çok yüksek ses), mid orta, high çok */
   boardNoiseLevel: z.enum(['low', 'mid', 'high']).default('mid'),
   /** Akıllı tahta: tahtayı önceki kişiden başka biri açınca tarayıcıdaki hesaplar kapatılır (gün sonunda da) */

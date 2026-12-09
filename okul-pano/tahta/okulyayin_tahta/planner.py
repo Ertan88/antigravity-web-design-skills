@@ -6,6 +6,7 @@ kuralı); internet yoksa tahta ders kodunu yalnızca ders saatinde, idare kodunu
 """
 
 import re
+import calendar
 import time
 
 LUNCH_MIN = 30
@@ -192,8 +193,83 @@ def workshop_today(plan, sec, with_class=True):
     return rows
 
 
-def lock_view(plan, now_utc, offset_min):
-    """Kilit ekranında görünenler (tasarım A)"""
+EXAM_KIND = {"practical": "Uygulama", "common": "Ortak sınav"}
+
+
+def _norm_area(a):
+    return re.sub(r"\s+", "", (a or "").replace("I", "ı").replace("İ", "i").lower())
+
+
+def exam_day_label(date_iso, today_iso):
+    """Sınav günü: Bugün, Yarın ya da "15 Aralık" """
+    try:
+        d = time.strptime(date_iso, "%Y-%m-%d")
+        t = time.strptime(today_iso, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return date_iso or ""
+    days = round((calendar.timegm(d) - calendar.timegm(t)) / 86400)
+    if days == 0:
+        return "Bugün"
+    if days == 1:
+        return "Yarın"
+    return "{} {}".format(d.tm_mday, TR_MONTHS[d.tm_mon - 1])
+
+
+def pano_image_urls(plan):
+    """İndirilecek duyuru görselleri: pano açıksa ve duyurular gösteriliyorsa (en çok 5)"""
+    pano = (plan or {}).get("pano")
+    if not isinstance(pano, dict) or not pano.get("announcements"):
+        return []
+    urls = []
+    for a in (plan.get("announcements") or [])[:5]:
+        u = a.get("imageUrl")
+        if isinstance(u, str) and (u.startswith("/uploads/") or u.startswith("https://")) and len(u) < 500 and u not in urls:
+            urls.append(u)
+    return urls
+
+
+def pano_view(plan, now_utc, offset_min, sec, images=None):
+    """Kilit ekranında pano bilgileri (tasarım C): teneffüste ve ders dışında. Kapalıysa ya da gösterecek bir şey
+    yoksa None (kilit ekranı eski hâlinde). duty ve exams None ise kart çıkmaz; [] ise "yok" yazar."""
+    pano = plan.get("pano")
+    if not isinstance(pano, dict):
+        return None
+    images = images or {}
+    anns = []
+    if pano.get("announcements"):
+        for a in plan.get("announcements") or []:
+            if a.get("title"):
+                anns.append({"title": a["title"], "body": a.get("body") or "", "image": images.get(a.get("imageUrl")) if a.get("imageUrl") else None})
+    ticker = [t for t in (pano.get("ticker") or []) if isinstance(t, str) and t.strip()] if pano.get("ticker") is not None else None
+    duty = None
+    if isinstance(pano.get("duty"), list):
+        own = _norm_area(pano.get("ownArea"))
+        rows = [(d.get("area") or "", d.get("teacherName") or "") for d in pano["duty"] if d.get("teacherName")]
+        # Tahtanın katı başta (renkli yazılır); diğerleri sunucudaki sırayla
+        rows.sort(key=lambda r: 0 if own and _norm_area(r[0]) == own else 1)
+        duty = {"rows": rows, "own": rows[0][0] if rows and own and _norm_area(rows[0][0]) == own else None} if rows else None
+    exams = None
+    if isinstance(pano.get("exams"), list):
+        today = time.strftime("%Y-%m-%d", time.gmtime(now_utc + offset_min * 60))
+        ends = {p.get("no"): clock_sec(p["end"]) for p in plan.get("periods") or [] if p.get("end")}
+        exams = []
+        for e in pano["exams"]:
+            date = e.get("date") or ""
+            if date < today:
+                continue
+            # Bugün biten sınav yazılmaz
+            if date == today and e.get("periodNo") in ends and ends[e["periodNo"]] <= sec:
+                continue
+            subject = e.get("subject") or ""
+            kind = EXAM_KIND.get(e.get("kind"))
+            exams.append((exam_day_label(date, today), subject + (" · " + kind if kind else ""), "{}. ders".format(e.get("periodNo"))))
+    if not anns and not ticker and duty is None and exams is None:
+        return None
+    return {"announcements": anns, "ticker": ticker, "duty": duty, "exams": exams}
+
+
+def lock_view(plan, now_utc, offset_min, images=None):
+    """Kilit ekranında görünenler (tasarım A); teneffüste ve ders dışında pano bilgileri (tasarım C)"""
     sec = school_seconds(now_utc, offset_min)
     st = bell_status(plan.get("periods"), sec)
     board = plan.get("board") or {}
@@ -256,6 +332,15 @@ def lock_view(plan, now_utc, offset_min):
     anns = [a for a in (plan.get("announcements") or []) if a.get("title")]
     if anns:
         view["announcements"] = anns
+    # Pano bilgileri yalnızca ders dışında (derste kilit ekranı değişmez)
+    pv = None if st["kind"] == "lesson" else pano_view(plan, now_utc, offset_min, sec, images)
+    if pv:
+        view["pano"] = pv
+        # Durum şeridinin alt satırı: sıradaki dersin adı ve öğretmeni (nöbetçi kartta yazar)
+        # Sınıf tahtasında sınıf adı karekod kartında yazar; atölyede o saatte gelen sınıf yazılır
+        skip = "Sınıf" if board.get("kind") != "workshop" else None
+        view["strip"] = " · ".join(v for k, v in view["details"] if v and k != skip) or view.get("subline", "")
+        return view
     if duty and duty[0].get("teacherName"):
         view["details"] = view["details"] + [("Nöbetçi", duty[0]["teacherName"])]
     return view

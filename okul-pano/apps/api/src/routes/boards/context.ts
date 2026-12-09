@@ -149,6 +149,7 @@ export function makeCtx(app: FastifyInstance) {
       lessonEnd: b.unlockedUntil && b.unlockedUntil > now ? b.lessonEnd : null,
       volumeMax: b.volumeMax ?? null,
       noiseOff: b.noiseOff,
+      panoOff: b.panoOff,
       planPos: b.planPos ?? null,
       placeName: b.placeName ?? null,
       plan: b.plan ?? null,

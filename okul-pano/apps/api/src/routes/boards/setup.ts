@@ -135,6 +135,7 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
         breakExempt: body.breakExempt ?? false,
         ...(body.volumeMax !== undefined ? { volumeMax: body.volumeMax } : {}),
         ...(body.noiseOff !== undefined ? { noiseOff: body.noiseOff } : {}),
+        ...(body.panoOff !== undefined ? { panoOff: body.panoOff } : {}),
         channel: schoolSettingsSchema.parse(req.ctx.school.settings ?? {}).boardChannel,
       })
       .returning();
@@ -161,6 +162,7 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
         ...(body.breakExempt !== undefined ? { breakExempt: body.breakExempt } : {}),
         ...(body.volumeMax !== undefined ? { volumeMax: body.volumeMax } : {}),
         ...(body.noiseOff !== undefined ? { noiseOff: body.noiseOff } : {}),
+        ...(body.panoOff !== undefined ? { panoOff: body.panoOff } : {}),
       })
       .where(eq(boards.id, b.id))
       .returning();

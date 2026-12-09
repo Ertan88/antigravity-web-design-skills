@@ -380,6 +380,25 @@ tahtayı kullanması engellenmez.
 - Öğeler panelde, yazdırılan planda ve telefondaki Kat planında (yalnızca görüntü) görünür. Sunucu: `board_plan_areas.items`
   (jsonb, göç 0085).
 
+## 6q. Kilit ekranında pano bilgileri (tasarım C, 0.24.0)
+
+Teneffüste, öğle arasında ve ders dışında kilit ekranı panodaki bilgileri gösterir; **derste kilit ekranı değişmez**.
+
+- Düzen: üstte durum şeridi (küçük halka, "TAHTA KİLİTLİ", sıradaki ders ve öğretmeni), ortada duyuru (görseli varsa
+  sağda), altta **Nöbetçiler** ve **Yaklaşan sınavlar** kartları, en altta kayan yazı. Üst satır (okul adı, saat) ve
+  karekod kartı aynı boyda kalır.
+- Duyurular: "Akıllı tahtalarda göster" seçilenler; görsel yalnızca okulun kendi yüklediği görselse gider, tahta indirip
+  saklar (internet yokken son inen gösterilir). Duyuru yoksa günün dersleri görünür.
+- Kayan yazı: panodaki kayan yazı metni; sığarsa durur, sığmazsa akar (yalnızca şerit yeniden çizilir).
+- Nöbetçiler: okulun bugünkü nöbet yerleri, tahtanın katı başta ve mavi. Atölye ve laboratuvarda gösterilmez.
+- Yaklaşan sınavlar: yalnızca tahtanın sınıfının sınav takvimindeki sınavları (bugünden 7 gün); bugün biten sınav
+  yazılmaz. Sınav yoksa kart "Yaklaşan sınav yok" yazar. İzinli öğretmenler ve doğum günleri gösterilmez (KVKK).
+- İnternet yokken kayan yazının sağında "Son kayıtlı bilgi" yazar.
+- Sınav sayacı, acil durum, idareden anons ve gürültü uyarısı önce gelir (değişmedi).
+- Panel: Akıllı tahtalar › Ayarlar › Kilit ekranı › **Pano bilgileri** (ana anahtar ve dört parça). Kapalıyken kilit
+  ekranı eskisi gibidir. Tek tahtada kapatmak: tahtayı düzenle › "Kilit ekranında pano bilgileri".
+- Tahta, pano ekranı sayılmaz (paketteki ekran sınırına girmez). Eski sürümdeki tahtalar yeni alanları yok sayar.
+
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 
 - Tahtanın kendi Android'i, HDMI girişi ve donanım ses tuşları Pardus kilidinin dışındadır: tahta menüsünden kaynak

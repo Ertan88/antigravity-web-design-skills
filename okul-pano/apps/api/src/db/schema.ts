@@ -1168,6 +1168,8 @@ export const boards = pgTable(
     volumeMax: integer('volume_max'),
     /** Gürültü uyarısı bu tahtada kapalı (okul açtıysa bile; ör. atölye, kütüphane) */
     noiseOff: boolean('noise_off').notNull().default(false),
+    /** Kilit ekranında pano bilgileri bu tahtada kapalı (okul açtıysa bile) */
+    panoOff: boolean('pano_off').notNull().default(false),
     /** Kat planındaki yeri: koridorun üst ya da alt sırası ve sıradaki konumu */
     planPos: jsonb('plan_pos').$type<{ row: 'top' | 'bottom'; order: number } | null>(),
     /** Yer adı (krokideki kod, ör. "A-Kat1-02"); okulda tektir */

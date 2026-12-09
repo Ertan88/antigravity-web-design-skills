@@ -1,8 +1,8 @@
-import { type BoardPackageCheck } from '@okulpano/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { type BoardPackageCheck, schoolSettingsSchema } from '@okulpano/shared';
+import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { announcements, schools } from '../../db/schema.ts';
+import { announcements, examSchedule, schools, tickerItems } from '../../db/schema.ts';
 import { HttpError } from '../../lib/errors.ts';
 import { parseUploadUrl } from '../../lib/storage.ts';
 
@@ -29,6 +29,8 @@ export const boardSchema = z.object({
   volumeMax: z.number().int().min(10).max(100).nullable().optional(),
   /** Gürültü uyarısı bu tahtada kapalı */
   noiseOff: z.boolean().optional(),
+  /** Kilit ekranında pano bilgileri bu tahtada kapalı */
+  panoOff: z.boolean().optional(),
 });
 
 export const statusSchema = z.object({
@@ -87,7 +89,7 @@ export const boardInvalid = (message: string) => new HttpError(401, message, 'de
 /** Kilit ekranında dönen duyurular: yayında, onaylı ve "Akıllı tahtalar" seçilmiş duyurular (en çok 5) */
 export async function lockAnnouncements(db: FastifyInstance['deps']['db'], schoolId: string, now: Date, weekday: number) {
   const rows = await db
-    .select({ title: announcements.title, body: announcements.body, schedule: announcements.schedule, startsAt: announcements.startsAt, endsAt: announcements.endsAt })
+    .select({ title: announcements.title, body: announcements.body, kind: announcements.kind, imageUrl: announcements.imageUrl, schedule: announcements.schedule, startsAt: announcements.startsAt, endsAt: announcements.endsAt })
     .from(announcements)
     .where(and(eq(announcements.schoolId, schoolId), eq(announcements.isActive, true), eq(announcements.approvalStatus, 'approved'), eq(announcements.showOnBoards, true)))
     .orderBy(asc(announcements.sortOrder));
@@ -95,7 +97,60 @@ export async function lockAnnouncements(db: FastifyInstance['deps']['db'], schoo
     .filter((a) => (!a.startsAt || a.startsAt <= now) && (!a.endsAt || a.endsAt > now))
     .filter((a) => !a.schedule?.days?.length || a.schedule.days.includes(weekday))
     .slice(0, 5)
-    .map((a) => ({ title: a.title, body: a.body?.trim() ? a.body.trim().slice(0, 240) : null }));
+    .map((a) => ({
+      title: a.title,
+      body: a.body?.trim() ? a.body.trim().slice(0, 240) : null,
+      // Görselli duyuru: yalnızca okulun kendi yüklediği görsel (tahta indirip kilit ekranında gösterir)
+      imageUrl: a.kind === 'image' && a.imageUrl && parseUploadUrl(a.imageUrl)?.schoolId === schoolId ? a.imageUrl : null,
+    }));
+}
+
+/**
+ * Kilit ekranında pano bilgileri (tasarım C): okul açtıysa ve tahtada kapatılmadıysa. Her parça kapalıysa null.
+ * Sınavlar yalnızca tahtanın sınıfının (bugünden 7 gün); nöbet ve sınav atölyede gösterilmez.
+ */
+export async function lockPano(
+  db: FastifyInstance['deps']['db'],
+  school: typeof schools.$inferSelect,
+  board: { kind: string; classGroupId: string | null; floor: string | null; panoOff: boolean },
+  date: string,
+  now: Date,
+  dutyAll: { area: string; teacherName: string }[],
+) {
+  const cfg = schoolSettingsSchema.parse(school.settings ?? {}).boardPano;
+  if (!cfg.on || board.panoOff) return null;
+  const workshop = board.kind === 'workshop';
+  const ticker = cfg.ticker
+    ? (
+        await db
+          .select({ text: tickerItems.text, startsAt: tickerItems.startsAt, endsAt: tickerItems.endsAt })
+          .from(tickerItems)
+          .where(and(eq(tickerItems.schoolId, school.id), eq(tickerItems.isActive, true)))
+          .orderBy(asc(tickerItems.sortOrder), asc(tickerItems.createdAt))
+      )
+        .filter((t) => (!t.startsAt || t.startsAt <= now) && (!t.endsAt || t.endsAt > now) && t.text.trim())
+        .slice(0, 10)
+        .map((t) => t.text.trim().slice(0, 200))
+    : null;
+  let exams: { date: string; periodNo: number; subject: string; kind: string }[] | null = null;
+  if (cfg.exams && !workshop && board.classGroupId) {
+    const last = new Date(Date.parse(`${date}T00:00:00Z`) + 7 * 86400_000).toISOString().slice(0, 10);
+    exams = (
+      await db
+        .select({ date: examSchedule.date, periodNo: examSchedule.periodNo, subject: examSchedule.subject, kind: examSchedule.kind })
+        .from(examSchedule)
+        .where(and(eq(examSchedule.schoolId, school.id), eq(examSchedule.classGroupId, board.classGroupId), gte(examSchedule.date, date), lte(examSchedule.date, last)))
+        .orderBy(asc(examSchedule.date), asc(examSchedule.periodNo))
+    ).slice(0, 6);
+  }
+  return {
+    announcements: cfg.announcements,
+    ticker,
+    exams,
+    duty: cfg.duty && !workshop ? dutyAll.slice(0, 12) : null,
+    // Tahtanın katı: nöbet kartında başta ve renkli
+    ownArea: board.floor ?? null,
+  };
 }
 
 

@@ -708,7 +708,7 @@ describe('akıllı tahta', () => {
   it('kilit ekranında panodaki duyurular ve acil durum; idareden anons (tam ekran yalnızca idare)', async () => {
     const plan = () => t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } }).then((r) => r.json());
     expectStatus(await owner.post(path('announcements'), { kind: 'text', title: 'Veli toplantısı Cuma', body: 'Konferans salonunda.' }), 201);
-    expect((await plan()).announcements).toEqual([{ title: 'Veli toplantısı Cuma', body: 'Konferans salonunda.' }]);
+    expect((await plan()).announcements).toEqual([{ title: 'Veli toplantısı Cuma', body: 'Konferans salonunda.', imageUrl: null }]);
     expect((await plan()).emergency).toBeNull();
     expectStatus(await owner.post(path('emergency'), { type: 'earthquake', sound: false }), 200);
     expect((await plan()).emergency).toMatchObject({ title: 'DEPREM' });
@@ -885,6 +885,48 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardLockImageUrl: own } }), 200);
     expect(await plan()).toEqual({ theme: 'image', imageUrl: own, dim: 2 });
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardLockTheme: 'teal', boardLockImageUrl: null, boardLockDim: 3 } }), 200);
+  });
+
+  it('kilit ekranında pano bilgileri: kayan yazı, yalnızca sınıfın 7 günlük sınavları, nöbet yerleri; okul ve tahta kapatabilir', async () => {
+    const now = '2026-12-09T10:44:00+03:00';
+    const pano = async () => (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': now } })).json().pano;
+    const other = (await owner.post(path('classes'), { name: '10-Z' })).json().id;
+    const ticker = (await owner.post(path('ticker'), { text: '  Voleybol takımı il birincisi  ' })).json().id;
+    const ex = [
+      await owner.post(path('exam-schedule'), { date: '2026-12-10', periodNo: 2, classGroupId: classId, subject: 'Fizik', kind: 'written' }),
+      await owner.post(path('exam-schedule'), { date: '2026-12-10', periodNo: 3, classGroupId: other, subject: 'Kimya', kind: 'written' }),
+      await owner.post(path('exam-schedule'), { date: '2026-12-20', periodNo: 1, classGroupId: classId, subject: 'Tarih', kind: 'written' }),
+    ].map((r) => r.json().id);
+    const p = await pano();
+    expect(p).toMatchObject({ announcements: true, ticker: ['Voleybol takımı il birincisi'] });
+    expect(p.exams).toEqual([{ date: '2026-12-10', periodNo: 2, subject: 'Fizik', kind: 'written' }]);
+    expect(Array.isArray(p.duty)).toBe(true);
+    // Parça kapatılınca null, okul kapatınca bütün alan null (kilit ekranı eski hâlinde)
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardPano: { on: true, announcements: true, ticker: false, duty: true, exams: false } } }), 200);
+    expect(await pano()).toMatchObject({ ticker: null, exams: null });
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardPano: { on: false, announcements: true, ticker: true, duty: true, exams: true } } }), 200);
+    expect(await pano()).toBeNull();
+    expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardPano: { on: true, announcements: true, ticker: true, duty: true, exams: true } } }), 200);
+    const cur = (await owner.get(path('boards'))).json()[0];
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, panoOff: true }), 200);
+    expect(await pano()).toBeNull();
+    expect((await owner.get(path("boards"))).json().find((x: { id: string }) => x.id === boardId).panoOff).toBe(true);
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, panoOff: false }), 200);
+    await owner.del(path(`ticker/${ticker}`));
+    for (const id of ex) await owner.del(path(`exam-schedule/${id}`));
+  });
+
+  it('kilit ekranı duyurusunda görsel yalnızca okulun kendi yüklediğiyse gider', async () => {
+    const anns = async () => (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}` } })).json().announcements;
+    const own = `/uploads/${schoolId}/22222222-2222-4222-8222-222222222222.jpg`;
+    const foreign = `/uploads/00000000-0000-4000-8000-000000000000/22222222-2222-4222-8222-222222222222.jpg`;
+    const mk = async (title: string, imageUrl: string) => (await owner.post(path('announcements'), { kind: 'image', title, imageUrl, showOnBoards: true })).json();
+    const a = await mk('Görselli tahta duyurusu', own);
+    const b = await mk('Yabancı görselli duyuru', foreign);
+    const list = await anns();
+    expect(list.find((x: { title: string }) => x.title === 'Görselli tahta duyurusu')?.imageUrl).toBe(own);
+    expect(list.find((x: { title: string }) => x.title === 'Yabancı görselli duyuru')?.imageUrl ?? null).toBeNull();
+    for (const x of [a, b]) if (x.id) await owner.del(path(`announcements/${x.id}`));
   });
 
   it('eski sürümdeki kilitli ve bağlı tahtaya güncelleme hatırlatması gider; açık, güncel ya da kurulumu yeni olmamış tahtaya gitmez', async () => {

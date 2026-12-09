@@ -147,6 +147,58 @@ class PlannerTest(unittest.TestCase):
         self.assertEqual(v["details"][-1], ("Nöbetçi", "Burak Demir"))
 
 
+class PanoTest(unittest.TestCase):
+    PANO = {
+        "announcements": True,
+        "ticker": ["Voleybol takımı il birincisi"],
+        "exams": [
+            {"date": "2026-12-02", "periodNo": 2, "subject": "Kimya", "kind": "written"},
+            {"date": "2026-12-02", "periodNo": 3, "subject": "Fizik", "kind": "practical"},
+            {"date": "2026-12-03", "periodNo": 1, "subject": "Tarih", "kind": "written"},
+            {"date": "2026-12-08", "periodNo": 4, "subject": "Matematik", "kind": "common"},
+        ],
+        "duty": [{"area": "Bahçe", "teacherName": "Can Öz"}, {"area": "1. kat", "teacherName": "Burak Demir"}],
+        "ownArea": "1. Kat",
+    }
+
+    def plan(self, **pano):
+        return dict(PLAN, announcements=[{"title": "Bilim şenliği", "body": "Sergi Cuma", "imageUrl": "/uploads/x/a.jpg"}], pano=dict(self.PANO, **pano))
+
+    def test_break_shows_pano_lesson_keeps_old_screen(self):
+        v = planner.lock_view(self.plan(), at("10:15"), 180, {"/uploads/x/a.jpg": "/tmp/a"})
+        p = v["pano"]
+        self.assertEqual(p["announcements"][0]["image"], "/tmp/a")
+        self.assertEqual(p["ticker"], ["Voleybol takımı il birincisi"])
+        # Tahtanın katı başta; biten sınav (2. ders, 10:10) yazılmaz
+        self.assertEqual(p["duty"]["rows"][0], ("1. kat", "Burak Demir"))
+        self.assertEqual(p["duty"]["own"], "1. kat")
+        self.assertEqual(p["exams"], [("Bugün", "Fizik · Uygulama", "3. ders"), ("Yarın", "Tarih", "1. ders"), ("8 Aralık", "Matematik · Ortak sınav", "4. ders")])
+        self.assertEqual(v["strip"], "Fizik · Cem Kaya")
+        self.assertNotIn(("Nöbetçi", "Burak Demir"), v["details"])
+        # Derste kilit ekranı değişmez
+        d = planner.lock_view(self.plan(), at("09:45"), 180)
+        self.assertNotIn("pano", d)
+        self.assertEqual(d["details"][-1], ("Nöbetçi", "Burak Demir"))
+        # Ders dışında da gösterilir
+        self.assertIn("pano", planner.lock_view(self.plan(), at("13:00"), 180))
+
+    def test_off_or_empty_keeps_old_screen(self):
+        self.assertNotIn("pano", planner.lock_view(PLAN, at("10:15"), 180))
+        self.assertNotIn("pano", planner.lock_view(dict(PLAN, pano=None), at("10:15"), 180))
+        empty = dict(PLAN, pano={"announcements": False, "ticker": None, "exams": None, "duty": None})
+        self.assertNotIn("pano", planner.lock_view(empty, at("10:15"), 180))
+        # Sınav kartı açık ama sınav yok: kart "yok" yazar
+        v = planner.lock_view(dict(PLAN, pano={"announcements": True, "ticker": None, "exams": [], "duty": None}), at("10:15"), 180)
+        self.assertEqual(v["pano"]["exams"], [])
+        self.assertIsNone(v["pano"]["duty"])
+
+    def test_image_urls(self):
+        self.assertEqual(planner.pano_image_urls(self.plan()), ["/uploads/x/a.jpg"])
+        self.assertEqual(planner.pano_image_urls(self.plan(announcements=False)), [])
+        bad = dict(PLAN, pano=self.PANO, announcements=[{"title": "x", "imageUrl": "file:///etc/passwd"}])
+        self.assertEqual(planner.pano_image_urls(bad), [])
+
+
 class NoiseTest(unittest.TestCase):
     def test_watch_only_in_break_lunch_and_lesson(self):
         plan = dict(PLAN, noise={"on": True, "level": "high"})
