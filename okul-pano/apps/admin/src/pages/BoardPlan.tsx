@@ -31,7 +31,7 @@ import clsx from 'clsx';
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
 import { ImageUpload } from '../components/ImageUpload.tsx';
-import { Pencil, Plus, Printer, RotateCcw, X } from '../components/icons.tsx';
+import { Copy, Pencil, Plus, Printer, RotateCcw, X } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Button, Card, DeleteButton, Field, IconButton, Input } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
@@ -70,6 +70,24 @@ interface Spot {
 /* ---------------- Çizim öğeleri (koridor, oda, merdiven…) ---------------- */
 
 const EXIT = '#16a34a';
+
+/*
+ * Aynı boyut (tasarım A + C): seçilen öğenin boyutu alandaki aynı türden öğelere uygulanır; yeni eklenen öğe aynı
+ * türden en son eklenenin boyutunda gelir. Yön korunur (dik öğe dik kalır). Koridor ve yazı uzunlukları doğal olarak
+ * farklı olduğu için dışarıda kalır.
+ */
+const SAME_SIZE_TYPES: PlanItemType[] = ['room', 'stairs', 'lift', 'wc', 'exit'];
+const SAME_SIZE_TO: Partial<Record<PlanItemType, string>> = { room: 'odalara', stairs: 'merdivenlere', lift: 'asansörlere', wc: 'WC’lere', exit: 'acil çıkışlara' };
+const SAME_SIZE_OF: Partial<Record<PlanItemType, string>> = { room: 'odanın', stairs: 'merdivenin', lift: 'asansörün', wc: 'WC’nin', exit: 'acil çıkışın' };
+/** Ekranda dik mi: alanın oranı hesaba katılır (döndürmedeki hesapla aynı) */
+const isTall = (p: { w: number; h: number }) => p.h / PLAN_ASPECT > p.w;
+/** p, model öğenin boyutunu kendi yönünü koruyarak alır; alanın dışına taşacaksa içeri kayar */
+function sizedLike(p: PlanItem, model: { w: number; h: number }): PlanItem {
+  const same = isTall(p) === isTall(model);
+  const w = Math.min(100, same ? model.w : Math.round((model.h / PLAN_ASPECT) * 10) / 10);
+  const h = Math.min(100, same ? model.h : Math.round(model.w * PLAN_ASPECT * 10) / 10);
+  return { ...p, w, h, x: Math.min(p.x, Math.round((100 - w) * 10) / 10), y: Math.min(p.y, Math.round((100 - h) * 10) / 10) };
+}
 
 const ITEM_PLACEHOLDER: Partial<Record<PlanItemType, string>> = { room: 'ör. Öğretmenler odası', hall: 'ör. Ana koridor', text: 'ör. Bahçe tarafı', wc: 'ör. Kız', stairs: 'ör. Kat 2’ye', lift: 'ör. Asansör' };
 
@@ -601,7 +619,8 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
   const addItem = (type: PlanItemType) => {
     if (!area) return;
     if (area.items.length >= PLAN_ITEM_MAX) return toast.error(`Bir alanda en çok ${PLAN_ITEM_MAX} öğe olabilir.`);
-    const d = PLAN_ITEM_DEFAULTS[type];
+    const last = SAME_SIZE_TYPES.includes(type) ? area.items.findLast((x) => x.type === type) : undefined;
+    const d = { ...PLAN_ITEM_DEFAULTS[type], ...(last ? { w: last.w, h: last.h } : {}) };
     const n = area.items.filter((x) => x.type === type).length;
     const it: PlanItem = { id: newKey(), type, w: d.w, h: d.h, x: Math.round((50 - d.w / 2 + (n % 5) * 3) * 10) / 10, y: Math.round((50 - d.h / 2 + (n % 5) * 3) * 10) / 10, name: type === 'room' ? `Oda ${n + 1}` : d.name };
     change((a) => ({ ...a, items: [...a.items, it] }));
@@ -618,6 +637,25 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
         return { ...p, w, h, x: Math.min(p.x, 100 - w), y: Math.min(p.y, 100 - h) };
       }),
     }));
+  /** Seçilen öğenin boyutu aynı türden öğelere: kaydedilmeden kalıcı olmaz, "Geri al" ile döner */
+  const sameSize = (id: string) => {
+    if (!area) return;
+    const k = area.key;
+    const model = area.items.find((x) => x.id === id);
+    if (!model) return;
+    const before = area.items;
+    const after = before.map((p) => (p.id !== id && p.type === model.type ? sizedLike(p, model) : p));
+    const changed = after.filter((p, i) => p !== before[i] && (p.w !== before[i]!.w || p.h !== before[i]!.h || p.x !== before[i]!.x || p.y !== before[i]!.y)).length;
+    if (!changed) return toast.success('Hepsi zaten bu boyutta');
+    change((a) => ({ ...a, items: after }));
+    toast.success(`${changed} ${SAME_SIZE_OF[model.type]} boyutu değişti`, {
+      label: 'Geri al',
+      onClick: () => {
+        setAreas((list) => list.map((a) => (a.key === k ? { ...a, items: before } : a)));
+        setDirty(true);
+      },
+    });
+  };
   /** Tek öğe kaldırma küçük iş: hemen kalkar, "Geri al" ile döner (KURALLAR 3.5, seviye 1) */
   const removeItem = (id: string) => {
     if (!area) return;
@@ -782,6 +820,11 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
                           Kaldır
                         </Button>
                       </div>
+                      {SAME_SIZE_TYPES.includes(selItem.type) && area.items.filter((x) => x.type === selItem.type).length > 1 && (
+                        <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} onClick={() => sameSize(selItem.id)}>
+                          {`Bu boyutu bütün ${SAME_SIZE_TO[selItem.type]} uygula (${area.items.filter((x) => x.type === selItem.type).length})`}
+                        </Button>
+                      )}
                     </div>
                   )}
                   {selBox && (

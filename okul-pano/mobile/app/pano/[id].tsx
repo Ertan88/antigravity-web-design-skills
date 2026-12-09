@@ -8,6 +8,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { api, session } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { BoardPreview } from '../../src/BoardPreview';
+import { FullPreview, useFullPreview } from '../../src/previewFull.tsx';
 import { useScreens } from '../../src/data.ts';
 import { timeAgo } from '../../src/day.ts';
 import { colors, font } from '../../src/theme.ts';
@@ -31,6 +32,9 @@ export default function PanoKumanda() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const remote = can('board.control') || can('screens.manage');
+  const portrait = s?.display.orientation === 'portrait';
+  const previewUrl = s && preview.data ? `${session.server}/display/?preview=${encodeURIComponent(preview.data.token)}&screen=${s.id}&embed=1` : null;
+  const full = useFullPreview(Boolean(previewUrl), portrait);
 
   // Silme web panelindeki gibi yalnızca panoları yönetme yetkisiyle; TV eşleştirme koduna döner, içerik silinmez
   const remove = async (name: string) => {
@@ -99,7 +103,6 @@ export default function PanoKumanda() {
   }
   const live = s.live;
   const paused = pausedNow ?? Boolean(live?.paused);
-  const previewUrl = preview.data ? `${session.server}/display/?preview=${encodeURIComponent(preview.data.token)}&screen=${s.id}&embed=1` : null;
 
   return (
     <Screen
@@ -114,7 +117,12 @@ export default function PanoKumanda() {
         </View>
       }
     >
-      {previewUrl ? <BoardPreview url={previewUrl} portrait={s.display.orientation === 'portrait'} /> : <Loading />}
+      {previewUrl ? <BoardPreview url={previewUrl} portrait={portrait} onFull={full.show} /> : <Loading />}
+      {previewUrl && full.open && (
+        <FullPreview portrait={portrait} onClose={full.close}>
+          <BoardPreview url={previewUrl} portrait={portrait} fill />
+        </FullPreview>
+      )}
 
       {remote && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}>
