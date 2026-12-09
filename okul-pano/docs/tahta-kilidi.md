@@ -97,6 +97,12 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - Sunucu, çevrimiçi, kilitli ve eski sürümdeki tahtaya 3 dakikada bir "güncelle" der. 0.12.8'den eski sürümler
   güncellemeye 10 dakikada bir bakar ve yalnızca teneffüsün ilk dakikalarında kurar; zil düzeni 10 dakikanın katıysa
   bakış her gün aynı dakikaya düşer ve tahta kendiliğinden hiç güncellenemez. Kurulum olmadıysa yarım saat beklenir.
+- Boş plan yolu (yalnızca 0.12.8'den eski tahta): eski sürüm ders saatinde hiç kurmaz. Kilitli tahtada dersin ilk
+  5 dakikası geçtiyse sunucu tahtaya 90 saniyelik zilsiz (ders yok) plan verir, 10 saniye sonra "güncelle" der; tahta
+  "ders yok" sanıp kurar. Süre dolunca gerçek plan yeniden gönderilir; yeni sürüme geçen tahtaya zilsiz plan verilmez.
+  Bu sürede kilit ekranında ders bilgisi görünmez. Boş planda oturum temizliği kapalıdır (açık hesaplar kapatılmaz);
+  kilit, sınav ve acil durum gerçek plandaki gibidir. Açık tahtada, sınavda, acil durumda, dersin ilk 5 dakikasında
+  ve teneffüsün son 5 dakikasında yapılmaz.
 - Panel: çevrimiçi ve eski sürümdeki tahtada turuncu "Güncelleme bekliyor", kapalı olanda kırmızı "Açılınca
   güncellenecek". Son sürüm bilinmiyorsa (yayım bildirimi okunamadı) "Güncel" yazılmaz.
 

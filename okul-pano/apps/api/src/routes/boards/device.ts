@@ -23,6 +23,7 @@ import {
 } from '../../db/schema.ts';
 import { activeExam, boardCondition, BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardDay, boardFileName, boardHub, classNames, todayAt } from '../../lib/boards.ts';
 import { debStream } from '../../lib/boardDebs.ts';
+import { emptyPlanFor } from '../../lib/boardUpdateNudge.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../../lib/crypto.ts';
 import { badRequest, HttpError, notFound, parse } from '../../lib/errors.ts';
 import { tell } from '../../lib/push.ts';
@@ -74,6 +75,8 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const main = mainClassProgram(allClasses.map((c) => c.name));
     const label = (n: string | null | undefined) => (n ? classDisplayName(n, main) : null);
     const open = board.unlockedUntil && board.unlockedUntil > now;
+    // Eski sürümün güncellemesi için kısa süreli zilsiz plan (bkz. boardUpdateNudge)
+    const empty = emptyPlanFor(board);
     reply.header('Cache-Control', 'no-store');
     return {
       serverTime: now.toISOString(),
@@ -85,8 +88,8 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       school: { ...splitSchoolName(school.name, school.settings?.schoolType), logoUrl: school.logoUrl ?? null, primary: school.settings?.primaryColor ?? null },
       board: { roomTitle: sharedRoomLabels(school.name, school.settings?.schoolType).here, id: board.id, name: board.name, className: board.classGroupId ? label(names.get(board.classGroupId)) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all', kind: board.kind, needsSetup: board.needsSetup },
       remove: Boolean(board.removeRequestedAt),
-      periods: day.periods,
-      lessons: [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean), ...(l.className ? { className: label(l.className) } : {}) })),
+      periods: empty ? [] : day.periods,
+      lessons: empty ? [] : [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean), ...(l.className ? { className: label(l.className) } : {}) })),
       duty: day.duty,
       lock: open ? { unlockedUntil: board.unlockedUntil!.toISOString(), lessonEnd: board.lessonEnd } : null,
       exam: activeExam(board, now),
@@ -101,7 +104,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       // Gürültü uyarısı: okul açtıysa ve tahtada kapatılmadıysa; tahta kilitliyken teneffüs, öğle arası ve boş derste ölçer
       noise: { on: school.settings?.boardNoise === true && !board.noiseOff, level: school.settings?.boardNoiseLevel ?? 'mid' },
       // Başka biri açınca (ve gün sonunda) tarayıcıdaki hesaplar kapatılır
-      cleanSessions: school.settings?.boardCleanSessions ?? true,
+      cleanSessions: empty ? false : (school.settings?.boardCleanSessions ?? true),
       afterHours: { minutes: school.settings?.boardAfterHoursMin ?? 30, shutdown: school.settings?.boardAutoShutdown ?? true },
       update: { channel: board.channel, manifestUrl: manifestUrl(board.channel) },
       // Kilit ekranı arka planı: hazır tema ya da okulun görseli (yalnızca bu okulun yüklediği görsel)

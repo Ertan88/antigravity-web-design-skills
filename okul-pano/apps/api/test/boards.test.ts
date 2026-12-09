@@ -1,4 +1,4 @@
-import { NUDGE_EVERY_MS, runBoardUpdateNudge } from '../src/lib/boardUpdateNudge.ts';
+import { EMPTY_PLAN_MS, NUDGE_EVERY_MS, emptyPlanFor, runBoardUpdateNudge } from '../src/lib/boardUpdateNudge.ts';
 import { eq } from 'drizzle-orm';
 import { boards } from '../src/db/schema.ts';
 import { runBoardUsage } from '../src/lib/boardUsage.ts';
@@ -819,7 +819,7 @@ describe('akıllı tahta', () => {
     const off = boardHub.subscribe(boardId, (m) => got.push(m.type));
     try {
       const latest = async () => '0.19.0';
-      const now = new Date('2026-12-02T09:45:00+03:00');
+      const now = new Date(BREAK);
       await db.update(boards).set({ agentVersion: '0.12.4', unlockedUntil: null, exam: null, health: {} }).where(eq(boards.id, boardId));
       expect(await runBoardUpdateNudge(t.app.deps, now, latest)).toBe(1);
       expect(got.filter((x) => x === 'update')).toHaveLength(1);
@@ -841,6 +841,36 @@ describe('akıllı tahta', () => {
       expect(await runBoardUpdateNudge(t.app.deps, later, latest)).toBe(1);
     } finally {
       off();
+    }
+  });
+
+  it('eski sürümdeki kilitli tahtaya derste kısa süreli zilsiz plan verilir; dersin ilk 5 dakikasında ve yeni sürümde verilmez', async () => {
+    const { db } = t.app.deps;
+    const got: string[] = [];
+    const off = boardHub.subscribe(boardId, (m) => got.push(m.type));
+    const plan = async () => (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}` } })).json();
+    try {
+      const latest = async () => '0.19.0';
+      await db.update(boards).set({ agentVersion: '0.12.4', unlockedUntil: null, exam: null, health: {} }).where(eq(boards.id, boardId));
+      // 2. ders 09.30'da başlar: ilk 5 dakika atlanır
+      expect(await runBoardUpdateNudge(t.app.deps, new Date('2026-12-03T09:33:00+03:00'), latest)).toBe(0);
+      const lesson = new Date('2026-12-03T09:45:00+03:00');
+      expect(await runBoardUpdateNudge(t.app.deps, lesson, latest)).toBe(1);
+      expect(got).toContain('plan');
+      expect(got).not.toContain('update');
+      expect(emptyPlanFor({ id: boardId, agentVersion: '0.12.4' })).toBe(true);
+      const p = await plan();
+      expect(p.periods).toEqual([]);
+      expect(p.lessons).toEqual([]);
+      expect(p.cleanSessions).toBe(false);
+      expect(p.update).toBeTruthy();
+      // Yeni sürümdeki tahtaya zilsiz plan verilmez; süre dolunca gerçek plan döner
+      expect(emptyPlanFor({ id: boardId, agentVersion: '0.19.0' })).toBe(false);
+      expect(emptyPlanFor({ id: boardId, agentVersion: '0.12.4' }, Date.now() + EMPTY_PLAN_MS + 1)).toBe(false);
+      expect((await plan()).periods).toHaveLength(4);
+    } finally {
+      off();
+      await db.update(boards).set({ agentVersion: '0.12.4' }).where(eq(boards.id, boardId));
     }
   });
 
