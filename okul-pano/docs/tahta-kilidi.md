@@ -70,7 +70,7 @@ internet kesilse ya da tahta yeniden başlasa da sürer. Kayıtlarda başlatma v
   gizli anahtarından TOTP ile üretilir (30 sn); ders kodu ile idare kodu ayrı anahtarlarla üretilir. Teneffüste ve öğle
   arasında iki kod da tahtayı sıradaki dersin sonuna kadar açar. Art arda 5 yanlış kodda kod girişi 5 dakika kapanır ve "kurcalama" kaydı düşer.
 - Tahta ile sunucu arasındaki anahtar eşleştirmede bir kez verilir; panelden yenilenebilir.
-- Kayıtlar: hangi tahtayı kim, ne zaman açtı ya da kilitledi. Yalnızca idare görür; 30 gün sonra silinir. Kullanım
+- Geçmiş (eski adı Kayıtlar): hangi tahtayı kim, ne zaman açtı ya da kilitledi. Yalnızca idare görür; 30 gün sonra silinir. Kullanım
   raporu derslik bazındadır, kişi adı içermez.
 
 ## 5. Kilit ekranı (tasarım A)
@@ -118,7 +118,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 
 - **Ses üst sınırı:** okul geneli (Ayarlar) ve tahtaya özel (tahtanın ayarı). Kilit ekranı programı üç saniyede bir
   Pardus sesini (pactl) denetler, sınırı aşan sesi sınıra indirir. Tahtanın Android'i ve kasadaki ses tuşları dışarıda kalır.
-- **Kullanım raporu** (Akıllı tahtalar › Rapor): dakikada bir ders saatindeki tahtalar için ders dakikası ve açık dakika
+- **Kullanım raporu** (Akıllı tahtalar › Kullanım): dakikada bir ders saatindeki tahtalar için ders dakikası ve açık dakika
   sayılır, açılışta açılma sayısı artar. Kişi bilgisi içermeyen bu günlük özet öğretim yılı boyunca saklanır (1 Eylül'de
   silinir); kimin açtığını gösteren kayıtlar yine 30 günde silinir. Tahta tahta oran, gün × ders saati ısı haritası, Excel.
 - **Kat planı (krokiden):** Tahtalar sekmesinde "Kat planı". Okul alanları (bina katı, atölye, laboratuvar) kendisi
@@ -218,12 +218,12 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   gecikme, disk, saat farkı. Sonuç arızanın yanına yazılır; panel ve telefon önce "Olası neden"i, sonra servis bilgisini
   (model, seri no, sistem, sürüm) gösterir, ayrıntılar katlanır. Okunamayan değer arıza sayılmaz. Kişisel veri alınmaz.
   "Yeniden başlat" yalnızca tahta kilitli ve bağlıyken; tahta da komutu alınca kendisi kilitli mi diye yeniden bakar.
-- **Toplu kurulum (tasarım 2A):** Panelde Akıllı tahtalar › Kurulumlar. Kurulabilecekler sabit listedir (GeoGebra,
+- **Toplu kurulum (tasarım 2A):** Panelde Akıllı tahtalar › Toplu işler. Kurulabilecekler sabit listedir (GeoGebra,
   Stellarium, GCompris, VLC; Wi-Fi ağı, tarayıcı ana sayfası, masaüstü kısayolu). Sunucu yalnızca listeden seçim
   gönderir; paket adları tahta programının içindedir (`jobs.py`), komutlar kabuksuz çalışır. Tahta kurulumu
   güncellemeyle aynı koşulda yapar (kilitli, sınav ve acil durum yok, ders dışında). Wi-Fi şifresi sunucuda şifreli
   durur ve bütün tahtalar bitirince silinir.
-- **Paket adıyla kurma ve kaldırma (0.17.0):** Kurulumlar › "Başka program". Okul müdürü, müdür yardımcıları ve
+- **Paket adıyla kurma ve kaldırma (0.17.0):** Toplu işler › "Başka program". Okul müdürü, müdür yardımcıları ve
   tahta sorumluları kullanır ("Ekranlar" yetkisi tek başına yetmez). Paket adı Debian kuralına uymalıdır; tahta programının kendisi
   seçilemez. Önce "Dene": internete bağlı, 0.17.0 ya da daha yeni sürümlü bir tahtada `apt-get -s` çalışır, hiçbir şey
   kurulmaz; panelde paketin varlığı, kaç paket ve kaç MB olduğu, kaldırılacak paketler görünür. Gönderim basılı
@@ -231,7 +231,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   kaldırma tahta programını, ağ yöneticisini, masaüstü oturumunu ya da sistemin gerekli (required, important,
   essential) paketlerini götürecekse kaldırmaz. Yalnızca tahtanın tanımlı (imzalı) depolarından kurulur; dışarıdan
   `.deb` dosyası kurulmaz. Her iş kimin yaptığıyla birlikte kayda geçer.
-- **.deb dosyasından kurma (0.18.0):** Kurulumlar › ".deb dosyasından kur". Aynı kişiler kullanır. Dosya (en çok
+- **.deb dosyasından kurma (0.18.0):** Toplu işler › ".deb dosyasından kur". Aynı kişiler kullanır. Dosya (en çok
   250 MB) sunucuda veritabanında 1 MB'lık parçalar hâlinde durur (kalıcı diski olmayan kurulumlar da çalışır).
   Seçilen tahtada denenir: tahta dosyayı indirir, SHA-256'sını denetler, `dpkg-deb` ile ad, sürüm, hazırlayan,
   mimari ve kurulum betiklerini okur, kendi paket deposunu ekleyip eklemediğine bakar, `apt-get -s` ile kurulumu
@@ -240,7 +240,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   tutulur). Tahta programı ve sistem paketleri, işlemciye uymayan dosya ve başka paket kaldıracak kurulum reddedilir.
   Okulun dosyası bütün tahtalar bitirince ya da 14 gün kullanılmazsa sunucudan silinir.
 - **Doğrulanmış programlar:** Platform yöneticisi Platform › Tahta programları'nda denetlediği `.deb` dosyalarını
-  listeye koyar (ad, açıklama, paket adı, sürüm). Okullar bunları Kurulumlar'da kendi adıyla görür ve deneme
+  listeye koyar (ad, açıklama, paket adı, sürüm). Okullar bunları Toplu işler'de kendi adıyla görür ve deneme
   kurulumu yapmadan kurar. Platform okulların kurulumlarını görmez.
 - **Sınıfa çağrı (tasarım 3A):** İdare telefondan sınıf seçip okul numarasıyla öğrenci çağırır ya da öğretmene not
   yazar. Tahtada sağ altta kart çıkar; öğrenci adı yazmaz, ad yalnızca tahtayı açan öğretmenin bildirim kutusuna gider
@@ -365,6 +365,20 @@ tahtayı kullanması engellenmez.
 - **Kurulum listesi:** "Kurulumu bitir" kapalıyken altında eksik kalan yazar; güvenlik rozetinde "Sonra" seçilenler
   ayrı sayılır ("1 eksik · 3 sonraya").
 - Kilit ekranında "Karekod okunmuyor mu?"ya dokununca çıkan çapraz çizgi giderildi (çizim yolu sıfırlanmıyordu).
+
+## 6p. Kat planında çizim öğeleri, sekme adları (telefon 1.54.14)
+
+- **Sekme adları:** Akıllı tahtalar sayfasında "Kutular" görünümü "Liste", "Kurulumlar" sekmesi "Toplu işler",
+  "Kayıtlar" "Geçmiş", "Rapor" "Kullanım" oldu.
+- **Çizim öğeleri:** Planı düzenle'de soldaki listeden Oda (adlı), Koridor, Merdiven, Asansör, WC, Acil çıkış, Yazı ve
+  Giriş eklenir. Öğe sürüklenir, sağ alt köşesinden büyütülür. Sağdaki bölümde adı yazılır, "Döndür" ile 90° çevrilir,
+  "Kaldır" ile kaldırılır ("Geri al" bildirimiyle). Alanın bütün öğeleri basılı tutarak kaldırılır. Bir alanda en çok
+  80 öğe olur. Geniş ekranda düzen soldan sağa liste, kroki, ayarlar (tasarım A); dar ekranda liste krokinin üstüne,
+  ayarlar altına iner.
+- Öğeler yalnızca çizimdir: odalar tahtalara bağlanmaz, tahta kutuları öğelerin üstünde durur. Kendiliğinden kurulan
+  plandan "Planı düzenle"ye geçince öğe eklenmez, alan boş başlar.
+- Öğeler panelde, yazdırılan planda ve telefondaki Kat planında (yalnızca görüntü) görünür. Sunucu: `board_plan_areas.items`
+  (jsonb, göç 0085).
 
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 

@@ -1,4 +1,4 @@
-import { BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, PLAN_COLOR_KEYS, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
+import { BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, PLAN_COLOR_KEYS, PLAN_ITEM_MAX, PLAN_ITEM_TYPES, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -191,7 +191,7 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
   /** Kat planı (krokiden): okulun alanları; tahtaların yeri tahta listesinde (plan) */
   app.get(`${base}/plan`, member, async (req) => {
     const rows = await db.select().from(boardPlanAreas).where(eq(boardPlanAreas.schoolId, req.ctx.schoolId)).orderBy(asc(boardPlanAreas.sort), asc(boardPlanAreas.createdAt));
-    return rows.map((a) => ({ id: a.id, name: a.name, building: a.building, color: (PLAN_COLOR_KEYS as string[]).includes(a.color) ? a.color : 'indigo', doors: a.doors ?? [], imageUrl: a.imageUrl, sort: a.sort }));
+    return rows.map((a) => ({ id: a.id, name: a.name, building: a.building, color: (PLAN_COLOR_KEYS as string[]).includes(a.color) ? a.color : 'indigo', doors: a.doors ?? [], items: a.items ?? [], imageUrl: a.imageUrl, sort: a.sort }));
   });
 
   const pct = z.number().min(0).max(100);
@@ -205,6 +205,10 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
           building: z.string().trim().max(40).nullable().optional(),
           color: z.enum(PLAN_COLOR_KEYS as [PlanColor, ...PlanColor[]]),
           doors: z.array(z.object({ x: pct, y: pct, vertical: z.boolean() })).max(6),
+          items: z
+            .array(z.object({ id: z.string().min(1).max(40), type: z.enum(PLAN_ITEM_TYPES), x: pct, y: pct, w: z.number().min(1).max(100), h: z.number().min(1).max(100), name: z.string().trim().max(40).nullable() }))
+            .max(PLAN_ITEM_MAX, `Bir alanda en çok ${PLAN_ITEM_MAX} öğe olabilir.`)
+            .optional(),
           imageUrl: z.string().max(300).nullable().optional(),
         }),
       )
@@ -229,7 +233,7 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     await db.transaction(async (tx) => {
       const idOf = new Map<string, string>();
       for (const [i, a] of body.areas.entries()) {
-        const values = { name: a.name, building: a.building?.trim() || null, color: a.color, doors: a.doors, imageUrl: a.imageUrl || null, sort: i };
+        const values = { name: a.name, building: a.building?.trim() || null, color: a.color, doors: a.doors, items: (a.items ?? []).map((it) => ({ ...it, name: it.name || null })), imageUrl: a.imageUrl || null, sort: i };
         if (own.has(a.key)) {
           await tx.update(boardPlanAreas).set(values).where(eq(boardPlanAreas.id, a.key));
           idOf.set(a.key, a.key);

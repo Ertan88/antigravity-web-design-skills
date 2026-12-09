@@ -14,7 +14,7 @@ import { SettingsLink } from '../components/SettingsLink.tsx';
 import { ImageUpload } from '../components/ImageUpload.tsx';
 
 /*
- * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı ve gürültü uyarısı (Ayarlar), kullanım raporu (Rapor sekmesi).
+ * Akıllı tahtalar sayfasının ek parçaları: ses üst sınırı ve gürültü uyarısı (Ayarlar), kullanım raporu (Kullanım sekmesi).
  * Kat planı: BoardPlan.tsx.
  */
 

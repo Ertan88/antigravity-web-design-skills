@@ -38,6 +38,9 @@ const schoolId = () =>
 const sortOrder = () => integer('sort_order').notNull().default(0);
 const isActive = () => boolean('is_active').notNull().default(true);
 
+/** Kat planı çizim öğesi (ortak paketteki PlanItem ile aynı) */
+type PlanItemRow = { id: string; type: 'room' | 'hall' | 'stairs' | 'lift' | 'wc' | 'exit' | 'text'; x: number; y: number; w: number; h: number; name: string | null };
+
 export const users = pgTable('users', {
   id: pk(),
   email: text('email').notNull().unique(),
@@ -1203,6 +1206,8 @@ export const boardPlanAreas = pgTable(
     building: text('building'),
     color: text('color').notNull().default('indigo'),
     doors: jsonb('doors').$type<{ x: number; y: number; vertical: boolean }[]>().notNull().default([]),
+    /** Krokideki çizim öğeleri (koridor, oda, merdiven, WC…); tahtalardan bağımsız */
+    items: jsonb('items').$type<PlanItemRow[]>().notNull().default([]),
     imageUrl: text('image_url'),
     sort: integer('sort').notNull().default(0),
     createdAt: createdAt(),

@@ -13,6 +13,13 @@ import {
   PLAN_COLORS,
   PLAN_STATE_COLOR,
   PLAN_STATE_LABEL,
+  PLAN_ITEM_DEFAULTS,
+  PLAN_ITEM_LABELS,
+  PLAN_ITEM_MAX,
+  PLAN_ITEM_NAMED,
+  PLAN_ITEM_TYPES,
+  type PlanItem,
+  type PlanItemType,
   type BuiltArea,
   type PlanArea,
   type PlanBoardLike,
@@ -60,6 +67,115 @@ interface Spot {
   vertical: boolean;
 }
 
+/* ---------------- Çizim öğeleri (koridor, oda, merdiven…) ---------------- */
+
+const EXIT = '#16a34a';
+
+const ITEM_PLACEHOLDER: Partial<Record<PlanItemType, string>> = { room: 'ör. Öğretmenler odası', hall: 'ör. Ana koridor', text: 'ör. Bahçe tarafı', wc: 'ör. Kız', stairs: 'ör. Kat 2’ye', lift: 'ör. Asansör' };
+
+/** Soldaki listede öğenin küçük simgesi */
+function ItemIcon({ type }: { type: PlanItemType }) {
+  const p: Record<PlanItemType, ReactNode> = {
+    room: <rect x="2" y="3" width="14" height="12" rx="1" fill="none" stroke="currentColor" strokeWidth="1.6" />,
+    hall: <path d="M1 6.5h16M1 11.5h16" stroke="currentColor" strokeWidth="1.6" />,
+    stairs: <path d="M3 3h12v12H3zM3 6h12M3 9h12M3 12h12" fill="none" stroke="currentColor" strokeWidth="1.3" />,
+    lift: <path d="M9 2 5 7h8zM9 16l-4-5h8z" fill="currentColor" />,
+    wc: <text x="9" y="12.5" fontSize="8" fontWeight="800" textAnchor="middle" fill="currentColor">WC</text>,
+    exit: <path d="M2 9h11M10 5.5 13.5 9 10 12.5" fill="none" stroke={EXIT} strokeWidth="1.8" />,
+    text: <text x="9" y="14" fontSize="13" fontWeight="800" textAnchor="middle" fill="currentColor">T</text>,
+  };
+  return (
+    <svg viewBox="0 0 18 18" className="size-4 shrink-0 text-slate-600 dark:text-slate-300" aria-hidden="true">
+      {p[type]}
+    </svg>
+  );
+}
+
+/** Öğenin içi: türüne göre çizim ve adı. Tahtalardan bağımsızdır; tahta kutuları üstte durur. */
+function ItemBody({ it }: { it: PlanItem }) {
+  const tall = it.h * PLAN_ASPECT > it.w;
+  const label = it.name?.trim() || null;
+  const small = 'text-[clamp(7px,1.25cqw,11px)] leading-tight';
+  const big = 'text-[clamp(8px,1.6cqw,14px)] font-semibold leading-tight';
+  switch (it.type) {
+    case 'room':
+      return <span className={clsx('max-w-full px-1 text-center text-ink', big)}>{label}</span>;
+    case 'hall':
+      return label ? <span className={clsx('max-w-full truncate px-1 text-slate-500', small)} style={tall ? { writingMode: 'vertical-rl', transform: 'rotate(180deg)' } : undefined}>{label}</span> : null;
+    case 'stairs':
+      return (
+        <>
+          <span className="absolute inset-0" style={{ backgroundImage: `repeating-linear-gradient(${tall ? '0deg' : '90deg'}, transparent 0 9%, currentColor 9% 10.5%)`, opacity: 0.45 }} />
+          <span className={clsx('relative max-h-full max-w-full truncate rounded bg-surface/90 px-0.5 font-semibold text-ink', small)} style={tall ? { writingMode: 'vertical-rl', transform: 'rotate(180deg)' } : undefined}>
+            {label ?? 'Merdiven'}
+          </span>
+        </>
+      );
+    case 'lift':
+      return (
+        <span className={clsx('flex flex-col items-center text-ink', small)}>
+          <svg viewBox="0 0 12 16" className="h-[45%] min-h-2.5 w-auto" aria-hidden="true">
+            <path d="M6 1 2 6h8zM6 15l-4-5h8z" fill="currentColor" />
+          </svg>
+          <span className="sr-only">Asansör</span>
+        </span>
+      );
+    case 'wc':
+      return (
+        <span className="flex max-w-full flex-col items-center px-1 text-center">
+          <b className={clsx('text-ink', big)}>WC</b>
+          {label && <span className={clsx('max-w-full truncate text-slate-500', small)}>{label}</span>}
+        </span>
+      );
+    case 'exit':
+      return (
+        <>
+          <span className="absolute rounded" style={tall ? { left: '50%', top: 0, bottom: 0, width: 6, marginLeft: -3, background: EXIT } : { top: '50%', left: 0, right: 0, height: 6, marginTop: -3, background: EXIT }} />
+          <span className="absolute whitespace-nowrap text-[clamp(7px,1.2cqw,10px)] font-extrabold" style={{ color: EXIT, ...(tall ? { ...(it.x + it.w > 85 ? { right: '100%', marginRight: 4 } : { left: '100%', marginLeft: 4 }), writingMode: 'vertical-rl', transform: 'rotate(180deg)' } : it.y + it.h > 85 ? { bottom: '100%', marginBottom: 2 } : { top: '100%', marginTop: 2 }) }}>
+            ACİL ÇIKIŞ
+          </span>
+        </>
+      );
+    case 'text':
+      return <span className={clsx('max-w-full text-center font-bold text-ink/70', big)}>{label}</span>;
+  }
+}
+
+function PlanItems({ items, selected, onDown, onResize }: { items: PlanItem[]; selected?: string | null; onDown?: (id: string, e: React.PointerEvent) => void; onResize?: (id: string, e: React.PointerEvent) => void }) {
+  return (
+    <>
+      {items.map((it) => (
+        <div
+          key={it.id}
+          onPointerDown={onDown ? (e) => onDown(it.id, e) : undefined}
+          aria-label={[PLAN_ITEM_LABELS[it.type], it.name].filter(Boolean).join(': ')}
+          className={clsx(
+            'absolute flex items-center justify-center overflow-visible',
+            it.type === 'room' && 'border-2 border-slate-600 bg-surface/70 dark:border-slate-400',
+            it.type === 'hall' && 'bg-slate-300/45 dark:bg-white/10',
+            (it.type === 'stairs' || it.type === 'lift' || it.type === 'wc') && 'border-[1.5px] border-slate-600 bg-surface/70 text-slate-600 dark:border-slate-400 dark:text-slate-400',
+            onDown && 'cursor-grab',
+            selected === it.id && 'outline outline-2 outline-offset-2 outline-brand-500',
+          )}
+          style={{ left: `${it.x}%`, top: `${it.y}%`, width: `${it.w}%`, height: `${it.h}%` }}
+        >
+          <ItemBody it={it} />
+          {onResize && selected === it.id && (
+            <span
+              role="presentation"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onResize(it.id, e);
+              }}
+              className="absolute -bottom-2 -right-2 size-4 cursor-nwse-resize rounded-sm border-2 border-brand-600 bg-surface"
+            />
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
 function Room({
   area,
   spots,
@@ -72,8 +188,11 @@ function Room({
   onDoorDown,
   selectedDoor,
   roomRef,
+  selectedItem,
+  onItemDown,
+  onItemResize,
 }: {
-  area: Pick<PlanArea, 'name' | 'color' | 'doors' | 'imageUrl'>;
+  area: Pick<PlanArea, 'name' | 'color' | 'doors' | 'imageUrl' | 'items'>;
   spots: Spot[];
   boxW: number;
   byId: Map<string, PlanBoard>;
@@ -84,8 +203,12 @@ function Room({
   onDoorDown?: (i: number, e: React.PointerEvent) => void;
   selectedDoor?: number | null;
   roomRef?: React.Ref<HTMLDivElement>;
+  selectedItem?: string | null;
+  onItemDown?: (id: string, e: React.PointerEvent) => void;
+  onItemResize?: (id: string, e: React.PointerEvent) => void;
 }) {
   const c = hex(area.color);
+  const items = area.items ?? [];
   return (
     <div
       ref={roomRef}
@@ -93,7 +216,8 @@ function Room({
       style={{ aspectRatio: `${PLAN_ASPECT}`, backgroundColor: `color-mix(in srgb, ${c} 7%, var(--color-surface))`, backgroundImage: 'radial-gradient(color-mix(in srgb, #64748b 30%, transparent) 1px, transparent 1px)', backgroundSize: '14px 14px' }}
     >
       {area.imageUrl && <img src={area.imageUrl} alt="" className="pointer-events-none absolute inset-0 size-full object-contain opacity-25" />}
-      {!area.doors.some((d) => d.x > 30 && d.x < 70 && d.y > 25 && d.y < 75) && <div className="pointer-events-none absolute inset-0 grid place-items-center px-[30%] text-center text-[clamp(10px,1.9cqw,16px)] leading-tight text-slate-400">{area.name}</div>}
+      <PlanItems items={items} selected={selectedItem} onDown={onItemDown} onResize={onItemResize} />
+      {!items.length && !area.doors.some((d) => d.x > 30 && d.x < 70 && d.y > 25 && d.y < 75) && <div className="pointer-events-none absolute inset-0 grid place-items-center px-[30%] text-center text-[clamp(10px,1.9cqw,16px)] leading-tight text-slate-400">{area.name}</div>}
       {area.doors.map((d, i) => (
         <div
           key={i}
@@ -352,6 +476,7 @@ interface EditArea {
   building: string;
   color: PlanColor;
   doors: PlanDoor[];
+  items: PlanItem[];
   imageUrl: string | null;
   spots: Spot[];
 }
@@ -375,12 +500,14 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
         building: a.building ?? '',
         color: a.color,
         doors: a.doors,
+        // "Planı düzenle"ye ilk basılınca kendiliğinden düzen boş başlar (koridor ve oda eklenmez)
+        items: (a.items ?? []).map((it) => ({ ...it })),
         imageUrl: a.imageUrl,
         spots: a.spots.map((s) => ({ ...s })),
       })),
   );
   const [key, setKey] = useState<string | null>(() => areas[0]?.key ?? null);
-  const [sel, setSel] = useState<{ box: string } | { door: number } | null>(null);
+  const [sel, setSel] = useState<{ box: string } | { door: number } | { item: string } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const roomRef = useRef<HTMLDivElement>(null);
@@ -429,6 +556,93 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
     drag(e, d, { w: 0, h: 0 }, (x, y) => change((a) => ({ ...a, doors: a.doors.map((p, j) => (j === i ? { ...p, x, y } : p)) })));
   };
 
+  /** Öğe sürükleme: sol üst köşe taşınır, öğe alanın dışına çıkmaz */
+  const onItemDown = (id: string, e: React.PointerEvent) => {
+    const it = area?.items.find((x) => x.id === id);
+    const room = roomRef.current;
+    if (!it || !room) return;
+    e.preventDefault();
+    setSel({ item: id });
+    const r = room.getBoundingClientRect();
+    const dx = ((e.clientX - r.left) / r.width) * 100 - it.x;
+    const dy = ((e.clientY - r.top) / r.height) * 100 - it.y;
+    const onMove = (ev: PointerEvent) => {
+      const x = Math.min(100 - it.w, Math.max(0, ((ev.clientX - r.left) / r.width) * 100 - dx));
+      const y = Math.min(100 - it.h, Math.max(0, ((ev.clientY - r.top) / r.height) * 100 - dy));
+      change((a) => ({ ...a, items: a.items.map((p) => (p.id === id ? { ...p, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 } : p)) }));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+  /** Sağ alt köşedeki tutamakla boyutlandırma */
+  const onItemResize = (id: string, e: React.PointerEvent) => {
+    const it = area?.items.find((x) => x.id === id);
+    const room = roomRef.current;
+    if (!it || !room) return;
+    e.preventDefault();
+    const r = room.getBoundingClientRect();
+    const onMove = (ev: PointerEvent) => {
+      const w = Math.min(100 - it.x, Math.max(2, ((ev.clientX - r.left) / r.width) * 100 - it.x));
+      const h = Math.min(100 - it.y, Math.max(2, ((ev.clientY - r.top) / r.height) * 100 - it.y));
+      change((a) => ({ ...a, items: a.items.map((p) => (p.id === id ? { ...p, w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10 } : p)) }));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+  /** Soldaki listeden öğe ekler: alanın ortasına, seçili gelir */
+  const addItem = (type: PlanItemType) => {
+    if (!area) return;
+    if (area.items.length >= PLAN_ITEM_MAX) return toast.error(`Bir alanda en çok ${PLAN_ITEM_MAX} öğe olabilir.`);
+    const d = PLAN_ITEM_DEFAULTS[type];
+    const n = area.items.filter((x) => x.type === type).length;
+    const it: PlanItem = { id: newKey(), type, w: d.w, h: d.h, x: Math.round((50 - d.w / 2 + (n % 5) * 3) * 10) / 10, y: Math.round((50 - d.h / 2 + (n % 5) * 3) * 10) / 10, name: type === 'room' ? `Oda ${n + 1}` : d.name };
+    change((a) => ({ ...a, items: [...a.items, it] }));
+    setSel({ item: it.id });
+  };
+  /** Döndürür: ekrandaki şekil 90° çevrilir (alan oranı hesaba katılır) */
+  const rotateItem = (id: string) =>
+    change((a) => ({
+      ...a,
+      items: a.items.map((p) => {
+        if (p.id !== id) return p;
+        const w = Math.min(100, Math.round((p.h / PLAN_ASPECT) * 10) / 10);
+        const h = Math.min(100, Math.round(p.w * PLAN_ASPECT * 10) / 10);
+        return { ...p, w, h, x: Math.min(p.x, 100 - w), y: Math.min(p.y, 100 - h) };
+      }),
+    }));
+  /** Tek öğe kaldırma küçük iş: hemen kalkar, "Geri al" ile döner (KURALLAR 3.5, seviye 1) */
+  const removeItem = (id: string) => {
+    if (!area) return;
+    const k = area.key;
+    const i = area.items.findIndex((x) => x.id === id);
+    const it = area.items[i];
+    if (!it) return;
+    change((a) => ({ ...a, items: a.items.filter((x) => x.id !== id) }));
+    setSel(null);
+    toast.success(`${PLAN_ITEM_LABELS[it.type]} kaldırıldı`, {
+      label: 'Geri al',
+      onClick: () => {
+        setAreas((list) => list.map((a) => (a.key === k ? { ...a, items: [...a.items.slice(0, i), it, ...a.items.slice(i)] } : a)));
+        setDirty(true);
+      },
+    });
+  };
+  /** Alanın bütün öğeleri: toplu iş, basılı tutarak */
+  const clearItems = async () => {
+    if (!area) return;
+    if (!(await confirm({ title: 'Bütün öğeler kaldırılsın mı?', message: `“${area.name}” alanındaki ${area.items.length} öğe kalkar. Tahtalar ve girişler yerinde kalır. Kaydetmeden çıkarsanız kaldırılmaz.`, tone: 'danger', hold: true, holdLabel: 'Kaldırmak için basılı tutun' }))) return;
+    change((a) => ({ ...a, items: [] }));
+    setSel(null);
+  };
+
   /** Bekleyen tahtayı alana koyar: boş bir yere (üst sıra, sonra alt sıra, sonra orta) */
   const place = (id: string) => {
     if (!area) return;
@@ -439,7 +653,7 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
   };
 
   const addArea = () => {
-    const a: EditArea = { key: newKey(), name: `Yeni alan ${areas.length + 1}`, building: area?.building ?? '', color: PLAN_COLOR_KEYS[areas.length % PLAN_COLOR_KEYS.length]!, doors: [{ x: 0, y: 50, vertical: true }], imageUrl: null, spots: [] };
+    const a: EditArea = { key: newKey(), name: `Yeni alan ${areas.length + 1}`, building: area?.building ?? '', color: PLAN_COLOR_KEYS[areas.length % PLAN_COLOR_KEYS.length]!, doors: [{ x: 0, y: 50, vertical: true }], items: [], imageUrl: null, spots: [] };
     setAreas((l) => [...l, a]);
     setKey(a.key);
     setSel(null);
@@ -472,7 +686,7 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
       await api(`${path}/plan`, {
         method: 'PUT',
         body: {
-          areas: areas.map((a) => ({ key: a.key, name: a.name.trim(), building: a.building.trim() || null, color: a.color, doors: a.doors, imageUrl: a.imageUrl })),
+          areas: areas.map((a) => ({ key: a.key, name: a.name.trim(), building: a.building.trim() || null, color: a.color, doors: a.doors, items: a.items.map((it) => ({ ...it, name: it.name?.trim() || null })), imageUrl: a.imageUrl })),
           boards: areas.flatMap((a) => a.spots.map((s) => ({ id: s.boardId, area: a.key, x: s.x, y: s.y, vertical: s.vertical }))),
         },
       });
@@ -492,6 +706,7 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
 
   const selBox = sel && 'box' in sel ? area?.spots.find((s) => s.boardId === sel.box) : undefined;
   const selDoor = sel && 'door' in sel ? sel.door : null;
+  const selItem = sel && 'item' in sel ? area?.items.find((x) => x.id === sel.item) : undefined;
 
   return (
     <div className="space-y-3">
@@ -529,8 +744,93 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
           {area ? (
             <>
               <AreaHead area={area} count={area.spots.length} />
-              <Room roomRef={roomRef} area={area} spots={area.spots} boxW={fitBoxW(area.spots)} byId={byId} selected={selBox?.boardId ?? null} onDown={onBoxDown} onDoorDown={onDoorDown} selectedDoor={selDoor} />
-              <p className="mt-2 text-xs text-slate-500">Tahtaları ve girişi sürükleyerek krokideki yerlerine taşıyın. Seçilen tahta sağdaki düğmeyle dik ya da yatay çevrilir.</p>
+              <div className="@container"><div className="grid gap-3 @4xl:grid-cols-[8.5rem_minmax(0,1fr)_15rem]">
+                {/* Tasarım A: solda öğe listesi, ortada kroki, sağda seçilenin ayarları */}
+                <div className="flex flex-wrap content-start gap-1.5 @4xl:flex-col" aria-label="Öğe ekle">
+                  <div className="w-full text-xs font-semibold text-slate-500">Ekle</div>
+                  {PLAN_ITEM_TYPES.map((t) => (
+                    <button key={t} type="button" onClick={() => addItem(t)} className="flex items-center gap-2 rounded-lg bg-surface px-2.5 py-1.5 text-left text-sm font-semibold ring-1 ring-slate-200 hover:bg-slate-50 dark:hover:bg-white/5">
+                      <ItemIcon type={t} />
+                      {PLAN_ITEM_LABELS[t]}
+                    </button>
+                  ))}
+                  <button type="button" disabled={area.doors.length >= 6} onClick={() => change((a) => ({ ...a, doors: [...a.doors, { x: 50, y: 100, vertical: false }] }))} className="flex items-center gap-2 rounded-lg bg-surface px-2.5 py-1.5 text-left text-sm font-semibold ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-white/5">
+                    <span className="inline-block h-1.5 w-4 rounded bg-rose-600" /> Giriş
+                  </button>
+                </div>
+                <div className="min-w-0">
+                  <Room roomRef={roomRef} area={area} spots={area.spots} boxW={fitBoxW(area.spots)} byId={byId} selected={selBox?.boardId ?? null} onDown={onBoxDown} onDoorDown={onDoorDown} selectedDoor={selDoor} selectedItem={selItem?.id ?? null} onItemDown={onItemDown} onItemResize={onItemResize} />
+                  <p className="mt-2 text-xs text-slate-500">Tahtaları, girişleri ve öğeleri sürükleyerek taşıyın. Seçilen öğe sağ alt köşesinden büyütülür.</p>
+                </div>
+                <div className="grid content-start gap-3">
+                  {!selBox && selDoor === null && !selItem && <p className="text-sm text-slate-500">Ayarlarını görmek için krokide bir öğeye, tahtaya ya da girişe dokunun.</p>}
+                  {selItem && (
+                    <div className="grid gap-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+                      <div className="text-sm font-bold">{PLAN_ITEM_LABELS[selItem.type]}</div>
+                      {(PLAN_ITEM_NAMED.includes(selItem.type) || selItem.type === 'lift') && (
+                        <Field label={selItem.type === 'wc' ? 'Kimin için' : 'Adı'}>
+                          {(id) => <Input id={id} value={selItem.name ?? ''} maxLength={40} onChange={(e) => change((a) => ({ ...a, items: a.items.map((p) => (p.id === selItem.id ? { ...p, name: e.target.value } : p)) }))} placeholder={ITEM_PLACEHOLDER[selItem.type]} />}
+                        </Field>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {selItem.type !== 'text' && selItem.type !== 'lift' && (
+                          <Button variant="secondary" size="sm" icon={<RotateCcw className="size-4" />} onClick={() => rotateItem(selItem.id)}>
+                            Döndür
+                          </Button>
+                        )}
+                        <Button variant="delete" size="sm" onClick={() => removeItem(selItem.id)}>
+                          Kaldır
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {selBox && (
+                    <div className="grid gap-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+                      <div className="truncate text-sm font-bold">{planBoxText(byId.get(selBox.boardId)!, classLabel).main}</div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="secondary" size="sm" icon={<RotateCcw className="size-4" />} onClick={() => change((a) => ({ ...a, spots: a.spots.map((p) => (p.boardId === selBox.boardId ? { ...p, vertical: !p.vertical } : p)) }))}>
+                          {selBox.vertical ? 'Yatay yap' : 'Dik yap'}
+                        </Button>
+                        <Button
+                          variant="delete"
+                          size="sm"
+                          onClick={() => {
+                            change((a) => ({ ...a, spots: a.spots.filter((p) => p.boardId !== selBox.boardId) }));
+                            setSel(null);
+                          }}
+                        >
+                          Plandan çıkar
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {selDoor !== null && area.doors[selDoor] && (
+                    <div className="grid gap-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+                      <div className="text-sm font-bold">Giriş</div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="secondary" size="sm" icon={<RotateCcw className="size-4" />} onClick={() => change((a) => ({ ...a, doors: a.doors.map((d, j) => (j === selDoor ? { ...d, vertical: !d.vertical } : d)) }))}>
+                          Çevir
+                        </Button>
+                        <Button
+                          variant="delete"
+                          size="sm"
+                          onClick={() => {
+                            change((a) => ({ ...a, doors: a.doors.filter((_, j) => j !== selDoor) }));
+                            setSel(null);
+                          }}
+                        >
+                          Girişi kaldır
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {area.items.length > 0 && (
+                    <Button variant="delete" size="sm" onClick={() => void clearItems()}>
+                      Bütün öğeleri kaldır ({area.items.length})
+                    </Button>
+                  )}
+                </div>
+              </div></div>
             </>
           ) : (
             <p className="text-sm text-slate-500">Alan yok. Soldan "Alan ekle" ile başlayın.</p>
@@ -560,9 +860,6 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" disabled={area.doors.length >= 6} onClick={() => change((a) => ({ ...a, doors: [...a.doors, { x: 50, y: 100, vertical: false }] }))}>
-                Giriş ekle
-              </Button>
               <Button variant="secondary" size="sm" onClick={() => moveArea(-1)} disabled={areas[0]?.key === area.key}>
                 Yukarı
               </Button>
@@ -570,46 +867,6 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
                 Aşağı
               </Button>
             </div>
-            {selBox && (
-              <div className="grid gap-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
-                <div className="truncate text-sm font-bold">{planBoxText(byId.get(selBox.boardId)!, classLabel).main}</div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" size="sm" icon={<RotateCcw className="size-4" />} onClick={() => change((a) => ({ ...a, spots: a.spots.map((p) => (p.boardId === selBox.boardId ? { ...p, vertical: !p.vertical } : p)) }))}>
-                    {selBox.vertical ? 'Yatay yap' : 'Dik yap'}
-                  </Button>
-                  <Button
-                    variant="delete"
-                    size="sm"
-                    onClick={() => {
-                      change((a) => ({ ...a, spots: a.spots.filter((p) => p.boardId !== selBox.boardId) }));
-                      setSel(null);
-                    }}
-                  >
-                    Plandan çıkar
-                  </Button>
-                </div>
-              </div>
-            )}
-            {selDoor !== null && area.doors[selDoor] && (
-              <div className="grid gap-2 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
-                <div className="text-sm font-bold">Giriş</div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" size="sm" icon={<RotateCcw className="size-4" />} onClick={() => change((a) => ({ ...a, doors: a.doors.map((d, j) => (j === selDoor ? { ...d, vertical: !d.vertical } : d)) }))}>
-                    Çevir
-                  </Button>
-                  <Button
-                    variant="delete"
-                    size="sm"
-                    onClick={() => {
-                      change((a) => ({ ...a, doors: a.doors.filter((_, j) => j !== selDoor) }));
-                      setSel(null);
-                    }}
-                  >
-                    Girişi kaldır
-                  </Button>
-                </div>
-              </div>
-            )}
             <div>
               <div className="mb-1.5 text-sm font-semibold text-slate-700">Yerleştirilmemiş tahtalar</div>
               {waiting.length ? (

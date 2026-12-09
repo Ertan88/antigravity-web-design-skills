@@ -322,6 +322,14 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, name: 'Ana Bina · Zemin' }], boards: [{ id: boardId, area: areas[0].id, x: 50, y: 80, vertical: true }] }), 200);
     const again = (await owner.get(path('boards/plan'))).json();
     expect(again.map((a: { id: string; name: string }) => [a.id, a.name])).toEqual([[areas[0].id, 'Ana Bina · Zemin']]);
+    expect(again[0].items).toEqual([]);
+    // Çizim öğeleri (oda, koridor…): alanla kaydedilir, boş ad null olur; bir alanda en çok 80 öğe
+    const item = (i: number) => ({ id: `o${i}`, type: 'room', x: 10, y: 10, w: 18, h: 26, name: i ? null : ' 9-A ' });
+    expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, name: 'Ana Bina · Zemin', items: [item(0), { ...item(1), type: 'exit', name: '' }] }], boards: [] }), 200);
+    expect((await owner.get(path('boards/plan'))).json()[0].items).toEqual([{ ...item(0), name: '9-A' }, { ...item(1), type: 'exit', name: null }]);
+    expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, items: [{ ...item(0), type: 'kapi' }] }], boards: [] }), 400);
+    expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, items: Array.from({ length: 81 }, (_, i) => item(i)) }], boards: [] }), 400);
+    expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, name: 'Ana Bina · Zemin' }], boards: [{ id: boardId, area: areas[0].id, x: 50, y: 80, vertical: true }] }), 200);
     // Atölyenin alanı: elle kurulmuş planda bu adla alan açılır, tahta boş bir yere dizilir; yazım farkı yeni alan açmaz
     expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, kind: 'workshop', roomClassIds: [classId], roomSubjects: [], zone: ' Atölye  binası ' }), 200);
     const zoned = (await owner.get(path('boards'))).json()[0];

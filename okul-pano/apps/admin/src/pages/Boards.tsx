@@ -980,7 +980,7 @@ export function BoardsPage() {
   const update = async (b: Board | null) => {
     try {
       const r = await api<{ count: number; online: number }>(`${path}/update`, { method: 'POST', body: { boardId: b?.id ?? null } });
-      toast.success(r.online ? `${r.online} tahtaya güncelleme istendi; sonuç birkaç saniye içinde kutularda görünür` : 'Tahta çevrimdışı; açılınca kendisi güncellenir');
+      toast.success(r.online ? `${r.online} tahtaya güncelleme istendi; sonuç birkaç saniye içinde listede görünür` : 'Tahta çevrimdışı; açılınca kendisi güncellenir');
       // Tahtalar denetimi yapıp durumlarını bildirir: kutular kısa süre sonra yenilenir
       for (const ms of [4000, 12000, 30000]) setTimeout(() => void refresh(), ms);
     } catch (e) {
@@ -1008,9 +1008,9 @@ export function BoardsPage() {
             [
               ['boards', 'Tahtalar', true],
               ['faults', 'Arızalar', canFaults],
-              ['jobs', 'Kurulumlar', manager],
-              ['events', 'Kayıtlar', manager],
-              ['report', 'Rapor', manager],
+              ['jobs', 'Toplu işler', manager],
+              ['events', 'Geçmiş', manager],
+              ['report', 'Kullanım', manager],
               ['settings', 'Ayarlar', manager],
             ] as const
           )
@@ -1065,7 +1065,7 @@ export function BoardsPage() {
                     setFloor('');
                   }}
                   options={[
-                    { value: 'boxes', label: 'Kutular' },
+                    { value: 'boxes', label: 'Liste' },
                     { value: 'plan', label: 'Kat planı' },
                   ]}
                 />

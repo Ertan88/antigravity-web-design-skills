@@ -1,4 +1,4 @@
-import { BOARD_FAULT_LABELS, buildPlan, errorText, type BoardFaultKind, planBoxText, planState, PLAN_ASPECT, PLAN_BOX_H, PLAN_COLORS, PLAN_STATE_COLOR, PLAN_STATE_LABEL, type BuiltArea, type PlanArea, type PlanColor } from '@okulpano/shared';
+import { BOARD_FAULT_LABELS, buildPlan, errorText, type BoardFaultKind, planBoxText, planState, PLAN_ASPECT, PLAN_BOX_H, PLAN_COLORS, PLAN_STATE_COLOR, PLAN_STATE_LABEL, type BuiltArea, type PlanItem, type PlanArea, type PlanColor } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -40,6 +40,77 @@ function mix(a: string, b: string, t: number) {
   return `#${x.map((v, i) => Math.round(v * t + y[i]! * (1 - t)).toString(16).padStart(2, '0')).join('')}`;
 }
 
+const EXIT = '#16a34a';
+
+/** Çizim öğeleri (oda, koridor, merdiven…): yalnızca gösterilir, düzenleme panelde. Tahta kutuları üstte durur. */
+function Items({ items, w, h, k }: { items: PlanItem[]; w: number; h: number; k: number }) {
+  return (
+    <>
+      {items.map((it) => {
+        const iw = (it.w / 100) * w;
+        const ih = (it.h / 100) * h;
+        const tall = ih > iw;
+        const name = it.name?.trim() || null;
+        const fs = Math.max(7, Math.min(13, w * 0.016)) * k;
+        const box = { position: 'absolute' as const, left: (it.x / 100) * w, top: (it.y / 100) * h, width: iw, height: ih, alignItems: 'center' as const, justifyContent: 'center' as const };
+        const line = { borderWidth: 1.5, borderColor: colors.muted, backgroundColor: colors.card };
+        let body: React.ReactNode = null;
+        let style: object = {};
+        switch (it.type) {
+          case 'room':
+            style = { borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card };
+            body = name && <Text numberOfLines={2} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.ink, textAlign: 'center', paddingHorizontal: 2 }}>{name}</Text>;
+            break;
+          case 'hall':
+            style = { backgroundColor: colors.borderStrong };
+            body = name && !tall && <Text numberOfLines={1} style={{ fontSize: fs, color: colors.muted }}>{name}</Text>;
+            break;
+          case 'stairs':
+            style = { ...line, overflow: 'hidden' };
+            body = (
+              <>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <View key={i} style={tall ? { position: 'absolute', left: 0, right: 0, top: ((i + 1) * ih) / 7, height: 1, backgroundColor: colors.muted } : { position: 'absolute', top: 0, bottom: 0, left: ((i + 1) * iw) / 7, width: 1, backgroundColor: colors.muted }} />
+                ))}
+                <Text numberOfLines={1} style={{ fontSize: fs, fontWeight: '700', color: colors.ink, backgroundColor: colors.card, paddingHorizontal: 2 }}>{name ?? 'Merdiven'}</Text>
+              </>
+            );
+            break;
+          case 'lift':
+            style = line;
+            body = <Text style={{ fontSize: fs, color: colors.ink }}>▲▼</Text>;
+            break;
+          case 'wc':
+            style = line;
+            body = (
+              <>
+                <Text style={{ fontSize: fs * 1.15, fontWeight: '800', color: colors.ink }}>WC</Text>
+                {name && <Text numberOfLines={1} style={{ fontSize: fs * 0.9, color: colors.muted }}>{name}</Text>}
+              </>
+            );
+            break;
+          case 'exit':
+            body = (
+              <>
+                <View style={tall ? { width: 5, height: '100%', borderRadius: 3, backgroundColor: EXIT } : { height: 5, width: '100%', borderRadius: 3, backgroundColor: EXIT }} />
+                {!tall && <Text numberOfLines={1} style={{ position: 'absolute', top: ih / 2 + 4, fontSize: fs * 0.85, fontWeight: '800', color: EXIT, width: 90, textAlign: 'center' }}>ACİL ÇIKIŞ</Text>}
+              </>
+            );
+            break;
+          case 'text':
+            body = name && <Text numberOfLines={2} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.muted, textAlign: 'center' }}>{name}</Text>;
+            break;
+        }
+        return (
+          <View key={it.id} pointerEvents="none" accessibilityLabel={name ?? undefined} style={[box, style]}>
+            {body}
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
 /** Yön kilidi: hata (web, desteklemeyen cihaz) yutulur */
 const orient = (lock: ScreenOrientation.OrientationLock | null) => {
   if (!native) return;
@@ -59,7 +130,8 @@ function Room({ area, byId, onBox, selected, big }: { area: BuiltArea; byId: Map
     >
       {w > 0 && (
         <>
-          {!area.doors.some((d) => d.x > 30 && d.x < 70 && d.y > 25 && d.y < 75) && (
+          <Items items={area.items ?? []} w={w} h={h} k={k} />
+          {!area.items?.length && !area.doors.some((d) => d.x > 30 && d.x < 70 && d.y > 25 && d.y < 75) && (
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: w * 0.3 }}>
               <Text style={{ fontSize: font.xs * k, color: colors.faint, textAlign: 'center' }}>{area.name}</Text>
             </View>

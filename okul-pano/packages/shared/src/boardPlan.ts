@@ -22,6 +22,45 @@ export const PLAN_COLORS = {
 export type PlanColor = keyof typeof PLAN_COLORS;
 export const PLAN_COLOR_KEYS = Object.keys(PLAN_COLORS) as PlanColor[];
 
+/**
+ * Krokideki çizim öğesi: tahtalardan bağımsızdır (tahta kutusu odanın içine bırakılsa da oda yalnızca çizimdir).
+ * x, y sol üst köşe; w, h boyut (alanın yüzdesi). Koridorda w > h yatay, h > w dik demektir.
+ */
+export const PLAN_ITEM_TYPES = ['room', 'hall', 'stairs', 'lift', 'wc', 'exit', 'text'] as const;
+export type PlanItemType = (typeof PLAN_ITEM_TYPES)[number];
+export interface PlanItem {
+  id: string;
+  type: PlanItemType;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  name: string | null;
+}
+/** Bir alanda en çok bu kadar öğe (telefonda ve yazdırmada yavaşlamasın) */
+export const PLAN_ITEM_MAX = 80;
+export const PLAN_ITEM_LABELS: Record<PlanItemType, string> = {
+  room: 'Oda',
+  hall: 'Koridor',
+  stairs: 'Merdiven',
+  lift: 'Asansör',
+  wc: 'WC',
+  exit: 'Acil çıkış',
+  text: 'Yazı',
+};
+/** Eklenince ilk boyut (alanın yüzdesi) ve hazır ad */
+export const PLAN_ITEM_DEFAULTS: Record<PlanItemType, { w: number; h: number; name: string | null }> = {
+  room: { w: 18, h: 26, name: 'Oda' },
+  hall: { w: 60, h: 14, name: null },
+  stairs: { w: 10, h: 20, name: null },
+  lift: { w: 6, h: 11, name: null },
+  wc: { w: 9, h: 16, name: null },
+  exit: { w: 3, h: 14, name: null },
+  text: { w: 18, h: 7, name: 'Yazı' },
+};
+/** Adı yazılabilen öğeler (diğerlerinde ad isteğe bağlı, simgenin altında küçük yazar) */
+export const PLAN_ITEM_NAMED: PlanItemType[] = ['room', 'hall', 'text', 'wc', 'stairs'];
+
 /** Giriş: ortası (yüzde) ve yönü (dik: sol/sağ duvarda ya da alanın içinde dik çizgi) */
 export interface PlanDoor {
   x: number;
@@ -36,6 +75,8 @@ export interface PlanArea {
   building: string | null;
   color: PlanColor;
   doors: PlanDoor[];
+  /** Çizim öğeleri (koridor, oda, merdiven…); eski kayıtta olmayabilir */
+  items?: PlanItem[];
   /** Arkada soluk duran kroki resmi */
   imageUrl: string | null;
   sort: number;

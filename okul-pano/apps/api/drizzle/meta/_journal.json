@@ -596,6 +596,13 @@
       "when": 1799203200000,
       "tag": "0084_board_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1799289600000,
+      "tag": "0085_board_plan_items",
+      "breakpoints": true
     }
   ]
 }
