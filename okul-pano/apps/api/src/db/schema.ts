@@ -1109,6 +1109,8 @@ export const widgetTokens = pgTable(
       .notNull()
       .references(() => sessions.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull().unique(),
+    /** status: okul durumu (müdür, müdür yardımcısı); lessons: öğretmenin kendi dersleri */
+    kind: text('kind').$type<'status' | 'lessons'>().notNull().default('status'),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
     createdAt: createdAt(),
   },

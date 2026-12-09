@@ -33,6 +33,16 @@ class HomeWidgetModule : Module() {
       true
     }
 
+    /** Derslerim: widget'ın kendisi yenilemesi için sunucu adresi ve anahtar (null: yalnızca uygulamanın verdiği çizelge) */
+    Function("setLessonsAccess") { apiBase: String?, token: String? ->
+      WidgetStore.setLessonsAccess(context, apiBase, token)
+      true
+    }
+
+    Function("lessonsToken") { WidgetStore.lessonsToken(context) }
+
+    Function("hasLessonsWidget") { LessonsWidget.hasWidgets(context) }
+
     /** Okul durumu: sunucu adresi ve widget anahtarı (null: anahtar yok, widget giriş ister) */
     Function("setStatusAccess") { apiBase: String?, token: String? ->
       WidgetStore.setAccess(context, apiBase, token)

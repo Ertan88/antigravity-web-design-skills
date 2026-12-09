@@ -2,8 +2,8 @@ import { bellClassDays, joinClassNames, responsibleFor, leaveRequestSchema, less
 import { and, asc, desc, eq, gte, inArray, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { accessUser, audit, schoolGuard } from '../context.ts';
-import { bellOverrides, bellSchedules, classGroups, examReminderAcks, examSchedule, pushTokens, teacherLeaves, teachers, timetableEntries, users } from '../db/schema.ts';
+import { accessUser, audit, schoolGuard, type AppDeps } from '../context.ts';
+import { bellOverrides, bellSchedules, classGroups, schools, examReminderAcks, examSchedule, pushTokens, teacherLeaves, teachers, timetableEntries, users } from '../db/schema.ts';
 import { addDays, dutyDay, dutyScheduleStatus, effectiveHolidays, holidaysAndHalfDays, monthEnd, teacherDutyDays } from '../lib/dayinfo.ts';
 import { releaseTransportForLeave } from '../lib/transportLeave.ts';
 import { badRequest, notFound, parse } from '../lib/errors.ts';
@@ -18,117 +18,123 @@ import { notifyCoverNeed } from '../lib/responsibility.ts';
  */
 /** Bildirim metni için "20 Kasım" ya da "20 – 21 Kasım" */
 const trDay = (iso: string) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+type DB = AppDeps['db'];
+type School = typeof schools.$inferSelect;
+
 const trRange = (a: string, b: string) => (a === b ? trDay(a) : `${trDay(a)} – ${trDay(b)}`);
+
+/** Öğretmenin bir haftası: bugünün ve önümüzdeki 7 günün nöbetleri, haftalık ders programı, zil çizelgeleri (widget da kullanır) */
+export async function meToday(db: DB, school: School, teacherId: string | null | undefined) {
+  const schoolId = school.id;
+  const today = zonedParts(new Date(), school.timezone).isoDate;
+  const settings = schoolSettingsSchema.parse(school.settings ?? {});
+  const [teacher] = teacherId
+    ? await db.select({ id: teachers.id, fullName: teachers.fullName }).from(teachers).where(eq(teachers.id, teacherId))
+    : [];
+  const dates = Array.from({ length: 8 }, (_, i) => addDays(today, i));
+
+  const [bells, holidays, lessons, leaves, days, allLessons, classRows, overrideRows, covers] = await Promise.all([
+    db.select().from(bellSchedules).where(eq(bellSchedules.schoolId, schoolId)).orderBy(asc(bellSchedules.sortOrder)),
+    holidaysAndHalfDays(db, schoolId, today, addDays(today, 21)),
+    teacher
+      ? db
+          .select({ weekday: timetableEntries.weekday, periodNo: timetableEntries.periodNo, className: classGroups.name, classId: classGroups.id, shift: classGroups.shift, subject: timetableEntries.subject })
+          .from(timetableEntries)
+          .innerJoin(classGroups, eq(classGroups.id, timetableEntries.classGroupId))
+          .where(and(eq(timetableEntries.schoolId, schoolId), eq(timetableEntries.teacherId, teacher.id)))
+          .orderBy(asc(timetableEntries.weekday), asc(timetableEntries.periodNo))
+      : Promise.resolve([]),
+    teacher
+      ? db
+          .select()
+          .from(teacherLeaves)
+          .where(and(eq(teacherLeaves.schoolId, schoolId), eq(teacherLeaves.teacherId, teacher.id), gte(teacherLeaves.endDate, today)))
+          .orderBy(asc(teacherLeaves.startDate))
+      : Promise.resolve([]),
+    teacher ? Promise.all(dates.map((d) => dutyDay(db, schoolId, d))) : Promise.resolve([]),
+    // Günün ders sayısı (zil düzeni seçimi) bütün okulun programından
+    db
+      .select({ weekday: timetableEntries.weekday, periodNo: timetableEntries.periodNo, classGroupId: timetableEntries.classGroupId })
+      .from(timetableEntries)
+      .where(eq(timetableEntries.schoolId, schoolId)),
+    db.select({ id: classGroups.id, bellExempt: classGroups.bellExempt, shift: classGroups.shift }).from(classGroups).where(eq(classGroups.schoolId, schoolId)),
+    db
+      .select({ date: bellOverrides.date, target: bellOverrides.target, periods: bellOverrides.periods, note: bellOverrides.note })
+      .from(bellOverrides)
+      .where(and(eq(bellOverrides.schoolId, schoolId), gte(bellOverrides.date, today), lte(bellOverrides.date, addDays(today, 21)))),
+    // İzinli öğretmen yerine görevlendirildiği dersler (bugünden bir hafta)
+    teacher ? teacherCovers(db, schoolId, teacher.id, today, addDays(today, 7)) : Promise.resolve([]),
+  ]);
+  const cal: SchoolCalendar = {
+    schedules: bells.map((b) => ({ ...b, classIds: b.classIds ?? null })),
+    holidays: holidays.holidays,
+    halfDays: holidays.halfDays,
+    halfDayEnd: settings.halfDayEnd,
+    lessonCounts: allLessons.length ? lessonCounts(allLessons, classRows, settings.dualShift) : null,
+    bellClasses: bellClassDays(allLessons, classRows),
+    overrides: overrideRows,
+    dualShift: settings.dualShift,
+  };
+
+  const week = days.map((day) => {
+    const mine = day.holiday
+      ? []
+      : day.entries.flatMap((e) => {
+          const own = e.teacherId === teacher!.id;
+          const covering = e.substitute?.teacherId === teacher!.id;
+          if (!own && !covering) return [];
+          const partners = day.entries
+            .filter((o) => o.dutyId !== e.dutyId && normalizeName(o.area) === normalizeName(e.area))
+            .map((o) => o.substitute?.teacherName ?? o.teacherName);
+          return [
+            {
+              dutyId: e.dutyId,
+              area: e.area,
+              partners,
+              // Başkasının yerine görevli
+              substituteFor: covering ? e.teacherName : null,
+              // Kendi nöbetini (izin nedeniyle) başkası tutuyor
+              coveredBy: own && e.substitute ? e.substitute.teacherName : null,
+            },
+          ];
+        });
+    return { date: day.date, weekday: day.weekday, holiday: day.holiday, supervisor: day.supervisor, duties: mine };
+  });
+
+  return {
+    teacher: teacher ?? null,
+    today,
+    timezone: school.timezone,
+    lunchThresholdMin: settings.lunchThresholdMin,
+    bellSchedules: bells.map((b) => ({ id: b.id, name: b.name, weekdays: b.weekdays, periods: b.periods, sortOrder: b.sortOrder, lessonCount: b.lessonCount, shift: b.shift, classIds: b.classIds ?? null })),
+    /** İkili öğretim: her dersin vardiyası (`lessons[].shift`) kendi zilini belirler */
+    dualShift: settings.dualShift,
+    /** Günün ders sayısı: "<vardiya>:<gün>" → en geç biten sınıfın son dersi */
+    lessonCounts: allLessons.length ? lessonCounts(allLessons, classRows, settings.dualShift) : null,
+    /** Sınıfların gün gün ders sayıları: sınıfa özel zil (ör. 12. sınıfların 11 dersli günü) bundan seçilir */
+    bellClasses: bellClassDays(allLessons, classRows),
+    /** Zil saatlerine elle müdahaleler (bugünden üç hafta) */
+    bellOverrides: overrideRows,
+    holidays: holidays.holidays,
+    /** Arifeler: dersler halfDayEnd saatinde biter */
+    halfDays: holidays.halfDays,
+    halfDayEnd: settings.halfDayEnd,
+    lessons: mergeLessons(lessons),
+    /** İzinli yerine girilecek dersler (tarihe bağlı; o günün ders listesine "GÖREV" olarak eklenir) */
+    covers: covers.map((c) => ({ date: c.date, periodNo: c.periodNo, classId: c.classId, className: c.className, shift: c.shift, subject: c.subject, absentName: c.absentName })),
+    /** Sonraki okul günü (gün bitince "Yarın" bilgisi için) */
+    nextSchoolDay: nextSchoolDay(today, cal, 21)?.date ?? null,
+    leaves: leaves.map((l) => ({ id: l.id, startDate: l.startDate, endDate: l.endDate, note: l.note, status: l.approvalStatus })),
+    week,
+  };
+}
 
 export async function meRoutes(app: FastifyInstance) {
   const { db, bus } = app.deps;
   const member = { preHandler: [app.authenticate, schoolGuard()] };
 
-  /** Öğretmenin bir haftası: bugünün ve önümüzdeki 7 günün nöbetleri, haftalık ders programı, zil çizelgeleri */
-  app.get('/api/schools/:schoolId/me/today', member, async (req) => {
-    const { schoolId, school, teacherId } = req.ctx;
-    const today = zonedParts(new Date(), school.timezone).isoDate;
-    const settings = schoolSettingsSchema.parse(school.settings ?? {});
-    const [teacher] = teacherId
-      ? await db.select({ id: teachers.id, fullName: teachers.fullName }).from(teachers).where(eq(teachers.id, teacherId))
-      : [];
-    const dates = Array.from({ length: 8 }, (_, i) => addDays(today, i));
-
-    const [bells, holidays, lessons, leaves, days, allLessons, classRows, overrideRows, covers] = await Promise.all([
-      db.select().from(bellSchedules).where(eq(bellSchedules.schoolId, schoolId)).orderBy(asc(bellSchedules.sortOrder)),
-      holidaysAndHalfDays(db, schoolId, today, addDays(today, 21)),
-      teacher
-        ? db
-            .select({ weekday: timetableEntries.weekday, periodNo: timetableEntries.periodNo, className: classGroups.name, classId: classGroups.id, shift: classGroups.shift, subject: timetableEntries.subject })
-            .from(timetableEntries)
-            .innerJoin(classGroups, eq(classGroups.id, timetableEntries.classGroupId))
-            .where(and(eq(timetableEntries.schoolId, schoolId), eq(timetableEntries.teacherId, teacher.id)))
-            .orderBy(asc(timetableEntries.weekday), asc(timetableEntries.periodNo))
-        : Promise.resolve([]),
-      teacher
-        ? db
-            .select()
-            .from(teacherLeaves)
-            .where(and(eq(teacherLeaves.schoolId, schoolId), eq(teacherLeaves.teacherId, teacher.id), gte(teacherLeaves.endDate, today)))
-            .orderBy(asc(teacherLeaves.startDate))
-        : Promise.resolve([]),
-      teacher ? Promise.all(dates.map((d) => dutyDay(db, schoolId, d))) : Promise.resolve([]),
-      // Günün ders sayısı (zil düzeni seçimi) bütün okulun programından
-      db
-        .select({ weekday: timetableEntries.weekday, periodNo: timetableEntries.periodNo, classGroupId: timetableEntries.classGroupId })
-        .from(timetableEntries)
-        .where(eq(timetableEntries.schoolId, schoolId)),
-      db.select({ id: classGroups.id, bellExempt: classGroups.bellExempt, shift: classGroups.shift }).from(classGroups).where(eq(classGroups.schoolId, schoolId)),
-      db
-        .select({ date: bellOverrides.date, target: bellOverrides.target, periods: bellOverrides.periods, note: bellOverrides.note })
-        .from(bellOverrides)
-        .where(and(eq(bellOverrides.schoolId, schoolId), gte(bellOverrides.date, today), lte(bellOverrides.date, addDays(today, 21)))),
-      // İzinli öğretmen yerine görevlendirildiği dersler (bugünden bir hafta)
-      teacher ? teacherCovers(db, schoolId, teacher.id, today, addDays(today, 7)) : Promise.resolve([]),
-    ]);
-    const cal: SchoolCalendar = {
-      schedules: bells.map((b) => ({ ...b, classIds: b.classIds ?? null })),
-      holidays: holidays.holidays,
-      halfDays: holidays.halfDays,
-      halfDayEnd: settings.halfDayEnd,
-      lessonCounts: allLessons.length ? lessonCounts(allLessons, classRows, settings.dualShift) : null,
-      bellClasses: bellClassDays(allLessons, classRows),
-      overrides: overrideRows,
-      dualShift: settings.dualShift,
-    };
-
-    const week = days.map((day) => {
-      const mine = day.holiday
-        ? []
-        : day.entries.flatMap((e) => {
-            const own = e.teacherId === teacher!.id;
-            const covering = e.substitute?.teacherId === teacher!.id;
-            if (!own && !covering) return [];
-            const partners = day.entries
-              .filter((o) => o.dutyId !== e.dutyId && normalizeName(o.area) === normalizeName(e.area))
-              .map((o) => o.substitute?.teacherName ?? o.teacherName);
-            return [
-              {
-                dutyId: e.dutyId,
-                area: e.area,
-                partners,
-                // Başkasının yerine görevli
-                substituteFor: covering ? e.teacherName : null,
-                // Kendi nöbetini (izin nedeniyle) başkası tutuyor
-                coveredBy: own && e.substitute ? e.substitute.teacherName : null,
-              },
-            ];
-          });
-      return { date: day.date, weekday: day.weekday, holiday: day.holiday, supervisor: day.supervisor, duties: mine };
-    });
-
-    return {
-      teacher: teacher ?? null,
-      today,
-      timezone: school.timezone,
-      lunchThresholdMin: settings.lunchThresholdMin,
-      bellSchedules: bells.map((b) => ({ id: b.id, name: b.name, weekdays: b.weekdays, periods: b.periods, sortOrder: b.sortOrder, lessonCount: b.lessonCount, shift: b.shift, classIds: b.classIds ?? null })),
-      /** İkili öğretim: her dersin vardiyası (`lessons[].shift`) kendi zilini belirler */
-      dualShift: settings.dualShift,
-      /** Günün ders sayısı: "<vardiya>:<gün>" → en geç biten sınıfın son dersi */
-      lessonCounts: allLessons.length ? lessonCounts(allLessons, classRows, settings.dualShift) : null,
-      /** Sınıfların gün gün ders sayıları: sınıfa özel zil (ör. 12. sınıfların 11 dersli günü) bundan seçilir */
-      bellClasses: bellClassDays(allLessons, classRows),
-      /** Zil saatlerine elle müdahaleler (bugünden üç hafta) */
-      bellOverrides: overrideRows,
-      holidays: holidays.holidays,
-      /** Arifeler: dersler halfDayEnd saatinde biter */
-      halfDays: holidays.halfDays,
-      halfDayEnd: settings.halfDayEnd,
-      lessons: mergeLessons(lessons),
-      /** İzinli yerine girilecek dersler (tarihe bağlı; o günün ders listesine "GÖREV" olarak eklenir) */
-      covers: covers.map((c) => ({ date: c.date, periodNo: c.periodNo, classId: c.classId, className: c.className, shift: c.shift, subject: c.subject, absentName: c.absentName })),
-      /** Sonraki okul günü (gün bitince "Yarın" bilgisi için) */
-      nextSchoolDay: nextSchoolDay(today, cal, 21)?.date ?? null,
-      leaves: leaves.map((l) => ({ id: l.id, startDate: l.startDate, endDate: l.endDate, note: l.note, status: l.approvalStatus })),
-      week,
-    };
-  });
+  /** Öğretmenin bir haftası (mobil "Bugün") */
+  app.get('/api/schools/:schoolId/me/today', member, async (req) => meToday(db, req.ctx.school, req.ctx.teacherId));
 
   /**
    * Öğretmenin bu ayki nöbetleri (bugünden ay sonuna): okul içi nöbet yerleri, taşımalı öğrenci görevleri

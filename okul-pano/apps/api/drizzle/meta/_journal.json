@@ -568,6 +568,13 @@
       "when": 1798857600000,
       "tag": "0080_board_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798944000000,
+      "tag": "0081_widget_kind",
+      "breakpoints": true
     }
   ]
 }

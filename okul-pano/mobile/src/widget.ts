@@ -1,51 +1,31 @@
-import { classBell, dayBells } from '@okulpano/shared/schoolDay';
+import { widgetDays as sharedWidgetDays, type WidgetDay } from '@okulpano/shared/widgetLessons';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { HomeWidget, type WidgetShortcut } from '../modules/home-widget/index.ts';
 import { api, session } from './api.ts';
 import { useAuth } from './auth.tsx';
 import { useMeToday, type MeToday } from './data.ts';
-import { bellCalendar, classLabel, lessonsOn } from './day.ts';
+import { bellCalendar, classLabel } from './day.ts';
 import { storage } from './storage.ts';
 
 /*
  * Telefonun ana ekranı (yalnızca Android):
- * - "Bugünkü derslerim": önümüzdeki günlerin dersleri telefona verilir, widget sunucuya gitmeden çalışır. Kişi adı
- *   yoktur (yerine girilen dersin izinli öğretmeni yazılmaz; ekranı başkası görebilir).
+ * - "Bugünkü derslerim": uygulama açıkken önümüzdeki günlerin dersleri hemen verilir; widget eklendiyse ayrıca yalnızca
+ *   kendi derslerini okuyabilen bir anahtar alınır, widget yarım saatte bir kendisi yenilenir (program ya da zil
+ *   değişince uygulama açılmasa da doğru kalır). Kişi adı yoktur (yerine girilen dersin izinli öğretmeni yazılmaz).
  * - "Okul durumu" (müdür ve müdür yardımcısı): widget ana ekrana eklendiyse ayrı, yalnızca sayıları okuyabilen bir
  *   anahtar alınır. Çıkışta, okul ya da hesap değişince eski anahtar bırakılır.
  * - Kısayollar: uygulama simgesine basılı tutunca, kişinin yetkisine göre.
  */
 
-const STATUS_KEY = 'okulpano.widgetStatus';
+type Kind = 'status' | 'lessons';
+const KEYS: Record<Kind, string> = { status: 'okulpano.widgetStatus', lessons: 'okulpano.widgetLessons' };
 
-export interface WidgetDay {
-  date: string;
-  holiday: boolean;
-  lessons: { no: number; start: string; end: string; title: string; cover: boolean }[];
-  duty: string | null;
-}
+export type { WidgetDay };
 
-/** Önümüzdeki günlerin dersleri ve nöbet yeri (saf hesap; panoyla aynı zil seçimi) */
+/** Önümüzdeki günlerin dersleri ve nöbet yeri (saf hesap; panoyla aynı zil seçimi, sunucuyla aynı hesap) */
 export function widgetDays(data: MeToday): WidgetDay[] {
-  const cal = bellCalendar(data);
-  const dual = Boolean(data.dualShift);
-  return data.week
-    .filter((w) => w.date >= data.today)
-    .map((w) => {
-      const bells = dayBells(w.date, cal);
-      const holiday = Boolean(w.holiday || cal.holidays.some((h) => h.date === w.date));
-      const lessons = holiday
-        ? []
-        : lessonsOn(data, w.date, w.weekday)
-            .flatMap((l) => {
-              const p = classBell(bells, l.classId, dual && l.shift === 'afternoon' ? 'afternoon' : 'morning')?.periods.find((x) => x.no === l.periodNo);
-              return p ? [{ no: l.periodNo, start: p.start, end: p.end, title: `${classLabel(l.className)} · ${l.subject}`, cover: Boolean(l.coverFor) }] : [];
-            })
-            .sort((a, b) => a.start.localeCompare(b.start));
-      const areas = [...new Set(w.duties.filter((d) => !d.coveredBy).map((d) => d.area))];
-      return { date: w.date, holiday, lessons, duty: !holiday && areas.length ? areas.join(', ') : null };
-    });
+  return sharedWidgetDays(data, bellCalendar(data), classLabel);
 }
 
 /** Uygulama öne geldikçe artan sayaç (widget eklenip geri dönülünce yeniden bakılır) */
@@ -58,19 +38,42 @@ function useForeground(): number {
   return n;
 }
 
-async function releaseStatus() {
+const tokenOf = (kind: Kind) => (kind === 'status' ? HomeWidget!.statusToken() : HomeWidget!.lessonsToken());
+const setAccess = (kind: Kind, base: string | null, token: string | null) =>
+  kind === 'status' ? HomeWidget!.setStatusAccess(base, token) : HomeWidget!.setLessonsAccess(base, token);
+
+async function release(kind: Kind) {
   if (!HomeWidget) return;
-  const token = HomeWidget.statusToken();
-  HomeWidget.setStatusAccess(null, null);
-  await storage.set(STATUS_KEY, null).catch(() => undefined);
+  const token = tokenOf(kind);
+  setAccess(kind, null, null);
+  await storage.set(KEYS[kind], null).catch(() => undefined);
   if (token) await fetch(`${session.server}/api/widget/token`, { method: 'DELETE', headers: { 'x-widget-token': token } }).catch(() => undefined);
 }
 
-/** Çıkışta: widget'lar boşalır, okul durumu anahtarı bırakılır, kısayollar kalkar */
+/** Widget ana ekrandaysa ve kişi uygunsa anahtar alınır; değilse (ya da hesap, okul değiştiyse) eski anahtar bırakılır */
+async function syncAccess(kind: Kind, eligible: boolean, has: boolean, schoolId: string | null, key: string | null, cancelled: () => boolean) {
+  const saved = await storage.get(KEYS[kind]);
+  if (!eligible || !has || !key || !schoolId) {
+    if (tokenOf(kind)) await release(kind);
+    return;
+  }
+  if (saved === key && tokenOf(kind)) {
+    HomeWidget!.refresh();
+    return;
+  }
+  await release(kind);
+  const { token } = await api<{ token: string }>(`/api/schools/${schoolId}/widget-token`, { method: 'POST', body: { kind } });
+  if (cancelled()) return;
+  setAccess(kind, session.server, token);
+  await storage.set(KEYS[kind], key);
+}
+
+/** Çıkışta: widget'lar boşalır, widget anahtarları bırakılır, kısayollar kalkar */
 export async function clearHomeWidgets() {
   if (!HomeWidget) return;
   try {
-    await releaseStatus();
+    await release('status');
+    await release('lessons');
     HomeWidget.clear();
     HomeWidget.setShortcuts([]);
   } catch {
@@ -95,36 +98,28 @@ export function useHomeWidgets() {
     }
   }, [isTeacher, role, today.data]);
 
-  // Okul durumu: yalnızca widget eklendiyse anahtar alınır
+  // Widget anahtarları: yalnızca widget ana ekrana eklendiyse alınır (okul durumu: müdür ve müdür yardımcısı; derslerim:
+  // ders programında adı olan öğretmen)
+  const teacher = isTeacher && role !== 'platform';
   useEffect(() => {
     if (!HomeWidget) return;
     const key = me && school ? `${me.user.id}:${school.id}` : null;
+    const schoolId = school?.id ?? null;
+    const support = Boolean(school?.support);
     let cancelled = false;
-    void (async () => {
+    const run = async (kind: Kind, eligible: boolean, has: () => boolean) => {
       try {
-        const has = HomeWidget.hasStatusWidget();
-        const saved = await storage.get(STATUS_KEY);
-        if (!manager || school?.support || !has || !key) {
-          if (HomeWidget.statusToken()) await releaseStatus();
-          return;
-        }
-        if (saved === key && HomeWidget.statusToken()) {
-          HomeWidget.refresh();
-          return;
-        }
-        await releaseStatus();
-        const { token } = await api<{ token: string }>(`/api/schools/${school!.id}/widget-token`, { method: 'POST', body: {} });
-        if (cancelled) return;
-        HomeWidget.setStatusAccess(session.server, token);
-        await storage.set(STATUS_KEY, key);
+        await syncAccess(kind, eligible && !support, has(), schoolId, key, () => cancelled);
       } catch {
         /* bağlantı yok ya da eski sürüm: bir sonraki açılışta yeniden denenir */
       }
-    })();
+    };
+    void run('status', manager, () => HomeWidget!.hasStatusWidget());
+    void run('lessons', teacher, () => HomeWidget!.hasLessonsWidget());
     return () => {
       cancelled = true;
     };
-  }, [manager, school, me, fg]);
+  }, [manager, teacher, school, me, fg]);
 
   // Kısayollar
   const scan = manager || isTeacher;

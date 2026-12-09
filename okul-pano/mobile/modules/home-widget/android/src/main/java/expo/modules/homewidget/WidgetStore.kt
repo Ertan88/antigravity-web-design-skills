@@ -5,13 +5,19 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 
-/** Widget verisi: uygulamanın verdiği ders çizelgesi, okul durumu anahtarı ve son okunan okul durumu */
+/** Widget verisi: ders çizelgesi (uygulama ya da widget'ın kendi okuması), derslerim anahtarı, okul durumu anahtarı ve son okunan okul durumu */
 object WidgetStore {
   private const val PREFS = "okulpano_widget"
   private fun p(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
   fun lessons(c: Context): String? = p(c).getString("lessons", null)
-  fun setLessons(c: Context, json: String?) = p(c).edit().putString("lessons", json).apply()
+  fun lessonsAt(c: Context): Long = p(c).getLong("lessonsAt", 0L)
+  fun setLessons(c: Context, json: String?) = p(c).edit().putString("lessons", json).putLong("lessonsAt", if (json == null) 0L else System.currentTimeMillis()).apply()
+
+  /** Derslerim widget'ının kendi anahtarı (yalnızca sahibinin derslerini okur) */
+  fun lessonsBase(c: Context): String? = p(c).getString("lessonsBase", null)
+  fun lessonsToken(c: Context): String? = p(c).getString("lessonsToken", null)
+  fun setLessonsAccess(c: Context, apiBase: String?, token: String?) = p(c).edit().putString("lessonsBase", apiBase).putString("lessonsToken", token).apply()
 
   fun apiBase(c: Context): String? = p(c).getString("apiBase", null)
   fun token(c: Context): String? = p(c).getString("token", null)

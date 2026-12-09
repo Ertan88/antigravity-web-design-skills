@@ -9,4 +9,10 @@
   <color name="wg_danger">#FB7185</color>
   <color name="wg_brand">#16525A</color>
   <color name="wg_on_brand">#FFFFFF</color>
+  <color name="wg_brand_soft">#0F3436</color>
+  <color name="wg_brand_ink">#A7F3E9</color>
+  <color name="wg_live">#34D399</color>
+  <color name="wg_duty">#FBBF24</color>
+  <color name="wg_duty_soft">#3A2C0C</color>
+  <color name="wg_bar_track">#38A7F3E9</color>
 </resources>

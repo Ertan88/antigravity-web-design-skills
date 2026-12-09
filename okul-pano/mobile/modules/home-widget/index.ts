@@ -15,6 +15,10 @@ export interface WidgetShortcut {
 interface HomeWidgetNative {
   /** Bugünkü derslerim: önümüzdeki günlerin dersleri (JSON); null: veri yok */
   setLessons(json: string | null): boolean;
+  /** Derslerim: widget'ın kendisi yenilemesi için sunucu adresi ve anahtar; null: anahtar yok */
+  setLessonsAccess(apiBase: string | null, token: string | null): boolean;
+  lessonsToken(): string | null;
+  hasLessonsWidget(): boolean;
   /** Okul durumu: sunucu adresi ve widget anahtarı; null: widget giriş ister */
   setStatusAccess(apiBase: string | null, token: string | null): boolean;
   statusToken(): string | null;
