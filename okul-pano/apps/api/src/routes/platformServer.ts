@@ -19,6 +19,8 @@ interface HostStatus {
   message?: string;
   at?: string;
   checkedAt?: string;
+  /** Yeni sürümün ilk görüldüğü zaman (gece kurulmadıysa panelde "Yapılacaklar"a düşer) */
+  availableSince?: string;
   auto?: boolean;
 }
 
@@ -59,6 +61,7 @@ export async function platformServerRoutes(app: FastifyInstance) {
       message: host.message || null,
       at: host.at || null,
       checkedAt: host.checkedAt || null,
+      availableSince: host.availableSince || null,
       auto: host.auto !== false,
       requestedAt: await requestedAt(),
     };

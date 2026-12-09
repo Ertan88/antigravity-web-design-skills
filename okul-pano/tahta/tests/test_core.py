@@ -486,3 +486,23 @@ def test_security_checks(tmp_path):
     xorg.write_text('Section "ServerFlags"\n    Option "DontVTSwitch" "true"\nEndSection\n')
     grub.write_text("set superusers=\"root\"\npassword_pbkdf2 root grub.pbkdf2.sha512.10000.AA\n")
     assert lifecycle.security_checks(str(xorg), str(grub)) == {"vtLock": True, "grubPassword": True}
+
+
+def test_netcheck_classify_and_clock():
+    import socket
+    import ssl
+    import urllib.error
+    from okulyayin_tahta import netcheck
+    cert = ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate is not yet valid")
+    assert netcheck.classify(urllib.error.URLError(cert)) == "clock"
+    other = ssl.SSLCertVerificationError(1, "certificate verify failed: self signed certificate in certificate chain")
+    assert netcheck.classify(urllib.error.URLError(other)) == "cert"
+    assert netcheck.classify(urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))) == "dns"
+    assert netcheck.classify(urllib.error.URLError(socket.timeout("timed out"))) == "timeout"
+    assert netcheck.classify(urllib.error.HTTPError("u", 403, "Forbidden", None, None)) == "blocked"
+    assert netcheck.classify(urllib.error.URLError(ConnectionResetError())) == "blocked"
+    ts = netcheck.parse_http_date("Wed, 09 Dec 2026 07:30:00 GMT")
+    assert ts == 1796801400.0
+    assert netcheck.needs_fix(ts, ts - 4 * 365 * 86400)
+    assert not netcheck.needs_fix(ts, ts - 20)
+    assert not netcheck.needs_fix(None, ts)

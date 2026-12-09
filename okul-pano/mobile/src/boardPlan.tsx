@@ -191,6 +191,29 @@ export function PlanPanel({ boards, workshopLabel, onBox, paused }: { boards: Pl
           </Pressable>
         </View>
         <Room area={area} byId={byId} onBox={onBox} />
+        {/* Alandaki tahtalar adlarıyla (planda kutular küçük kalır); dokununca tahtanın bilgisi açılır */}
+        {area.spots.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {area.spots
+              .map((sp) => byId.get(sp.boardId))
+              .filter((b): b is PlanRow => Boolean(b))
+              .sort((x, y) => x.name.localeCompare(y.name, 'tr', { numeric: true }))
+              .map((b) => {
+                const st = planState(b);
+                return (
+                  <Pressable
+                    key={b.id}
+                    accessibilityRole="button"
+                    onPress={() => onBox(b)}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99, borderWidth: 1, borderColor: colors.border, opacity: pressed ? 0.7 : 1 })}
+                  >
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: PLAN_STATE_COLOR[st], borderWidth: st === 'offline' ? 1 : 0, borderColor: '#94a3b8' }} />
+                    <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.ink }}>{b.name}</Text>
+                  </Pressable>
+                );
+              })}
+          </View>
+        )}
         <Legend />
         {area.auto && (
           <T size={font.sm} color={colors.faint}>

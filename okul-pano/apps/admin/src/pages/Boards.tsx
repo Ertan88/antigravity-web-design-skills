@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useRef, useState } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw, Settings, Trash2 } from '../components/icons.tsx';
+import { Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
 import { Popover } from '../components/pickers.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
@@ -167,14 +167,16 @@ const GLASS_TONE = {
   green: 'from-emerald-500/25 to-emerald-500/10 text-emerald-700 ring-emerald-500/35',
 };
 
+/** Çevrimdışı (tasarım 2A): kesik çizgili ve soluk; kilitli kart dolu ve yeşil noktalı, biçimden de ayrılır */
 const OFFLINE_CLS = {
-  gray: 'bg-slate-50 text-slate-500 ring-1 ring-slate-200 dark:ring-white/10',
-  amber: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200',
+  gray: 'bg-transparent text-slate-500 border-[1.5px] border-dashed border-slate-300 dark:border-white/20',
+  amber: 'bg-transparent text-amber-800 border-[1.5px] border-dashed border-amber-400',
   red: 'bg-red-50 text-red-800 ring-1 ring-red-200',
 };
+const LOCKED_CLS = 'bg-elevated text-slate-700 ring-1 ring-slate-200 shadow-sm dark:ring-white/12';
 const sameDay = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
 
-function status(b: Board): { label: string; cls: string } {
+function status(b: Board): { label: string; cls: string; dot?: boolean } {
   // Panelin renk tokenları koyu temada kendiliğinden ters döner (index.css); ayrıca dark: rengi verilmez
   if (b.removeRequested) return { label: 'Kaldırılmayı bekliyor', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200' };
   if (b.needsSetup) return { label: 'Kurulum bekliyor', cls: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' };
@@ -188,7 +190,7 @@ function status(b: Board): { label: string; cls: string } {
     const o = boardOfflineState(b);
     return { label: o.at ? `${o.label} · ${sameDay(o.at) ? hhmm(o.at) : timeAgo(o.at)}` : o.label, cls: OFFLINE_CLS[o.tone] };
   }
-  return { label: 'Kilitli', cls: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200 dark:ring-white/10' };
+  return { label: 'Kilitli', cls: LOCKED_CLS, dot: true };
 }
 
 /** Tahtanın son 24 saati (tasarım C): kapanış, açılış, kilit hizmeti, bekçi, açma ve kilitleme; en yenisi üstte */
@@ -759,7 +761,12 @@ export function BoardsPage() {
       <div key={b.id} className={clsx('flex w-full flex-col rounded-2xl text-left transition', st.cls)}>
         <button type="button" onClick={() => openEdit(b)} className="min-w-0 rounded-t-2xl p-4 pb-2 text-left hover:brightness-95">
           <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
-          <div className="mt-0.5 text-xs font-bold">{st.label}</div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-xs font-bold">
+            {/* Çevrimiçi ve kilitli: yeşil nokta (çevrimdışı kartta yok) */}
+            {st.dot && <span className="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />}
+            {!b.online && b.paired && !b.needsSetup && <WifiOff className="size-3.5 shrink-0" aria-hidden />}
+            <span className="truncate">{st.label}</span>
+          </div>
           {openerLines(b).main && <div className="mt-1 truncate text-xs font-extrabold">{openerLines(b).main}</div>}
           <div className={clsx('truncate text-2xs opacity-70', openerLines(b).main ? 'mt-0.5' : 'mt-1')}>{[openerLines(b).sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
           {versionPill(b) && (

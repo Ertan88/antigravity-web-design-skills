@@ -25,7 +25,8 @@ import { Banner, Button, Card, Chip, confirm, Empty, ErrorNote, Icon, Loading, S
 
 const hhmm = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
-type Tone = { bg: string; fg: string; dot: string; label: string };
+/** kind (tasarım 2A): kilitli dolu hap ve yeşil nokta, çevrimdışı kesik çizgili hap ve içi boş nokta */
+type Tone = { bg: string; fg: string; dot: string; label: string; kind?: 'locked' | 'offline' };
 
 /** Durum rengi: açık yeşil, sınav sarı, sorunlu kırmızı, kilitli ve çevrimdışı sade */
 function toneOf(b: BoardRow): Tone {
@@ -40,10 +41,10 @@ function toneOf(b: BoardRow): Tone {
     const o = boardOfflineState(b);
     const label = o.at && new Date(o.at).toDateString() === new Date().toDateString() ? `${o.label} · ${hhmm(o.at)}` : o.label;
     if (o.tone === 'red') return { bg: colors.dangerSoft, fg: colors.danger, dot: '#dc2626', label };
-    if (o.tone === 'amber') return { bg: colors.warningSoft, fg: colors.warning, dot: '#ea580c', label };
-    return { bg: tiles.paper.chip, fg: colors.faint, dot: '#cbd5e1', label };
+    if (o.tone === 'amber') return { bg: 'transparent', fg: colors.warning, dot: '#ea580c', label, kind: 'offline' };
+    return { bg: 'transparent', fg: colors.faint, dot: '#94a3b8', label, kind: 'offline' };
   }
-  return { bg: tiles.paper.chip, fg: colors.muted, dot: '#94a3b8', label: 'Kilitli' };
+  return { bg: colors.card, fg: colors.ink, dot: '#16a34a', label: 'Kilitli', kind: 'locked' };
 }
 
 const WORKSHOP = '__atolye__';
@@ -233,7 +234,7 @@ function TahtaListesi() {
                   onPress={() => router.push(`/tahta/${b.id}`)}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 13, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
                 >
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.dot }} />
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.kind === 'offline' ? 'transparent' : t.dot, borderWidth: t.kind === 'offline' ? 2 : 0, borderColor: t.dot }} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
                       {b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}
@@ -244,7 +245,17 @@ function TahtaListesi() {
                       </T>
                     ) : null}
                   </View>
-                  <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99, backgroundColor: t.bg }}>
+                  <View
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 99,
+                      backgroundColor: t.bg,
+                      borderWidth: t.kind ? 1.5 : 0,
+                      borderStyle: t.kind === 'offline' ? 'dashed' : 'solid',
+                      borderColor: t.kind === 'offline' ? t.dot : colors.borderStrong,
+                    }}
+                  >
                     <Text style={{ fontSize: font.sm, fontWeight: '800', color: t.fg }}>{t.label}</Text>
                   </View>
                 </Pressable>

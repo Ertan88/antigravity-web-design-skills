@@ -21,7 +21,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import VERSION, crypto, diagnostics, jobs, lifecycle, outbox, planner, updater
+from . import VERSION, crypto, diagnostics, jobs, lifecycle, netcheck, outbox, planner, updater
 
 CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
@@ -126,6 +126,8 @@ class Agent:
         self.offset = 0.0  # sunucu saati - yerel saat
         self.muted = None  # ses kapalı mı (kilit ekranından)
         self.pairing = None
+        self.net_error = None  # eşleşmeden önce sunucuya ulaşılamazsa nedeni (ekranda yazar)
+        self.clock_fixed_at = 0.0
         self.online = False
         self.ever_online = False
         self.offline_since = None  # akış koptuğu an (kısa kopmalarda "İnternet bağlantısı yok" hemen çıkmaz)
@@ -371,6 +373,7 @@ class Agent:
                     self.pairing = {"id": p["id"], "code": p["code"], "poll": p["pollSecret"], "expires": iso_to_unix(p["expiresAt"])}
                     log("eşleştirme kodu:", p["code"])
                 _, r = self.request("GET", "/api/board/pairings/" + self.pairing["id"], headers={"x-poll-secret": self.pairing["poll"]})
+                self.net_error = None
                 if r and r.get("status") == "paired":
                     with self.lock:
                         self.state = {"token": r["token"], "secret": r["secret"], "boardId": r["boardId"]}
@@ -381,9 +384,33 @@ class Agent:
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     self.pairing = None
+                else:
+                    self.net_error = netcheck.classify(e)
+                    log("eşleştirme bekliyor:", e)
             except Exception as e:  # ağ yok: tekrar dener
+                self.net_error = netcheck.classify(e)
                 log("eşleştirme bekliyor:", e)
+                if self.net_error in ("clock", "cert"):
+                    self.fix_clock()
             time.sleep(3)
+
+    def fix_clock(self):
+        """Güvenli bağlantı saat yüzünden kurulamadı: doğru saat sunucunun şifresiz yanıtından alınır (10 dakikada bir
+        denenir; 5 dakikadan az kaymışsa saate dokunulmaz)"""
+        if time.time() - self.clock_fixed_at < 600 and self.clock_fixed_at > 0:
+            return False
+        self.clock_fixed_at = time.time()
+        ts = netcheck.server_time(self.server)
+        if not netcheck.needs_fix(ts, time.time()):
+            return False
+        if os.environ.get("OYT_NO_POWEROFF"):
+            return False
+        old = time.time()
+        if netcheck.set_clock(ts):
+            log("saat düzeltildi: {:+.0f} sn".format(ts - old))
+            self.clock_fixed_at = time.time()
+            return True
+        return False
 
     # ---------- Plan ve canlı bağlantı ----------
 
@@ -396,6 +423,8 @@ class Agent:
             return False
         except Exception as e:
             log("plan alınamadı:", e)
+            if netcheck.classify(e) == "clock":
+                self.fix_clock()
             return False
         with self.lock:
             self.offset = iso_to_unix(plan["serverTime"]) - time.time()
@@ -1347,7 +1376,7 @@ class Agent:
         with self.lock:
             if not self.state.get("token"):
                 code = (self.pairing or {}).get("code")
-                return {"mode": "pairing", "code": code, "pairQr": "{}/tahta-bagla#{}".format(self.server, code) if code else None, "server": self.server, "version": VERSION}
+                return {"mode": "pairing", "code": code, "pairQr": "{}/tahta-bagla#{}".format(self.server, code) if code else None, "server": self.server, "version": VERSION, "netError": netcheck.REASONS.get(self.net_error) if self.net_error and not code else None}
             plan = self.plan or {}
             if not self.qr or now > self.qr[1] - 8:
                 self.qr = crypto.qr_text(self.server, self.state["secret"], self.state["boardId"], now)

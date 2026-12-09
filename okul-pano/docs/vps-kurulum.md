@@ -68,6 +68,9 @@ Sunucu kendini günceller; elle komut gerekmez. `oto-guncelle.sh` zamanlanmış 
 
 - Saatte bir yeni sürüme bakar; varsa indirir, kurmaz.
 - Her gece 03.45'te (yedekten sonra) yeni sürüm varsa kurar.
+- Yeni sürüm gece kurulmadıysa (otomatik güncelleme kapalı, kurulum başarısız ya da gece görevi çalışmadı) panelde
+  Genel Bakış › Yapılacaklar'da "Sunucu güncellemesi" olarak görünür. "Güncelle"ye basınca aynı yerde "Güncelleme
+  devam ediyor" yazar; bitince satır kalkar, Durum › Sunucu "Güncel" olur.
 - Platform yöneticisi panelden "Güncelle" derse 1 dakika içinde kurar. Uygulamaya Docker yetkisi verilmez; panel
   yalnızca `durum/istek` dosyasını bırakır, kurulumu sunucudaki görev yapar.
 - Kurmadan önce yedek alınır. Yeni sürüm 3 dakika içinde açılmazsa önceki sürüme dönülür ve o sürüm bir daha

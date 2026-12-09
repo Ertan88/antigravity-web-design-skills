@@ -202,7 +202,8 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 
 ## 6f. Kilit ekranındaki sayı ("Sayıyı yaz")
 
-- Kilit ekranında karekodun altında "Sayı: 482 913" yazar. Sayı karekodla aynı sırdan ayrı anahtarla türer (TOTP,
+- Kilit ekranında karekodun altında "Karekod okunmuyor mu?" yazar; dokununca 30 saniye "Sayı: 482 913" görünür
+  (yanında kalan süre halkası, tasarım 1A, 0.21.1). Sayı karekodla aynı sırdan ayrı anahtarla türer (TOTP,
   6 hane, 30 sn); tahtaya yazılan internetsiz kodlarla karışmaz.
 - Telefonda karekod ekranındaki "Sayıyı yaz" ile yazılır (`POST /boards/scan-code`). Sunucu sayının okuldaki hangi
   tahtaya uyduğunu bulur (bir önceki adım da kabul edilir); birden çok tahtaya uyarsa yeni sayı istenir. Sayı bir kez
@@ -286,6 +287,14 @@ Zorunlular bitmeden "Kurulumu bitir" açılmaz. Sonraya bırakılan ya da tahtan
 kartta "Kurulum eksik" rozetiyle kalır; telefonda listeden işaretlenince kalkar. Bu özellikten önce kurulmuş tahtalar
 eksik sayılmaz (`setup.legacy`), listeleri yine açılabilir. Öğretmen kurulumu bitmemiş tahtada yalnızca bilgi görür;
 tahtayı kullanması engellenmez.
+
+## 6j. Eşleşirken sunucuya ulaşılamazsa (0.21.1)
+
+- Bağlama ekranında "Sunucuya bağlanılıyor…" yerine nedeni yazar: saat yanlış, sertifika, DNS, yanıt yok, okul ağı
+  engelliyor, internet yok. Altında sunucu adresi görünür.
+- Güvenli bağlantı saat yüzünden kurulamazsa (sertifika "henüz geçerli değil" ya da "süresi dolmuş") tahta doğru saati
+  sunucunun şifresiz (http) yanıtının Date başlığından alır ve 5 dakikadan fazla kaymışsa sistem ve donanım saatini
+  ayarlar (10 dakikada bir denenir). Okul ağı saat eşitlemeyi (NTP) engellediğinde de tahta böylece bağlanır.
 
 ## 7. Bilinen sınırlar (kurulum rehberinde yazılır)
 

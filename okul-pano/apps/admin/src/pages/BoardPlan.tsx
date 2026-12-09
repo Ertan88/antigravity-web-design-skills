@@ -21,7 +21,7 @@ import {
 } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
 import { ImageUpload } from '../components/ImageUpload.tsx';
 import { Pencil, Plus, Printer, RotateCcw, X } from '../components/icons.tsx';
@@ -179,6 +179,12 @@ export function PlanView<B extends PlanBoard>({ boards, workshopLabel, manager, 
   const [editing, setEditing] = useState(false);
   const area = built.find((a) => a.id === pick) ?? built[0];
   const groups = planBuildings(built, OTHER);
+  /** Alandaki tahtalar adlarıyla, ada göre sıralı (alan listesinde altında yazar) */
+  const namesIn = (a: BuiltArea) =>
+    a.spots
+      .map((s) => byId.get(s.boardId))
+      .filter((b): b is B => Boolean(b))
+      .sort((x, y) => x.name.localeCompare(y.name, 'tr', { numeric: true }));
   const troubleIn = (a: BuiltArea) => a.spots.filter((s) => byId.get(s.boardId) && planState(byId.get(s.boardId)!) === 'trouble').length;
   const selected = sel ? byId.get(sel) : undefined;
 
@@ -204,21 +210,43 @@ export function PlanView<B extends PlanBoard>({ boards, workshopLabel, manager, 
               {groups.length > 1 && <div className="hidden px-2.5 pb-0.5 pt-2 text-2xs font-bold tracking-wide text-slate-500 2xl:block">{g.name.toLocaleUpperCase('tr')}</div>}
               {g.areas.map((a) => {
                 const n = troubleIn(a);
+                const names = namesIn(a);
                 return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => {
-                      setPick(a.id);
-                      setSel(null);
-                    }}
-                    aria-current={a.id === area?.id}
-                    className={clsx('flex w-auto shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-2.5 py-2 text-left text-sm font-semibold 2xl:w-full 2xl:whitespace-normal', a.id === area?.id ? 'bg-brand-50 text-brand-800' : 'hover:bg-slate-100')}
-                  >
-                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: hex(a.color) }} />
-                    <span className="min-w-0 truncate">{a.name}</span>
-                    <span className={clsx('ml-auto shrink-0 text-xs', n ? 'font-bold text-red-600' : 'font-medium text-slate-500')}>{n ? `${n} sorunlu` : a.spots.length}</span>
-                  </button>
+                  <Fragment key={a.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPick(a.id);
+                        setSel(null);
+                      }}
+                      aria-current={a.id === area?.id}
+                      className={clsx('flex w-auto shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-2.5 py-2 text-left text-sm font-semibold 2xl:w-full 2xl:whitespace-normal', a.id === area?.id ? 'bg-brand-50 text-brand-800' : 'hover:bg-slate-100')}
+                    >
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: hex(a.color) }} />
+                      <span className="min-w-0 truncate">{a.name}</span>
+                      <span className={clsx('ml-auto shrink-0 text-xs', n ? 'font-bold text-red-600' : 'font-medium text-slate-500')}>{n ? `${n} sorunlu` : a.spots.length}</span>
+                    </button>
+                    {/* Alanın altında tahtaların adları (geniş ekranda); dokununca alan açılır, tahta seçilir */}
+                    {names.length > 0 && (
+                      <ul className="hidden pb-1 pl-7 pr-1 2xl:block">
+                        {names.map((b) => (
+                          <li key={b.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPick(a.id);
+                                setSel(b.id);
+                              }}
+                              className={clsx('flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs', sel === b.id ? 'bg-slate-100 font-bold text-ink' : 'text-slate-600 hover:bg-slate-100')}
+                            >
+                              <span className="size-2 shrink-0 rounded-full" style={{ background: PLAN_STATE_COLOR[planState(b)], boxShadow: planState(b) === 'offline' ? 'inset 0 0 0 1px #94a3b8' : undefined }} />
+                              <span className="min-w-0 truncate">{b.name}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </Fragment>
                 );
               })}
             </div>
@@ -229,6 +257,18 @@ export function PlanView<B extends PlanBoard>({ boards, workshopLabel, manager, 
             <Card className="p-4 sm:p-5">
               <AreaHead area={area} count={area.spots.length} trouble={troubleIn(area)} />
               <Room area={area} spots={area.spots} boxW={area.boxW} byId={byId} selected={sel} onBox={(id) => setSel(sel === id ? null : id)} />
+              {namesIn(area).length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-1.5 2xl:hidden" aria-label={`${area.name} tahtaları`}>
+                  {namesIn(area).map((b) => (
+                    <li key={b.id}>
+                      <button type="button" onClick={() => setSel(sel === b.id ? null : b.id)} className={clsx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1', sel === b.id ? 'bg-slate-100 ring-slate-300' : 'ring-slate-200 hover:bg-slate-100')}>
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: PLAN_STATE_COLOR[planState(b)], boxShadow: planState(b) === 'offline' ? 'inset 0 0 0 1px #94a3b8' : undefined }} />
+                        {b.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                 {(['locked', 'open', 'exam', 'offline', 'trouble'] as const).map((s) => (
                   <span key={s} className="inline-flex items-center gap-1.5">

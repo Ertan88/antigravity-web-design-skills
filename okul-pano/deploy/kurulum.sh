@@ -303,7 +303,7 @@ healthy() {
 # Durum dosyası (yalnızca bu betiğin ürettiği kısa metinler; tırnak içermez)
 write_status() {
   cat >durum/sunucu.json.tmp <<JSON
-{"current":"$(ver_of "$(running)")","available":"$(get yeni)","state":"$(get durum)","message":"$(get mesaj)","at":"$(get zaman)","checkedAt":"$(get bakildi)","auto":$([ "$auto" = hayir ] && echo false || echo true)}
+{"current":"$(ver_of "$(running)")","available":"$(get yeni)","state":"$(get durum)","message":"$(get mesaj)","at":"$(get zaman)","checkedAt":"$(get bakildi)","availableSince":"$(get yeni-zaman)","auto":$([ "$auto" = hayir ] && echo false || echo true)}
 JSON
   mv durum/sunucu.json.tmp durum/sunucu.json
   chmod 644 durum/sunucu.json
@@ -316,6 +316,14 @@ finish() {
   write_status
 }
 
+# Yeni sürüm: ilk görüldüğü zaman da tutulur (gece kurulmadıysa panelde "Yapılacaklar"a düşer)
+set_new() {
+  if [ "$1" != "$(get yeni)" ]; then
+    if [ -n "$1" ]; then put yeni-zaman "$(stamp)"; else put yeni-zaman ""; fi
+  fi
+  put yeni "$1"
+}
+
 # Yeni sürüm var mı: hazır imaj indirilir (kurulmaz), yerel derlemede kaynak kod karşılaştırılır
 check() {
   put bakildi "$(stamp)"
@@ -323,16 +331,16 @@ check() {
     branch=$(grep '^OKULPANO_BRANCH=' .env | cut -d= -f2-)
     git -C kaynak fetch -q --depth 1 origin "$branch" 2>/dev/null || return 0
     remote=$(git -C kaynak rev-parse --short=7 FETCH_HEAD)
-    if [ "$remote" != "$(ver_of "$(running)")" ] && [ "$remote" != "$(get atla)" ]; then put yeni "$remote"; else put yeni ""; fi
+    if [ "$remote" != "$(ver_of "$(running)")" ] && [ "$remote" != "$(get atla)" ]; then set_new "$remote"; else set_new ""; fi
     return 0
   fi
   docker pull -q "$image" >/dev/null 2>&1 || return 0
   id=$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null)
   if [ -n "$id" ] && [ "$id" != "$(running)" ] && [ "$id" != "$(get atla)" ]; then
-    put yeni "$(ver_of "$image")"
+    set_new "$(ver_of "$image")"
     put yeni-id "$id"
   else
-    put yeni ""
+    set_new ""
   fi
 }
 
@@ -364,7 +372,7 @@ update() {
   fi
   docker compose up -d app >/dev/null 2>&1
   if healthy; then
-    put yeni ""
+    set_new ""
     finish ok "Güncellendi"
     docker image prune -f >/dev/null 2>&1
     return 0

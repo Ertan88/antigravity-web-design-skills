@@ -30,8 +30,8 @@ describe('sunucu güncellemesi', () => {
   });
 
   it('yeni sürüm görünür; Güncelle istek dosyası bırakır; sürerken yeni istek alınmaz', async () => {
-    await writeFile(join(dir, 'sunucu.json'), JSON.stringify({ current: '0c23d65', available: '4f1a2b9', state: 'ok', message: 'Güncellendi', at: '2026-12-09T00:45:00Z', checkedAt: '2026-12-09T05:07:00Z', auto: true }));
-    expect((await root.get('/api/platform/server')).json()).toMatchObject({ available: '4f1a2b9', state: 'ok' });
+    await writeFile(join(dir, 'sunucu.json'), JSON.stringify({ current: '0c23d65', available: '4f1a2b9', state: 'ok', message: 'Güncellendi', at: '2026-12-09T00:45:00Z', checkedAt: '2026-12-09T05:07:00Z', availableSince: '2026-12-08T10:07:00Z', auto: true }));
+    expect((await root.get('/api/platform/server')).json()).toMatchObject({ available: '4f1a2b9', state: 'ok', availableSince: '2026-12-08T10:07:00Z' });
     const res = await root.post('/api/platform/server/update', {});
     expectStatus(res, 200);
     expect(res.json().requestedAt).toBeTruthy();

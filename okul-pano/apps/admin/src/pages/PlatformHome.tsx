@@ -70,6 +70,7 @@ export function PlatformHome() {
   const calendars = useQuery({ queryKey: ['platform', 'academic-calendars'], queryFn: () => api<Calendar[]>('/api/platform/academic-calendars') });
   const contact = useQuery({ queryKey: ['platform', 'contact'], queryFn: () => api<Contact[]>('/api/platform/contact') });
   const mail = useQuery({ queryKey: ['platform', 'mail'], queryFn: () => api<MailView>('/api/platform/mail') });
+  const server = useServer().q;
   const approve = useMutation({
     mutationFn: (x: Signup) => api(`/api/platform/signups/${x.id}/approve`, { method: 'POST' }),
     onSuccess: async (_r, x) => {
@@ -137,6 +138,21 @@ export function PlatformHome() {
         }),
       ),
   ];
+  // Sunucu: yeni sürüm gece kendiliğinden kurulmadıysa (güncelleme sürerken de görünür; bitince Durum'da "Güncel")
+  if (serverMissed(server.data) || (server.data?.enabled && (server.data.requestedAt || server.data.state === 'updating')))
+    tasks.push({
+      key: 'server',
+      tag: 'Sunucu',
+      tone: 'bg-tile-lilac text-tile-lilac-ink',
+      title: `Sunucu güncellemesi · ${server.data!.available ?? 'yeni sürüm'}`,
+      detail: !server.data!.auto
+        ? 'Otomatik güncelleme kapalı'
+        : server.data!.state === 'failed' || server.data!.state === 'rolledback'
+          ? `Gece kurulamadı: ${server.data!.message ?? 'bilinmeyen neden'}`
+          : 'Gece kendiliğinden kurulmadı',
+      at: server.data!.availableSince ?? '',
+      action: <ServerTaskAction />,
+    });
   const newContacts = (contact.data ?? []).filter((c) => c.status === 'new');
   if (newContacts.length)
     tasks.push({
@@ -279,6 +295,7 @@ interface ServerView {
   message?: string | null;
   at?: string | null;
   checkedAt?: string | null;
+  availableSince?: string | null;
   auto?: boolean;
   requestedAt?: string | null;
 }
@@ -287,7 +304,23 @@ interface ServerView {
  * Sunucu (VPS): otomatik güncellemenin durumu. Kurulum her gece 03.45'te kendiliğinden yapılır; yeni sürüm varsa
  * buradan hemen de kurulabilir (sunucudaki zamanlanmış görev en geç 1 dakikada başlar). Yalnızca VPS kurulumunda görünür.
  */
-function ServerRow() {
+/** Gece güncellemesi (03.45) bu zamandan sonra yapılmış olmalıydı: son 03.45 (15 dk pay) */
+function lastNightly(now = new Date()): number {
+  const d = new Date(now);
+  d.setHours(3, 45, 0, 0);
+  if (now.getTime() < d.getTime() + 15 * 60_000) d.setDate(d.getDate() - 1);
+  return d.getTime();
+}
+
+/** Yeni sürüm gece kendiliğinden kurulmadı (kapalı, başarısız ya da gece görevi çalışmadı): "Yapılacaklar"a düşer */
+function serverMissed(v: ServerView | undefined): boolean {
+  if (!v?.enabled || !v.available) return false;
+  if (!v.auto || v.state === 'failed' || v.state === 'rolledback') return true;
+  return Boolean(v.availableSince && Date.parse(v.availableSince) < lastNightly());
+}
+
+/** Sunucu durumu ve "Şimdi güncelle" (Durum satırı ve Yapılacaklar aynı sorguyu kullanır) */
+function useServer() {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({
@@ -306,8 +339,39 @@ function ServerRow() {
     onError: (e) => toast.error(errorText(e, 'Güncelleme başlatılamadı')),
   });
   const v = q.data;
+  const busy = Boolean(v?.requestedAt) || v?.state === 'updating';
+  const ask = async () => {
+    const ok = await confirm({
+      title: 'Sunucu güncellensin mi?',
+      message:
+        'Önce yedek alınır. Uygulama 1 dakika içinde yeniden başlar; panolar, tahtalar ve telefonlar 30 saniye kadar bağlantıyı kaybeder ve kendiliğinden yeniden bağlanır. Yeni sürüm açılmazsa önceki sürüme dönülür.',
+      confirmLabel: 'Güncelle',
+      tone: 'warning',
+    });
+    if (ok) update.mutate();
+  };
+  return { q, v, busy, update, ask };
+}
+
+/** Yapılacaklar satırındaki düğme: tıklanınca aynı yerde "Güncelleme devam ediyor" yazar */
+function ServerTaskAction() {
+  const { busy, update, ask } = useServer();
+  if (busy)
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700">
+        <span className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> Güncelleme devam ediyor
+      </span>
+    );
+  return (
+    <Button size="sm" loading={update.isPending} onClick={() => void ask()}>
+      Güncelle
+    </Button>
+  );
+}
+
+function ServerRow() {
+  const { v, busy, update, ask } = useServer();
   if (!v?.enabled) return null;
-  const busy = Boolean(v.requestedAt) || v.state === 'updating';
   const badge = busy ? (
     <Badge tone="blue" dot>
       Güncelleniyor
@@ -329,16 +393,6 @@ function ServerRow() {
       Güncel
     </Badge>
   );
-  const ask = async () => {
-    const ok = await confirm({
-      title: 'Sunucu güncellensin mi?',
-      message:
-        'Önce yedek alınır. Uygulama 1 dakika içinde yeniden başlar; panolar, tahtalar ve telefonlar 30 saniye kadar bağlantıyı kaybeder ve kendiliğinden yeniden bağlanır. Yeni sürüm açılmazsa önceki sürüme dönülür.',
-      confirmLabel: 'Güncelle',
-      tone: 'warning',
-    });
-    if (ok) update.mutate();
-  };
   const lines = [
     `Çalışan: ${v.current ?? 'bilinmiyor'}${v.available ? ` · Yeni: ${v.available}` : ''}`,
     busy ? 'Uygulama birazdan yeniden başlar (1-2 dakika)' : !v.auto ? 'Otomatik güncelleme kapalı' : v.available ? 'Kendiliğinden: bu gece 03.45' : `Son bakış: ${timeAgo(v.checkedAt)}`,

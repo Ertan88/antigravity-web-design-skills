@@ -35,6 +35,8 @@ FONT = "Plus Jakarta Sans, Noto Sans, DejaVu Sans"
 INK = (1, 1, 1)
 GOLD = (0.96, 0.72, 0.24)
 GREEN = (0.37, 0.83, 0.60)
+# Kilit ekranındaki sayı dokununca bu kadar görünür (tasarım 1A)
+NUMBER_SHOW_SEC = 30
 ORANGE = (0.98, 0.55, 0.22)
 OPENING_SEC = 2.2
 RED = (0.96, 0.33, 0.33)
@@ -399,8 +401,12 @@ class LockWindow(Gtk.Window):
         _, th = text(cr, "Tahtayı okula bağlamak için telefonla okutun", tx, qy + 60 * s, 52 * s, max_w=tw, lines=3)
         text(cr, "Okul Yayın uygulamasında ortadaki karekod düğmesine dokunun. Sınıfı ve katı seçince tahta kilit ekranına geçer.", tx, qy + 90 * s + th, 26 * s, alpha=0.8, weight=Pango.Weight.NORMAL, max_w=tw, lines=3)
         code = st.get("code")
-        msg = "Telefon yoksa panelde Akıllı tahtalar › Tahta ekle ile bu kodu girin: {}".format(code) if code else "Sunucuya bağlanılıyor…"
-        text(cr, msg, tx, qy + qsize - 20 * s, 22 * s, alpha=0.6, weight=Pango.Weight.NORMAL, max_w=tw, lines=2)
+        # Sunucuya ulaşılamıyorsa nedeni (saat, engelleme, DNS…) ve sunucu adresi yazar
+        err = st.get("netError")
+        msg = "Telefon yoksa panelde Akıllı tahtalar › Tahta ekle ile bu kodu girin: {}".format(code) if code else err or "Sunucuya bağlanılıyor…"
+        text(cr, msg, tx, qy + qsize - 20 * s - (34 * s if err else 0), 22 * s, color=GOLD if err else INK, alpha=1 if err else 0.6, weight=Pango.Weight.NORMAL, max_w=tw, lines=2)
+        if err:
+            text(cr, "Sunucu: {}".format(st.get("server", "")), tx, qy + qsize + 30 * s, 18 * s, alpha=0.5, weight=Pango.Weight.NORMAL, max_w=tw)
         text(cr, "sürüm {}".format(st.get("version", "")), w - 30 * s, h - 50 * s, 18 * s, alpha=0.4, align="right", weight=Pango.Weight.NORMAL)
 
     def draw_exam(self, cr, w, h, s, e):
@@ -567,14 +573,35 @@ class LockWindow(Gtk.Window):
         if st.get("qr"):
             draw_qr(cr, st["qr"], qx, qy, qsize)
         if num:
-            # Kamera okumazsa telefona yazılan sayı ("Sayıyı yaz"); okunaklı olsun diye üçer hane
-            label = "Sayı:"
-            digits = "{} {}".format(num[:3], num[3:])
-            lw, _ = text(cr, label, -10000, -10000, 22 * s, weight=Pango.Weight.NORMAL)
-            dw, _ = text(cr, digits, -10000, -10000, 38 * s, weight=Pango.Weight.HEAVY)
-            nx = cxk + (cw - lw - 14 * s - dw) / 2
-            text(cr, label, nx, qy + qsize + 44 * s, 22 * s, alpha=0.75, weight=Pango.Weight.NORMAL)
-            text(cr, digits, nx + lw + 14 * s, qy + qsize + 32 * s, 38 * s, weight=Pango.Weight.HEAVY, spacing=2)
+            # Kamera okumazsa telefona yazılan sayı ("Sayıyı yaz", tasarım 1A): ekranda hep durmaz; "Karekod okunmuyor
+            # mu?" yazısına dokununca 30 saniye görünür (yanında kalan süre halkası), sonra yeniden yazıya döner
+            left_n = self.app.number_until - time.monotonic()
+            if left_n > 0:
+                label = "Sayı:"
+                digits = "{} {}".format(num[:3], num[3:])
+                lw, _ = text(cr, label, -10000, -10000, 22 * s, weight=Pango.Weight.NORMAL)
+                dw, _ = text(cr, digits, -10000, -10000, 38 * s, weight=Pango.Weight.HEAVY)
+                ring = 30 * s
+                nx = cxk + (cw - ring - 14 * s - lw - 14 * s - dw) / 2
+                rcx, rcy = nx + ring / 2, qy + qsize + 56 * s
+                cr.set_line_width(4 * s)
+                cr.set_source_rgba(1, 1, 1, 0.18)
+                cr.arc(rcx, rcy, ring / 2 - 2 * s, 0, 2 * math.pi)
+                cr.stroke()
+                cr.set_source_rgb(*GREEN)
+                cr.arc(rcx, rcy, ring / 2 - 2 * s, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(1.0, left_n / NUMBER_SHOW_SEC))
+                cr.stroke()
+                text(cr, label, nx + ring + 14 * s, qy + qsize + 44 * s, 22 * s, alpha=0.75, weight=Pango.Weight.NORMAL)
+                text(cr, digits, nx + ring + 14 * s + lw + 14 * s, qy + qsize + 32 * s, 38 * s, weight=Pango.Weight.HEAVY, spacing=2)
+            else:
+                tw_, _ = text(cr, "Karekod okunmuyor mu?", -10000, -10000, 22 * s, weight=Pango.Weight.SEMIBOLD)
+                lx, ly = cxk + (cw - tw_) / 2, qy + qsize + 40 * s
+                text(cr, "Karekod okunmuyor mu?", lx, ly, 22 * s, alpha=0.85, weight=Pango.Weight.SEMIBOLD)
+                cr.set_source_rgba(1, 1, 1, 0.5)
+                cr.rectangle(lx, ly + 32 * s, tw_, 1.5 * s)
+                cr.fill()
+                # Dokunma alanı yazıdan geniş (parmakla rahat)
+                self.hits.append(((cxk + 30 * s, ly - 14 * s, cw - 60 * s, 64 * s), ("number", None)))
         draw_brand(cr, cxk + cw / 2, qy + qsize + 34 * s + gap_n, s)
         # Karekodun yenilenmesine kalan süre: saniyede bir değil, akıcı azalır
         left = max(0.0, self.app.qr_deadline - time.monotonic()) if self.app.qr_deadline else float(st.get("qrLeft") or 0)
@@ -1800,6 +1827,7 @@ class App:
         self.client = Client()
         self.state = None
         self.keypad = None
+        self.number_until = 0.0
         self.message = ""
         self.windows = []
         self.warn = None
@@ -1837,7 +1865,9 @@ class App:
         GLib.timeout_add(1000, self.tick)
 
     def action(self, kind, arg):
-        if kind == "keypad":
+        if kind == "number":
+            self.number_until = time.monotonic() + NUMBER_SHOW_SEC
+        elif kind == "keypad":
             self.keypad = ""
             self.message = ""
         elif kind == "close":
