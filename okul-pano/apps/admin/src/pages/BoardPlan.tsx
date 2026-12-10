@@ -357,7 +357,7 @@ function Room({
             ))}
           <span
             className="absolute text-[clamp(8px,1.3cqw,11px)] font-extrabold text-rose-600"
-            style={d.vertical ? { left: d.x < 50 ? 14 : undefined, right: d.x >= 50 ? 14 : undefined, writingMode: 'vertical-rl', transform: 'rotate(180deg)' } : { top: d.y > 50 ? -16 : 12 }}
+            style={d.vertical ? { [(d.x < 50) !== Boolean(d.labelFlip) ? 'left' : 'right']: 14, writingMode: 'vertical-rl', transform: 'rotate(180deg)' } : { top: (d.y > 50) !== Boolean(d.labelFlip) ? -16 : 12 }}
           >
             GİRİŞ
           </span>
@@ -1114,6 +1114,9 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
                       <div className="flex flex-wrap gap-2">
                         <Button variant="secondary" size="sm" icon={<RotateCcw className="size-4" />} onClick={() => change((a) => ({ ...a, doors: a.doors.map((d, j) => (j === selDoor ? turnDoor(d) : d)) }))}>
                           Çevir
+                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => change((a) => ({ ...a, doors: a.doors.map((d, j) => (j === selDoor ? { ...d, labelFlip: !d.labelFlip } : d)) }))}>
+                          Yazıyı öbür yana al
                         </Button>
                         <Button
                           variant="delete"

@@ -68,6 +68,8 @@ export interface PlanDoor {
   vertical: boolean;
   /** Uzunluk: yatay girişte alan genişliğinin, dik girişte yüksekliğinin yüzdesi (yoksa hazır "Orta") */
   size?: number;
+  /** "GİRİŞ" yazısı çizginin öbür tarafında */
+  labelFlip?: boolean;
 }
 
 /** Giriş boyutları: Dar / Orta / Geniş (alanın yüzdesi); Orta eski girişlerin boyutudur */
