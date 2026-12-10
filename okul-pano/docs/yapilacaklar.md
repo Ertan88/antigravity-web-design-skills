@@ -12,7 +12,7 @@ Kaynak: deneme kontrol listesi (Yapılacaklar bölümü), 10 Aralık 2026.
 ## 2. Önemli
 - [x] **Kat planı, Kaydet'te hizalama (karar: Kaydet, 10 Aralık):** Kaydet'e basınca birbirine yakın kenar ve ortalar
       hizalanır, sonra kaydedilir. (Kaydet düzenlemeyi kapattığı için "Geri al" yok; öğe yeniden sürüklenebilir.)
-- [ ] **Kilit ekranı arka planı:** yüklenen okul görseli listeden kaldırılabilmeli (Sil, onaylı).
+- [x] **Kilit ekranı arka planı:** yüklenen okul görseli listeden kaldırılabilmeli (Sil, onaylı).
 - [ ] **Kat planı çıktısı:** tahta kendi şekliyle çizilsin, içinde "Akıllı tahta" ve tahtanın adı; odalara kapı (bina
       girişinden farklı: duvarda boşluk), oda adı kapının yanında; oda şekli sağ paneldeki oda çizimiyle aynı olsun.
       Tasarım örneği gösterilecek.

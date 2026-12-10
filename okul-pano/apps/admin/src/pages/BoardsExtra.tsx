@@ -604,6 +604,19 @@ export function LockLookCard() {
               Görsel
             </button>
           </div>
+          {img && !imageMode && (
+            <div className="mt-3">
+              <Button
+                variant="delete"
+                size="sm"
+                onClick={async () => {
+                  if (await confirm({ title: 'Okul görseli kaldırılsın mı?', message: 'Görsel listeden silinir. İsterseniz sonra yeniden yükleyebilirsiniz.', tone: 'danger', confirmLabel: 'Kaldır' })) void save({ boardLockImageUrl: null });
+                }}
+              >
+                Okul görselini kaldır
+              </Button>
+            </div>
+          )}
           {imageMode && (
             <div className="mt-4 grid gap-3">
               <ImageUpload
