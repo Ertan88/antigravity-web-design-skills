@@ -3,6 +3,110 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 9 Aralık 2026 (kat planı: merdiven, hizalama, giriş boyutu, yazdırma; tahta ses denemesi, 1.54.17)
+- [ ] Merdiven: dik merdivende basamak çizgileri yatay, yatık merdivende dikey; "Döndür" ile çizgiler ve yazı da dönüyor.
+      Yeni eklenen merdiven dikey geliyor.
+- [ ] Oda, öğe ya da tahta sürüklenirken başka bir öğenin kenarına veya ortasına yaklaşınca yapışıyor ve kesikli
+      kılavuz çizgisi çıkıyor; köşeden büyütürken de çalışıyor. Bırakınca çizgi kayboluyor.
+- [ ] Kaydet yalnızca kaydediyor; öğelerin yeri kendiliğinden değişmiyor.
+- [ ] Giriş seçilince "Boyut: Dar / Orta / Geniş" çıkıyor ve girişin iki ucunda tutamak beliriyor; tutamakla elle
+      ayarlanınca hiçbir seçenek seçili görünmüyor. "Çevir" boyutu koruyor. Telefonda kat planı aynı boyutu gösteriyor.
+- [ ] Görünümde ve düzenlemede "Yazdır" menüsü: "Bu alanı yazdır" ve "Bütün planı yazdır". Düzenlemede kaydedilmemiş
+      değişiklik varsa "Yazdırmadan önce planı kaydedin." uyarısı çıkıyor.
+- [ ] Çıktı: yatay A4, sayfada tek alan; üstte okul adı (türüyle), "BİNA · ALAN", tahta sayısı ve tarih, sağda
+      açıklama; altta "Sayfa 1 / n". Boş sayfa çıkmıyor.
+- [ ] Bir odanın içindeki tahta çıktıda ayrı kutu olarak çizilmiyor; odanın adının altında yer kodu ve sınıfı yazıyor.
+- [ ] Kurulum listesinde "Ses denemesi": tahtada 20 saniyelik "Ses denemesi" bandı çıkıyor ve uyarı sesi üç kez çalıyor.
+      Kararlı kanaldaki eski sürümlü (0.19.0) tahtada da ses çalıyor.
+- [ ] Tahta 0.24.1: ses kapalıysa açılıyor, düşükse %50'ye çıkıyor (ses üst sınırı daha düşükse sınırda kalıyor).
+
+## 9 Aralık 2026 (pano önizlemesi tam ekran, kat planında aynı boyut, 1.54.16)
+- [ ] Telefon › Panolar › önizleme: telefon yan çevrilince tam ekran açılıyor; köşedeki düğmeyle de açılıyor.
+      Dikey panoda döndürme açmıyor, düğme dikey tam ekran açıyor. Web sürümünde (`/app`) yalnızca düğme var.
+- [ ] Panel › kat planı düzenleme: seçilen odanın boyutu "Bu boyutu bütün odalara uygula" ile aynı türden öğelere
+      uygulanıyor, "Geri al" ile dönüyor. Döndürülmüş öğenin yönü korunuyor; koridor ve yazıda bu düğme yok.
+- [ ] Yeni eklenen öğe aynı türden son öğenin boyutunda geliyor.
+
+## 9 Aralık 2026 (tahta 0.24.0: kilit ekranında pano bilgileri, tasarım C)
+- [ ] Teneffüste ve ders dışında kilit ekranında duyurular (görselleriyle), kayan yazı, nöbetçiler (tahtanın katı
+      başta) ve sınıfın 7 günlük sınavları görünüyor. Derste ekran değişmiyor.
+- [ ] Panel › Akıllı tahtalar › Ayarlar › Kilit ekranı › Pano bilgileri: ana anahtar ve dört parça ayrı ayrı kapanıyor.
+- [ ] Tahta düzenlemede "Pano bilgileri" kapatılınca yalnızca o tahtada görünmüyor.
+- [ ] Kayan yazı akarken ekranın geri kalanı titremiyor.
+
+## 9 Aralık 2026 (telefon: platform ana sayfası, 1.54.15)
+- [ ] Platform hesabında ana sayfada "Yapılacaklar" (kayıt onayı, destek, MEB takvimi, sunucu güncellemesi,
+      iletişim formları) ve "Durum" (deneme bitişleri, destek erişimi, e-posta, MEB takvimi, sunucu, tahta programı) kartları.
+- [ ] Sunucu satırındaki "Güncelle" çalışıyor; "Okullarım" bölümü artık yok.
+
+## 9 Aralık 2026 (kat planı çizim öğeleri, sekme adları, 1.54.14)
+- [ ] Kat planına Oda, Koridor, Merdiven, Asansör, WC, Acil çıkış ve Yazı ekleniyor; sürükleniyor, köşesinden
+      büyütülüyor, adı veriliyor, döndürülüyor.
+- [ ] Öğe kaldırınca "Geri al" bildirimi çıkıyor; "Bütün öğeleri kaldır" basılı tutarak çalışıyor.
+- [ ] Öğeler telefondaki kat planında da görünüyor.
+- [ ] Akıllı tahtalar sekmeleri: Tahtalar, Arızalar, Toplu işler, Geçmiş, Kullanım, Ayarlar. Görünüm seçimi: Liste / Kat planı.
+- [ ] Ayarlar listesinde "Güncelleme" bölümü var; kanal kartı artık "Ses ve gürültü" altında değil.
+
+## 9 Aralık 2026 (tahta: +2 dk, karekod sayfası, açılış menüsü şifresi; 0.23.2, 1.54.13)
+- [ ] "+2 dk" yalnızca kilitlenmeye 1 dakika kala çıkıyor (tahtada ve telefonda); "Telefona gönder" sorusu 2 dakika kala.
+- [ ] Tahtadaki karekod telefonun kendi kamerasıyla okutulunca sayfa açılıyor; uygulama kuruluysa uygulamada açılıyor.
+- [ ] Bağlanmamış tahtada "Masaüstüne dön" sonrası "Tahtayı kilitle" bağlama ekranına dönüyor.
+- [ ] `sudo okulyayin-tahta-grub-sifre`: tahta yine şifresiz açılıyor; açılış menüsünü düzenlemek şifre istiyor.
+      `--kaldir` şifreyi kaldırıyor.
+- [ ] Kurulum listesinde eksik kalanlar "Kurulumu bitir" altında görünüyor.
+
+## 9 Aralık 2026 (atölye alanı ve telefonda adım adım bağlama, 1.54.12)
+- [ ] Atölye ve laboratuvar tahtasında alan listeden seçiliyor ya da yeni yazılıyor; kat planında alanın bölümü açılıyor.
+- [ ] Sınıf tahtası katıyla aynı adlı bölüme kendiliğinden yerleşiyor.
+- [ ] Panel ve telefon listesinde alan başlıkları ve süzgeçleri; alana göre toplu kilit.
+- [ ] Telefonda karekodla bağlama her ekranda tek soru soruyor; sonda "Son kontrol" ekranı var.
+
+## 9 Aralık 2026 (tahta güncellemesi: kanal, kendiliğinden geçiş, ilerleme; 0.20.0 – 0.23.1)
+- [ ] Ayarlar › Güncelleme: okulun kanalı bütün tahtalara uygulanıyor; yeni bağlanan tahta okulun kanalını alıyor.
+- [ ] Deneme sürümü platform ayarındaki gün kadar sorunsuz çalışınca kararlı tahtalara da geliyor; bir tahtada
+      kurulamazsa geçiş duruyor (Platform › Durum › Tahta programı).
+- [ ] Güncelleme sırasında panelde ve telefonda dolan mavi hap (indirme yüzdesi) görünüyor.
+- [ ] Güncellemede kilit ekranı kapanmıyor; açık tahtada ancak açılalı 10 dakika geçmişse, ses çalmıyor ve dosya
+      aktarılmıyorsa kuruluyor.
+- [ ] Eski sürümlü tahtaya sunucu birkaç dakikada bir "güncelle" diyor; panelde turuncu "Güncelleme bekliyor" hapı
+      ve nedeni görünüyor.
+- [ ] Tahta kapanırken kilit ekranı görünmüyor; yazı boyutu ekranın dpi ayarından etkilenmiyor.
+
+## 9 Aralık 2026 (tahta: bağlama ekranı A, Masaüstüne dön, bağlanamama nedeni; 0.21.x – 0.22.0)
+- [ ] Bağlama ekranında üstte okulyayın logosu, karekodun yanında üç adım.
+- [ ] Bağlanmamış tahtada "Masaüstüne dön": yönetici şifresi ekran klavyesiyle yazılıyor, kilit ekranı bir sonraki
+      açılışa kadar kapanıyor; 5 yanlış denemeden sonra 5 dakika bekletiyor.
+- [ ] Sunucuya ulaşılamıyorsa nedeni yazıyor (saat, sertifika, DNS, engel); saat yanlışsa kendisi düzeltiyor.
+- [ ] Kilit ekranındaki sayı "Karekod okunmuyor mu?"ya dokununca 30 saniye görünüyor.
+- [ ] Kilitli kart dolu ve yeşil noktalı, çevrimdışı kart kesik çizgili (panel ve telefon).
+
+## 9 Aralık 2026 (tahta ilk kurulumu: telefonda kontrol listesi, tasarım B)
+- [ ] Tahta bağlanınca telefonda altı bölümlük kurulum listesi açılıyor; kurulumu bitmemiş tahta okutulunca yine açılıyor.
+- [ ] Adımlar "Tamam" ya da "Sonra" ile işaretleniyor; "Kurulumu bitir" çalışıyor.
+- [ ] Panelde kurulumu bitmemiş tahtanın kartında "Kurulum eksik" rozeti var; eski tahtalarda yok.
+
+## 9 Aralık 2026 (platform: sunucu güncellemesi)
+- [ ] Platform › Genel Bakış › Durum › Sunucu satırı: Güncel / Güncelleniyor / Güncellenemedi doğru görünüyor.
+- [ ] Güncellenemediyse Yapılacaklar'a düşüyor; "Güncelle" yeni yükleme başlatıyor.
+
+## 9 Aralık 2026 (Derslerim widget'ı: tasarım A, 1.54.8)
+- [ ] Widget'ta tarih başlığı, şu anki ders kartı (ilerleme çubuğu, akan kalan süre, "Sonra"), günün dersleri
+      (geçenler soluk, şu anki yeşil) ve nöbet satırı görünüyor.
+- [ ] Art arda aynı ders tek blok ("2–3. ders"); widget büyütülünce 8 satıra kadar ders gösteriyor.
+- [ ] Uygulama açılmadan da yarım saatte bir ve gün değişince yenileniyor; çıkış yapınca ya da okul değişince bırakıyor.
+
+## 8 Aralık 2026 (tahta 0.19.0: kapanış nedeni ve bekçi, 1.54.7)
+- [ ] Tahta kapatılınca, yeniden başlatılınca ya da elektrik kesilince panelde ve telefonda doğru neden görünüyor
+      (Kapatıldı, Bağlantı yok, Hizmet durduruldu).
+- [ ] Tahtanın ekranında son 24 saatin olayları listeleniyor.
+- [ ] Kilit hizmeti durdurulunca bir dakika içinde yeniden açılıyor ve idareye kurcalama bildirimi gidiyor.
+
+## 8 Aralık 2026 (iç düzenleme: dosyalar bölündü, tasarım belirteçleri, 1.54.5 – 1.54.6)
+Görünüşte ve davranışta değişiklik olmamalı; yalnızca genel kontrol:
+- [ ] Panel: Gözlem, İşletmeler ve İşletmede Devam sayfaları eskisi gibi açılıyor ve çalışıyor.
+- [ ] Telefon: yazı boyutları eskisiyle aynı; Yeni duyuru tür simgeleri koyu temada koyu renkte.
+- [ ] Akıllı tahta ve staj işlemleri (eşleştirme, açma, işletme, çizelge) eskisi gibi çalışıyor.
+
 ## 8 Aralık 2026 (duyuru türü adları, 1.54.4)
 - [ ] Panelde duyuru listesi, duyuru ekleme ve telefonda duyuru ekleme aynı adları kullanıyor: Görsel, YouTube, Metin,
       Hazır şablon. Telefonda eskiden "Fotoğraf" ve "Yazı" yazıyordu.
