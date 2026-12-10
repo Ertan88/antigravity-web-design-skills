@@ -568,10 +568,10 @@ function PrintMenu({ current, total, onPrint }: { current: string | null; total:
           Yazdır
         </Button>
       </span>
-      <Popover anchor={ref.current} open={open} onClose={() => setOpen(false)} width={280}>
+      <Popover anchor={ref.current} open={open} onClose={() => setOpen(false)} width={220}>
         <div role="menu" className="grid gap-0.5">
-          {current && item(`Bu alanı yazdır (${current})`, false)}
-          {item(`Bütün planı yazdır (${total} alan)`, true)}
+          {current && item('Bu alanı yazdır', false)}
+          {item(`Bütün planı yazdır (${total})`, true)}
         </div>
       </Popover>
     </>
