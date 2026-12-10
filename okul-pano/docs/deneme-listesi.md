@@ -26,6 +26,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Tahta 0.24.1: ses kapalıysa açılıyor, düşükse %50'ye çıkıyor (ses üst sınırı daha düşükse sınırda kalıyor).
 - [ ] Tahta 0.24.2: kurulumdan hemen sonra (yeniden başlatmadan) ses denemesi ve sesli anons duyuluyor.
 - [ ] Tahta 0.24.3: derste kilitli tahtada duyuru yok; halka ve ders bilgisi büyük, altta sıradaki ders yazıyor. Son derste "Bugünlük dersler bitti".
+- [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.
 - [ ] Telefonda kat planı (1.54.20): odanın kapısı duvarda boşluk olarak görünüyor, açık ve koyu temada.
 
 ## 9 Aralık 2026 (pano önizlemesi tam ekran, kat planında aynı boyut, 1.54.16)

@@ -787,6 +787,17 @@ describe('akıllı tahta', () => {
     // 10-A'nın Fizik dersi 3. ve 4. saatte; 2. saatteki Matematik atölye dersi sayılmaz
     expect(plan.lessons.map((l: { no: number; subject: string; className?: string }) => `${l.no}|${l.className}|${l.subject}`)).toEqual(['3|10-A|Fizik', '4|10-A|Fizik']);
     expect(plan.board).toMatchObject({ kind: 'workshop' });
+    // Sınıfa çağrı: sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına, değilse kendi dersliğine gider
+    const online = vi.spyOn(boardHub, 'isOnline');
+    try {
+      const call = (at: string) => as('owner', 'POST', path('boards/calls'), at, { kind: 'note', classGroupId: classId, note: 'Deneme' });
+      expectStatus(await call('2026-12-02T10:45:00+03:00'), 201);
+      expect(online).toHaveBeenLastCalledWith(pair.json().id);
+      expectStatus(await call(LESSON), 201);
+      expect(online).not.toHaveBeenLastCalledWith(pair.json().id);
+    } finally {
+      online.mockRestore();
+    }
     // Kat listesi nöbet yerlerinden; bina dışı işaretlenince çıkmaz
     expect((await owner.get(path('boards/options'))).json()).toMatchObject({ floors: ['Bahçe'], canEditRoom: true });
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardOutdoorAreas: ['Bahçe'] } }), 200);

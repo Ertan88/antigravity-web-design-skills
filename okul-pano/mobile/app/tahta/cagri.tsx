@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useBoards } from '../../src/boards.tsx';
+import { useSchoolQuery } from '../../src/data.ts';
 import { classLabel } from '../../src/day.ts';
 import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
@@ -37,14 +38,15 @@ export default function SinifaCagri() {
   const qc = useQueryClient();
   const key = [school?.id, 'boards', 'calls'];
   const calls = useQuery({ queryKey: key, queryFn: () => api<CallRow[]>(`${path}/calls`), refetchInterval: (q) => ((q.state.data ?? []).some((c) => c.status === 'sent') ? 5_000 : 60_000) });
-  const classes = useMemo(
-    () =>
-      (boards.data ?? [])
-        .filter((b) => b.kind === 'class' && b.classGroupId && b.className)
-        .map((b) => ({ id: b.classGroupId!, name: classLabel(b.className!) }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true })),
-    [boards.data],
-  );
+  // Kendi dersliğinde tahtası olan sınıflar ve tahtalı atölyeyi kullanan sınıflar (çağrı, sınıf o an atölyedeyse oraya gider)
+  const allClasses = useSchoolQuery<{ id: string; name: string }[]>('classes');
+  const classes = useMemo(() => {
+    const ids = new Set((boards.data ?? []).flatMap((b) => (b.kind === 'class' ? (b.classGroupId ? [b.classGroupId] : []) : b.roomClassIds)));
+    return (allClasses.data ?? [])
+      .filter((c) => ids.has(c.id))
+      .map((c) => ({ id: c.id, name: classLabel(c.name) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }));
+  }, [boards.data, allClasses.data]);
   const [cls, setCls] = useState<string | null>(null);
   const [kind, setKind] = useState<'student' | 'note'>('student');
   const [no, setNo] = useState('');
@@ -72,7 +74,7 @@ export default function SinifaCagri() {
 
   return (
     <Screen back title="Sınıfa çağrı" refreshing={calls.isRefetching} onRefresh={() => void calls.refetch()}>
-      {boards.isLoading ? (
+      {boards.isLoading || allClasses.isLoading ? (
         <Loading />
       ) : !classes.length ? (
         <T size={font.md} color={colors.muted}>

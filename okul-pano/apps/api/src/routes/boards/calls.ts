@@ -18,7 +18,7 @@ import {
   timetableEntries,
   users,
 } from '../../db/schema.ts';
-import { boardHub } from '../../lib/boards.ts';
+import { boardDay, boardHub, periodNow } from '../../lib/boards.ts';
 import { badRequest, forbidden, notFound, parse } from '../../lib/errors.ts';
 import { tell } from '../../lib/push.ts';
 import { CALL_SEEN_MS } from './common.ts';
@@ -145,14 +145,26 @@ export function callsRoutes(app: FastifyInstance, ctx: Ctx) {
     const body = parse(callSchema, req.body);
     const [cls] = await db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(and(eq(classGroups.id, body.classGroupId), eq(classGroups.schoolId, req.ctx.schoolId)));
     if (!cls) throw notFound('Sınıf bulunamadı.');
-    const [b] = await db.select().from(boards).where(and(eq(boards.schoolId, req.ctx.schoolId), eq(boards.classGroupId, cls.id), eq(boards.kind, 'class')));
-    if (!b) throw badRequest('Bu sınıfta akıllı tahta yok.');
+    const now = nowFor(req);
+    // Sınıf şu an atölyede ya da laboratuvarda dersteyse çağrı oradaki tahtaya gider; değilse sınıfın kendi tahtasına
+    const rows = await db.select().from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
+    const rooms = rows.filter((x) => x.kind === 'workshop' && (x.roomClassIds ?? []).includes(cls.id));
+    let b: (typeof rows)[number] | undefined;
+    for (const w of rooms) {
+      const day = await boardDay(db, req.ctx.school as typeof schools.$inferSelect, w, now);
+      const p = periodNow(day);
+      if (p && day.lessons.get(p.no)?.className === cls.name) {
+        b = w;
+        break;
+      }
+    }
+    b ??= rows.find((x) => x.kind === 'class' && x.classGroupId === cls.id);
+    if (!b) throw badRequest(rooms.length ? 'Sınıfın dersliğinde akıllı tahta yok ve sınıf şu an akıllı tahtalı bir atölyede değil.' : 'Bu sınıfta akıllı tahta yok.');
     let student: { fullName: string } | undefined;
     if (body.kind === 'student') {
       [student] = await db.select({ fullName: students.fullName }).from(students).where(and(eq(students.schoolId, req.ctx.schoolId), eq(students.schoolNo, body.schoolNo), eq(students.classGroupId, cls.id)));
       if (!student) throw badRequest(`${body.schoolNo} numaralı öğrenci bu sınıfta yok.`);
     }
-    const now = nowFor(req);
     const delivered = boardHub.isOnline(b.id) && Boolean(b.unlockedUntil && b.unlockedUntil > now);
     const values = { kind: body.kind, schoolNo: body.kind === 'student' ? body.schoolNo : null, place: body.kind === 'student' ? body.place : null, note: body.kind === 'note' ? body.note : null };
     const [row] = await db.insert(boardCalls).values({ schoolId: req.ctx.schoolId, boardId: b.id, classGroupId: cls.id, ...values, sentBy: req.ctx.userId, delivered }).returning();
