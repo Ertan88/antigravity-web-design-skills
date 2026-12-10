@@ -6,7 +6,7 @@ import { createTestApp, login, SUPER, type TestCtx } from './helpers.ts';
 
 let t: TestCtx;
 beforeAll(async () => {
-  t = await createTestApp({ SELLER_NAME: 'Deneme Satıcı', CONTACT_EMAIL: 'iletisim@ornek.test' });
+  t = await createTestApp({ SELLER_NAME: 'Deneme Satıcı', CONTACT_EMAIL: 'iletisim@ornek.test', SITE_HOME: 'on' });
 });
 afterAll(async () => {
   await t.app.close();
@@ -26,6 +26,21 @@ const valid = {
   consent: true,
   website: '',
 };
+
+describe('tanıtım sayfası kapalı (varsayılan)', () => {
+  it('kök adres girişe gider; iletişim ve yasal sayfalar açık kalır', async () => {
+    const off = await createTestApp();
+    try {
+      const r = await off.app.inject({ method: 'GET', url: '/' });
+      expect(r.statusCode).toBe(302);
+      expect(r.headers.location).toBe('/admin/');
+      for (const url of ['/iletisim', '/kvkk', '/gizlilik']) expect((await off.app.inject({ method: 'GET', url })).statusCode, url).toBe(200);
+    } finally {
+      await off.app.close();
+      await off.database.close();
+    }
+  });
+});
 
 describe('tanıtım sitesi', () => {
   it('kök adres tanıtım sayfasını, satıcı bilgisini ve CSP başlığını verir; boş bilgi yer tutucu olur', async () => {

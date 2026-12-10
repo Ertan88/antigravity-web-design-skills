@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 10 Aralık 2026 (tanıtım sayfası kapalı, giriş ekranı; 1.54.19)
+- [ ] okul-pano.onrender.com açılınca doğrudan giriş sayfası geliyor; tanıtım sayfası görünmüyor.
+- [ ] İletişim ve yasal sayfalar (/iletisim, /kvkk, /gizlilik) açılmaya devam ediyor.
+- [ ] Telefonda ve web sürümünde (/app) giriş ekranında "Farklı sunucu" yazısı yok; giriş eskisi gibi çalışıyor.
+
 ## 9 Aralık 2026 (kat planı: merdiven, hizalama, giriş boyutu, yazdırma; tahta ses denemesi, 1.54.17)
 - [ ] Merdiven: dik merdivende basamak çizgileri yatay, yatık merdivende dikey; "Döndür" ile çizgiler ve yazı da dönüyor.
       Yeni eklenen merdiven dikey geliyor.

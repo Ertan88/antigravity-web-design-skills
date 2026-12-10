@@ -20,7 +20,7 @@ const FEATURES: { label: string; icon: IconName; tone: TileTone }[] = [
 
 /**
  * Giriş: yalnızca e-posta ve şifre. Sunucu adresi uygulamaya derlemede verilir (EXPO_PUBLIC_API_URL); web sürümünde
- * açıldığı adrestir. Kendi sunucusunu kuran okullar için "Farklı sunucu" ile değiştirilebilir.
+ * açıldığı adrestir. "Farklı sunucu" seçeneği şimdilik kaldırıldı; adres alanı yalnızca adres bilinmiyorsa görünür.
  */
 export default function Login() {
   const { signIn, signInWithCode, server: saved, accounts, switchAccount } = useAuth();
@@ -266,11 +266,6 @@ export default function Login() {
               <Text style={{ color: colors.muted, fontSize: font.md }}>
                 Okulunuz için hesap yok mu? <Text style={{ color: colors.ink, fontWeight: '700' }}>Ücretsiz deneyin</Text>
               </Text>
-            </Pressable>
-          )}
-          {!editServer && (
-            <Pressable accessibilityRole="button" onPress={() => setEditServer(true)} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 12 }}>
-              <Text style={{ color: colors.faint, fontSize: font.sm }}>Farklı sunucu</Text>
             </Pressable>
           )}
         </View>

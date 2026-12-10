@@ -53,8 +53,10 @@ export async function siteRoutes(app: FastifyInstance) {
 
   // Sayfalar her istekte yeniden üretilmez: ortam değişkenleri yalnızca açılışta okunur
   const info = siteInfo(env);
+  // Tanıtım sayfası şimdilik kapalı (SITE_HOME=off): kök adres girişe gider, sayfanın kendisi kodda durur
+  if (hasAssets && env.SITE_HOME === 'on') app.get('/', html(homePage(info)));
+  else app.get('/', (_req, reply) => reply.redirect('/admin/'));
   if (hasAssets) {
-    app.get('/', html(homePage(info)));
     app.get('/iletisim', html(contactPage(info)));
     for (const [path, render] of Object.entries(legalPages)) app.get(path, html(render(info)));
   }

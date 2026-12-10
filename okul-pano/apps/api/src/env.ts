@@ -27,6 +27,11 @@ const schema = z.object({
   /** Tanıtım sitesinin dosyaları (stil, betik, görseller): kök adreste (/) tanıtım sayfası, /site/ altında dosyalar */
   SITE_DIR: z.string().default('./site'),
   /**
+   * Kök adreste (/) tanıtım sayfası gösterilsin mi. Kapalıyken (varsayılan) kök adres giriş sayfasını (/admin/) açar;
+   * iletişim ve yasal sayfalar her durumda açıktır. Tanıtım sayfasını geri getirmek için SITE_HOME=on.
+   */
+  SITE_HOME: z.enum(['on', 'off']).default('off'),
+  /**
    * Satıcı ve iletişim bilgileri: tanıtım sitesinin alt bilgisinde, iletişim sayfasında ve yasal metinlerde yazar.
    * Boş bırakılan bilgi sayfada sarı yer tutucu olarak görünür (site o hâliyle satışa açılmamalıdır).
    */
