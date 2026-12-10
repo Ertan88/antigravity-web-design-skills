@@ -107,6 +107,11 @@ def _simulate(action, pkgs):
             raise JobError("Tahtada başka bir kurulum sürüyor. Biraz sonra yeniden deneyin.")
         if "Essential" in out or "potentially harmful" in out:
             raise JobError("Bu paket sistem için gerekli. Kaldırılamaz.")
+        if "DOWNGRADE" in out.upper() or "allow-downgrades" in out:
+            raise JobError("Tahtada bu programın daha yeni bir sürümü kurulu. Eski sürüm bu yolla kurulmaz.")
+        # Ayrıntı tahtanın günlüğüne yazılır (panelde Türkçe kısa ileti görünür)
+        last = [l for l in out.splitlines() if l.startswith("E:")][-3:]
+        print("apt-get -s başarısız:", " | ".join(last) or out[-500:], flush=True)
         raise JobError("Paket denetlenemedi.")
     inst = re.findall(r"^Inst (\S+)", out, re.M)
     remv = re.findall(r"^Remv (\S+)", out, re.M)
@@ -234,12 +239,12 @@ SCRIPT_NAMES = ("preinst", "postinst", "prerm", "postrm", "config")
 
 
 def _deb_fields(path):
-    r = _run(["dpkg-deb", "-f", path, "Package", "Version", "Architecture", "Maintainer", "Description"], 60)
+    r = _run(["dpkg-deb", "-f", path, "Package", "Version", "Architecture", "Maintainer", "Description", "Essential", "Priority"], 60)
     if r.returncode != 0:
         raise JobError("Dosya bir Debian paketi değil ya da bozuk.")
     out = {}
     for line in r.stdout.splitlines():
-        m = re.match(r"^(Package|Version|Architecture|Maintainer|Description): ?(.*)$", line)
+        m = re.match(r"^(Package|Version|Architecture|Maintainer|Description|Essential|Priority): ?(.*)$", line)
         if m and m.group(1) not in out:
             out[m.group(1)] = m.group(2).strip()
     return out
@@ -277,7 +282,9 @@ def inspect_deb(path):
         raise JobError("Dosyadaki paket adı geçersiz.")
     scripts, repo = _deb_scripts(path)
     blocked = []
-    if pkg in PROTECTED or pkg.startswith("okulyayin"):
+    # Tahta programı, korunan paketler ve sistemin temel paketleri (Essential, required, important)
+    system = (f.get("Essential") or "").lower() == "yes" or (f.get("Priority") or "").lower() in ("required", "important")
+    if pkg in PROTECTED or pkg.startswith("okulyayin") or system:
         blocked.append(pkg)
     arch = f.get("Architecture") or ""
     native = _run(["dpkg", "--print-architecture"], 30).stdout.strip() if shutil.which("dpkg") else ""

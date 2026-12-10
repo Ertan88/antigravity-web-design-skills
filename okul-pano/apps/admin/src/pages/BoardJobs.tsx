@@ -579,7 +579,12 @@ function DebModal({ boards, onClose, onSent }: { boards: BoardLite[]; onClose: (
 }
 
 function DebCheckText({ r, board }: { r: BoardPackageCheck; board: string | null }) {
-  if (r.blocked?.length) return <>Tahta programı ya da sistem paketi bu yolla kurulmaz.</>;
+  if (r.blocked?.length)
+    return r.blocked[0]!.startsWith('okulyayin') ? (
+      <>Bu dosya Okul Yayın tahta programının kendisi. Tahta programı panelden kendi güncellemesiyle kurulur.</>
+    ) : (
+      <>Bu dosya bir sistem paketi ({r.blocked[0]}). Tahtanın çalışmasını bozabileceği için bu yolla kurulmaz.</>
+    );
   if (!r.ok) return <>Bu dosya kurulursa şu paketler kaldırılır: {r.removes.slice(0, 8).join(', ')}. Bu yüzden kurulmaz.</>;
   return (
     <div className="space-y-1">

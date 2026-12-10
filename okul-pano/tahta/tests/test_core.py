@@ -286,11 +286,11 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(jobs.resolve(" Kturtle ", "remove"), ["kturtle"])
         self.assertEqual(jobs.resolve("libreoffice-calc", "install"), ["libreoffice-calc"])
 
-    def _build_deb(self, folder, pkg, postinst=None):
+    def _build_deb(self, folder, pkg, postinst=None, essential=False):
         root = os.path.join(folder, pkg)
         os.makedirs(os.path.join(root, "DEBIAN"))
         with open(os.path.join(root, "DEBIAN", "control"), "w") as f:
-            f.write("Package: {}\nVersion: 1.2\nArchitecture: all\nMaintainer: Örnek Yazılım <ornek@example.org>\nDescription: Örnek program\n".format(pkg))
+            f.write("Package: {}\nVersion: 1.2\nArchitecture: all\nMaintainer: Örnek Yazılım <ornek@example.org>\nDescription: Örnek program\n".format(pkg) + ("Essential: yes\nPriority: required\n" if essential else ""))
         if postinst:
             p = os.path.join(root, "DEBIAN", "postinst")
             with open(p, "w") as f:
@@ -314,6 +314,9 @@ class JobsTest(unittest.TestCase):
             info = jobs.inspect_deb(own)
             self.assertFalse(info["ok"])
             self.assertEqual(info["blocked"], ["okulyayin-tahta"])
+            # Sistemin temel paketi (ör. base-files) de kurulmaz
+            base = self._build_deb(d, "base-files-ornek", essential=True)
+            self.assertEqual(jobs.inspect_deb(base)["blocked"], ["base-files-ornek"])
         with tempfile.NamedTemporaryFile(suffix=".deb") as bad:
             bad.write(b"not a deb")
             bad.flush()

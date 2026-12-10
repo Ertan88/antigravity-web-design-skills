@@ -27,6 +27,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Tahta 0.24.2: kurulumdan hemen sonra (yeniden başlatmadan) ses denemesi ve sesli anons duyuluyor.
 - [ ] Tahta 0.24.3: derste kilitli tahtada duyuru yok; halka ve ders bilgisi büyük, altta sıradaki ders yazıyor. Son derste "Bugünlük dersler bitti".
 - [ ] Tahta 0.24.4: teneffüs panosunda yatay duyuru görseli kırpılmadan tam görünüyor; alttaki kayan yazı takılmadan akıyor; üstteki "Sıradaki" satırı uzun ders ve öğretmen adında küçülerek sığıyor.
+- [ ] Tahta 0.24.5: .deb dosyasından kur. Zoom ya da Signal gibi gerçek bir program .deb dosyası denenince bilgileri ve kaplayacağı yer görünüyor, kurulabiliyor. Sistem paketi (base-files gibi) ve tahta programının kendi .deb dosyası neden kurulmadığını açıkça söylüyor.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.
 - [ ] Telefonda kat planı (1.54.20): odanın kapısı duvarda boşluk olarak görünüyor, açık ve koyu temada.
