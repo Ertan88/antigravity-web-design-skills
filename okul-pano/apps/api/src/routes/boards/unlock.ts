@@ -155,7 +155,12 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     const ids = new Set([...lessonClasses, ...coverClasses].map((r) => r.id).filter((x): x is string => Boolean(x)));
     if (!ids.size) return { board: null };
     const rows = await db.select().from(boards).where(eq(boards.schoolId, school.id));
-    const cands = rows.filter((b) => b.tokenHash && !b.needsSetup && (b.kind === 'workshop' ? (b.roomClassIds ?? []).some((c) => ids.has(c)) : b.classGroupId && ids.has(b.classGroupId)));
+    // Önce dersi kesin olarak orada işlenen tahta: ders seçili atölye/laboratuvar, sonra sınıfın dersliği, en son ders seçilmemiş
+    // atölye. Sınıfın dersliğindeki tahta sınıfın bütün derslerini bilir; önce o denenirse laboratuvardaki ders de derslikte açılır.
+    const rank = (b: Board) => (b.kind !== 'workshop' ? 1 : (b.roomSubjects ?? []).length ? 0 : 2);
+    const cands = rows
+      .filter((b) => b.tokenHash && !b.needsSetup && (b.kind === 'workshop' ? (b.roomClassIds ?? []).some((c) => ids.has(c)) : b.classGroupId && ids.has(b.classGroupId)))
+      .sort((a, b) => rank(a) - rank(b));
     for (const b of cands) {
       const day = await boardDay(db, school, b, now);
       const a = accessFor(day, b, { admin: false, teacherId: t }, false);

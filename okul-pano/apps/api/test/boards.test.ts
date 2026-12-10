@@ -798,6 +798,8 @@ describe('akıllı tahta', () => {
     } finally {
       online.mockRestore();
     }
+    // Parmak iziyle açma: ders atölyede işleniyorsa sınıfın dersliği değil atölyenin tahtası bulunur
+    expect((await as('Cem', 'GET', path('boards/my-lesson'), '2026-12-02T10:45:00+03:00')).json().board).toMatchObject({ id: pair.json().id, kind: 'workshop', periodNo: 3 });
     // Kat listesi nöbet yerlerinden; bina dışı işaretlenince çıkmaz
     expect((await owner.get(path('boards/options'))).json()).toMatchObject({ floors: ['Bahçe'], canEditRoom: true });
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardOutdoorAreas: ['Bahçe'] } }), 200);

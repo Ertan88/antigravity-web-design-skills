@@ -431,3 +431,12 @@ Ders sırasında kilitli tahtada duyuru gösterilmez. Sayaç halkası ve ders bi
 "Sıradaki" şeridinde bu tahtanın bir sonraki dersi yazar (sınıf tahtasında sınıf adı yazılmaz, atölyede yazılır).
 Günün son dersinde "Bugünlük dersler bitti" yazar. Teneffüs, öğle arası ve ders dışı düzeni değişmez; idareden anons
 derste de görünür.
+
+## Pano düzeltmeleri (0.24.4)
+
+- Duyuru görseli kırpılmaz: kartın sağına oranı korunarak sığdırılır, yazı kalan alana yerleşir.
+- Kayan yazı her ekran karesinde (frame clock) yalnızca kendi şeridi yeniden çizilerek akar; yazı bir kez resme
+  dönüştürülüp kaydırılır. Sayaç halkası ve çubuk saniyede dört kez yenilenir.
+- Üst şeritteki "Sıradaki" satırı ve ders/öğretmen yazısı sığmazsa yazı boyutu küçülür (en küçük sınıra kadar).
+- Parmak iziyle açmada aday tahtalar şu sırayla denenir: ders seçili atölye/laboratuvar, sınıfın dersliği, ders
+  seçilmemiş atölye. Böylece laboratuvarda işlenen ders için laboratuvarın tahtası bulunur.

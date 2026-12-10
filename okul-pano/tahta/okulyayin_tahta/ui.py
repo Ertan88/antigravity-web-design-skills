@@ -351,16 +351,41 @@ class LockWindow(Gtk.Window):
         self.add(self.area)
         self.hits = []
         self.monitor = monitor
+        self.ticker_rect = None
+        self.ticker_args = None
+        # Kayan yazı ekranın yenilenmesiyle aynı anda ilerler (50 ms'lik sayaç takılarak kayar)
+        self.area.add_tick_callback(self.on_frame)
         self.connect("key-press-event", self.on_key)
 
     # ---------- çizim ----------
 
+    def on_frame(self, widget, clock):
+        if self.ticker_rect and self.primary and self.get_visible():
+            widget.queue_draw_area(*self.ticker_rect)
+        return True
+
+    def ticker_only(self, cr, st):
+        """Yalnızca kayan yazının bölgesi yeniden çiziliyorsa ekranın geri kalanı baştan çizilmez"""
+        r, args = self.ticker_rect, self.ticker_args
+        if not r or not args or self.app.keypad is not None or st.get("notice") or self.app.noise_until > time.monotonic():
+            return False
+        try:
+            rects = cr.copy_clip_rectangle_list()
+        except Exception:
+            return False
+        x, y, rw, rh = r
+        return bool(rects) and all(q.x >= x and q.y >= y and q.x + q.width <= x + rw and q.y + q.height <= y + rh for q in rects)
+
     def on_draw(self, widget, cr):
         w, h = widget.get_allocated_width(), widget.get_allocated_height()
         s = min(w / 1920.0, h / 1080.0)
-        self.hits = []
         st = self.app.state or {}
         mode = st.get("mode")
+        if mode == "locked" and self.ticker_only(cr, st):
+            paint_background(cr, w, h, st.get("lockBg"))
+            draw_ticker(cr, *self.ticker_args)
+            return
+        self.hits = []
         # Okulun seçtiği arka plan yalnızca kilit ekranında; sınav, acil durum ve bağlama ekranı her zaman aynı
         paint_background(cr, w, h, st.get("lockBg") if mode == "locked" else None)
         if self.app.opening_until and self.primary:
@@ -612,6 +637,7 @@ class LockWindow(Gtk.Window):
         draw_header(cr, w, s, pad, v, st.get("logo"))
         # Teneffüste ve ders dışında pano bilgileri (tasarım C); derste ve pano kapalıyken bugünkü düzen
         self.ticker_rect = None
+        self.ticker_args = None
         if v.get("pano"):
             self.draw_pano_left(cr, w, h, s, v, offline=not st.get("online"))
         else:
@@ -882,9 +908,10 @@ class LockWindow(Gtk.Window):
         cr.fill()
         text(cr, "TAHTA KİLİTLİ", hx + 20 * s, y + 39 * s, 20 * s, color=RED)
         tx = hx + pw + 70 * s
-        text(cr, v.get("headline", ""), tx, y + 22 * s, 28 * s, max_w=pad + lw_ - 24 * s - tx)
+        room = pad + lw_ - 24 * s - tx
+        text(cr, v.get("headline", ""), tx, y + 22 * s, fit_size(cr, v.get("headline", ""), 28 * s, room, 20 * s), max_w=room)
         if v.get("strip"):
-            text(cr, v["strip"], tx, y + 60 * s, 21 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=pad + lw_ - 24 * s - tx)
+            text(cr, v["strip"], tx, y + 60 * s, fit_size(cr, v["strip"], 21 * s, room, 16 * s, Pango.Weight.NORMAL), alpha=0.75, weight=Pango.Weight.NORMAL, max_w=room)
         # Kayan yazı karekod kartının alt kenarıyla aynı hizada biter
         tick_h = 72 * s
         ticker = pv.get("ticker")
@@ -910,7 +937,8 @@ class LockWindow(Gtk.Window):
                 else:
                     pano_exam_card(cr, cx, bottom - cards_h, cw2, cards_h, s, data)
         if ticker:
-            self.ticker_rect = draw_ticker(cr, pad, tick_y, lw_, tick_h, s, ticker, offline)
+            self.ticker_args = (pad, tick_y, lw_, tick_h, s, ticker, offline)
+            self.ticker_rect = draw_ticker(cr, *self.ticker_args)
 
     def draw_keypad(self, cr, w, h, s):
         cr.rectangle(0, 0, w, h)
@@ -994,6 +1022,12 @@ class LockWindow(Gtk.Window):
 _bg_cache = {}
 
 
+def fit_size(cr, s, size, max_w, min_size, weight=Pango.Weight.BOLD):
+    """Tek satıra sığması için yazı boyutu (en az min_size; yine sığmazsa sonu "…" ile biter)"""
+    tw, _ = text(cr, s, -10000, -10000, size, weight=weight)
+    return size if tw <= max_w or tw <= 0 else max(min_size, size * max_w / tw)
+
+
 def paint_background(cr, w, h, bg):
     """Kilit ekranı arka planı (panelde seçilir): okulun görseli ekranı kaplar ve koyulaştırılır; yoksa tema rengi"""
     bg = bg or {}
@@ -1063,27 +1097,30 @@ BLUE = (0.45, 0.7, 1.0)
 ORANGE_SOFT = (0.98, 0.55, 0.24)
 
 
-def draw_image_cover(cr, path, x, y, w, h, r):
-    """Duyuru görseli kutuyu kaplar (ortadan kırpılır), köşeleri yuvarlak; açılamazsa False"""
+def draw_image_fit(cr, path, x, y, w, h, r):
+    """Duyuru görseli kırpılmadan kutuya sığar (sağa ve dikeyde ortaya yaslı), köşeleri yuvarlak.
+    Çizilen genişliği döner; açılamazsa 0."""
     try:
-        key = (path, os.path.getmtime(path), int(w), int(h))
+        key = ("fit", path, os.path.getmtime(path), int(w), int(h))
         pix = _pano_img_cache.get(key)
         if pix is None:
             _, pw, ph = GdkPixbuf.Pixbuf.get_file_info(path)
-            k = max(w / float(pw), h / float(ph))
-            pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, max(1, int(pw * k + 1)), max(1, int(ph * k + 1)), False)
+            k = min(w / float(pw), h / float(ph))
+            pix = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, max(1, int(pw * k)), max(1, int(ph * k)), False)
             if len(_pano_img_cache) > 8:
                 _pano_img_cache.clear()
             _pano_img_cache[key] = pix
     except Exception:
-        return False
+        return 0
+    dw, dh = pix.get_width(), pix.get_height()
+    ix, iy = x + w - dw, y + (h - dh) / 2.0
     cr.save()
-    rrect(cr, x, y, w, h, r)
+    rrect(cr, ix, iy, dw, dh, r)
     cr.clip()
-    Gdk.cairo_set_source_pixbuf(cr, pix, x + (w - pix.get_width()) / 2.0, y + (h - pix.get_height()) / 2.0)
+    Gdk.cairo_set_source_pixbuf(cr, pix, ix, iy)
     cr.paint()
     cr.restore()
-    return True
+    return dw
 
 
 def pano_ann_card(cr, x, y, w, h, s, anns, i):
@@ -1094,9 +1131,10 @@ def pano_ann_card(cr, x, y, w, h, s, anns, i):
     text(cr, label, x + 40 * s, y + 30 * s, 20 * s, color=GREEN)
     tw = w - 80 * s
     if a.get("image"):
-        iw = min(h * 1.25, w * 0.36)
-        if draw_image_cover(cr, a["image"], x + w - iw - 24 * s, y + 24 * s, iw, h - 48 * s, 20 * s):
-            tw = w - iw - 104 * s
+        # Yatay görsel kartın yarısına kadar genişler; dikey görsel kartın yüksekliğine sığar
+        dw = draw_image_fit(cr, a["image"], x + w * 0.45, y + 24 * s, w * 0.55 - 24 * s, h - 48 * s, 20 * s)
+        if dw:
+            tw = w - dw - 104 * s
     _, th = text(cr, a.get("title", ""), x + 40 * s, y + 66 * s, (34 if tw > 600 * s else 29) * s, max_w=tw, lines=2 if h < 330 * s else 3)
     room = y + h - 50 * s - (y + 76 * s + th)
     if a.get("body") and room > 30 * s:
@@ -1167,6 +1205,22 @@ def pano_exam_card(cr, x, y, w, h, s, exams):
 
 
 TICKER_SPEED = 70  # piksel / saniye (1080p'de)
+_ticker_cache = {}
+
+
+def _ticker_strip(cr, msg, size):
+    """Kayan yazının resmi (yazı + ara): (yüzey, genişlik, yükseklik, aranın genişliği)"""
+    key = (msg, round(size, 2))
+    hit = _ticker_cache.get(key)
+    if hit is None:
+        gw, _ = text(cr, TICKER_GAP, -10000, -10000, size, weight=Pango.Weight.SEMIBOLD)
+        mw, mh = text(cr, msg, -10000, -10000, size, weight=Pango.Weight.SEMIBOLD)
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, max(1, int(mw) + 2), max(1, int(mh) + 2))
+        text(cairo.Context(surf), msg, 0, 0, size, alpha=0.92, weight=Pango.Weight.SEMIBOLD)
+        hit = (surf, mw, mh, gw)
+        _ticker_cache.clear()
+        _ticker_cache[key] = hit
+    return hit
 TICKER_GAP = "      •      "
 
 
@@ -1184,7 +1238,8 @@ def draw_ticker(cr, x, y, w, h, s, items, offline=False):
     cr.fill()
     msg = TICKER_GAP.join(items)
     size = 26 * s
-    tw, _ = text(cr, msg, -10000, -10000, size, weight=Pango.Weight.SEMIBOLD)
+    strip = _ticker_strip(cr, msg + TICKER_GAP, size)
+    tw = strip[1] - strip[3]
     tx, room = x + 44 * s, w - 44 * s - h / 2
     if offline:
         ow, _ = text(cr, "Son kayıtlı bilgi", -10000, -10000, 18 * s)
@@ -1199,14 +1254,15 @@ def draw_ticker(cr, x, y, w, h, s, items, offline=False):
     if tw <= room:
         text(cr, msg, tx, ty, size, alpha=0.92, weight=Pango.Weight.SEMIBOLD)
         return None
-    gw, _ = text(cr, TICKER_GAP, -10000, -10000, size, weight=Pango.Weight.SEMIBOLD)
-    loop = tw + gw
+    # Yazı bir kez resme çizilir; her karede yalnızca kaydırılarak basılır (tam piksele oturur, titremez)
+    surf, loop = strip[0], strip[1]
     off = (time.monotonic() * TICKER_SPEED * s) % loop
     cr.save()
     cr.rectangle(tx, y, room, h)
     cr.clip()
-    text(cr, msg, tx - off, ty, size, alpha=0.92, weight=Pango.Weight.SEMIBOLD)
-    text(cr, msg, tx - off + loop, ty, size, alpha=0.92, weight=Pango.Weight.SEMIBOLD)
+    for k in (0, 1):
+        cr.set_source_surface(surf, round(tx - off + k * loop), round(ty))
+        cr.paint()
     cr.restore()
     return (int(tx), int(y), int(room) + 1, int(h) + 1)
 
@@ -2654,8 +2710,12 @@ class App:
                     if w.get_visible() and w.primary:
                         w.area.queue_draw()
                 return True
+        # Karekod çubuğu saniyede dört kez yeterli: sık tam çizim kayan yazıyı takılatır
+        self.smooth_n = getattr(self, "smooth_n", 0) + 1
+        if self.smooth_n % 5:
+            return True
         for w in self.windows:
-            for name in ("bar_rect", "pulse_rect", "ticker_rect"):
+            for name in ("bar_rect", "pulse_rect"):
                 r = getattr(w, name, None)
                 if r and w.get_visible() and w.primary:
                     w.area.queue_draw_area(*r)
