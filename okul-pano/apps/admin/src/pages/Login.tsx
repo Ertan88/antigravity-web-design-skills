@@ -189,6 +189,13 @@ export function Login() {
             </p>
           )}
         </form>
+        {/* Tanıtım sayfası kapalıyken yasal sayfalara buradan ulaşılır (KVKK, mağaza gizlilik adresi) */}
+        <nav aria-label="Yasal bağlantılar" className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-slate-500">
+          <a href="/kvkk" className="underline-offset-2 hover:underline">KVKK aydınlatma metni</a>
+          <a href="/gizlilik" className="underline-offset-2 hover:underline">Gizlilik</a>
+          <a href="/kullanim-kosullari" className="underline-offset-2 hover:underline">Kullanım koşulları</a>
+          <a href="/iletisim" className="underline-offset-2 hover:underline">İletişim</a>
+        </nav>
       </div>
     </div>
   );

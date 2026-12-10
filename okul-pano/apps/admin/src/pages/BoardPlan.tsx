@@ -119,13 +119,13 @@ function nearest(points: number[], targets: number[], th: number): { d: number; 
   return best;
 }
 /** mode 'move': kutu yer değiştirir; 'resize': sağ ve alt kenar uzar */
-function snapRect(r: Rect, others: Rect[], mode: 'move' | 'resize'): { r: Rect; guides: Guides } {
+function snapRect(r: Rect, others: Rect[], mode: 'move' | 'resize', k = 1): { r: Rect; guides: Guides } {
   const tx = [0, 100, ...others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])];
   const ty = [0, 100, ...others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])];
   const out = { ...r };
   const guides: Guides = { x: [], y: [] };
-  const sx = nearest(mode === 'move' ? [r.x, r.x + r.w / 2, r.x + r.w] : [r.x + r.w], tx, SNAP_X);
-  const sy = nearest(mode === 'move' ? [r.y, r.y + r.h / 2, r.y + r.h] : [r.y + r.h], ty, SNAP_Y);
+  const sx = nearest(mode === 'move' ? [r.x, r.x + r.w / 2, r.x + r.w] : [r.x + r.w], tx, SNAP_X * k);
+  const sy = nearest(mode === 'move' ? [r.y, r.y + r.h / 2, r.y + r.h] : [r.y + r.h], ty, SNAP_Y * k);
   if (sx) {
     if (mode === 'move') out.x = r.x + sx.d;
     else out.w = r.w + sx.d;
@@ -139,6 +139,16 @@ function snapRect(r: Rect, others: Rect[], mode: 'move' | 'resize'): { r: Rect; 
   return { r: out, guides };
 }
 const r1 = (v: number) => Math.round(v * 10) / 10;
+
+/** Kaydet'te hizalama: her öğe, kendinden önce hizalananların kenar ve ortalarına yakınsa (≈2,5 kat eşik) oraya çekilir */
+function alignItems(items: PlanItem[]): PlanItem[] {
+  const done: PlanItem[] = [];
+  for (const it of items) {
+    const { r } = snapRect({ x: it.x, y: it.y, w: it.w, h: it.h }, done, 'move', 2.5);
+    done.push({ ...it, x: r1(Math.min(100 - it.w, Math.max(0, r.x))), y: r1(Math.min(100 - it.h, Math.max(0, r.y))) });
+  }
+  return done;
+}
 
 /** Girişin hazır boyutu; elle ayarlandıysa boş (hiçbiri seçili görünmez) */
 const doorPreset = (d: PlanDoor): PlanDoorPreset | '' => (Object.keys(PLAN_DOOR_SIZES) as PlanDoorPreset[]).find((k) => PLAN_DOOR_SIZES[k][d.vertical ? 'v' : 'h'] === doorSize(d)) ?? '';
@@ -950,7 +960,7 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
       await api(`${path}/plan`, {
         method: 'PUT',
         body: {
-          areas: areas.map((a) => ({ key: a.key, name: a.name.trim(), building: a.building.trim() || null, color: a.color, doors: a.doors, items: a.items.map((it) => ({ ...it, name: it.name?.trim() || null })), imageUrl: a.imageUrl })),
+          areas: areas.map((a) => ({ key: a.key, name: a.name.trim(), building: a.building.trim() || null, color: a.color, doors: a.doors, items: alignItems(a.items).map((it) => ({ ...it, name: it.name?.trim() || null })), imageUrl: a.imageUrl })),
           boards: areas.flatMap((a) => a.spots.map((s) => ({ id: s.boardId, area: a.key, x: s.x, y: s.y, vertical: s.vertical }))),
         },
       });
