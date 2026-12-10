@@ -440,3 +440,10 @@ derste de görünür.
 - Üst şeritteki "Sıradaki" satırı ve ders/öğretmen yazısı sığmazsa yazı boyutu küçülür (en küçük sınıra kadar).
 - Parmak iziyle açmada aday tahtalar şu sırayla denenir: ders seçili atölye/laboratuvar, sınıfın dersliği, ders
   seçilmemiş atölye. Böylece laboratuvarda işlenen ders için laboratuvarın tahtası bulunur.
+
+## Saklanan kilit ekranı (0.24.6)
+
+Kilit ekranı bir kez resme çizilip saklanır. Her saniye ve her karede yalnızca değişen parçalar (saat, sayaç halkası,
+karekod çubuğu, kayan yazı) bu resmin üstüne çizilir. Ekranın tamamı yalnızca içerik değişince (ders, duyuru sırası,
+nöbetçi vb.) yeniden çizilir. Tuş takımı, anons, gürültü kartı, internet uyarısı ve karekod sayısı gösterilirken eski
+yöntemle her seferinde baştan çizilir. Görselli duyuruda başlık kesilmez; kartın boş yüksekliğine sığana kadar küçülür.

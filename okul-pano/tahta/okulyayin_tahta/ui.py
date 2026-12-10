@@ -251,7 +251,7 @@ def cairo_radial(cr, w, h):
     return g
 
 
-def draw_header(cr, w, s, pad, v, logo):
+def draw_header(cr, w, s, pad, v, logo, live=None):
     """Üst satır panodaki gibi: logo kutusu (96 px, köşeleri 22 px, okul renginde), büyük harfle okul adı ve türü.
     Sağda saniyeli saat (derslik karekod kartının altında büyük yazılır)."""
     primary = hex_rgb(v.get("primary") or "#1f8bad")
@@ -264,13 +264,19 @@ def draw_header(cr, w, s, pad, v, logo):
     if v.get("schoolType"):
         mix = tuple(0.62 * 1 + 0.38 * c for c in primary)
         text(cr, tr_upper(v["schoolType"]), tx, by + 60 * s, 19.5 * s, color=mix, weight=Pango.Weight.SEMIBOLD, max_w=tw, spacing=1.2 * s)
-    # Saat: saat ve dakika büyük, saniye küçük
-    clock = v.get("clock", "")
-    sec = v.get("seconds", "")
-    sw, _ = text(cr, sec, -10000, -10000, 40 * s, alpha=0.6) if sec else (0, 0)
-    text(cr, clock, w - pad - (sw + 6 * s if sec else 0), pad - 22 * s, 82 * s, align="right")
-    if sec:
-        text(cr, sec, w - pad, pad + 34 * s, 40 * s, alpha=0.6, align="right")
+    # Saat: saat ve dakika büyük, saniye küçük. Her saniye yalnızca bu bölge yeniden çizilir (live).
+    def clock_part(c, vv):
+        clock = vv.get("clock", "")
+        sec = vv.get("seconds", "")
+        sw, _ = text(c, sec, -10000, -10000, 40 * s, alpha=0.6) if sec else (0, 0)
+        text(c, clock, w - pad - (sw + 6 * s if sec else 0), pad - 22 * s, 82 * s, align="right")
+        if sec:
+            text(c, sec, w - pad, pad + 34 * s, 40 * s, alpha=0.6, align="right")
+
+    if live:
+        live((int(w - 560 * s), int(pad - 30 * s), int(560 * s), int(118 * s)), clock_part)
+    else:
+        clock_part(cr, v)
     # Saatin altında tarih
     if v.get("date"):
         text(cr, v["date"], w - pad, pad + 90 * s, 22 * s, alpha=0.75, weight=Pango.Weight.SEMIBOLD, align="right")
@@ -353,6 +359,16 @@ class LockWindow(Gtk.Window):
         self.monitor = monitor
         self.ticker_rect = None
         self.ticker_args = None
+        # Kilit ekranı bir kez resme çizilip saklanır (frame); her saniye ve her karede yalnızca değişen parçalar
+        # (saat, sayaç halkası, karekod çubuğu, kayan yazı) bu resmin üstüne çizilir. Ekranın tamamı yalnızca içerik
+        # değişince yeniden çizilir: zayıf işlemcide tam çizim kareleri kaçırır, kayan yazı takılır.
+        self.building = False
+        self.live_parts = []
+        self.frame = None
+        self.frame_key = None
+        self.frame_hits = []
+        self.cur_cr = None
+        self.cur_view = {}
         # Kayan yazı ekranın yenilenmesiyle aynı anda ilerler (50 ms'lik sayaç takılarak kayar)
         self.area.add_tick_callback(self.on_frame)
         self.connect("key-press-event", self.on_key)
@@ -360,9 +376,85 @@ class LockWindow(Gtk.Window):
     # ---------- çizim ----------
 
     def on_frame(self, widget, clock):
-        if self.ticker_rect and self.primary and self.get_visible():
-            widget.queue_draw_area(*self.ticker_rect)
+        FRAME_TIME[0] = clock.get_frame_time() / 1e6
+        if self.primary and self.get_visible():
+            if self.ticker_rect:
+                widget.queue_draw_area(*self.ticker_rect)
+            # Saklanan ekranda karekod çubuğu da her karede akıcı azalır (yalnızca kendi bölgesi)
+            if self.frame_key is not None and getattr(self, "bar_rect", None):
+                widget.queue_draw_area(*self.bar_rect)
         return True
+
+    def live(self, rect, fn):
+        """Sık değişen parça: saklanan ekran çizilirken yalnızca kaydedilir, her yenilemede üstüne çizilir"""
+        if self.building:
+            self.live_parts.append((rect, fn))
+        else:
+            fn(self.cur_cr, self.cur_view)
+
+    def cacheable(self, st):
+        """Saklanan ekran yalnızca sade kilit ekranında: tuş takımı, anons, gürültü kartı, internet uyarısı (yanıp söner)
+        ve karekod sayısı (geri sayım) gösterilirken her şey eskisi gibi baştan çizilir"""
+        now = time.monotonic()
+        return (
+            st.get("mode") == "locked" and bool(st.get("view")) and self.primary and st.get("online")
+            and not self.app.opening_until and self.app.keypad is None and not st.get("notice")
+            and self.app.noise_until <= now and self.app.number_until <= now
+        )
+
+    def key_for(self, st, w, h, sf):
+        """Saklanan ekranın anahtarı: saniyelik değerler (saat, halka, karekod süresi) dışındaki her şey"""
+        v = dict(st.get("view") or {})
+        v["ring"] = bool(v.get("ring"))
+        v.pop("clock", None)
+        v.pop("seconds", None)
+        rest = {k: x for k, x in st.items() if k not in ("view", "qrLeft")}
+        # Duyurular sırayla döner (panoda 10, eski düzende 8 saniyede bir)
+        t = time.time()
+        if (v.get("pano") or {}).get("announcements"):
+            turn = int(t // 10)
+        elif v.get("announcements"):
+            turn = int(t // 8)
+        else:
+            turn = 0
+        return json.dumps([v, rest, turn, w, h, sf], sort_keys=True, default=str)
+
+    def refresh(self):
+        """Saniyelik yenileme: içerik aynıysa yalnızca canlı parçalar, değiştiyse bütün ekran"""
+        st = self.app.state or {}
+        a = self.area
+        if self.frame is not None and self.frame_key is not None and self.cacheable(st) and self.key_for(st, a.get_allocated_width(), a.get_allocated_height(), a.get_scale_factor()) == self.frame_key:
+            for r, _ in self.live_parts:
+                a.queue_draw_area(*r)
+        else:
+            a.queue_draw()
+
+    def draw_cached(self, widget, cr, w, h, s, st):
+        sf = widget.get_scale_factor()
+        key = self.key_for(st, w, h, sf)
+        if self.frame is None or key != self.frame_key:
+            surf = cairo.ImageSurface(cairo.FORMAT_RGB24, int(w * sf), int(h * sf))
+            surf.set_device_scale(sf, sf)
+            c = cairo.Context(surf)
+            self.hits = []
+            self.live_parts = []
+            self.building = True
+            try:
+                paint_background(c, w, h, st.get("lockBg"))
+                self.draw_locked(c, w, h, s, st)
+                if st.get("shutdownIn") is not None:
+                    draw_notice_band(c, w, s, {"text": "Dersler bitti. Tahta {} sonra kapanacak.".format(_mmss(st["shutdownIn"])), "sub": "Kullanmak için karekodu okutun; tahta açılınca kapanmaz."})
+            finally:
+                self.building = False
+            self.frame, self.frame_key, self.frame_hits = surf, key, self.hits
+        self.hits = self.frame_hits
+        cr.set_source_surface(self.frame, 0, 0)
+        cr.paint()
+        x1, y1, x2, y2 = cr.clip_extents()
+        v = st.get("view") or {}
+        for (rx, ry, rw, rh), fn in self.live_parts:
+            if rx < x2 and rx + rw > x1 and ry < y2 and ry + rh > y1:
+                fn(cr, v)
 
     def ticker_only(self, cr, st):
         """Yalnızca kayan yazının bölgesi yeniden çiziliyorsa ekranın geri kalanı baştan çizilmez"""
@@ -381,6 +473,12 @@ class LockWindow(Gtk.Window):
         s = min(w / 1920.0, h / 1080.0)
         st = self.app.state or {}
         mode = st.get("mode")
+        if self.cacheable(st):
+            self.draw_cached(widget, cr, w, h, s, st)
+            return
+        self.frame = None
+        self.frame_key = None
+        self.live_parts = []
         if mode == "locked" and self.ticker_only(cr, st):
             paint_background(cr, w, h, st.get("lockBg"))
             draw_ticker(cr, *self.ticker_args)
@@ -632,9 +730,10 @@ class LockWindow(Gtk.Window):
 
     def draw_locked(self, cr, w, h, s, st):
         v = st.get("view") or {}
+        self.cur_cr, self.cur_view = cr, v
         pad = 64 * s
         # Üst: logo, okul, derslik, saat
-        draw_header(cr, w, s, pad, v, st.get("logo"))
+        draw_header(cr, w, s, pad, v, st.get("logo"), self.live)
         # Teneffüste ve ders dışında pano bilgileri (tasarım C); derste ve pano kapalıyken bugünkü düzen
         self.ticker_rect = None
         self.ticker_args = None
@@ -656,12 +755,21 @@ class LockWindow(Gtk.Window):
             cr.arc(rx, ry, rr, 0, 2 * math.pi)
             cr.stroke()
             if ring:
-                cr.new_path()
-                cr.set_source_rgb(*GOLD)
-                cr.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, ring[1])))
-                cr.stroke()
                 text(cr, v.get("ring_label", ""), rx, ry - 60 * s * k, 18 * s * k, alpha=0.7, align="center")
-                text(cr, ring[0], rx, ry - 30 * s * k, 46 * s * k, align="center")
+
+                def ring_part(c, vv, rx=rx, ry=ry, rr=rr, k=k):
+                    rg = vv.get("ring")
+                    if not rg:
+                        return
+                    c.new_path()
+                    c.set_line_width(22 * s * k)
+                    c.set_source_rgb(*GOLD)
+                    c.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, rg[1])))
+                    c.stroke()
+                    text(c, rg[0], rx, ry - 30 * s * k, 46 * s * k, align="center")
+
+                e = rr + 14 * s * k
+                self.live((int(rx - e), int(ry - e), int(2 * e) + 1, int(2 * e) + 1), ring_part)
             else:
                 text(cr, "KİLİTLİ", rx, ry - 22 * s, 34 * s, alpha=0.8, align="center")
             lx = rx + rr + 60 * s
@@ -801,15 +909,19 @@ class LockWindow(Gtk.Window):
                 self.hits.append(((cxk + 30 * s, ly - 14 * s, cw - 60 * s, 64 * s), ("number", None)))
         draw_brand(cr, cxk + cw / 2, qy + qsize + 34 * s + gap_n, s)
         # Karekodun yenilenmesine kalan süre: saniyede bir değil, akıcı azalır
-        left = max(0.0, self.app.qr_deadline - time.monotonic()) if self.app.qr_deadline else float(st.get("qrLeft") or 0)
         bx, by, bw = cxk + 50 * s, qy + qsize + 96 * s + gap_n, cw - 100 * s
         self.bar_rect = (int(bx - 2), int(by - 2), int(bw + 4), int(8 * s + 4))
         rrect(cr, bx, by, bw, 8 * s, 4 * s)
         cr.set_source_rgba(1, 1, 1, 0.15)
         cr.fill()
-        rrect(cr, bx, by, max(8 * s, bw * min(1.0, left / 30.0)), 8 * s, 4 * s)
-        cr.set_source_rgb(*GREEN)
-        cr.fill()
+
+        def bar_part(c, _v):
+            lf = max(0.0, self.app.qr_deadline - time.monotonic()) if self.app.qr_deadline else float((self.app.state or {}).get("qrLeft") or 0)
+            rrect(c, bx, by, max(8 * s, bw * min(1.0, lf / 30.0)), 8 * s, 4 * s)
+            c.set_source_rgb(*GREEN)
+            c.fill()
+
+        self.live(self.bar_rect, bar_part)
         # Kartın altı: bu tahtanın yeri. İnternet uyarısı ya da gelen dosya yokken boş alanı dolduracak kadar büyük;
         # varken küçülür. Uzun ad (ör. atölye) kesilmez: sığana kadar küçülür, en çok üç satıra geçer.
         area_top = by + 30 * s
@@ -893,12 +1005,20 @@ class LockWindow(Gtk.Window):
         cr.stroke()
         ring = v.get("ring")
         if ring:
-            cr.new_path()
-            cr.set_source_rgb(*GOLD)
-            cr.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, ring[1])))
-            cr.stroke()
             text(cr, v.get("ring_label", ""), pad + 104 * s, y + 18 * s, 18 * s, alpha=0.7)
-            text(cr, ring[0], pad + 104 * s, y + 42 * s, 36 * s)
+
+            def ring_part(c, vv):
+                rg = vv.get("ring")
+                if not rg:
+                    return
+                c.new_path()
+                c.set_line_width(8 * s)
+                c.set_source_rgb(*GOLD)
+                c.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, rg[1])))
+                c.stroke()
+                text(c, rg[0], pad + 104 * s, y + 42 * s, 36 * s)
+
+            self.live((int(pad + 8 * s), int(y + 8 * s), int(290 * s), int(90 * s)), ring_part)
         else:
             text(cr, "KİLİTLİ", pad + 104 * s, y + 36 * s, 26 * s, alpha=0.8)
         hx = pad + 300 * s
@@ -938,7 +1058,7 @@ class LockWindow(Gtk.Window):
                     pano_exam_card(cr, cx, bottom - cards_h, cw2, cards_h, s, data)
         if ticker:
             self.ticker_args = (pad, tick_y, lw_, tick_h, s, ticker, offline)
-            self.ticker_rect = draw_ticker(cr, *self.ticker_args)
+            self.ticker_rect = draw_ticker(cr, *self.ticker_args, live=self.live)
 
     def draw_keypad(self, cr, w, h, s):
         cr.rectangle(0, 0, w, h)
@@ -1135,7 +1255,18 @@ def pano_ann_card(cr, x, y, w, h, s, anns, i):
         dw = draw_image_fit(cr, a["image"], x + w * 0.45, y + 24 * s, w * 0.55 - 24 * s, h - 48 * s, 20 * s)
         if dw:
             tw = w - dw - 104 * s
-    _, th = text(cr, a.get("title", ""), x + 40 * s, y + 66 * s, (34 if tw > 600 * s else 29) * s, max_w=tw, lines=2 if h < 330 * s else 3)
+    # Başlık kesilmez: kartın boş yüksekliğine tamamı sığana kadar küçülür (metin varsa ona da yer kalır)
+    title = a.get("title", "")
+    cap = (h - 116 * s) * (0.7 if a.get("body") else 1.0)
+    size, n = 20 * s, 1
+    for px in range(int((34 if tw > 600 * s else 29) * s), int(20 * s) - 1, -1):
+        mh, mn, wide = measure_wrap(cr, title, px, tw)
+        size, n = px, mn
+        if not wide and mh <= cap:
+            break
+    else:
+        n = max(1, int(cap // (size * 1.3)))
+    _, th = text(cr, title, x + 40 * s, y + 66 * s, size, max_w=tw, lines=n)
     room = y + h - 50 * s - (y + 76 * s + th)
     if a.get("body") and room > 30 * s:
         text(cr, a["body"], x + 40 * s, y + 76 * s + th, 22 * s, alpha=0.78, weight=Pango.Weight.NORMAL, max_w=tw, lines=max(1, min(4, int(room // (30 * s)))))
@@ -1205,6 +1336,7 @@ def pano_exam_card(cr, x, y, w, h, s, exams):
 
 
 TICKER_SPEED = 70  # piksel / saniye (1080p'de)
+FRAME_TIME = [None]  # son ekran karesinin zamanı (saniye, monotonic)
 _ticker_cache = {}
 
 
@@ -1224,7 +1356,7 @@ def _ticker_strip(cr, msg, size):
 TICKER_GAP = "      •      "
 
 
-def draw_ticker(cr, x, y, w, h, s, items, offline=False):
+def draw_ticker(cr, x, y, w, h, s, items, offline=False, live=None):
     """Kayan yazı (panodaki metin): sığarsa durur, sığmazsa akar. Akarken yeniden çizilecek bölge döner.
     İnternet yokken sağda "Son kayıtlı bilgi" yazar (gösterilen, tahtanın son aldığı bilgidir)."""
     rrect(cr, x, y, w, h, h / 2)
@@ -1256,15 +1388,24 @@ def draw_ticker(cr, x, y, w, h, s, items, offline=False):
         return None
     # Yazı bir kez resme çizilir; her karede yalnızca kaydırılarak basılır (tam piksele oturur, titremez)
     surf, loop = strip[0], strip[1]
-    off = (time.monotonic() * TICKER_SPEED * s) % loop
-    cr.save()
-    cr.rectangle(tx, y, room, h)
-    cr.clip()
-    for k in (0, 1):
-        cr.set_source_surface(surf, round(tx - off + k * loop), round(ty))
-        cr.paint()
-    cr.restore()
-    return (int(tx), int(y), int(room) + 1, int(h) + 1)
+    rect = (int(tx), int(y), int(room) + 1, int(h) + 1)
+
+    def moving(c, _v):
+        # Ekranın kare zamanı (frame clock): kareler arası adım eşit olur
+        off = ((FRAME_TIME[0] or time.monotonic()) * TICKER_SPEED * s) % loop
+        c.save()
+        c.rectangle(tx, y, room, h)
+        c.clip()
+        for k in (0, 1):
+            c.set_source_surface(surf, round(tx - off + k * loop), round(ty))
+            c.paint()
+        c.restore()
+
+    if live:
+        live(rect, moving)
+    else:
+        moving(cr, None)
+    return rect
 
 
 def draw_notice_band(cr, w, s, n):
@@ -2692,7 +2833,7 @@ class App:
     def redraw(self):
         for w in self.windows:
             if w.get_visible():
-                w.area.queue_draw()
+                w.refresh()
         if self.warn is not None:
             self.warn.area.queue_draw()
         if self.notice is not None:
@@ -2716,7 +2857,7 @@ class App:
             return True
         for w in self.windows:
             for name in ("bar_rect", "pulse_rect"):
-                r = getattr(w, name, None)
+                r = getattr(w, name, None) if (name == "pulse_rect" or w.frame_key is None) else None
                 if r and w.get_visible() and w.primary:
                     w.area.queue_draw_area(*r)
         return True
