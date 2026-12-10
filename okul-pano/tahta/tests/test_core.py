@@ -175,9 +175,12 @@ class PanoTest(unittest.TestCase):
         self.assertEqual(p["exams"], [("Bugün", "Fizik · Uygulama", "3. ders"), ("Yarın", "Tarih", "1. ders"), ("8 Aralık", "Matematik · Ortak sınav", "4. ders")])
         self.assertEqual(v["strip"], "Fizik · Cem Kaya")
         self.assertNotIn(("Nöbetçi", "Burak Demir"), v["details"])
-        # Derste kilit ekranı değişmez
+        # Derste kilit ekranı değişmez; duyuru yok, altta sıradaki ders (tasarım C)
         d = planner.lock_view(self.plan(), at("09:45"), 180)
         self.assertNotIn("pano", d)
+        self.assertNotIn("announcements", d)
+        self.assertEqual(d["next"], "3. ders 10:30 · Fizik · Cem Kaya")
+        self.assertIn("announcements", v)
         self.assertEqual(d["details"][-1], ("Nöbetçi", "Burak Demir"))
         # Ders dışında da gösterilir
         self.assertIn("pano", planner.lock_view(self.plan(), at("13:00"), 180))

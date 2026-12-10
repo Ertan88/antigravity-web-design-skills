@@ -317,6 +317,13 @@ def lock_view(plan, now_utc, offset_min, images=None):
         view["details"] = lesson_details(info, board)
         if not view["details"]:
             view["subline"] = "Öğretmen karekodu okutarak açar"
+        # Derste duyuru yok (tasarım C): altta bu tahtanın sıradaki dersi (sınıf tahtasında sınıf adı yazmaz)
+        nxt = st.get("next")
+        if nxt:
+            more = [v for k, v in lesson_details(lesson_info(plan, nxt["no"]), board) if k != "Sınıf" or board.get("kind") == "workshop"]
+            view["next"] = " · ".join(["{}. ders {}".format(nxt["no"], nxt["start"])] + more)
+        else:
+            view["next"] = "Bugünlük dersler bitti"
     elif st["kind"] == "after":
         view["headline"] = "Dersler bitti"
         view["subline"] = "Etüt ve kurs için öğretmenler karekodla açabilir"
@@ -330,7 +337,7 @@ def lock_view(plan, now_utc, offset_min, images=None):
     # Nöbetçi üstteki bilgi satırlarında (atölye ve laboratuvarda gösterilmez)
     duty = [] if board.get("kind") == "workshop" else (plan.get("duty") or [])
     anns = [a for a in (plan.get("announcements") or []) if a.get("title")]
-    if anns:
+    if anns and st["kind"] != "lesson":
         view["announcements"] = anns
     # Pano bilgileri yalnızca ders dışında (derste kilit ekranı değişmez)
     pv = None if st["kind"] == "lesson" else pano_view(plan, now_utc, offset_min, sec, images)

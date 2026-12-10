@@ -424,3 +424,10 @@ Teneffüste, öğle arasında ve ders dışında kilit ekranı panodaki bilgiler
    sentetik sesle okuma kaldırıldı. Telefon ekranını yansıtma ve telefonu
    kumanda yapma denendi, kaldırıldı. Sabah kendiliğinden açma yapılmayacak (okul kararı: tahtayı nöbetçi ya da
    öğretmen açar); ders bitince kendiliğinden kapanma vardır.
+
+## Derste kilitli tahta (0.24.3, tasarım C)
+
+Ders sırasında kilitli tahtada duyuru gösterilmez. Sayaç halkası ve ders bilgisi (sınıf, ders, öğretmen) büyür; altta
+"Sıradaki" şeridinde bu tahtanın bir sonraki dersi yazar (sınıf tahtasında sınıf adı yazılmaz, atölyede yazılır).
+Günün son dersinde "Bugünlük dersler bitti" yazar. Teneffüs, öğle arası ve ders dışı düzeni değişmez; idareden anons
+derste de görünür.

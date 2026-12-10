@@ -615,12 +615,16 @@ class LockWindow(Gtk.Window):
         if v.get("pano"):
             self.draw_pano_left(cr, w, h, s, v, offline=not st.get("online"))
         else:
-            # Sol: halka, durum, sıradaki ders
-            top = 300 * s
+            # Sol: halka, durum, sıradaki ders. Derste (tasarım C) duyuru yoktur: halka ve ders bilgisi büyür,
+            # altta bu tahtanın sıradaki dersi yazar.
+            focus = v.get("phase") == "lesson" and v.get("next") is not None
+            k = 1.25 if focus else 1.0
+            top = (310 if focus else 300) * s
             ring = v.get("ring")
-            rx, ry, rr = pad + 150 * s, top + 150 * s, 140 * s
+            rr = 140 * s * k
+            rx, ry = pad + 10 * s + rr, top + rr
             cr.new_path()
-            cr.set_line_width(22 * s)
+            cr.set_line_width(22 * s * k)
             cr.set_source_rgba(1, 1, 1, 0.12)
             cr.new_sub_path()
             cr.arc(rx, ry, rr, 0, 2 * math.pi)
@@ -630,33 +634,42 @@ class LockWindow(Gtk.Window):
                 cr.set_source_rgb(*GOLD)
                 cr.arc(rx, ry, rr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, min(1.0, ring[1])))
                 cr.stroke()
-                text(cr, v.get("ring_label", ""), rx, ry - 60 * s, 18 * s, alpha=0.7, align="center")
-                text(cr, ring[0], rx, ry - 30 * s, 46 * s, align="center")
+                text(cr, v.get("ring_label", ""), rx, ry - 60 * s * k, 18 * s * k, alpha=0.7, align="center")
+                text(cr, ring[0], rx, ry - 30 * s * k, 46 * s * k, align="center")
             else:
                 text(cr, "KİLİTLİ", rx, ry - 22 * s, 34 * s, alpha=0.8, align="center")
             lx = rx + rr + 60 * s
             pw, _ = text(cr, "TAHTA KİLİTLİ", -10000, -10000, 24 * s)  # yalnızca genişlik ölçümü
-            rrect(cr, lx, top + 40 * s, pw + 52 * s, 56 * s, 28 * s)
+            by = top + (30 if focus else 40) * s
+            rrect(cr, lx, by, pw + 52 * s, 56 * s, 28 * s)
             cr.set_source_rgba(RED[0], RED[1], RED[2], 0.2)
             cr.fill()
-            text(cr, "TAHTA KİLİTLİ", lx + 26 * s, top + 50 * s, 24 * s, color=RED)
+            text(cr, "TAHTA KİLİTLİ", lx + 26 * s, by + 10 * s, 24 * s, color=RED)
             col_w = w - pad - 520 * s - 60 * s - lx
-            text(cr, v.get("headline", ""), lx, top + 124 * s, 42 * s, max_w=col_w)
-            y = top + 200 * s
+            text(cr, v.get("headline", ""), lx, by + 84 * s, 42 * s * (1.2 if focus else 1), max_w=col_w)
+            y = by + (180 if focus else 160) * s
             if v.get("subline"):
                 text(cr, v["subline"], lx, y, 28 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=col_w, lines=2)
                 y += 50 * s
             # Sınıf, ders, öğretmen alt alta; başta başlığı
+            dk = 1.2 if focus else 1.0
             for label, value in v.get("details") or []:
-                text(cr, label, lx, y + 7 * s, 19 * s, alpha=0.55, weight=Pango.Weight.SEMIBOLD)
+                text(cr, label, lx, y + 7 * s * dk, 19 * s * dk, alpha=0.55, weight=Pango.Weight.SEMIBOLD)
                 # Uzun ders adı iki satıra bölünür
-                _, th = text(cr, value, lx + 190 * s, y, 27 * s, max_w=col_w - 190 * s, lines=2)
-                y += max(48 * s, th + 14 * s)
+                _, th = text(cr, value, lx + 190 * s * dk, y, 27 * s * dk, max_w=col_w - 190 * s * dk, lines=2)
+                y += max(48 * s * dk, th + 14 * s)
             content_top = max(top + 330 * s, y + 24 * s)
             # Duyuru varsa geniş duyuru alanı (tasarım B; nöbetçi üst satırda), yoksa nöbetçi kartı
             anns = v.get("announcements") or []
             duty = v.get("duty")
-            if anns:
+            if focus:
+                # Sıradaki ders şeridi (ekranın altında; ders bilgisi yukarıda büyük yazar)
+                ax, aw, ah = pad, w - pad - 520 * s - 60 * s - pad, 104 * s
+                ay = max(content_top, h - 60 * s - ah)
+                glass(cr, ax, ay, aw, ah, 28 * s)
+                tw, _ = text(cr, "Sıradaki", ax + 40 * s, ay + 36 * s, 24 * s, color=GOLD)
+                text(cr, v["next"], ax + 40 * s + tw + 22 * s, ay + 30 * s, 32 * s, max_w=aw - 100 * s - tw)
+            elif anns:
                 i = int(time.time() // 8) % len(anns)
                 a = anns[i]
                 ax, ay, aw = pad, content_top, w - pad - 520 * s - 60 * s - pad
