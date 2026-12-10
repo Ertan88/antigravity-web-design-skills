@@ -10,8 +10,8 @@ Kaynak: deneme kontrol listesi (Yapılacaklar bölümü), 10 Aralık 2026.
       "Panele giriş"; sol taraf proje rengi, sağ taraf beyaz. Önce tasarım örneği gösterilecek.
 
 ## 2. Önemli
-- [ ] **Kat planı, Kaydet'te hizalama:** kullanıcı kaydette dağınık öğelerin hizalanmasını istiyor (önceki kararla
-      çelişiyor: "Kaydet yalnızca kaydetsin"). Seçenek: Kaydet'ten önce "Hizala" önerisi ya da ayrı "Hizala" düğmesi. Sorulacak.
+- [ ] **Kat planı, Kaydet'te hizalama (karar: Kaydet, 10 Aralık):** Kaydet'e basınca birbirine yakın kenar ve ortalar
+      hizalanır, sonra kaydedilir. Hizalama "Geri al" bildirimiyle geri alınabilir.
 - [ ] **Kilit ekranı arka planı:** yüklenen okul görseli listeden kaldırılabilmeli (Sil, onaylı).
 - [ ] **Kat planı çıktısı:** tahta kendi şekliyle çizilsin, içinde "Akıllı tahta" ve tahtanın adı; odalara kapı (bina
       girişinden farklı: duvarda boşluk), oda adı kapının yanında; oda şekli sağ paneldeki oda çizimiyle aynı olsun.
