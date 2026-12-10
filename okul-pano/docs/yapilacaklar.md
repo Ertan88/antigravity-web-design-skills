@@ -13,9 +13,10 @@ Kaynak: deneme kontrol listesi (Yapılacaklar bölümü), 10 Aralık 2026.
 - [x] **Kat planı, Kaydet'te hizalama (karar: Kaydet, 10 Aralık):** Kaydet'e basınca birbirine yakın kenar ve ortalar
       hizalanır, sonra kaydedilir. (Kaydet düzenlemeyi kapattığı için "Geri al" yok; öğe yeniden sürüklenebilir.)
 - [x] **Kilit ekranı arka planı:** yüklenen okul görseli listeden kaldırılabilmeli (Sil, onaylı).
-- [ ] **Kat planı çıktısı:** tahta kendi şekliyle çizilsin, içinde "Akıllı tahta" ve tahtanın adı; odalara kapı (bina
+- [x] **Kat planı çıktısı:** tahta kendi şekliyle çizilsin, içinde "Akıllı tahta" ve tahtanın adı; odalara kapı (bina
       girişinden farklı: duvarda boşluk), oda adı kapının yanında; oda şekli sağ paneldeki oda çizimiyle aynı olsun.
-      Tasarım örneği gösterilecek.
+      Seçilen tasarım A: kapı duvarda boşluk, oda adı boşluğun yanında. Düzenleyicide oda seçilince "Kapı" (Yok, Üst,
+      Sağ, Alt, Sol) ve "Kapının yeri" ayarı. Mobil kat planında kapı boşluğu henüz çizilmez.
 
 ## 3. Küçük
 - [ ] **Merdiven yazısı:** "Merdiven" yazısı çizginin yalnızca sağında değil, solunda da olabilmeli (yer seçimi).

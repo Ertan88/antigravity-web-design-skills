@@ -36,6 +36,21 @@ export interface PlanItem {
   w: number;
   h: number;
   name: string | null;
+  /** Odanın kapısı: hangi duvarda ve o duvarın neresinde (ortası, duvarın yüzdesi); yoksa duvar kapalı çizilir */
+  door?: PlanRoomDoor | null;
+}
+export const PLAN_ROOM_DOOR_SIDES = ['top', 'right', 'bottom', 'left'] as const;
+export type PlanRoomDoorSide = (typeof PLAN_ROOM_DOOR_SIDES)[number];
+export interface PlanRoomDoor {
+  side: PlanRoomDoorSide;
+  at: number;
+}
+/** Oda kapısının genişliği: alan genişliğinin yüzdesi (dik duvarda aynı uzunluk) */
+export const PLAN_ROOM_DOOR_W = 5;
+/** Kapı boşluğu, duvarın yüzdesi olarak (duvarın en çok %80'i) */
+export function roomDoorGap(it: Pick<PlanItem, 'w' | 'h'>, side: PlanRoomDoorSide): number {
+  const len = side === 'top' || side === 'bottom' ? it.w : it.h / PLAN_ASPECT;
+  return Math.min(80, (PLAN_ROOM_DOOR_W / Math.max(len, 0.1)) * 100);
 }
 /** Bir alanda en çok bu kadar öğe (telefonda ve yazdırmada yavaşlamasın) */
 export const PLAN_ITEM_MAX = 80;

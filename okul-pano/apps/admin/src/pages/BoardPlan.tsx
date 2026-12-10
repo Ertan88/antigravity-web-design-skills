@@ -22,6 +22,8 @@ import {
   PLAN_ITEM_MAX,
   PLAN_ITEM_NAMED,
   PLAN_ITEM_TYPES,
+  roomDoorGap,
+  type PlanRoomDoorSide,
   type PlanItem,
   type PlanItemType,
   type BuiltArea,
@@ -150,6 +152,8 @@ function alignItems(items: PlanItem[]): PlanItem[] {
   return done;
 }
 
+const TURN_SIDE: Record<PlanRoomDoorSide, PlanRoomDoorSide> = { top: 'right', right: 'bottom', bottom: 'left', left: 'top' };
+
 /** Girişin hazır boyutu; elle ayarlandıysa boş (hiçbiri seçili görünmez) */
 const doorPreset = (d: PlanDoor): PlanDoorPreset | '' => (Object.keys(PLAN_DOOR_SIZES) as PlanDoorPreset[]).find((k) => PLAN_DOOR_SIZES[k][d.vertical ? 'v' : 'h'] === doorSize(d)) ?? '';
 /** Girişi çevirir: hazır boyut öbür yöndeki karşılığına geçer, elle verilen boyut ekrandaki uzunluğu korur */
@@ -181,7 +185,7 @@ function ItemIcon({ type }: { type: PlanItemType }) {
 }
 
 /** Öğenin içi: türüne göre çizim ve adı. Tahtalardan bağımsızdır; tahta kutuları üstte durur. */
-function ItemBody({ it, boards }: { it: PlanItem; boards?: string[] }) {
+function ItemBody({ it, nameOut }: { it: PlanItem; nameOut?: boolean }) {
   const tall = isTall(it);
   const label = it.name?.trim() || null;
   const small = 'text-[clamp(7px,1.25cqw,11px)] leading-tight';
@@ -190,12 +194,7 @@ function ItemBody({ it, boards }: { it: PlanItem; boards?: string[] }) {
     case 'room':
       return (
         <span className="flex max-w-full flex-col items-center px-1 text-center">
-          {label && <span className={clsx('max-w-full text-ink', big)}>{label}</span>}
-          {boards?.map((b) => (
-            <span key={b} className={clsx('max-w-full text-slate-600', small)}>
-              {b}
-            </span>
-          ))}
+          {label && !nameOut && <span className={clsx('max-w-full text-ink', big)}>{label}</span>}
         </span>
       );
     case 'hall':
@@ -239,7 +238,44 @@ function ItemBody({ it, boards }: { it: PlanItem; boards?: string[] }) {
   }
 }
 
-function PlanItems({ items, selected, onDown, onResize, inRoom }: { items: PlanItem[]; selected?: string | null; onDown?: (id: string, e: React.PointerEvent) => void; onResize?: (id: string, e: React.PointerEvent) => void; inRoom?: Map<string, string[]> }) {
+const SIDE_WIDTH: Record<PlanRoomDoorSide, 'borderTopWidth' | 'borderRightWidth' | 'borderBottomWidth' | 'borderLeftWidth'> = { top: 'borderTopWidth', right: 'borderRightWidth', bottom: 'borderBottomWidth', left: 'borderLeftWidth' };
+
+/** Oda kapısı: duvardaki boşluk (duvar iki parça çizilir); yazdırırken oda adı boşluğun yanında, odanın dışında yazar */
+function RoomDoor({ it, print }: { it: PlanItem; print?: boolean }) {
+  const d = it.door!;
+  const flat = d.side === 'top' || d.side === 'bottom';
+  const gap = roomDoorGap(it, d.side);
+  const at = Math.min(100 - gap / 2, Math.max(gap / 2, d.at));
+  const a = at - gap / 2;
+  const b = at + gap / 2;
+  const wall = clsx('absolute', print ? 'bg-slate-800' : 'bg-slate-600 dark:bg-slate-400');
+  const seg = (from: number, to: number, key: string) => (
+    <span key={key} className={wall} style={flat ? { [d.side]: -2, height: 2, left: from === 0 ? -2 : `${from}%`, right: to === 100 ? -2 : `${100 - to}%` } : { [d.side]: -2, width: 2, top: from === 0 ? -2 : `${from}%`, bottom: to === 100 ? -2 : `${100 - to}%` }} />
+  );
+  const label = print ? it.name?.trim() : null;
+  // Yan duvardaki kapıda (yandaki odaya taşmasın) ya da odanın dışı alanın kenarına çok yakınsa ad boşluğun iç yanına yazılır
+  const inside = !flat || (d.side === 'top' ? it.y < 6 : it.y + it.h > 94);
+  const out = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const;
+  return (
+    <>
+      {seg(0, a, 'a')}
+      {seg(b, 100, 'b')}
+      {label && (
+        <span
+          className="absolute z-10 whitespace-nowrap rounded bg-white px-1 text-[clamp(8px,1.5cqw,13px)] font-bold leading-none text-ink"
+          style={{
+            ...(inside ? { [d.side]: 6 } : { [out[d.side]]: '100%' }),
+            ...(flat ? { left: `${at}%`, transform: 'translateX(-50%)', ...(inside ? {} : d.side === 'bottom' ? { paddingTop: 4 } : { paddingBottom: 4 }) } : { top: `${at}%`, transform: 'translateY(-50%)', ...(inside ? {} : d.side === 'right' ? { paddingLeft: 5 } : { paddingRight: 5 }) }),
+          }}
+        >
+          {label}
+        </span>
+      )}
+    </>
+  );
+}
+
+function PlanItems({ items, selected, onDown, onResize, print }: { items: PlanItem[]; selected?: string | null; onDown?: (id: string, e: React.PointerEvent) => void; onResize?: (id: string, e: React.PointerEvent) => void; print?: boolean }) {
   return (
     <>
       {items.map((it) => (
@@ -249,15 +285,19 @@ function PlanItems({ items, selected, onDown, onResize, inRoom }: { items: PlanI
           aria-label={[PLAN_ITEM_LABELS[it.type], it.name].filter(Boolean).join(': ')}
           className={clsx(
             'absolute flex items-center justify-center overflow-visible',
-            it.type === 'room' && 'border-2 border-slate-600 bg-surface/70 dark:border-slate-400',
+            it.type === 'room' && (print ? 'border-2 border-slate-800 bg-surface/70' : 'border-2 border-slate-600 bg-surface/70 dark:border-slate-400'),
             it.type === 'hall' && 'bg-slate-300/45 dark:bg-white/10',
             (it.type === 'stairs' || it.type === 'lift' || it.type === 'wc') && 'border-[1.5px] border-slate-600 bg-surface/70 text-slate-600 dark:border-slate-400 dark:text-slate-400',
             onDown && 'cursor-grab',
             selected === it.id && 'outline outline-2 outline-offset-2 outline-brand-500',
           )}
-          style={{ left: `${it.x}%`, top: `${it.y}%`, width: `${it.w}%`, height: `${it.h}%` }}
+          style={{ left: `${it.x}%`, top: `${it.y}%`, width: `${it.w}%`, height: `${it.h}%`, ...(it.type === 'room' && it.door ? { [SIDE_WIDTH[it.door.side]]: 0 } : {}) }}
         >
-          <ItemBody it={it} boards={inRoom?.get(it.id)} />
+          <ItemBody it={it} nameOut={print && it.type === 'room'} />
+          {it.type === 'room' && it.door && <RoomDoor it={it} print={print} />}
+          {print && it.type === 'room' && !it.door && it.name?.trim() && (
+            <span className="absolute top-1.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-white px-1 text-[clamp(8px,1.5cqw,13px)] font-bold leading-none text-ink">{it.name.trim()}</span>
+          )}
           {onResize && selected === it.id && (
             <span
               role="presentation"
@@ -311,19 +351,6 @@ function Room({
 }) {
   const c = hex(area.color);
   const items = area.items ?? [];
-  // Yazdırırken bir odanın içindeki tahta ayrı kutu olarak çizilmez: odanın adının altında yer kodu ve sınıfı yazar
-  const inRoom = new Map<string, string[]>();
-  const hidden = new Set<string>();
-  if (print) {
-    for (const s of spots) {
-      const room = items.find((it) => it.type === 'room' && s.x > it.x && s.x < it.x + it.w && s.y > it.y && s.y < it.y + it.h);
-      const b = byId.get(s.boardId);
-      if (!room || !b) continue;
-      const t = planBoxText(b, classLabel);
-      inRoom.set(room.id, [...(inRoom.get(room.id) ?? []), [t.main, t.sub].filter(Boolean).join(' · ')]);
-      hidden.add(s.boardId);
-    }
-  }
   return (
     <div
       ref={roomRef}
@@ -331,7 +358,7 @@ function Room({
       style={{ aspectRatio: `${PLAN_ASPECT}`, backgroundColor: `color-mix(in srgb, ${c} 7%, var(--color-surface))`, backgroundImage: 'radial-gradient(color-mix(in srgb, #64748b 30%, transparent) 1px, transparent 1px)', backgroundSize: '14px 14px' }}
     >
       {area.imageUrl && <img src={area.imageUrl} alt="" className="pointer-events-none absolute inset-0 size-full object-contain opacity-25" />}
-      <PlanItems items={items} selected={selectedItem} onDown={onItemDown} onResize={onItemResize} inRoom={inRoom} />
+      <PlanItems items={items} selected={selectedItem} onDown={onItemDown} onResize={onItemResize} print={print} />
       {!items.length && !area.doors.some((d) => d.x > 30 && d.x < 70 && d.y > 25 && d.y < 75) && <div className="pointer-events-none absolute inset-0 grid place-items-center px-[30%] text-center text-[clamp(10px,1.9cqw,16px)] leading-tight text-slate-400">{area.name}</div>}
       {area.doors.map((d, i) => (
         <div
@@ -365,7 +392,7 @@ function Room({
       ))}
       {spots.map((s) => {
         const b = byId.get(s.boardId);
-        if (!b || hidden.has(s.boardId)) return null;
+        if (!b) return null;
         const t = planBoxText(b, classLabel);
         const st = planState(b);
         const size = boxSize(boxW, s.vertical);
@@ -389,8 +416,9 @@ function Room({
           >
             <span className="absolute rounded-full" style={s.vertical ? { right: 3, top: '10%', bottom: '10%', width: 3, background: c } : { left: '10%', right: '10%', top: 3, height: 3, background: c }} />
             <span className="flex min-w-0 max-w-full flex-col items-center px-1" style={s.vertical ? { writingMode: 'vertical-rl', transform: 'rotate(180deg)', maxHeight: '100%' } : undefined}>
-              <span className="max-w-full truncate text-[clamp(10px,2.1cqw,16px)] font-semibold">{t.main}</span>
-              {sub && <span className="max-w-full truncate text-[clamp(8px,1.45cqw,12px)] text-slate-500">{sub}</span>}
+              {print && <span className="max-w-full truncate text-[clamp(7px,1.3cqw,11px)] text-slate-500">Akıllı tahta</span>}
+              <span className={clsx('max-w-full truncate text-[clamp(10px,2.1cqw,16px)]', print ? 'font-extrabold' : 'font-semibold')}>{t.main}</span>
+              {!print && sub && <span className="max-w-full truncate text-[clamp(8px,1.45cqw,12px)] text-slate-500">{sub}</span>}
             </span>
             {!print && (
               <span
@@ -863,6 +891,7 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
     setSel({ item: it.id });
   };
   /** Döndürür: ekrandaki şekil 90° çevrilir (alan oranı hesaba katılır) */
+  const setRoomDoor = (id: string, door: PlanItem['door']) => change((a) => ({ ...a, items: a.items.map((p) => (p.id === id ? { ...p, door } : p)) }));
   const rotateItem = (id: string) =>
     change((a) => ({
       ...a,
@@ -870,7 +899,8 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
         if (p.id !== id) return p;
         const w = Math.min(100, Math.round((p.h / PLAN_ASPECT) * 10) / 10);
         const h = Math.min(100, Math.round(p.w * PLAN_ASPECT * 10) / 10);
-        return { ...p, w, h, x: Math.min(p.x, 100 - w), y: Math.min(p.y, 100 - h) };
+        const door = p.door ? { ...p.door, side: TURN_SIDE[p.door.side] } : p.door;
+        return { ...p, w, h, x: Math.min(p.x, 100 - w), y: Math.min(p.y, 100 - h), ...(door !== undefined ? { door } : {}) };
       }),
     }));
   /** Seçilen öğenin boyutu aynı türden öğelere: kaydedilmeden kalıcı olmaz, "Geri al" ile döner */
@@ -1057,6 +1087,28 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
                         <Field label={selItem.type === 'wc' ? 'Kimin için' : 'Adı'}>
                           {(id) => <Input id={id} value={selItem.name ?? ''} maxLength={40} onChange={(e) => change((a) => ({ ...a, items: a.items.map((p) => (p.id === selItem.id ? { ...p, name: e.target.value } : p)) }))} placeholder={ITEM_PLACEHOLDER[selItem.type]} />}
                         </Field>
+                      )}
+                      {selItem.type === 'room' && (
+                        <div className="grid gap-1.5">
+                          <span className="text-xs font-semibold text-slate-500">Kapı</span>
+                          <Segmented<PlanRoomDoorSide | ''>
+                            value={selItem.door?.side ?? ''}
+                            onChange={(v) => setRoomDoor(selItem.id, v ? { side: v, at: selItem.door?.at ?? 50 } : null)}
+                            options={[
+                              { value: '', label: 'Yok' },
+                              { value: 'top', label: 'Üst' },
+                              { value: 'right', label: 'Sağ' },
+                              { value: 'bottom', label: 'Alt' },
+                              { value: 'left', label: 'Sol' },
+                            ]}
+                          />
+                          {selItem.door && (
+                            <label className="grid gap-1 text-xs font-semibold text-slate-500">
+                              Kapının yeri
+                              <input type="range" min={0} max={100} step={1} value={selItem.door.at} onChange={(e) => setRoomDoor(selItem.id, { side: selItem.door!.side, at: Number(e.target.value) })} className="w-full accent-brand-600" />
+                            </label>
+                          )}
+                        </div>
                       )}
                       <div className="flex flex-wrap gap-2">
                         {selItem.type !== 'text' && selItem.type !== 'lift' && (
