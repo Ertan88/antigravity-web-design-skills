@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import platform
+import pwd
 import re
 import shutil
 import signal
@@ -853,6 +854,13 @@ class Agent:
                     user = p["Name"]
                     home = os.path.expanduser("~" + user)
                     env = ["DISPLAY=" + (p.get("Display") or ":0"), "XAUTHORITY=" + os.path.join(home, ".Xauthority")]
+                    # Ses sunucusu (PulseAudio / PipeWire) oturumun klasöründedir; verilmezse anons ve ses denemesi çalmaz
+                    try:
+                        run = "/run/user/{}".format(pwd.getpwnam(user).pw_uid)
+                        if os.path.isdir(run):
+                            env += ["XDG_RUNTIME_DIR=" + run, "DBUS_SESSION_BUS_ADDRESS=unix:path=" + run + "/bus"]
+                    except KeyError:
+                        pass
                     subprocess.Popen(["runuser", "-u", user, "--", "env"] + env + ["/usr/bin/okulyayin-tahta-kilit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
                     # İlk açılış (kurulumdan hemen sonra) kurcalama sayılmaz
                     if self.last_ui > 0:

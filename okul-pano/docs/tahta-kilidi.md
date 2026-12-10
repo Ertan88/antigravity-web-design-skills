@@ -285,6 +285,9 @@ doldurulur. Yalnızca idare ve tahta sorumluları açar.
    anons gibi kayıt (WAV) olarak gönderilir; böylece kararlı kanaldaki eski sürümler de çalar (uyarı sesi 0.20'de
    eklenmişti, öncekiler sessiz kalıyordu). Bant 20 saniye görünür. 0.24.1 ve sonrası ses kapalıysa açar, çok kısıksa
    okulun ses sınırını aşmadan %50'ye çıkarır; çalıcı olarak sırayla `paplay`, `pw-play`, `aplay`, GStreamer denenir.
+   0.24.2: kilit ekranını kilit hizmeti açtığında (kurulumdan hemen sonra ya da kapatıldıktan sonra) ses sunucusunun
+   adresi (`XDG_RUNTIME_DIR`, oturum DBUS'u) verilmiyordu; anons ve ses denemesi bant görünse de sessiz kalıyordu.
+   Artık hizmet bu değişkenleri verir, kilit ekranı da eksikse `/run/user/<uid>` klasöründen tamamlar.
 6. **Sürüm**: tahta programı güncel mi.
 
 Zorunlular bitmeden "Kurulumu bitir" açılmaz. Sonraya bırakılan ya da tahtanın bulduğu güvenlik eksikleri panelde

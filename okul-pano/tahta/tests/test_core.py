@@ -622,3 +622,19 @@ class UpdateProgressTest(unittest.TestCase):
                 self.assertEqual(len(f.read()), 200_000)
         finally:
             shutil.rmtree(d)
+
+
+class AudioEnvTest(unittest.TestCase):
+    def test_fills_missing_session_vars(self):
+        from okulyayin_tahta import audioenv
+
+        d = tempfile.mkdtemp()
+        try:
+            open(os.path.join(d, "bus"), "w").close()
+            env = audioenv.session_audio_env({"XDG_RUNTIME_DIR": d}, 1000)
+            self.assertEqual(env["DBUS_SESSION_BUS_ADDRESS"], "unix:path=" + os.path.join(d, "bus"))
+            kept = audioenv.session_audio_env({"XDG_RUNTIME_DIR": d, "DBUS_SESSION_BUS_ADDRESS": "x"}, 1000)
+            self.assertEqual(kept["DBUS_SESSION_BUS_ADDRESS"], "x")
+            self.assertNotIn("XDG_RUNTIME_DIR", audioenv.session_audio_env({}, 987654))
+        finally:
+            shutil.rmtree(d)

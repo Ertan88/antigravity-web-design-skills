@@ -24,6 +24,8 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Kurulum listesinde "Ses denemesi": tahtada 20 saniyelik "Ses denemesi" bandı çıkıyor ve uyarı sesi üç kez çalıyor.
       Kararlı kanaldaki eski sürümlü (0.19.0) tahtada da ses çalıyor.
 - [ ] Tahta 0.24.1: ses kapalıysa açılıyor, düşükse %50'ye çıkıyor (ses üst sınırı daha düşükse sınırda kalıyor).
+- [ ] Tahta 0.24.2: kurulumdan hemen sonra (yeniden başlatmadan) ses denemesi ve sesli anons duyuluyor.
+- [ ] Telefonda kat planı (1.54.20): odanın kapısı duvarda boşluk olarak görünüyor, açık ve koyu temada.
 
 ## 9 Aralık 2026 (pano önizlemesi tam ekran, kat planında aynı boyut, 1.54.16)
 - [ ] Telefon › Panolar › önizleme: telefon yan çevrilince tam ekran açılıyor; köşedeki düğmeyle de açılıyor.

@@ -27,7 +27,10 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
-from . import VERSION, outbox, planner, qrcodegen, sessions  # noqa: E402
+from . import VERSION, audioenv, outbox, planner, qrcodegen, sessions  # noqa: E402
+
+audioenv.session_audio_env()
+
 
 SOCKET_PATH = os.environ.get("OYT_SOCKET", "/run/okulyayin-tahta/ui.sock")
 FONT = "Plus Jakarta Sans, Noto Sans, DejaVu Sans"

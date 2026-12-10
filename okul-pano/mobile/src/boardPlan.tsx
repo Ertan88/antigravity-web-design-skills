@@ -1,4 +1,4 @@
-import { BOARD_FAULT_LABELS, buildPlan, doorSize, errorText, type BoardFaultKind, planBoxText, planState, PLAN_ASPECT, PLAN_BOX_H, PLAN_COLORS, PLAN_STATE_COLOR, PLAN_STATE_LABEL, type BuiltArea, type PlanItem, type PlanArea, type PlanColor } from '@okulpano/shared';
+import { BOARD_FAULT_LABELS, buildPlan, doorSize, errorText, type BoardFaultKind, planBoxText, planState, PLAN_ASPECT, PLAN_BOX_H, PLAN_COLORS, PLAN_STATE_COLOR, PLAN_STATE_LABEL, roomDoorGap, type BuiltArea, type PlanItem, type PlanArea, type PlanColor } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -57,10 +57,35 @@ function Items({ items, w, h, k }: { items: PlanItem[]; w: number; h: number; k:
         let body: React.ReactNode = null;
         let style: object = {};
         switch (it.type) {
-          case 'room':
-            style = { borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card };
+          case 'room': {
+            const d = it.door;
+            const side = d && ({ top: 'borderTopWidth', right: 'borderRightWidth', bottom: 'borderBottomWidth', left: 'borderLeftWidth' } as const)[d.side];
+            style = { borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.card, ...(side ? { [side]: 0 } : {}) };
+            // Kapı: duvardaki boşluk (duvar iki parça çizilir)
+            if (d) {
+              const flat = d.side === 'top' || d.side === 'bottom';
+              const gap = roomDoorGap(it, d.side);
+              const at = Math.min(100 - gap / 2, Math.max(gap / 2, d.at));
+              const len = (flat ? iw : ih) - 4; // dik duvarların içi (çerçeveler 2'şer)
+              const a = ((at - gap / 2) / 100) * len;
+              const b = ((at + gap / 2) / 100) * len;
+              const seg = (from: number, to: number) => {
+                const start = from === 0 ? -2 : from;
+                return flat ? { position: 'absolute' as const, [d.side]: 0, height: 2, left: start, width: to - start } : { position: 'absolute' as const, [d.side]: 0, width: 2, top: start, height: to - start };
+              };
+              const wall = { backgroundColor: colors.ink };
+              body = (
+                <>
+                  <View style={[seg(0, a), wall]} />
+                  <View style={[seg(b, len + 2), wall]} />
+                  {name && <Text numberOfLines={2} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.ink, textAlign: 'center', paddingHorizontal: 2 }}>{name}</Text>}
+                </>
+              );
+              break;
+            }
             body = name && <Text numberOfLines={2} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.ink, textAlign: 'center', paddingHorizontal: 2 }}>{name}</Text>;
             break;
+          }
           case 'hall':
             style = { backgroundColor: colors.borderStrong };
             body = name && !tall && <Text numberOfLines={1} style={{ fontSize: fs, color: colors.muted }}>{name}</Text>;
