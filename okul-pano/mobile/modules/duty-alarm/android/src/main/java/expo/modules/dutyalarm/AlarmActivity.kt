@@ -21,7 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Tam ekran alarm (tasarım C): başlık, büyük saat, tarih, sarı kutuda nöbet yeri; ortada "10 dk ertele", altta kaydırarak kapat */
+/** Tam ekran alarm (tasarım C, arka plan A · akan renkler): başlık, büyük saat, tarih, sarı kutuda nöbet yeri; ortada "10 dk ertele", altta kaydırarak kapat */
 class AlarmActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
   private var alarmId: String? = null
@@ -69,7 +69,6 @@ class AlarmActivity : Activity() {
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_HORIZONTAL
-      background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#0E5E66"), Color.parseColor("#0B3A44"), Color.parseColor("#101820")))
       setPadding(dp(24), dp(64), dp(24), dp(28))
     }
     fun label(text: String, size: Float, color: Int, bold: Boolean = false, top: Int = 0) = TextView(this).apply {
@@ -123,7 +122,11 @@ class AlarmActivity : Activity() {
       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)).apply { topMargin = dp(24) }
     })
     root.addView(label(a?.footer?.takeIf { it.isNotBlank() } ?: "Okul Yayın", 13f, Color.parseColor("#8A949E"), top = 14))
-    setContentView(root)
+    // Arka planda akan renkler (tasarım A); yazılar ve düğmeler üstte
+    setContentView(FrameLayout(this).apply {
+      addView(AuroraView(this@AlarmActivity), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+      addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    })
   }
 
   /** Geri tuşu ve geri hareketi hiçbir şey yapmaz: alarm yalnızca kaydırarak kapanır ya da düğmeyle ertelenir.
