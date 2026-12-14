@@ -4,8 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sharedRoomLabels } from '@okulpano/shared/schoolName';
-import { useSchoolInfo } from '../../src/data.ts';
+import { useSchoolInfo, useSchoolQuery } from '../../src/data.ts';
+import { MyLessonCard, type MyLesson } from '../../src/boardLesson.tsx';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { FilePanel } from '../../src/boardFiles.tsx';
@@ -16,7 +18,7 @@ import { ExamPanel, isTrouble, NoticePanel, UnlockCard, updateProgress, useBoard
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles, font } from '../../src/theme.ts';
-import { Banner, Button, Card, Chip, confirm, Empty, ErrorNote, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
+import { Banner, Button, Chip, confirm, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 
 /*
  * Akıllı tahtalar (mobil): kat kat tahtaların durumu; nöbetçi ve idare açar ya da kilitler. Teneffüste bütün tahtalar
@@ -67,12 +69,53 @@ function UpdatePill({ b }: { b: BoardRow }) {
   );
 }
 
-function Cell({ n, label, bg, fg }: { n: number; label: string; bg: string; fg: string }) {
+/** Bento özetinin küçük kutusu (tasarım A): açık ve sorunlu tahta sayısı */
+function Mini({ n, label, bg, fg }: { n: number; label: string; bg: string; fg: string }) {
   return (
-    <View style={{ flex: 1, borderRadius: 14, paddingVertical: 10, alignItems: 'center', backgroundColor: bg }}>
-      <Text style={{ fontSize: 22, fontWeight: '800', color: fg }}>{n}</Text>
-      <Text style={{ fontSize: font.xs, fontWeight: '700', color: fg }}>{label}</Text>
+    <View style={{ flex: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: bg, justifyContent: 'center' }}>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: fg, lineHeight: 26 }}>{n}</Text>
+      <Text style={{ fontSize: font.xs, fontWeight: '700', color: fg, opacity: 0.85 }}>{label}</Text>
     </View>
+  );
+}
+
+/** Tahta kutusu (tasarım A): rengi durumunu söyler; kendi dersinin tahtası turkuaz çerçeveli ve "Dersiniz" yazar */
+function BoardBox({ b, mine, width, onPress }: { b: BoardRow; mine: boolean; width: number; onPress: () => void }) {
+  const t = toneOf(b);
+  const name = b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name;
+  const label = mine && t.kind === 'locked' ? 'Dersiniz' : t.label;
+  const fg = t.kind === 'locked' ? colors.ink : t.fg;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${label}`}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width,
+        minHeight: 62,
+        borderRadius: 16,
+        paddingHorizontal: 9,
+        paddingVertical: 8,
+        backgroundColor: t.kind === 'offline' ? 'transparent' : t.kind === 'locked' ? colors.card : t.bg,
+        borderWidth: mine ? 2 : t.kind ? 1 : 0,
+        borderStyle: t.kind === 'offline' && !mine ? 'dashed' : 'solid',
+        borderColor: mine ? tiles.ink.bg : t.kind === 'offline' ? t.dot : colors.border,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Text style={{ fontSize: font.base, fontWeight: '800', color: fg }} numberOfLines={2}>
+        {name}
+      </Text>
+      <Text style={{ fontSize: font.xs, fontWeight: '700', color: t.kind === 'locked' ? colors.faint : t.fg, marginTop: 2 }} numberOfLines={2}>
+        {label}
+      </Text>
+      {b.unlocked?.by && !b.exam ? (
+        <Text style={{ fontSize: font.xs, color: t.fg, opacity: 0.8 }} numberOfLines={1}>
+          {b.unlocked.by}
+        </Text>
+      ) : null}
+      <UpdatePill b={b} />
+    </Pressable>
   );
 }
 
@@ -107,6 +150,12 @@ function TahtaListesi() {
   const [exam, setExam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const my = useSchoolQuery<MyLesson>('boards/my-lesson', { refetchInterval: 30_000 });
+  const myBoard = my.data?.board?.id ?? null;
+  const insets = useSafeAreaInsets();
+  // Kutular üç sütun: genişlik satırın ölçüsünden (yüzde ile aradaki boşluk taşabilir)
+  const [gridW, setGridW] = useState(0);
+  const boxW = gridW ? Math.floor((gridW - 16) / 3) : 0;
   const all = useMemo(() => q.data ?? [], [q.data]);
   const floors = useMemo(() => [...new Set(all.map((b) => b.floor).filter((f): f is string => Boolean(f)))].sort((a, b) => a.localeCompare(b, 'tr')), [all]);
   // Atölye alanları (ör. "Atölye binası"): her biri ayrı süzgeç ve başlık; alansız atölyeler "Atölye" süzgecinde
@@ -118,14 +167,22 @@ function TahtaListesi() {
   const room = sharedRoomLabels(info.data?.name ?? '', info.data?.settings?.schoolType);
   // Süzgeç: kat adı, alan ya da WORKSHOP (alanı olmayan atölye ve laboratuvarlar)
   const rows = all.filter((b) => (zoneOf !== null ? inZone(b, zoneOf) : floor === WORKSHOP ? b.kind === 'workshop' && !b.zone : !floor || b.floor === floor));
-  // Bütün okul gösterilirken her alan kendi başlığı altında listelenir
-  const sections: { title: string | null; rows: BoardRow[] }[] =
-    !floor && zones.length ? [{ title: null, rows: rows.filter((b) => !(b.kind === 'workshop' && b.zone)) }, ...zones.map((z) => ({ title: z, rows: rows.filter((b) => inZone(b, z)) }))].filter((x) => x.rows.length) : [{ title: null, rows }];
+  // Tahtalar kat kat (tasarım A): her kat, her atölye alanı ve alansız atölyeler kendi başlığı altında
+  const sections = useMemo(() => {
+    const groups = new Map<string, BoardRow[]>();
+    for (const b of rows) {
+      const key = b.kind === 'workshop' ? (b.zone ? b.zone : room.many) : (b.floor ?? 'Diğer');
+      groups.set(key, [...(groups.get(key) ?? []), b]);
+    }
+    const order = [...floors, 'Diğer', ...zones, room.many];
+    return [...groups.entries()].sort(([a], [b]) => (order.indexOf(a) === -1 ? 99 : order.indexOf(a)) - (order.indexOf(b) === -1 ? 99 : order.indexOf(b))).map(([title, list]) => ({ title, rows: list }));
+  }, [rows, floors, zones, room.many]);
   const count = {
     // Sınavdaki tahta kilitlidir
     locked: rows.filter((b) => b.online && !b.unlocked).length,
     open: rows.filter((b) => !b.exam && b.unlocked).length,
     offline: rows.filter((b) => b.paired && !b.online).length,
+    total: rows.length,
     trouble: rows.filter(isTrouble).length,
   };
   const refresh = () => qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
@@ -164,9 +221,41 @@ function TahtaListesi() {
       subtitle={all.length ? `${all.length} tahta · teneffüste kendiliğinden kilitlenir` : undefined}
       refreshing={q.isRefetching}
       onRefresh={() => void q.refetch()}
-      footer={
+      right={
         all.length ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <HeaderButton
+            icon={view === 'plan' ? 'list' : 'map'}
+            label={view === 'plan' ? 'Liste' : 'Kat planı'}
+            onPress={() => {
+              setView(view === 'plan' ? 'list' : 'plan');
+              setFloor(null);
+            }}
+          />
+        ) : undefined
+      }
+      fab={
+        all.length ? (
+          // Altta yüzen işlem çubuğu (tasarım A): son kutular altında kalmasın diye ekran alta boşluk bırakır
+          <View
+            style={{
+              position: 'absolute',
+              left: 16,
+              right: 16,
+              bottom: 12 + insets.bottom,
+              flexDirection: 'row',
+              gap: 8,
+              padding: 8,
+              borderRadius: 24,
+              backgroundColor: colors.elevated,
+              borderWidth: 1,
+              borderColor: colors.elevatedBorder,
+              shadowColor: '#000',
+              shadowOpacity: 0.14,
+              shadowRadius: 16,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 8,
+            }}
+          >
             {canNotice && (
               <Button variant="secondary" icon="megaphone-outline" onPress={() => setNotice(true)} style={{ flex: 1 }}>
                 Anons
@@ -191,12 +280,23 @@ function TahtaListesi() {
         <Empty icon="tv-outline" title="Henüz tahta yok" text="Tahtalar web panelinde Akıllı tahtalar sayfasından eklenir." />
       ) : (
         <>
-          <Card style={{ flexDirection: 'row', gap: 8, padding: 10, borderRadius: 22 }}>
-            <Cell n={count.locked} label="kilitli" bg={tiles.paper.chip} fg={tiles.paper.fg} />
-            <Cell n={count.open} label="açık" bg={tiles.mint.bg} fg={tiles.mint.fg} />
-            <Cell n={count.offline} label="çevrimdışı" bg={tiles.paper.chip} fg={colors.faint} />
-            <Cell n={count.trouble} label="sorunlu" bg={count.trouble ? colors.dangerSoft : tiles.peach.bg} fg={count.trouble ? colors.danger : tiles.peach.fg} />
-          </Card>
+          <MyLessonCard />
+          {/* Bento özet (tasarım A): büyük kutuda kilitli tahta oranı, yanında açık ve sorunlu sayısı */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1.25, borderRadius: 22, padding: 14, backgroundColor: tiles.ink.bg, justifyContent: 'space-between', minHeight: 116 }}>
+              <Text style={{ fontSize: font.xs, fontWeight: '700', color: tiles.ink.sub }}>Şu an</Text>
+              <View>
+                <Text style={{ fontSize: 34, fontWeight: '800', color: tiles.ink.fg, letterSpacing: -1, lineHeight: 38 }}>{`${count.locked}/${count.total}`}</Text>
+                <Text style={{ fontSize: font.xs, fontWeight: '700', color: tiles.ink.sub }}>
+                  {count.offline ? `tahta kilitli · ${count.offline} çevrimdışı` : 'tahta kilitli'}
+                </Text>
+              </View>
+            </View>
+            <View style={{ flex: 1, gap: 8 }}>
+              <Mini n={count.open} label="açık" bg={tiles.mint.bg} fg={tiles.mint.fg} />
+              <Mini n={count.trouble} label="sorunlu" bg={count.trouble ? colors.dangerSoft : tiles.paper.chip} fg={count.trouble ? colors.danger : colors.muted} />
+            </View>
+          </View>
           {faults > 0 && (
             <Pressable accessibilityRole="button" onPress={() => router.push('/tahta/arizalar')}>
               <Banner icon="tool" tone="danger" title={`${faults} açık arıza`} text="Tahtanın testi ve olası neden" right={<Icon name="chevron-forward" size={18} color={colors.danger} />} />
@@ -207,17 +307,6 @@ function TahtaListesi() {
               Sınıfa çağrı
             </Button>
           )}
-          <Segmented
-            options={[
-              { value: 'list', label: 'Liste' },
-              { value: 'plan', label: 'Kat planı' },
-            ]}
-            value={view}
-            onChange={(v) => {
-              setView(v);
-              setFloor(null);
-            }}
-          />
           {error && view === 'plan' && (
             <T size={font.md} color={colors.danger}>
               {error}
@@ -256,56 +345,22 @@ function TahtaListesi() {
             </T>
           )}
           {sections.map((sec) => (
-          <View key={sec.title ?? ''} style={{ gap: 8 }}>
-          {sec.title && (
-            <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted, marginTop: 6, marginLeft: 4 }} accessibilityRole="header">
-              {sec.title}
-            </Text>
-          )}
-          <Card style={{ padding: 0, borderRadius: 22, overflow: 'hidden' }}>
-            {sec.rows.map((b, i) => {
-              const t = toneOf(b);
-              return (
-                <Pressable
-                  key={b.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${b.name}, ${t.label}`}
-                  onPress={() => router.push(`/tahta/${b.id}`)}
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 13, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
-                >
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.kind === 'offline' ? 'transparent' : t.dot, borderWidth: t.kind === 'offline' ? 2 : 0, borderColor: t.dot }} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={2}>
-                      {b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}
-                    </Text>
-                    {b.unlocked?.by && !b.exam ? (
-                      <T size={font.sm} color={colors.muted} lines={1}>
-                        {b.unlocked.by}
-                      </T>
-                    ) : null}
-                    <UpdatePill b={b} />
-                  </View>
-                  <View
-                    style={{
-                      paddingHorizontal: 9,
-                      paddingVertical: 4,
-                      borderRadius: 99,
-                      backgroundColor: t.bg,
-                      borderWidth: t.kind ? 1.5 : 0,
-                      borderStyle: t.kind === 'offline' ? 'dashed' : 'solid',
-                      borderColor: t.kind === 'offline' ? t.dot : colors.borderStrong,
-                    }}
-                  >
-                    <Text style={{ fontSize: font.sm, fontWeight: '800', color: t.fg }}>{t.label}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </Card>
-          </View>
+            <View key={sec.title} style={{ gap: 8 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, marginHorizontal: 4 }}>
+                <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.muted }} accessibilityRole="header">
+                  {sec.title}
+                </Text>
+                <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.faint }}>{`${sec.rows.length} tahta`}</Text>
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
+                {boxW > 0 && sec.rows.map((b) => <BoardBox key={b.id} b={b} mine={b.id === myBoard} width={boxW} onPress={() => router.push(`/tahta/${b.id}`)} />)}
+              </View>
+            </View>
           ))}
             </>
           )}
+          {/* Yüzen işlem çubuğunun altında kalmasın */}
+          <View style={{ height: insets.bottom + 16 }} />
         </>
       )}
       {sendAll && (

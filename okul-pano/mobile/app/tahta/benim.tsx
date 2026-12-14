@@ -1,21 +1,11 @@
-import { errorText } from '@okulpano/shared';
-import { useQueryClient } from '@tanstack/react-query';
-import * as LocalAuthentication from 'expo-local-authentication';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
-import { Platform, View } from 'react-native';
-import { api } from '../../src/api.ts';
-import { useAuth, useSchoolPath } from '../../src/auth.tsx';
-import { useBoards, type UnlockResult } from '../../src/boards.tsx';
+import { View } from 'react-native';
+import { useBoards } from '../../src/boards.tsx';
+import { useBioUnlock } from '../../src/boardLesson.tsx';
 import { BoardTile, TILE_BG } from '../../src/boardTiles.tsx';
-import { classLabel } from '../../src/day.ts';
-import { setLastResult } from '../../src/lastBoard.ts';
-import { useSchoolQuery } from '../../src/data.ts';
 import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Icon, Loading, Screen, T } from '../../src/ui.tsx';
-
-type MyLesson = { board: { id: string; name: string; className: string | null; kind: 'class' | 'workshop'; periodNo: number | null; until: string; open: boolean } | null };
 
 /**
  * Hızlı işlemlerdeki "Akıllı tahta": öğretmenin açtığı tahta varsa onun kontrolü (sınav sayacı, dosya, uzat, kilitle);
@@ -24,40 +14,10 @@ type MyLesson = { board: { id: string; name: string; className: string | null; k
  */
 export default function TahtaBenim() {
   const q = useBoards();
-  // Ders başlayınca kart kendiliğinden çıksın (ekran teneffüste açılmış olabilir)
-  const my = useSchoolQuery<MyLesson>('boards/my-lesson', { refetchInterval: 30_000 });
-  const base = useSchoolPath('boards');
-  const { school } = useAuth();
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { lesson, title, busy, error, unlock: bio } = useBioUnlock();
   if (q.isLoading) return <Screen back title="Akıllı tahta">{<Loading />}</Screen>;
   const mine = q.data?.find((b) => b.mine);
   if (mine) return <Redirect href={`/tahta/${mine.id}`} />;
-  // Telefonun web sürümünde parmak izi yok
-  const lesson = Platform.OS !== 'web' && my.data?.board && !my.data.board.open ? my.data.board : null;
-  const title = lesson ? (lesson.kind === 'workshop' ? lesson.name : lesson.className ? classLabel(lesson.className) : lesson.name) : '';
-
-  const bio = async () => {
-    if (!lesson) return;
-    setError(null);
-    try {
-      if (!(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync()))
-        return setError('Telefonunuzda parmak izi ya da yüz tanıma kurulu değil. Tahtadaki karekodu okutun.');
-      const auth = await LocalAuthentication.authenticateAsync({ promptMessage: `${title} tahtasını aç`, cancelLabel: 'Vazgeç', disableDeviceFallback: true });
-      if (!auth.success) return;
-      setBusy(true);
-      const r = await api<UnlockResult>(`${base}/${lesson.id}/unlock`, { method: 'POST', body: { bio: true } });
-      await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
-      if (!r.ok) return setError(r.reason);
-      setLastResult(r);
-      router.replace(`/tahta/${lesson.id}`);
-    } catch (e) {
-      setError(errorText(e, 'Açılmadı'));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <Screen back title="Akıllı tahta">

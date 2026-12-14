@@ -39,6 +39,11 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
   Okul başka bir otomatik oturum ayarlamışsa o korunuyor. Program kaldırılınca bu ayar da kalkıyor.
 - [ ] Dersi olan müdür yardımcısı tahtayı derste açınca "Derslerimi hazırla"da eklediği dosya ve bağlantılar tahtaya geliyor.
 - [ ] Telefonda "Akıllı tahta" ekranı teneffüste açık bırakılsa da ders başlayınca en geç 30 saniyede "Parmak iziyle aç" çıkıyor.
+- [ ] Telefon 1.54.23 Akıllı tahtalar (idare): üstte turkuaz özet kutusu ("20/24 kilitli"), yanında açık ve sorunlu sayısı.
+  Tahtalar kat kat üçlü kutular, rengi durumunu söylüyor. Anons, Dosya ve Kilitle altta yüzen çubukta, son kutu
+  çubuğun altında kalmıyor. Kat planı sağ üstteki düğmeyle açılıyor. Açık ve koyu temada kontrol edildi.
+- [ ] Dersi olan idarecide ders saatinde en üstte "10-B tahtası kilitli" kartı: "Parmak iziyle aç" ve "Derslerimi hazırla".
+  Kendi dersinin tahtası listede turkuaz çerçeveli ve "Dersiniz" yazıyor. Ders yokken yalnızca küçük "Derslerimi hazırla" bağlantısı var.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.
 - [ ] Telefonda kat planı (1.54.20): odanın kapısı duvarda boşluk olarak görünüyor, açık ve koyu temada.
