@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import type { ComponentType } from 'react';
+import { requireNativeViewManager, requireOptionalNativeModule } from 'expo-modules-core';
+import type { ViewProps } from 'react-native';
 
 /** Tam ekran alarm (yalnızca Android uygulamasında; web ve iPhone'da yok) */
 export interface DutyAlarmItem {
@@ -24,6 +26,24 @@ interface DutyAlarmNative {
   canFullScreen(): boolean;
   openExactSettings(): void;
   openFullScreenSettings(): void;
+  /** 1.54.26 ve sonrası: yerel saat çarkı var */
+  hasTimeWheel?(): boolean;
 }
 
 export const DutyAlarm: DutyAlarmNative | null = Platform.OS === 'android' ? requireOptionalNativeModule<DutyAlarmNative>('DutyAlarm') : null;
+
+export type NativeTimeWheelProps = ViewProps & {
+  hour: number;
+  minute: number;
+  color: string;
+  onTimeChange: (e: { nativeEvent: { hour: number; minute: number } }) => void;
+};
+
+/** Android'in kendi çark bileşeniyle saat sayacı; uygulamanın eski sürümünde (yerel parça yoksa) null */
+export const NativeTimeWheel: ComponentType<NativeTimeWheelProps> | null = (() => {
+  try {
+    return DutyAlarm?.hasTimeWheel?.() ? requireNativeViewManager<NativeTimeWheelProps>('DutyAlarm') : null;
+  } catch {
+    return null;
+  }
+})();

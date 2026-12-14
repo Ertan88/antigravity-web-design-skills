@@ -50,6 +50,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Telefon 1.54.24 alarm: geri tuşu ya da geri hareketi alarmı ertelemiyor; kaydırarak kapatılan alarm 10 dk sonra yeniden çalmıyor.
 - [ ] Telefon 1.54.24: alarm kurarken saat ve dakika çarkı takılmadan dönüyor.
 - [ ] Telefon 1.54.25 alarm: tam ekran alarmın arka planında turkuaz, mor ve mavi renkler yavaşça akıyor; yazılar okunaklı.
+- [ ] Telefon 1.54.26 alarm: saat ve dakika çarkı telefonun kendi çarkıyla akıcı dönüyor, bırakınca seçilen saat kaydediliyor; alarm ekranının arka planındaki renkler gözle görülür biçimde akıyor (pil tasarrufunda da).
   Telefonda animasyonlar kapalıysa arka plan hareketsiz.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.

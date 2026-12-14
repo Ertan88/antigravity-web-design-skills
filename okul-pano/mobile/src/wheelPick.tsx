@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef } from 'react';
 import { Animated, FlatList, Platform, Pressable, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { centeredText, fontFor, Text } from './text.tsx';
 import { colors } from './theme.ts';
+import { NativeTimeWheel } from '../modules/duty-alarm/index.ts';
 
 const ROW = 58;
 const VISIBLE = 3;
@@ -117,6 +118,24 @@ const Cell = memo(function Cell({ i, count, y, onPress }: { i: number; count: nu
 
 /** Saat ve dakika sayacı ("HH:MM"): iki döner sütun, ortada seçili değerin bandı */
 export function TimeWheel({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  // Android uygulamasında telefonun kendi çarkı: kaydırma tamamen yerelde, takılmaz
+  if (NativeTimeWheel) return <NativeWheel value={value} onChange={onChange} />;
+  return <JsTimeWheel value={value} onChange={onChange} />;
+}
+
+function NativeWheel({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const Wheel = NativeTimeWheel!;
+  const h = Number(value.slice(0, 2)) || 0;
+  const m = Number(value.slice(3, 5)) || 0;
+  return (
+    <View style={{ height: ROW * VISIBLE, justifyContent: 'center' }} accessibilityLabel={`Saat ${two(h)}:${two(m)}`}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: ROW, height: ROW, borderRadius: 16, backgroundColor: colors.primarySoft }} />
+      <Wheel style={{ height: ROW * VISIBLE, alignSelf: 'stretch' }} hour={h} minute={m} color={colors.ink} onTimeChange={(e) => onChange(`${two(e.nativeEvent.hour)}:${two(e.nativeEvent.minute)}`)} />
+    </View>
+  );
+}
+
+function JsTimeWheel({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const h = Number(value.slice(0, 2)) || 0;
   const m = Number(value.slice(3, 5)) || 0;
   // Güncel değer ref'te: sütunlara her seferinde aynı işlev verilir, birinin değişmesi ötekini yeniden çizmez

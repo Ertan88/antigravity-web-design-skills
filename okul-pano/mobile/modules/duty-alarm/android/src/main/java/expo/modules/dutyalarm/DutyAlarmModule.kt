@@ -40,6 +40,16 @@ class DutyAlarmModule : Module() {
 
     Function("canExact") { AlarmScheduler.canExact(context) }
 
+    // JS bu işlev varsa yerel saat çarkını kullanır (eski uygulama sürümünde yok)
+    Function("hasTimeWheel") { true }
+
+    View(TimeWheelView::class) {
+      Events("onTimeChange")
+      Prop("hour") { view: TimeWheelView, h: Int -> view.setTime(h, view.currentMinute()) }
+      Prop("minute") { view: TimeWheelView, m: Int -> view.setTime(view.currentHour(), m) }
+      Prop("color") { view: TimeWheelView, c: String? -> view.setColor(c) }
+    }
+
     Function("canFullScreen") {
       if (Build.VERSION.SDK_INT >= 34) (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).canUseFullScreenIntent() else true
     }
