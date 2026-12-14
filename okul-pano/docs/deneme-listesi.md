@@ -44,6 +44,11 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
   çubuğun altında kalmıyor. Kat planı sağ üstteki düğmeyle açılıyor. Açık ve koyu temada kontrol edildi.
 - [ ] Dersi olan idarecide ders saatinde en üstte "10-B tahtası kilitli" kartı: "Parmak iziyle aç" ve "Derslerimi hazırla".
   Kendi dersinin tahtası listede turkuaz çerçeveli ve "Dersiniz" yazıyor. Ders yokken yalnızca küçük "Derslerimi hazırla" bağlantısı var.
+- [ ] Telefon 1.54.24 alarm: telefon sessiz ya da titreşim modundayken alarm sesle çalıyor ve titriyor. Alarm sesi
+  tamamen kısıksa yarı sese açılıyor. "Kapat" ya da kaydırınca ses hemen susuyor.
+- [ ] Telefon 1.54.24 alarm: kilitli telefonda şifre tuş takımı değil, doğrudan alarm ekranı çıkıyor.
+- [ ] Telefon 1.54.24 alarm: geri tuşu ya da geri hareketi alarmı ertelemiyor; kaydırarak kapatılan alarm 10 dk sonra yeniden çalmıyor.
+- [ ] Telefon 1.54.24: alarm kurarken saat ve dakika çarkı takılmadan dönüyor.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.
 - [ ] Telefonda kat planı (1.54.20): odanın kapısı duvarda boşluk olarak görünüyor, açık ve koyu temada.

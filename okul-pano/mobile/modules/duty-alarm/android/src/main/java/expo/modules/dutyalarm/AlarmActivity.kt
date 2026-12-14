@@ -1,8 +1,6 @@
 package expo.modules.dutyalarm
 
 import android.app.Activity
-import android.app.KeyguardManager
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -32,9 +30,9 @@ class AlarmActivity : Activity() {
     super.onCreate(savedInstanceState)
     current = WeakReference(this)
     if (Build.VERSION.SDK_INT >= 27) {
+      // Kilit ekranının üstünde açılır; kilit açılması istenmez (eskiden şifre tuş takımı alarmın önüne geliyordu)
       setShowWhenLocked(true)
       setTurnScreenOn(true)
-      (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).requestDismissKeyguard(this, null)
     } else {
       @Suppress("DEPRECATION")
       window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
@@ -128,13 +126,10 @@ class AlarmActivity : Activity() {
     setContentView(root)
   }
 
-  /** Geri tuşu kapatmaz (cepte yanlışlıkla basılabilir): 10 dakika erteler. Ertelenemiyorsa (nöbet yaklaştı) hiçbir şey
-   *  yapmaz; alarm kaydırarak kapatılır. */
-  @Deprecated("Geri tuşu alarmı erteler")
+  /** Geri tuşu ve geri hareketi hiçbir şey yapmaz: alarm yalnızca kaydırarak kapanır ya da düğmeyle ertelenir.
+   *  (Eskiden geri erteliyordu; ekranı kapatmak için geri hareketi yapan kişinin alarmı 10 dk sonra yeniden çalıyordu.) */
+  @Deprecated("Geri alarmı kapatmaz")
   override fun onBackPressed() {
-    val id = alarmId ?: return
-    val a = AlarmStore.find(this, id)
-    if (a != null && AlarmNotifier.canSnooze(a)) send(AlarmScheduler.ACTION_SNOOZE, id)
   }
 
   companion object {

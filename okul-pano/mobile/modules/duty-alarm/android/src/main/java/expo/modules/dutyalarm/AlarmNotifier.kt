@@ -4,13 +4,13 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 
-/** Alarm bildirimi: tam ekran açılır, alarm sesiyle (sessiz modda da) 1 dakika çalar; sonra sessiz bildirim kalır */
+/** Alarm bildirimi: tam ekran açılır, alarm sesiyle (sessiz modda da, AlarmSound) 1 dakika çalar; sonra sessiz bildirim kalır */
 object AlarmNotifier {
-  private const val RING_CHANNEL = "okul-yayin-alarm"
+  // Sesi uygulama çalar (AlarmSound): kanal sessizdir. Eski sesli kanal silinir (kanalın ayarı sonradan değişmez).
+  private const val RING_CHANNEL = "okul-yayin-alarm-2"
+  private const val OLD_RING_CHANNEL = "okul-yayin-alarm"
   private const val QUIET_CHANNEL = "okul-yayin-alarm-sessiz"
 
   fun notificationId(id: String) = ("alarm$id").hashCode()
@@ -37,20 +37,21 @@ object AlarmNotifier {
     if (Build.VERSION.SDK_INT < 26) return
     val ring = NotificationChannel(RING_CHANNEL, "Alarm", NotificationManager.IMPORTANCE_HIGH).apply {
       description = "Nöbet sabahı ve kurduğunuz alarmlar"
-      setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-      enableVibration(true)
-      vibrationPattern = longArrayOf(0, 600, 400, 600, 400)
+      setSound(null, null)
+      enableVibration(false)
       setBypassDnd(true)
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
     }
     val quiet = NotificationChannel(QUIET_CHANNEL, "Alarm (çaldıktan sonra)", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null) }
+    nm(c).deleteNotificationChannel(OLD_RING_CHANNEL)
     nm(c).createNotificationChannel(ring)
     nm(c).createNotificationChannel(quiet)
   }
 
   fun canSnooze(a: Alarm): Boolean = a.until <= 0 || System.currentTimeMillis() + AlarmScheduler.SNOOZE_MS < a.until
 
-  fun ring(c: Context, a: Alarm) {
+  /** Çalan alarmın bildirimi (ön plan hizmetinin de bildirimi) */
+  fun build(c: Context, a: Alarm): Notification {
     channels(c)
     val title = listOf(a.headline, a.place).filter { it.isNotBlank() }.joinToString(" · ")
     val k = kind(a.id)
@@ -71,11 +72,17 @@ object AlarmNotifier {
     if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(AlarmScheduler.RING_MS)
     if (Build.VERSION.SDK_INT < 26) {
       @Suppress("DEPRECATION")
-      b.setPriority(Notification.PRIORITY_MAX).setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+      b.setPriority(Notification.PRIORITY_MAX)
     }
-    val n = b.build()
-    n.flags = n.flags or Notification.FLAG_INSISTENT
-    nm(c).notify(notificationId(a.id), n)
+    return b.build()
+  }
+
+  fun post(c: Context, id: String, n: Notification) = nm(c).notify(notificationId(id), n)
+
+  fun ring(c: Context, a: Alarm) {
+    // Önce ses: hizmet başlatılamasa da çalar
+    AlarmSound.start(c)
+    if (!AlarmService.start(c, a.id)) post(c, a.id, build(c, a))
     AlarmStore.setRinging(c, a.id, true)
     AlarmScheduler.later(c, AlarmScheduler.ACTION_TIMEOUT, a.id, AlarmScheduler.RING_MS)
     // Ekran kapalıysa alarm ekranı ayrıca doğrudan açılmaya çalışılır (bazı telefonlar tam ekran bildirimi yalnızca
@@ -91,6 +98,8 @@ object AlarmNotifier {
 
   /** Susturur; quiet: kapatılmadan süre dolduysa sessiz bildirim kalır */
   fun stop(c: Context, a: Alarm?, id: String, quiet: Boolean) {
+    AlarmSound.stop()
+    AlarmService.stop(c)
     nm(c).cancel(notificationId(id))
     val wasRinging = AlarmStore.isRinging(c, id)
     AlarmStore.setRinging(c, id, false)
