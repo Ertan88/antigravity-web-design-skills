@@ -9,7 +9,7 @@ import { colors, font } from './theme.ts';
 import { Badge, Button, Card, T } from './ui.tsx';
 
 /*
- * Genel ayarlar › Okul › Okul yedeği (mobil): ücretli sürümde okulun bütün kayıtları ve görselleri ZIP olarak iner
+ * Genel ayarlar › Okul › Okul yedeği (mobil): Profesyonel pakette okulun bütün kayıtları ve görselleri ZIP olarak iner
  * (paylaşım menüsünden "Dosyalara kaydet"). Geri yükleme en ağır işlem olduğu için web panelinden yapılır.
  * Ücretsiz denemede kilitli görünür; yalnızca okul müdürüne görünür.
  */
@@ -45,14 +45,14 @@ export function BackupCard() {
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Okul yedeği</Text>
-        {s.locked && <Badge tone="warning">🔒 Ücretli sürümde</Badge>}
+        {s.locked && <Badge tone="warning">🔒 Profesyonel pakette</Badge>}
       </View>
       <T size={font.md} color={colors.muted}>
         Okulun bütün kayıtları ve görselleri tek dosyada (ZIP) iner. Dosya kişisel veri içerir, güvenli saklayın. Geri yükleme bilgisayardan, web panelinin Genel Ayarlar sayfasından yapılır.
       </T>
       {s.locked ? (
         <Card tone="warning">
-          <T size={font.md}>Yedekleme ücretli sürümde kullanılır. Deneme süresince verileriniz sunucuda her gece yedeklenir.</T>
+          <T size={font.md}>Okul yedeği Profesyonel pakette kullanılır. Verileriniz sunucuda her gece yedeklenir.</T>
         </Card>
       ) : (
         s.lastBackupAt && (

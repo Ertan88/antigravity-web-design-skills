@@ -1,4 +1,4 @@
-import type { AcademicCalendarData, AnnouncementDesign, BoardDevice, BoardFaultChecks, BoardLayout, ConductGroup, EmergencyType, Period, SchoolLevel, SchoolSettings, ScreenDisplay } from '@okulpano/shared';
+import type { AcademicCalendarData, AnnouncementDesign, BoardDevice, BoardFaultChecks, BoardLayout, ConductGroup, EmergencyType, FeatureOverrides, Period, SchoolLevel, SchoolSettings, ScreenDisplay } from '@okulpano/shared';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -177,6 +177,10 @@ export const schools = pgTable('schools', {
   /** Abonelik altyapısı: plan ve ekran limiti şimdiden şemada */
   plan: text('plan').$type<'trial' | 'basic' | 'pro'>().notNull().default('trial'),
   maxScreens: integer('max_screens').notNull().default(3),
+  /** Okula özel özellik istisnası (platform yöneticisi): paketin dışında açılan ya da paketten kapatılan özellikler */
+  featureOverrides: jsonb('feature_overrides').$type<FeatureOverrides>().notNull().default({}),
+  /** Kayıtta okulun ilgilendiği paket (yalnızca istek; deneme sonrası paketi platform yöneticisi atar) */
+  requestedPlan: text('requested_plan').$type<'basic' | 'pro'>(),
   /** Etkin acil durum (deprem, yangın…): doluysa bütün panolar tam ekran uyarı gösterir */
   emergency: jsonb('emergency').$type<{ type: EmergencyType; message: string | null; sound: boolean; startedAt: string; startedBy: string | null }>(),
   isActive: isActive(),
@@ -1574,6 +1578,7 @@ export const signups = pgTable(
     phone: encryptedText('phone').notNull(),
     passwordHash: text('password_hash').notNull(),
     marketingConsent: boolean('marketing_consent').notNull().default(false),
+    requestedPlan: text('requested_plan').$type<'basic' | 'pro'>(),
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),

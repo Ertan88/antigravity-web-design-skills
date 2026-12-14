@@ -19,6 +19,7 @@ import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles, font } from '../../src/theme.ts';
 import { Banner, Button, Chip, confirm, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, T } from '../../src/ui.tsx';
+import { withFeature } from '../../src/lockedFeature.tsx';
 
 /*
  * Akıllı tahtalar (mobil): kat kat tahtaların durumu; nöbetçi ve idare açar ya da kilitler. Teneffüste bütün tahtalar
@@ -119,7 +120,9 @@ function BoardBox({ b, mine, width, onPress }: { b: BoardRow; mine: boolean; wid
   );
 }
 
-export default function Tahtalar() {
+export default withFeature('boards', 'Tahtalar', Tahtalar);
+
+function Tahtalar() {
   const { role: who, school } = useAuth();
   // Tahta listesi idarede ve tahta sorumlularında; öğretmen kendi açtığı tahtaya Bugün'deki "Akıllı tahta" düğmesinden ulaşır
   if (who !== 'owner' && who !== 'admin' && !school?.boardManager) return <Redirect href="/tahta/benim" />;

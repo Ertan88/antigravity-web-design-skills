@@ -3,7 +3,7 @@ import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from './text.tsx';
 import { membershipLabel, useAuth } from './auth.tsx';
 import { useBoards } from './boards.tsx';
-import { useEvents, useExamSchedule, useExams, useInbox, useMeToday, useNow, useUpcomingHolidays, type MeToday } from './data.ts';
+import { useEvents, useExamSchedule, useExams, useFeature, useInbox, useMeToday, useNow, useUpcomingHolidays, type MeToday } from './data.ts';
 import { relativeDayWord } from '@okulpano/shared/coverText';
 import { examRoles } from '@okulpano/shared/examCore';
 import { zonedParts } from '@okulpano/shared/time';
@@ -119,7 +119,9 @@ export function TeacherHome() {
     ...(hasBoards ? [{ label: 'Akıllı tahta', icon: 'qr-code-outline' as IconName, tone: 'lilac' as TileTone, to: '/tahta/benim' }] : []),
   ];
   const examCard = !day?.holiday && exam;
-  const observeCard = observing ? { title: `${dative(classLabel(observing))} gözlem ekle`, name: classLabel(observing) } : null;
+  // Gözlem paketinde değilse "gözlem ekle" kartı çıkmaz
+  const conductOn = useFeature('conduct');
+  const observeCard = observing && conductOn ? { title: `${dative(classLabel(observing))} gözlem ekle`, name: classLabel(observing) } : null;
   return (
     <Screen topColor={heroTop()} refreshing={today.isRefetching} onRefresh={() => void today.refetch()}>
       <HomeHero name={me?.user.fullName} school={school?.name} schoolType={school?.schoolType} role={school ? membershipLabel(school) : 'Öğretmen'} right={<NotificationsButton glass />}>

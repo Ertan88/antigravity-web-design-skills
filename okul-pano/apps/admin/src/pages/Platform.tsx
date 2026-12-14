@@ -1,7 +1,7 @@
 import { Stepper } from '../components/numberControls.tsx';
 import { HoldButton } from '../components/confirm.tsx';
 import { schoolFullName } from '@okulpano/shared';
-import { createSchoolSchema, PLANS, trialStatus, type Plan, errorText } from '@okulpano/shared';
+import { createSchoolSchema, PLANS, trialStatus, type Plan, errorText, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Building2, CalendarPlus, Check, ChevronRight, Download, Inbox, Lock, Plus, Power, Search, Trash2 } from '../components/icons.tsx';
 import { FilterChips, MoreMenu, PanelRow, PanelSection, SearchBox, SidePanel } from '../components/platformUi.tsx';
@@ -34,7 +34,13 @@ type Row = School & {
   canOpen: boolean;
   /** Okulun müdürü (ad ve e-posta; üye listesi platforma açık değil) */
   owner: { fullName: string; email: string } | null;
+  /** Paketten bağımsız, bu okula özel açılan ya da kapatılan özellikler */
+  featureOverrides?: FeatureOverrides;
+  /** Kayıtta okulun ilgilendiğini söylediği paket (yalnızca istek) */
+  requestedPlan?: 'basic' | 'pro' | null;
 };
+
+const REQUESTED_PLAN_TEXT = { basic: 'Temel', pro: 'Profesyonel' } as const;
 
 type TrialFlag = 'code' | 'phone' | 'device';
 const TRIAL_FLAG_TEXT: Record<TrialFlag, string> = {
@@ -57,6 +63,7 @@ interface Signup {
   email: string;
   phone: string;
   marketingConsent: boolean;
+  requestedPlan?: 'basic' | 'pro' | null;
   createdAt: string;
   expired: boolean;
 }
@@ -100,7 +107,7 @@ export function Platform() {
 
   const create = useMutation({ mutationFn: (body: unknown) => api('/api/platform/schools', { method: 'POST', body }) });
   const patch = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Partial<Pick<School, 'plan' | 'maxScreens' | 'isActive'>> & { extendTrialDays?: number; approveTrial?: true } }) =>
+    mutationFn: ({ id, body }: { id: string; body: Partial<Pick<School, 'plan' | 'maxScreens' | 'isActive'>> & { extendTrialDays?: number; approveTrial?: true; featureOverrides?: FeatureOverrides } }) =>
       api(`/api/platform/schools/${id}`, { method: 'PATCH', body }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['platform', 'schools'] }),
     onError: (e) => toast.error(e.message),
@@ -210,6 +217,7 @@ export function Platform() {
                   <div className="text-xs text-slate-500">
                     {x.phone}
                     {x.marketingConsent && ' · ileti izni var'}
+                    {x.requestedPlan && ` · paket isteği: ${REQUESTED_PLAN_TEXT[x.requestedPlan]}`}
                   </div>
                 </Td>
                 <Td className="whitespace-nowrap text-slate-500">
@@ -499,6 +507,27 @@ function SchoolMenu({ s, onOwner, onExtend, onActive, onExport, onDelete }: { s:
   );
 }
 
+/** Tek özellik: pakete göre, elle açık ya da elle kapalı */
+function FeatureRow({ feature, plan, value, onChange }: { feature: Feature; plan: Plan; value: boolean | undefined; onChange: (v: boolean | null) => void }) {
+  const byPlan = planFeatures(plan)[feature];
+  const current = value === undefined ? '' : value ? 'on' : 'off';
+  return (
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <span className="text-slate-500">{FEATURES[feature]}</span>
+      <Select
+        value={current}
+        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value === 'on')}
+        className="h-9 w-48"
+        aria-label={FEATURES[feature]}
+      >
+        <option value="">Pakete göre ({byPlan ? 'Açık' : 'Kapalı'})</option>
+        <option value="on">Açık</option>
+        <option value="off">Kapalı</option>
+      </Select>
+    </div>
+  );
+}
+
 /** Okulun ayrıntısı (sağdan açılan panel; telefonda tam ekran): abonelik, okul, müdür, dışa aktarma ve silme */
 function SchoolPanel({
   s,
@@ -512,7 +541,7 @@ function SchoolPanel({
 }: {
   s: Row;
   onClose: () => void;
-  onPatch: (body: { plan?: Plan; maxScreens?: number; extendTrialDays?: number; approveTrial?: true }) => void;
+  onPatch: (body: { plan?: Plan; maxScreens?: number; extendTrialDays?: number; approveTrial?: true; featureOverrides?: FeatureOverrides }) => void;
   approving: boolean;
   onActive: (x: boolean) => void;
   onOwner: () => void;
@@ -577,6 +606,7 @@ function SchoolPanel({
                   ))}
                 </Select>
               </div>
+              {s.requestedPlan && row('İstenen paket', REQUESTED_PLAN_TEXT[s.requestedPlan])}
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-slate-500">
                   Ekran <span className="text-xs">({s.screenCount} kullanılıyor)</span>
@@ -597,6 +627,15 @@ function SchoolPanel({
                 <span className="text-slate-500">Abonelik açık</span>
                 <Toggle checked={s.isActive} onChange={(x) => onActive(x)} />
               </div>
+            </>,
+          )}
+          {section(
+            'Özellikler',
+            <>
+              {FEATURE_KEYS.map((k) => (
+                <FeatureRow key={k} feature={k} plan={s.plan} value={s.featureOverrides?.[k]} onChange={(v) => onPatch({ featureOverrides: { [k]: v } })} />
+              ))}
+              <p className="text-xs text-slate-500">Pakette olmayan bir özellik bu okula açılabilir, pakette olan biri kapatılabilir.</p>
             </>,
           )}
           {section(

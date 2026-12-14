@@ -356,6 +356,11 @@ export const adminUpdateSchoolSchema = z.object({
   extendTrialDays: z.number().int().min(1).max(365).optional(),
   /** Deneme kötüye kullanımı işareti olan okulu onaylar: okul açılır, TV eşleştirmesi denetlenmez */
   approveTrial: z.literal(true).optional(),
+  /** Okula özel özellik istisnası: true açar, false kapatır, null pakete bırakır */
+  featureOverrides: z
+    .object({ boards: z.boolean().nullable(), internship: z.boolean().nullable(), conduct: z.boolean().nullable(), backup: z.boolean().nullable() })
+    .partial()
+    .optional(),
 });
 
 /* ---------- Kimlik ve kullanıcılar ---------- */
@@ -418,6 +423,8 @@ export const signupSchema = z
     password: newPassword,
     kvkk: z.literal(true, { error: 'Aydınlatma metnini onaylayın' }),
     marketing: z.boolean().default(false),
+    /** İlgilenilen paket (yalnızca istek; denemede bütün özellikler açık) */
+    requestedPlan: z.enum(['basic', 'pro']).nullable().optional(),
     /** Bot tuzağı: insanlar bu alanı görmez, doluysa kayıt sessizce yok sayılır */
     website: z.string().max(200).optional(),
   })

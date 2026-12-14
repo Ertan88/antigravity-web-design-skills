@@ -624,6 +624,13 @@
       "when": 1799548800000,
       "tag": "0088_board_job_note",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1799635200000,
+      "tag": "0089_plan_features",
+      "breakpoints": true
     }
   ]
 }

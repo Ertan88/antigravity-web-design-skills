@@ -83,6 +83,7 @@ export function Signup() {
   const [form, setForm] = useState({ institutionCode: '', schoolName: '', schoolType: '', city: '', district: '', ownerName: '', email: '', phone: '', password: '' });
   const [kvkk, setKvkk] = useState(false);
   const [marketing, setMarketing] = useState(false);
+  const [requestedPlan, setRequestedPlan] = useState<'' | 'basic' | 'pro'>('');
   const [website, setWebsite] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +95,7 @@ export function Signup() {
     setBusy(true);
     setError(null);
     try {
-      setSent(await api<{ emailed: boolean }>('/api/signup', { method: 'POST', body: { ...form, kvkk, marketing, website } }));
+      setSent(await api<{ emailed: boolean }>('/api/signup', { method: 'POST', body: { ...form, kvkk, marketing, website, requestedPlan: requestedPlan || null } }));
     } catch (err) {
       setError(errorText(err, 'Kayıt yapılamadı.'));
     } finally {
@@ -183,6 +184,15 @@ export function Signup() {
             )}
           </Field>
           <PlaceSelect required province={form.city} district={form.district} onChange={(city, district) => setForm((f) => ({ ...f, city, district }))} />
+          <Field label="İlgilendiğiniz paket" help="Deneme süresince bütün özellikler açıktır. Paketi deneme bitince birlikte belirleriz.">
+            {(id) => (
+              <Select id={id} value={requestedPlan} onChange={(e) => setRequestedPlan(e.target.value as '' | 'basic' | 'pro')}>
+                <option value="">Henüz karar vermedim</option>
+                <option value="basic">Temel</option>
+                <option value="pro">Profesyonel</option>
+              </Select>
+            )}
+          </Field>
         </Step>
 
         <Step n={2} title="Yetkili · okul müdürü hesabı">

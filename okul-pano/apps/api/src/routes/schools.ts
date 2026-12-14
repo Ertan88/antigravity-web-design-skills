@@ -1,4 +1,4 @@
-import { adminUpdateSchoolSchema, ownershipTransferSchema, schoolFullName, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
+import { adminUpdateSchoolSchema, FEATURE_KEYS, FEATURES, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
 import { schoolOwners, transferOwnership } from '../lib/ownership.ts';
 import { and, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -8,7 +8,8 @@ import { announcements, auditLogs, boards, memberships, notifications, schools, 
 import { boardHub } from '../lib/boards.ts';
 import { hashPassword } from '../lib/crypto.ts';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.ts';
-import { notifyUsers } from '../lib/push.ts';
+import { notifyUsers, tell } from '../lib/push.ts';
+import type { AppDeps } from '../context.ts';
 import { addToInbox, untilText } from './notifications.ts';
 import { geocode } from '../lib/weather.ts';
 import { SAMPLE_TABLES, seedSchoolContent, type SampleData } from '../seed-data.ts';
@@ -34,6 +35,8 @@ export function publicSchool(s: typeof schools.$inferSelect, withSecrets = false
     longitude: s.longitude,
     settings: withSecrets ? settings : { ...settings, tvExitPin: null },
     plan: s.plan,
+    /** Açık özellikler (paket + okula özel istisna); kapalı olanlar menüde kilitli görünür */
+    features: schoolFeatures(s),
     maxScreens: s.maxScreens,
     isActive: s.isActive,
     trialEndsAt: s.trialEndsAt,
@@ -41,6 +44,37 @@ export function publicSchool(s: typeof schools.$inferSelect, withSecrets = false
     supportAccessUntil: s.supportAccessUntil,
     hasSampleData: Boolean(s.sampleData && Object.values(s.sampleData).some((ids) => ids.length)),
   };
+}
+
+/**
+ * Paket ya da okula özel istisna değişince kapanan ve açılan özellikler okul müdürüne bildirilir. Akıllı tahta kilidi
+ * kapanınca tahtalar kilitlemeyi bırakır (planı yeniden alırlar); veri silinmez.
+ */
+async function tellFeatureChanges(deps: AppDeps, before: typeof schools.$inferSelect, after: typeof schools.$inferSelect) {
+  const a = schoolFeatures(before);
+  const b = schoolFeatures(after);
+  const off = FEATURE_KEYS.filter((k) => a[k] && !b[k]);
+  const on = FEATURE_KEYS.filter((k) => !a[k] && b[k]);
+  if (!off.length && !on.length) return;
+  const [owner] = await deps.db
+    .select({ id: memberships.userId })
+    .from(memberships)
+    .where(and(eq(memberships.schoolId, after.id), eq(memberships.role, 'owner')));
+  if (!owner) return;
+  const list = (ks: Feature[]) => ks.map((k) => FEATURES[k]).join(', ');
+  const parts = [
+    on.length ? `Açılan özellikler: ${list(on)}.` : '',
+    off.length ? `Kapanan özellikler: ${list(off)}. Kayıtlar silinmedi; paket dönünce yerinde olur.` : '',
+    off.includes('boards') ? 'Akıllı tahtalar artık kilitlenmez.' : '',
+  ].filter(Boolean);
+  await tell(deps, after.id, [owner.id], {
+    kind: 'plan-features',
+    key: `plan-features:${after.id}:${Date.now()}`,
+    title: `Paketiniz: ${PLANS[after.plan]}`,
+    body: parts.join(' '),
+    to: '/ayarlar',
+    url: '/genel-ayarlar',
+  });
 }
 
 export async function schoolRoutes(app: FastifyInstance) {
@@ -334,6 +368,8 @@ export async function schoolRoutes(app: FastifyInstance) {
       /** Onay bekleyen deneme kötüye kullanımı işaretleri (onaylanınca boş döner) */
       trialFlags: r.school.trialApprovedAt ? [] : r.school.trialFlags,
       member: own.has(r.school.id),
+      featureOverrides: r.school.featureOverrides,
+      requestedPlan: r.school.requestedPlan,
       canOpen: own.has(r.school.id) || (r.school.supportAccessUntil?.getTime() ?? 0) > now,
     }));
   });
@@ -384,9 +420,15 @@ export async function schoolRoutes(app: FastifyInstance) {
   app.patch('/api/platform/schools/:id', platform, async (req) => {
     const { id } = req.params as { id: string };
     if (!UUID_RE.test(id)) throw notFound();
-    const { extendTrialDays, approveTrial, ...body } = parse(adminUpdateSchoolSchema, req.body);
+    const { extendTrialDays, approveTrial, featureOverrides: overrideChanges, ...body } = parse(adminUpdateSchoolSchema, req.body);
     const [current] = await db.select().from(schools).where(eq(schools.id, id));
     if (!current) throw notFound();
+    // Okula özel istisna: null olan özellik pakete bırakılır
+    const overrides: FeatureOverrides = { ...current.featureOverrides };
+    for (const [k, v] of Object.entries(overrideChanges ?? {}) as [Feature, boolean | null | undefined][]) {
+      if (v === null) delete overrides[k];
+      else if (typeof v === 'boolean') overrides[k] = v;
+    }
     const plan = body.plan ?? current.plan;
     const trial: Partial<typeof schools.$inferInsert> =
       plan !== 'trial'
@@ -404,8 +446,13 @@ export async function schoolRoutes(app: FastifyInstance) {
     const flagged = current.trialFlags.length > 0 && !current.trialApprovedAt;
     const approving = flagged && (approveTrial || (body.isActive === true && !current.isActive));
     const review: Partial<typeof schools.$inferInsert> = approving ? { trialApprovedAt: new Date(), isActive: true } : {};
-    const [updated] = await db.update(schools).set({ ...body, ...trial, ...review }).where(eq(schools.id, id)).returning();
+    const [updated] = await db
+      .update(schools)
+      .set({ ...body, ...trial, ...review, ...(overrideChanges ? { featureOverrides: overrides } : {}) })
+      .where(eq(schools.id, id))
+      .returning();
     if (!updated) throw notFound();
+    await tellFeatureChanges(app.deps, current, updated).catch(() => {});
     if (approving && !current.isActive) {
       const owner = (await schoolOwners(app.deps)).get(id);
       if (owner) {

@@ -1,4 +1,5 @@
 import type { Permission } from '@okulpano/shared/permissions';
+import type { Feature } from '@okulpano/shared/features';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { AccountsSheet } from '../../src/accountsSheet.tsx';
@@ -7,7 +8,7 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../../src/text.tsx';
 import { membershipLabel, useAuth } from '../../src/auth.tsx';
 import { schoolFullName } from '@okulpano/shared';
-import { useInternshipAccess, useMyLeaves } from '../../src/data.ts';
+import { useInternshipAccess, useMyLeaves, useSchoolInfo } from '../../src/data.ts';
 import { useContactRequests, useOpenSchool } from '../../src/platform.tsx';
 import { useBoards } from '../../src/boards.tsx';
 import { colors, radius, type TileTone, font } from '../../src/theme.ts';
@@ -24,6 +25,8 @@ interface Item {
   to?: string;
   onPress?: () => void;
   right?: React.ReactNode;
+  /** Okulun paketinde olmayan özellik: satır kilit simgesiyle görünür, ekran kilit kartını açar (tasarım B) */
+  feature?: Feature;
 }
 
 /** İçerik türleri ve onları açan yetki (Menü › İçerik; editörde yalnız verilenler) */
@@ -149,6 +152,9 @@ export default function Menu() {
   const theme = useThemeMode();
   const leaves = useMyLeaves();
   const internship = useInternshipAccess();
+  const info = useSchoolInfo();
+  const features = info.data?.features;
+  const featureOn = (f: Feature) => features?.[f] ?? true;
   const pendingLeaves = (leaves.data ?? []).filter((l) => l.approvalStatus === 'pending').length;
   const managerial = role === 'owner' || role === 'admin';
 
@@ -247,9 +253,9 @@ export default function Menu() {
       ...content,
     ]);
     // Akıllı tahta yönetimi idarede ve tahta sorumlularında; öğretmen ortadaki Okut ve Bugün'deki "Tahta" düğmesini kullanır
-    if ((boards.data?.length ?? 0) > 0 && (managerial || school?.boardManager))
+    if (((boards.data?.length ?? 0) > 0 || (!featureOn('boards') && managerial)) && (managerial || school?.boardManager))
       add('Akıllı tahta', [
-        { title: 'Tahtalar', subtitle: 'Kat kat açık ve kilitli tahtalar', icon: 'tv-outline', to: '/tahta' },
+        { title: 'Tahtalar', subtitle: 'Kat kat açık ve kilitli tahtalar', icon: 'tv-outline', to: '/tahta', feature: 'boards' },
       ]);
     add('Takvim ve Ders', [
       isTeacher && !mine && { title: 'Ders programım', subtitle: 'Haftalık ders programı', icon: 'time-outline', to: '/programim' },
@@ -277,8 +283,8 @@ export default function Menu() {
       },
     ]);
     add('Öğrenci takibi', [
-      (managerial || isTeacher || counsel) && { title: 'Gözlem', subtitle: 'Öğrencilere artı / eksi, öğrenci kartları', icon: 'clipboard-outline', to: '/gozlem' },
-      (managerial || counsel) && { title: 'Rehberlik uyarıları', subtitle: 'Kısa sürede çok eksi alan öğrenciler', icon: 'heart-outline', to: '/rehberlik' },
+      (managerial || isTeacher || counsel) && { title: 'Gözlem', subtitle: 'Öğrencilere artı / eksi, öğrenci kartları', icon: 'clipboard-outline', to: '/gozlem', feature: 'conduct' },
+      (managerial || counsel) && { title: 'Rehberlik uyarıları', subtitle: 'Kısa sürede çok eksi alan öğrenciler', icon: 'heart-outline', to: '/rehberlik', feature: 'conduct' },
       { title: 'Doğum günleri', subtitle: 'Bugün doğum günü olan öğrenciler', icon: 'gift-outline', to: '/dogum-gunleri' },
     ]);
     // Yönetim, işaretli koordinatör öğretmen ve alan şefi görür; diğer öğretmenler görmez
@@ -290,6 +296,9 @@ export default function Menu() {
         { title: 'İşletmede devam', subtitle: 'Gün gün işaretleme ve aylık çizelge', icon: 'grid-outline', to: '/isletme-devam' },
         { title: 'Formlar', subtitle: 'Günlük rehberlik formu, devam çizelgesi, aylık rehberlik raporu', icon: 'print-outline', to: '/isletme?formlar=1' },
       ]);
+    } else if (!featureOn('internship') && info.data?.settings.internshipEnabled && can('settings.manage')) {
+      // Paket düşünce modül açık kalmış okul: İşletmeler kilitli görünür (kayıtlar silinmez)
+      add('Mesleki eğitim', [{ title: 'İşletmeler', subtitle: 'İşletme bilgileri, ekle, düzenle', icon: 'business-outline', to: '/isletme', feature: 'internship' }]);
     }
     add('İletişim', [
       managerial
@@ -364,7 +373,7 @@ export default function Menu() {
                 tile={tileFor(it)}
                 iconTone={it.tone ?? 'primary'}
                 title={it.title}
-                right={it.right}
+                right={it.feature && !featureOn(it.feature) ? <Icon name="lock-closed-outline" size={18} color={colors.gold} /> : it.right}
                 onPress={it.onPress ?? (it.to ? () => router.push(it.to as never) : undefined)}
                 last={i === s.items.length - 1}
               />

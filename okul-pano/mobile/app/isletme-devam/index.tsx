@@ -28,6 +28,7 @@ import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, radius, font } from '../../src/theme.ts';
 import { Button, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
+import { withFeature } from '../../src/lockedFeature.tsx';
 
 /*
  * İşletmede devam · gün gün işaretleme (mobil): üstte haftanın beş günü (nokta: yeşil tamam, turuncu eksik, gri
@@ -53,7 +54,9 @@ const workday = (iso: string) => {
 
 type DayState = 'done' | 'missing' | 'future' | 'none';
 
-export default function IsletmeDevam() {
+export default withFeature('internship', 'İşletmede Devam', IsletmeDevam);
+
+function IsletmeDevam() {
   const p = useLocalSearchParams<{ tarih?: string; ay?: string }>();
   const [date, setDate] = useState(() => workday(isDate(p.tarih) ? p.tarih! : p.ay && /^\d{4}-\d{2}$/.test(p.ay) ? `${p.ay}-01` : localToday()));
   // Aylık çizelgeden bir güne dokunulunca o gün açılır

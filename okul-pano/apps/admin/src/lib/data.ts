@@ -1,4 +1,4 @@
-import type { AnnouncementDesign, BoardLayout, Period, SchoolSettings, ScreenDisplay } from '@okulpano/shared';
+import type { AnnouncementDesign, BoardLayout, Feature, Period, SchoolSettings, ScreenDisplay } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api.ts';
 import type { InternshipAccess } from './nav.ts';
@@ -164,6 +164,8 @@ export interface School {
   longitude: number | null;
   settings: SchoolSettings;
   plan: 'trial' | 'basic' | 'pro';
+  /** Açık özellikler (paket + okula özel istisna); kapalılar menüde kilitli görünür */
+  features?: Record<Feature, boolean>;
   maxScreens: number;
   isActive: boolean;
   trialEndsAt: string | null;
@@ -181,15 +183,22 @@ export function useSchoolPath(resource = ''): string {
   return `/api/schools/${schoolId}${resource ? `/${resource}` : ''}`;
 }
 
-/** Mesleki eğitimde kişinin yeri (yönetim, işaretli koordinatör, alan şefi); kararı sunucu verir */
+/** Mesleki eğitimde kişinin yeri (yönetim, işaretli koordinatör, alan şefi); kararı sunucu verir. Paket kapalıysa sorulmaz. */
 export function useInternshipAccess(enabled = true) {
   const { schoolId } = useAuth();
   const path = useSchoolPath('internship/access');
+  const open = useFeature('internship');
   return useQuery({
     queryKey: [schoolId, 'internship', 'access'],
     queryFn: () => api<InternshipAccess>(path),
-    enabled: Boolean(schoolId) && enabled,
+    enabled: Boolean(schoolId) && enabled && open,
   });
+}
+
+/** Özellik okulun paketinde açık mı (okul bilgisi gelene kadar açık sayılır; asıl koruma sunucudadır) */
+export function useFeature(feature: Feature): boolean {
+  const school = useSchool();
+  return school.data?.features?.[feature] ?? true;
 }
 
 /** Okul kapsamlı liste sorgusu */

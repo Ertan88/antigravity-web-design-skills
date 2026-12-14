@@ -1,13 +1,14 @@
 import clsx from 'clsx';
 import { appView, schoolFullName } from '@okulpano/shared';
-import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, ChevronDown, Mail, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, MonitorSmartphone, Presentation, School, Sun, X } from './icons.tsx';
+import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, ChevronDown, Lock, Mail, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, MonitorSmartphone, Presentation, School, Sun, X } from './icons.tsx';
+import { LockedFeature } from './LockedFeature.tsx';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.tsx';
 import { useInternshipAccess, useList, useSchool, type ClassGroup } from '../lib/data.ts';
 import { setClassNames } from '../lib/classLabel.ts';
 import { openCount, useCoverDay } from '../pages/covers/Covers.tsx';
-import { findNav, NAV, usePageNav } from '../lib/nav.ts';
+import { featureOfPath, findNav, NAV, usePageNav, type NavItem } from '../lib/nav.ts';
 import { isPhoneWidth, openAppView, panelChosenOnPhone } from '../lib/appView.ts';
 import { useTheme } from '../lib/theme.ts';
 import { AccountSwitchButton } from './AccountSwitch.tsx';
@@ -106,6 +107,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   // Okul Sorunları…) gösterilmez, yalnızca Platform menüsü görünür. Destek erişimiyle bir okul açınca okul menüsü gelir.
   const platformOnly = Boolean(me?.user.isSuperAdmin && !access);
   const nav = platformOnly ? [] : NAV;
+  // Paket: okulun paketinde olmayan özellik menüde kilitli görünür (tasarım B)
+  const isLocked = (i: NavItem) => Boolean(i.feature && school.data?.features && !school.data.features[i.feature]);
   const current = findNav(useLocation().pathname)?.item.to;
   const [collapsed, setCollapsed] = useState<string[]>(() => {
     try {
@@ -182,7 +185,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {/* Telefonda açılan menü: uygulamayı indirme şeridi, altında tam liste */}
         {onNavigate && <PhoneShortcuts />}
         {nav.map((group) => {
-          const items = group.items.filter((i) => (!i.permission || can(i.permission)) && (!i.when || i.when(settings, who)));
+          const items = group.items.filter((i) => (!i.permission || can(i.permission)) && (isLocked(i) && i.lockedWhen ? i.lockedWhen(settings, who) : !i.when || i.when(settings, who)));
           if (!items.length) return null;
           const links = (
             <div id={`nav-${group.title}`} className="space-y-0.5">
@@ -191,7 +194,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   {({ isActive }) => (
                     <>
                       <item.icon className={clsx('size-[18px] shrink-0 transition-colors', isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-600')} />
-                      <span className="truncate">{item.label}</span>
+                      <span className={clsx('truncate', isLocked(item) && !isActive && 'opacity-60')}>{item.label}</span>
+                      {isLocked(item) && <Lock aria-label="Profesyonel pakette" className={clsx('ml-auto size-3.5 shrink-0', isActive ? 'text-white/80' : 'text-slate-400')} />}
                       {item.badge && badges[item.badge] > 0 && (
                         <span className="ml-auto rounded-full bg-rose-600 px-1.5 py-px text-2xs font-extrabold text-white tabular-nums">{badges[item.badge]}</span>
                       )}
@@ -401,7 +405,7 @@ export function Layout() {
         {/* Bozulan sayfa yalnızca kendi alanında hata kartı gösterir; menü ve üst bar yerinde kalır */}
         <ErrorBoundary resetKey={location.pathname} home={location.pathname === '/' ? undefined : () => navigate('/')}>
           <Suspense fallback={<Spinner />}>
-            <Outlet />
+            <FeatureOutlet />
           </Suspense>
         </ErrorBoundary>
       </main>
@@ -425,4 +429,13 @@ function PhoneShortcuts() {
       </a>
     </div>
   );
+}
+
+/** Sayfa okulun paketinde yoksa sayfa yerine tanıtım kartı (sunucu da o yolları kapatır) */
+function FeatureOutlet() {
+  const location = useLocation();
+  const school = useSchool();
+  const feature = featureOfPath(location.pathname);
+  if (feature && school.data?.features && !school.data.features[feature]) return <LockedFeature feature={feature} />;
+  return <Outlet />;
 }

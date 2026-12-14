@@ -1050,6 +1050,9 @@ class Agent:
         aktarılmıyorsa; kilit ekranı açık kalır. Başka programların kurulumu yalnızca kilitli tahtada yapılır."""
         busy = self.in_exam() or bool(plan.get("emergency")) or uptime_sec() < planner.BOOT_UPDATE_MIN_SEC
         open_ = self.is_open()
+        if self.lock_off():
+            # Kilidi olmayan tahta ders dışında kilitliymiş gibi güncellenir (derste kurulum yapılmaz)
+            open_ = st.get("kind") == "lesson"
         safe = False
         if open_ and allow_open:
             now = self.now()
@@ -1387,8 +1390,16 @@ class Agent:
         if need:
             self.request_clean("gün sonu", sess)
 
+    def lock_off(self):
+        """Okulun paketinde akıllı tahta kilidi yok (Profesyonel'den Temel'e geçti): tahta kilitlemez, masaüstü açık kalır.
+        Paket dönünce plan yeniden gelir ve kilit kendiliğinden başlar."""
+        plan = self.plan or {}
+        return bool(plan.get("lockOff")) and not plan.get("emergency")
+
     def is_open(self):
         """Açık: açık kalma süresi sürüyor ve sınav sayacı yok (sınavda tahta dokunmaya kapalıdır)"""
+        if self.lock_off():
+            return True
         with self.lock:
             now = self.now()
             return planner.is_unlocked(self.unlocked_until, now) and not planner.exam_active(self.exam, now) and not (self.plan or {}).get("emergency")
@@ -1613,6 +1624,9 @@ class Agent:
             if em:
                 # Acil durum her şeyin üstünde: tahta açık ya da sınavda olsa da
                 return {"mode": "emergency", "online": self.online_view(), "emergency": em, "version": VERSION}
+            if plan.get("lockOff"):
+                # Paket: kilit yok, kilit ekranı görünmez (acil durum yine her şeyin üstünde)
+                return {"mode": "desktop", "version": VERSION}
             notice = None
             if self.notice and now < self.notice["until"]:
                 notice = {"id": self.notice.get("id"), "text": self.notice["text"], "full": self.notice["full"], "by": self.notice.get("by"), "left": int(self.notice["until"] - now), "voice": self.notice.get("voice"), "beep": self.notice.get("beep", False)}

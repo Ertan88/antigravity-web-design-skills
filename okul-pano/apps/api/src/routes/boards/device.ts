@@ -1,5 +1,5 @@
 import { effectiveChannel } from '../boardReleases.ts';
-import { BOARD_ALARM_EVENTS, BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, boardEventText, schoolSettingsSchema, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_ALARM_EVENTS, BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, boardEventText, schoolSettingsSchema, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, schoolFeatures, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
@@ -77,6 +77,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const main = mainClassProgram(allClasses.map((c) => c.name));
     const label = (n: string | null | undefined) => (n ? classDisplayName(n, main) : null);
     const open = board.unlockedUntil && board.unlockedUntil > now;
+    const lockOff = !schoolFeatures(school).boards;
     // Eski sürümün güncellemesi için kısa süreli zilsiz plan (bkz. boardUpdateNudge)
     const empty = emptyPlanFor(board);
     reply.header('Cache-Control', 'no-store');
@@ -93,7 +94,12 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       periods: empty ? [] : day.periods,
       lessons: empty ? [] : [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean), ...(l.className ? { className: label(l.className) } : {}) })),
       duty: day.duty,
-      lock: open ? { unlockedUntil: board.unlockedUntil!.toISOString(), lessonEnd: board.lessonEnd } : null,
+      // Paket kilidi kapalıysa eski sürümler (lockOff'u bilmeyen) de kilitli kalmasın: plan her alındığında 6 saat açık
+      lock: lockOff
+        ? { unlockedUntil: new Date(now.getTime() + 6 * 3600_000).toISOString(), lessonEnd: null }
+        : open
+          ? { unlockedUntil: board.unlockedUntil!.toISOString(), lessonEnd: board.lessonEnd }
+          : null,
       exam: activeExam(board, now),
       announcements: await lockAnnouncements(db, school.id, now, zonedParts(now, school.timezone).weekday),
       emergency: school.emergency ? { title: EMERGENCY_INFO[school.emergency.type].title, instructions: EMERGENCY_INFO[school.emergency.type].instructions, message: school.emergency.message } : null,
@@ -105,6 +111,8 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       usb: school.settings?.boardUsb ?? 'locked',
       // Ön panel tuşları (ses, parlaklık, kaynak), uyku düğmesi ve klavye: kilitliyken kapatılır (sınavda kapatılmaz; güç düğmesi ve dokunmatik çalışır)
       panelKeysLock: school.settings?.boardPanelKeysLock ?? true,
+      // Paket: akıllı tahta kilidi okulun paketinde yoksa tahta kilitlemez (0.27.0); veri ve eşleşme durur
+      lockOff,
       // Gürültü uyarısı: okul açtıysa ve tahtada kapatılmadıysa; tahta kilitliyken teneffüs, öğle arası ve boş derste ölçer
       noise: { on: school.settings?.boardNoise === true && !board.noiseOff, level: school.settings?.boardNoiseLevel ?? 'mid' },
       // Başka biri açınca (ve gün sonunda) tarayıcıdaki hesaplar kapatılır
@@ -320,7 +328,8 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const token = randomToken(BOARD_TOKEN_PREFIX);
     const boardSecret = randomBytes(32).toString('base64url');
     // Güncelleme kanalı okulun ayarından
-    const [owner] = await db.select({ settings: schools.settings }).from(schools).where(eq(schools.id, k.schoolId));
+    const [owner] = await db.select({ settings: schools.settings, plan: schools.plan, featureOverrides: schools.featureOverrides }).from(schools).where(eq(schools.id, k.schoolId));
+    if (owner && !schoolFeatures(owner).boards) throw boardInvalid('Okulun paketinde akıllı tahta kilidi yok.');
     const [board] = await db
       .insert(boards)
       .values({ schoolId: k.schoolId, channel: schoolSettingsSchema.parse(owner?.settings ?? {}).boardChannel, name: `Adı verilmedi${body.hostname ? ` (${body.hostname})` : ''}`.slice(0, 60), needsSetup: true, kind: 'class', tokenHash: sha256(token), secret: encryptSecret(boardSecret, env.JWT_SECRET), lastSeenAt: new Date(), lastIp: req.ip ?? null })

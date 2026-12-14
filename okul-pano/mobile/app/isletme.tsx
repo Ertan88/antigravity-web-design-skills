@@ -38,6 +38,7 @@ import {
   type ScreenList,
   T,
 } from "../src/ui.tsx";
+import { withFeature } from '../src/lockedFeature.tsx';
 
 /*
  * İşletmede eğitim: "İşletmeler" ve "Öğrenciler" sekmeleri. Öğrenciler sekmesinde bütün stajyerler (No · Sınıf Ad Soyad,
@@ -93,7 +94,9 @@ const INFO_FIELDS: {
   { key: "notes", label: "Notlar", multiline: true },
 ];
 
-export default function Isletmelerim() {
+export default withFeature('internship', 'İşletmeler', Isletmelerim);
+
+function Isletmelerim() {
   const { school } = useAuth();
   const access = useInternshipAccess();
   const list = useSchoolQuery<Business[]>("internship/businesses");

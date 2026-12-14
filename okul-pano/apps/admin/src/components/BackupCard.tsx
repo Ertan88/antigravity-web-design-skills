@@ -11,7 +11,7 @@ import { useToast } from './Toast.tsx';
 import { Alert, Badge, Button, Card } from './ui.tsx';
 
 /*
- * Genel Ayarlar › Okul › Okul yedeği (ücretli sürüm): okulun bütün kayıtları ve görselleri tek ZIP dosyasında iner;
+ * Genel Ayarlar › Okul › Okul yedeği (Profesyonel paket): okulun bütün kayıtları ve görselleri tek ZIP dosyasında iner;
  * aynı okulun yedeği geri yüklenebilir (en ağır işlem: okulun kısa adı yazılır, sonra basılı tutulur). Ücretsiz
  * denemede kart kilitli görünür. Yalnızca okul müdürüne görünür. KVKK bölümündeki "Verileri indir" herkese açık kalır.
  */
@@ -82,7 +82,7 @@ export function BackupCard({ slug }: { slug: string }) {
         {s.locked && (
           <Badge tone="amber">
             <Lock className="mr-1 inline size-3.5" />
-            Ücretli sürümde
+            Profesyonel pakette
           </Badge>
         )}
       </div>
@@ -92,7 +92,7 @@ export function BackupCard({ slug }: { slug: string }) {
       {s.locked ? (
         <div className="mt-4">
           <Alert tone="amber">
-            Yedekleme ücretli sürümde kullanılır. Deneme süresince verileriniz sunucuda her gece yedeklenir; KVKK bölümündeki “Verileri indir” ile de kayıtlarınızı alabilirsiniz.{' '}
+            Okul yedeği Profesyonel pakette kullanılır. Verileriniz sunucuda her gece yedeklenir; KVKK bölümündeki “Verileri indir” ile de kayıtlarınızı alabilirsiniz.{' '}
             <a href="/#fiyatlar" target="_blank" rel="noreferrer" className="font-semibold underline">
               Paketleri incele
             </a>

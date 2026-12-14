@@ -14,6 +14,7 @@ import { colors, radius, tiles, font } from '../../src/theme.ts';
 import { Sheet } from '../../src/sheet.tsx';
 import { Avatar, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, T, TabBarInset } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
+import { withFeature } from '../../src/lockedFeature.tsx';
 
 /** Kaydettikten sonra "Geri al" bu kadar görünür */
 const UNDO_MS = 10_000;
@@ -39,7 +40,9 @@ const surname = (full: string) => {
 /** Soluk ve puan verilemez: idarenin pasif yaptığı ya da kişinin kendi listesinden çıkardığı öğrenci */
 const passiveOf = (st: { status?: string; hidden?: boolean }) => Boolean(st.hidden || (st.status && st.status !== 'active'));
 
-export default function Gozlem() {
+export default withFeature('conduct', 'Gözlem', Gozlem);
+
+function Gozlem() {
   const back = useTabBack('gozlem');
   const { me, can } = useAuth();
   const counsel = can('conduct.counsel') || can('conduct.manage');

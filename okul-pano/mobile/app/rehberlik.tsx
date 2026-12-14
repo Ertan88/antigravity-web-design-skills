@@ -12,6 +12,7 @@ import { Sheet } from '../src/sheet.tsx';
 import { Text, TextInput } from '../src/text.tsx';
 import { colors, radius, font } from '../src/theme.ts';
 import { Avatar, Button, Card, Empty, ErrorNote, Loading, Screen, Segmented, T } from '../src/ui.tsx';
+import { withFeature } from '../src/lockedFeature.tsx';
 
 const stamp = (iso: string) => `${new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' }).format(new Date(iso))} ${clock(iso)}`;
 
@@ -19,7 +20,9 @@ const stamp = (iso: string) => `${new Intl.DateTimeFormat('tr-TR', { day: 'numer
  * Rehberlik uyarıları: kısa sürede okulun belirlediği sayıda eksi alan öğrenciler. Yalnızca rehber öğretmen ve idare
  * görür; öğrenci, veli ve öğretmenlere gösterilmez. "Görüşüldü" ile kapanır, isteğe bağlı görüşme notu bırakılır.
  */
-export default function Rehberlik() {
+export default withFeature('conduct', 'Rehberlik Uyarıları', Rehberlik);
+
+function Rehberlik() {
   const [status, setStatus] = useState<'open' | 'resolved'>('open');
   const list = useConductAlerts(status);
   const path = useSchoolPath('conduct');

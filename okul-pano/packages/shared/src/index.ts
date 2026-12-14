@@ -18,6 +18,7 @@ export * from './bellPlan.ts';
 export * from './academicCalendar.ts';
 export * from './calendarLeaves.ts';
 export * from './subscription.ts';
+export * from './features.ts';
 export * from './layout.ts';
 export * from './themes.ts';
 export * from './screen.ts';

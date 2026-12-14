@@ -57,6 +57,7 @@ const KIND_CATEGORY: Record<string, PushCategory> = {
   'support-expired': 'hesap',
   contact: 'hesap',
   'trial-review': 'hesap',
+  'plan-features': 'hesap',
   'institution-code': 'hesap',
 };
 

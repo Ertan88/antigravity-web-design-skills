@@ -469,3 +469,11 @@ Kilit ekranı bir kez resme çizilip saklanır. Her saniye ve her karede yalnız
 karekod çubuğu, kayan yazı) bu resmin üstüne çizilir. Ekranın tamamı yalnızca içerik değişince (ders, duyuru sırası,
 nöbetçi vb.) yeniden çizilir. Tuş takımı, anons, gürültü kartı, internet uyarısı ve karekod sayısı gösterilirken eski
 yöntemle her seferinde baştan çizilir. Görselli duyuruda başlık kesilmez; kartın boş yüksekliğine sığana kadar küçülür.
+
+## Paket: kilit yok (0.27.0)
+
+Akıllı tahta kilidi Profesyonel pakettedir. Okulun paketi düşünce (ya da platform yöneticisi özelliği kapatınca)
+sunucu plana `lockOff: true` yazar. Tahta programı bu durumda kilit ekranını göstermez, masaüstü açık kalır;
+güncellemeler ders dışında kurulur. Acil durum ekranı yine her şeyin üstündedir. Eski sürümlü tahtalar da açık kalsın
+diye sunucu ayrıca 6 saatlik açık kalma süresi gönderir. Yeni tahta eşleştirilemez. Paket dönünce plan yeniden gelir
+ve kilit kendiliğinden başlar. Okul müdürüne "Paketiniz" bildirimi gider.

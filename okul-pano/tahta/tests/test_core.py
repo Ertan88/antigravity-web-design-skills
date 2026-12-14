@@ -695,3 +695,29 @@ class AudioEnvTest(unittest.TestCase):
             self.assertNotIn("XDG_RUNTIME_DIR", audioenv.session_audio_env({}, 987654))
         finally:
             shutil.rmtree(d)
+
+
+class LockOffTest(unittest.TestCase):
+    """Paket: akıllı tahta kilidi pakette yoksa tahta açık kalır; acil durum yine her şeyin üstündedir"""
+
+    def agent(self, plan):
+        import threading
+
+        from okulyayin_tahta import service
+
+        a = service.Agent.__new__(service.Agent)
+        a.plan = plan
+        a.lock = threading.RLock()
+        a.offset = 0
+        a.unlocked_until = 0
+        a.exam = None
+        return a
+
+    def test_lock_off_opens_board(self):
+        self.assertTrue(self.agent({"lockOff": True}).is_open())
+        self.assertFalse(self.agent({}).is_open())
+
+    def test_emergency_wins(self):
+        a = self.agent({"lockOff": True, "emergency": {"type": "fire"}})
+        self.assertFalse(a.lock_off())
+        self.assertFalse(a.is_open())

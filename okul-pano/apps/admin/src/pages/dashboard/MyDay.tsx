@@ -8,7 +8,7 @@ import { ArrowUpRight, BookOpen, CalendarCheck2, CalendarPlus, ClipboardCheck, S
 import { Button } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
-import { useSchoolPath } from '../../lib/data.ts';
+import { useFeature, useSchoolPath } from '../../lib/data.ts';
 import { minutesText, todayLessons, toSec, type MeToday } from '../../lib/teacherDay.ts';
 import { useNow } from './Today.tsx';
 import { LeaveDialog, MySchedule } from './MyWeek.tsx';
@@ -64,6 +64,8 @@ export function MyDay() {
   const assignPath = useSchoolPath('my-assignments');
   const leavesPath = useSchoolPath('me/leaves');
   const hasTeacher = Boolean(school?.teacherId);
+  // Gözlem Profesyonel pakette; paket kapalıysa kısayol gösterilmez (menüde kilitli görünür)
+  const conduct = useFeature('conduct');
   const me = useQuery({ queryKey: [schoolId, 'me/today'], queryFn: () => api<MeToday>(todayPath), enabled: Boolean(schoolId) && hasTeacher, refetchInterval: 5 * 60_000 });
   const assign = useQuery({ queryKey: [schoolId, 'my-assignments'], queryFn: () => api<Assignments>(assignPath), enabled: hasTeacher, refetchInterval: 5 * 60_000 });
   const now = useNow(30_000);
@@ -71,14 +73,14 @@ export function MyDay() {
 
   // "Sorun bildir" yalnızca soldaki menüde (Okul Sorunları); burada tek başına kalmasın
   const actions = (withLeave: boolean) =>
-    (hasTeacher && withLeave) || can('conduct.counsel') ? (
+    (hasTeacher && withLeave) || (conduct && can('conduct.counsel')) ? (
     <div className="flex flex-wrap gap-2">
       {hasTeacher && withLeave && (
         <Button icon={<CalendarPlus className="size-4" />} onClick={() => setAsking(true)}>
           İzin bildir
         </Button>
       )}
-      {can('conduct.counsel') && (
+      {conduct && can('conduct.counsel') && (
         <Link to="/gozlem" className="inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm font-bold ring-1 ring-slate-200 hover:bg-slate-100 dark:ring-white/15 dark:hover:bg-white/10">
           <ClipboardCheck className="size-4" /> Gözlem gir
         </Link>

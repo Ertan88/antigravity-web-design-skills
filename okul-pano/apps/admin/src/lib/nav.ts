@@ -1,4 +1,4 @@
-import type { Permission, SchoolSettings } from '@okulpano/shared';
+import type { Feature, Permission, SchoolSettings } from '@okulpano/shared';
 import { useAuth } from './auth.tsx';
 import {
   AlertTriangle,
@@ -42,6 +42,10 @@ export interface NavItem {
   permission?: Permission;
   /** Menüde sayı rozeti (ör. atanmamış boşluk sayısı); Layout hesaplar */
   badge?: 'coverOpen';
+  /** Paket özelliği: okulun paketinde yoksa menüde kilitli görünür, sayfa yerine tanıtım kartı açılır */
+  feature?: Feature;
+  /** Özellik kilitliyken kimin göreceği (yoksa `when` geçerli); veri sunucudan gelmediği için ayrı kural */
+  lockedWhen?: (settings: SchoolSettings | undefined, who: { can: (p: Permission) => boolean }) => boolean;
   /** Okul ayarına bağlı modüller (ör. taşımalı eğitim yalnızca açıksa görünür) */
   when?: (
     settings: SchoolSettings | undefined,
@@ -98,7 +102,7 @@ export const NAV: NavGroup[] = [
       { to: '/haftanin-kitabi', label: 'Haftanın Kitabı', icon: Library, permission: 'highlights.manage' },
       { to: '/basliklar', label: 'Başlıklar', icon: Type, permission: 'labels.manage' },
       { to: '/ekranlar', label: 'Panolar', icon: MonitorSmartphone, permission: 'screens.manage' },
-      { to: '/akilli-tahtalar', label: 'Akıllı Tahtalar', icon: Presentation, when: (s, who) => who.can('screens.manage') || Boolean(who.userId && s?.boardFaultContacts?.includes(who.userId)) },
+      { to: '/akilli-tahtalar', feature: 'boards', label: 'Akıllı Tahtalar', icon: Presentation, when: (s, who) => who.can('screens.manage') || Boolean(who.userId && s?.boardFaultContacts?.includes(who.userId)) },
     ],
   },
   {
@@ -126,11 +130,11 @@ export const NAV: NavGroup[] = [
     title: 'Öğrenci Takibi',
     items: [
       { to: '/ogrenciler', label: 'Öğrenciler', icon: Cake, permission: 'students.manage' },
-      { to: '/gozlem', label: 'Öğrenci Gözlemleri', icon: ClipboardCheck, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
-      { to: '/ayin-ogrencisi', label: 'Ayın Öğrencisi', icon: Star, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
-      { to: '/donem-gostergesi', label: 'Dönem Göstergesi', icon: Gauge, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
-      { to: '/rehberlik', label: 'Rehberlik Uyarıları', icon: HeartHandshake, permission: 'conduct.counsel' },
-      { to: '/gozlem-kriterleri', label: 'Gözlem Kriterleri', icon: ListChecks, permission: 'conduct.manage' },
+      { to: '/gozlem', feature: 'conduct', label: 'Öğrenci Gözlemleri', icon: ClipboardCheck, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
+      { to: '/ayin-ogrencisi', feature: 'conduct', label: 'Ayın Öğrencisi', icon: Star, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
+      { to: '/donem-gostergesi', feature: 'conduct', label: 'Dönem Göstergesi', icon: Gauge, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
+      { to: '/rehberlik', feature: 'conduct', label: 'Rehberlik Uyarıları', icon: HeartHandshake, permission: 'conduct.counsel' },
+      { to: '/gozlem-kriterleri', feature: 'conduct', label: 'Gözlem Kriterleri', icon: ListChecks, permission: 'conduct.manage' },
     ],
   },
   {
@@ -142,18 +146,25 @@ export const NAV: NavGroup[] = [
         to: '/isletmeler',
         label: 'İşletmeler',
         icon: Building2,
+        feature: 'internship',
         when: (s, who) => internshipVisible(s, who),
+        // Kilitliyken modülü açmış okulda yalnızca okul ayarı yetkisi olan görür (tek satır)
+        lockedWhen: (s, who) => Boolean(s?.internshipEnabled) && who.can('settings.manage'),
       },
       {
         to: '/isletme-devam',
         label: 'İşletmede Devam',
         icon: CalendarCheck2,
+        feature: 'internship',
+        lockedWhen: () => false,
         when: (s, who) => internshipVisible(s, who),
       },
       {
         to: '/isletme-formlari',
         label: 'Formlar',
         icon: Printer,
+        feature: 'internship',
+        lockedWhen: () => false,
         when: (s, who) => internshipVisible(s, who),
       },
     ],
@@ -177,6 +188,13 @@ export const NAV: NavGroup[] = [
     ],
   },
 ];
+
+/** Adresin bağlı olduğu paket özelliği (alt sayfalar dahil: /isletme-devam/dekontlar) */
+export function featureOfPath(pathname: string): Feature | null {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  for (const g of NAV) for (const item of g.items) if (item.feature && (path === item.to || path.startsWith(`${item.to}/`))) return item.feature;
+  return null;
+}
 
 /** Adrese karşılık gelen menü öğesi ve grubu (sayfa başlığındaki simge ve üst başlık için) */
 export function findNav(pathname: string): { group: string; item: NavItem } | null {

@@ -1,4 +1,4 @@
-import { schoolSettingsSchema } from '@okulpano/shared';
+import { FEATURE_LOCKED_CODE, schoolFeatures, schoolSettingsSchema } from '@okulpano/shared';
 import { and, desc, eq, getTableColumns, inArray } from 'drizzle-orm';
 import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import type { FastifyInstance } from 'fastify';
@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { audit, schoolGuard } from '../context.ts';
 import * as schema from '../db/schema.ts';
-import { badRequest, forbidden, parse } from '../lib/errors.ts';
+import { badRequest, forbidden, HttpError, parse } from '../lib/errors.ts';
 import { detectImageType, IMAGE_TYPES } from '../lib/storage.ts';
 
 /*
@@ -88,11 +88,11 @@ export async function backupRoutes(app: FastifyInstance) {
   const { db, env, bus } = app.deps;
   const guard = { preHandler: [app.authenticate, schoolGuard()] };
 
-  /** Yalnızca okul müdürü (ve süreli destek erişimiyle platform yöneticisi); ücretsiz denemede kilitli */
+  /** Yalnızca okul müdürü (ve süreli destek erişimiyle platform yöneticisi); Profesyonel pakette (denemede kilitli) */
   const check = (req: Parameters<typeof audit>[0]) => {
     const { role, isSuperAdmin, school } = req.ctx;
     if (role !== 'owner' && !isSuperAdmin) throw forbidden('Okul yedeğini yalnızca okul müdürü alabilir ve geri yükleyebilir.');
-    if (school.plan === 'trial') throw forbidden('Okul yedeği ücretli sürümde kullanılır.');
+    if (!schoolFeatures(school).backup) throw new HttpError(403, 'Okul yedeği Profesyonel pakette kullanılır.', FEATURE_LOCKED_CODE);
   };
 
   const lastOf = async (schoolId: string, action: string) => {
@@ -109,7 +109,7 @@ export async function backupRoutes(app: FastifyInstance) {
     const { role, isSuperAdmin, school, schoolId } = req.ctx;
     return {
       allowed: role === 'owner' || isSuperAdmin,
-      locked: school.plan === 'trial',
+      locked: !schoolFeatures(school).backup,
       lastBackupAt: await lastOf(schoolId, 'backup'),
       lastRestoreAt: await lastOf(schoolId, 'restore'),
     };

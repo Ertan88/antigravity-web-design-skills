@@ -342,6 +342,15 @@ Zayıf TV işlemcilerinde edinilen dersler:
   kalan gün için nöbet sorumlularına bildirim gider; izinli öğretmen o güne yazılamaz, otomatik dağıtım izinliyi
   atlar. Gelemeyen görevli çizelgede kutunun sağındaki kırmızı × ile çıkarılır ("Geri al" bildirimi çıkar). Nöbet sayıları yalnızca Nöbet dengesi
   (istatistik) bölümünde görünür; çizelgedeki seçim listesinde ad yanında sayı yazılmaz.
+- **Paketler (Temel / Profesyonel):** Pakete bağlı özellikler `packages/shared/src/features.ts` dosyasındadır
+  (`boards` akıllı tahta kilidi, `internship` mesleki eğitim, `conduct` öğrenci takibi, `backup` okul yedeği).
+  Ücretsiz denemede okul yedeği dışında hepsi açıktır; Temel'de hepsi kapalıdır. Platform yöneticisi bir özelliği tek
+  bir okula açıp kapatabilir (`featureOverrides`). Pakete bağlı yeni bir sayfa eklenince:
+  - sunucuda yolu `FEATURE_ROUTES` ile korunur (`schoolGuard` 403 `feature_locked` döner),
+  - panelde menü öğesine `feature` verilir, sayfa kilitliyse yerine `LockedFeature` kartı açılır,
+  - mobilde ekran `withFeature(...)` ile sarılır, menü satırına `feature` verilir.
+  Paket düşünce kayıtlar silinmez (saklama süreleri işlemeye devam eder), yalnızca sayfalar kilitlenir. Tahta kilidi
+  düşünce tahtalar kilitlemeyi bırakır (`lockOff`), paket dönünce kilit kendiliğinden başlar.
 
 ---
 

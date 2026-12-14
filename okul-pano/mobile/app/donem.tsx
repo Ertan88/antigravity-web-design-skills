@@ -7,6 +7,7 @@ import { useConductClasses, useConductReport, type ConductBand } from '../src/da
 import { Text } from '../src/text.tsx';
 import { colors, radius, tiles, font } from '../src/theme.ts';
 import { Avatar, BentoRow, Card, Empty, ErrorNote, Loading, Screen, Segmented, T, Tile } from '../src/ui.tsx';
+import { withFeature } from '../src/lockedFeature.tsx';
 
 function BandPill({ band }: { band: ConductBand }) {
   const t = band === 'high' ? tiles.mint : band === 'low' ? tiles.peach : null;
@@ -38,7 +39,9 @@ function BandPill({ band }: { band: ConductBand }) {
  * Dönem göstergesi: dönem sonu performans notunu verirken yardımcı. Not önermez; öğrencinin dönemdeki gözlemlerini
  * üç banda ayırır. "Yalnızca benim": öğretmenin kendi kayıtları (kendi dersinin notu için).
  */
-export default function Donem() {
+export default withFeature('conduct', 'Dönem Göstergesi', Donem);
+
+function Donem() {
   const classes = useConductClasses();
   const [classId, setClassId] = useState<string | null>(null);
   const [term, setTerm] = useState<1 | 2 | null>(null);

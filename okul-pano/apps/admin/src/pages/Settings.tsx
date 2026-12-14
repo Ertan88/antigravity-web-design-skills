@@ -26,7 +26,8 @@ import { BoardManagersRow } from './BoardsExtra.tsx';
 import { TitleRoleDialog } from './users/dialogs.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
-import { useInternshipAccess, useList, useSchool, useSchoolPath, type School, type TeacherOption } from '../lib/data.ts';
+import { useFeature, useInternshipAccess, useList, useSchool, useSchoolPath, type School, type TeacherOption } from '../lib/data.ts';
+import { LockedFeature } from '../components/LockedFeature.tsx';
 import { useForm } from '../lib/form.ts';
 
 interface GeoResult {
@@ -334,6 +335,8 @@ export function Settings() {
   const { schoolId, reloadMe, can, school: access } = useAuth();
   const role = access?.role;
   const internship = useInternshipAccess();
+  const conductOn = useFeature('conduct');
+  const internshipOn = useFeature('internship');
   const titles = useList<TeacherOption>('teacher-titles');
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
@@ -598,8 +601,10 @@ export function Settings() {
               </p>
             </Card>
           )}
-          {active === 'ogrenci' && <ConductDataSettings />}
+          {active === 'ogrenci' && (conductOn ? <ConductDataSettings /> : <LockedFeature feature="conduct" compact />)}
+          {active === 'mesleki' && !internshipOn && <LockedFeature feature="internship" compact />}
           {active === 'mesleki' &&
+            internshipOn &&
             (s.internshipEnabled || school.data?.settings.internshipEnabled ? (
               <>
                 <InternshipSettingsDialog inline open onClose={() => undefined} />

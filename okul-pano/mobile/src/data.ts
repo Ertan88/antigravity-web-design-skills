@@ -5,6 +5,7 @@ import type { BellClass, BellOverrideLike } from '@okulpano/shared/schoolDay';
 import type { ScreenLiveStatus } from '@okulpano/shared/control';
 import type { AnnouncementDesign } from '@okulpano/shared/designs';
 import type { EmergencyType } from '@okulpano/shared/emergency';
+import type { Feature } from '@okulpano/shared/features';
 import type { Permission, Role } from '@okulpano/shared/permissions';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -19,7 +20,9 @@ export interface SchoolInfo {
   logoUrl: string | null;
   timezone: string;
   supportAccessUntil?: string | null;
-  settings: { requireApproval?: boolean; schoolType?: string; lunchThresholdMin?: number; specialDays?: unknown; slideDurationSec?: number; slideMaxDurationSec?: number; boardVolumeMax?: number; boardNoise?: boolean };
+  /** Paketteki özellikler (plan + platformun okula özel istisnaları) */
+  features?: Record<Feature, boolean>;
+  settings: { internshipEnabled?: boolean; requireApproval?: boolean; schoolType?: string; lunchThresholdMin?: number; specialDays?: unknown; slideDurationSec?: number; slideMaxDurationSec?: number; boardVolumeMax?: number; boardNoise?: boolean };
 }
 
 export interface MeToday {
@@ -198,6 +201,8 @@ export function useSchoolQuery<T>(resource: string, opts: { refetchInterval?: nu
 }
 
 export const useSchoolInfo = () => useSchoolQuery<SchoolInfo>('');
+/** Özellik okulun paketinde mi? Okul bilgisi yüklenirken açık sayılır (kilit kartı yanıp sönmesin) */
+export const useFeature = (feature: Feature) => useSchoolInfo().data?.features?.[feature] ?? true;
 
 /** Yarım kalan duyuru (web ile ortak; yalnızca giren kişi görür). `data` web panelinin form alanlarıdır. */
 export interface AnnouncementDraft {

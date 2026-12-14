@@ -3,6 +3,25 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 14 Aralık 2026 (paketler: Temel / Profesyonel; tahta 0.27.0, 1.54.31)
+- [ ] Denemedeki okulda bütün menü öğeleri açık; Genel Ayarlar › Okul yedeği "Profesyonel pakette" kilitli.
+- [ ] Platform › Abonelikler › okul › Paket "Temel" yapılınca okul müdürüne "Paketiniz: Temel" bildirimi geliyor;
+      kapanan özellikler yazıyor, "Akıllı tahtalar artık kilitlenmez." satırı var.
+- [ ] Temel pakette web menüsünde Gözlem, Ayın öğrencisi, Dönem göstergesi, Rehberlik, Akıllı tahtalar ve (modül
+      açıksa) İşletmeler soluk ve kilit simgeli; tıklanınca "Profesyonel pakette" kartı açılıyor. Açık ve koyu temada.
+- [ ] Kartta "Paket hakkında bilgi al" yalnızca müdürde görünüyor ve Platforma Yaz'a gidiyor.
+- [ ] Genel Ayarlar'da Öğrenci takibi ve Mesleki eğitim sekmeleri kilit kartı gösteriyor.
+- [ ] Telefonda (1.54.31) Menü'de aynı satırlar sağda kilit simgesiyle görünüyor; açılınca kilit kartı geliyor. Öğretmenin
+      Gözlem sekmesi kilit kartı gösteriyor; ana sayfada "gözlem ekle" kartı çıkmıyor.
+- [ ] Temel pakette tahta (0.27.0) kilit ekranı göstermiyor, masaüstü açık; acil durum yine görünüyor. Yeni tahta
+      eşleştirilemiyor.
+- [ ] Paket yeniden "Pro" yapılınca menüler açılıyor, eski gözlem ve işletme kayıtları yerinde; tahtalar yeniden
+      kilitleniyor.
+- [ ] Platform › okul › Özellikler: Temel paketteki okula yalnızca "Mesleki eğitim" açılınca menüde yalnız o açılıyor;
+      "Pakete göre" seçilince geri kapanıyor.
+- [ ] Kayıt formunda "İlgilendiğiniz paket" seçiliyor; başvuru listesinde "paket isteği: Profesyonel" yazıyor, okul
+      açılınca okul panelinde "İstenen paket" satırı görünüyor.
+
 ## 10 Aralık 2026 (tanıtım sayfası kapalı, giriş ekranı; 1.54.19)
 - [ ] okul-pano.onrender.com açılınca doğrudan giriş sayfası geliyor; tanıtım sayfası görünmüyor.
 - [ ] İletişim ve yasal sayfalar (/iletisim, /kvkk, /gizlilik) açılmaya devam ediyor.

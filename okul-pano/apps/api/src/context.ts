@@ -1,10 +1,10 @@
-import { effectivePermissions, trialStatus, type Permission, type Role } from '@okulpano/shared';
+import { effectivePermissions, FEATURE_LOCKED_CODE, FEATURE_ROUTES, FEATURES, schoolFeatures, trialStatus, type Permission, type Role } from '@okulpano/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { DB } from './db/client.ts';
 import { auditLogs, memberships, schools } from './db/schema.ts';
 import type { Env } from './env.ts';
-import { forbidden, notFound, unauthorized } from './lib/errors.ts';
+import { forbidden, HttpError, notFound, unauthorized } from './lib/errors.ts';
 import type { DisplayBus } from './lib/events.ts';
 import type { FileStorage } from './lib/storage.ts';
 
@@ -125,6 +125,13 @@ export function schoolGuard(permission?: Permission) {
       if (req.method !== 'GET' && trialStatus(school)?.expired && !req.url.split('?')[0]!.endsWith('/support-access')) {
         throw forbidden('Deneme süreniz doldu; panel salt okunur. Aboneliği başlatmak için bizimle iletişime geçin.');
       }
+    }
+    // Paket: Profesyonel özellikler (akıllı tahta, mesleki eğitim, öğrenci takibi, yedek) Temel pakette kapalı. Veri
+    // silinmez; yalnızca erişim kapanır. Platform yöneticisi okula özel açıp kapatabilir.
+    const segment = req.url.split('?')[0]!.split('/')[4];
+    const feature = segment && Object.hasOwn(FEATURE_ROUTES, segment) ? FEATURE_ROUTES[segment] : undefined;
+    if (feature && !schoolFeatures(school)[feature]) {
+      throw new HttpError(403, `${FEATURES[feature]} Profesyonel pakette kullanılır.`, FEATURE_LOCKED_CODE);
     }
     const perms = effectivePermissions(role, granted);
     if (permission && !perms.includes(permission)) throw forbidden();
