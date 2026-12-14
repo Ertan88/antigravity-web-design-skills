@@ -58,6 +58,9 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Telefon 1.54.28 İşletmeler › Öğrenciler (idare, bütün okul): öğrenciler işletmelere göre kapalı satırlar; dokununca açılıyor; arama ya da sınıf seçimi bütün öğrencilerde düz liste veriyor. Yerleştirilmeyi bekleyenler listenin altında.
 - [ ] Telefon 1.54.28 öğrenci sayfası: "İşletme değiştir" işletme kartının içinde; işletmeden çıkarınca öğrenci listesine dönülüyor (taşıyınca öğrenci sayfasında kalınıyor).
 - [ ] Telefon 1.54.28 Yardım ve destek › Hakkında: ortada uygulama logosu, altında ad ve sürüm.
+- [ ] Panel kat planı: "Planı düzenle" o an açık olan alanla açılıyor (ilk alanla değil).
+- [ ] Panel kat planı düzenleme: alan başlığının yanında "Alanı sil" düğmesi; onaydan sonra alan listeden çıkıyor, Kaydet'le siliniyor, tahtaları yerleştirilmemişlere dönüyor.
+- [ ] Panel kat planı: oda adı odanın ortasında değil, kapısının yanında (kapısız odada üst kenarda) yazıyor; açık ve koyu temada okunuyor; yazdırınca da aynı.
   Telefonda animasyonlar kapalıysa arka plan hareketsiz.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.

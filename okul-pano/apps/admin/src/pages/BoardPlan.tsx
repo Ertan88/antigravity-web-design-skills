@@ -38,10 +38,10 @@ import { createPortal } from 'react-dom';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
 import { ImageUpload } from '../components/ImageUpload.tsx';
-import { Copy, Pencil, Plus, Printer, RotateCcw, X } from '../components/icons.tsx';
+import { Copy, Pencil, Plus, Printer, RotateCcw, Trash2, X } from '../components/icons.tsx';
 import { Popover } from '../components/pickers.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Button, Card, DeleteButton, Field, IconButton, Input, Segmented } from '../components/ui.tsx';
+import { Button, Card, Field, IconButton, Input, Segmented } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { classLabel } from '../lib/classLabel.ts';
@@ -240,7 +240,7 @@ function ItemBody({ it, nameOut }: { it: PlanItem; nameOut?: boolean }) {
 
 const SIDE_WIDTH: Record<PlanRoomDoorSide, 'borderTopWidth' | 'borderRightWidth' | 'borderBottomWidth' | 'borderLeftWidth'> = { top: 'borderTopWidth', right: 'borderRightWidth', bottom: 'borderBottomWidth', left: 'borderLeftWidth' };
 
-/** Oda kapısı: duvardaki boşluk (duvar iki parça çizilir); yazdırırken oda adı boşluğun yanında, odanın dışında yazar */
+/** Oda kapısı: duvardaki boşluk (duvar iki parça çizilir); oda adı kapının yanında yazar (ekranda ve yazdırırken) */
 function RoomDoor({ it, print }: { it: PlanItem; print?: boolean }) {
   const d = it.door!;
   const flat = d.side === 'top' || d.side === 'bottom';
@@ -252,7 +252,7 @@ function RoomDoor({ it, print }: { it: PlanItem; print?: boolean }) {
   const seg = (from: number, to: number, key: string) => (
     <span key={key} className={wall} style={flat ? { [d.side]: -2, height: 2, left: from === 0 ? -2 : `${from}%`, right: to === 100 ? -2 : `${100 - to}%` } : { [d.side]: -2, width: 2, top: from === 0 ? -2 : `${from}%`, bottom: to === 100 ? -2 : `${100 - to}%` }} />
   );
-  const label = print ? it.name?.trim() : null;
+  const label = it.name?.trim() || null;
   // Yan duvardaki kapıda (yandaki odaya taşmasın) ya da odanın dışı alanın kenarına çok yakınsa ad boşluğun iç yanına yazılır
   const inside = !flat || (d.side === 'top' ? it.y < 6 : it.y + it.h > 94);
   const out = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' } as const;
@@ -262,7 +262,7 @@ function RoomDoor({ it, print }: { it: PlanItem; print?: boolean }) {
       {seg(b, 100, 'b')}
       {label && (
         <span
-          className="absolute z-10 whitespace-nowrap rounded bg-white px-1 text-[clamp(8px,1.5cqw,13px)] font-bold leading-none text-ink"
+          className={clsx('pointer-events-none absolute z-10 whitespace-nowrap rounded px-1 text-[clamp(8px,1.5cqw,13px)] font-bold leading-none', print ? 'bg-white text-slate-900' : 'bg-surface text-ink')}
           style={{
             ...(inside ? { [d.side]: 6 } : { [out[d.side]]: '100%' }),
             ...(flat ? { left: `${at}%`, transform: 'translateX(-50%)', ...(inside ? {} : d.side === 'bottom' ? { paddingTop: 4 } : { paddingBottom: 4 }) } : { top: `${at}%`, transform: 'translateY(-50%)', ...(inside ? {} : d.side === 'right' ? { paddingLeft: 5 } : { paddingRight: 5 }) }),
@@ -293,10 +293,11 @@ function PlanItems({ items, selected, onDown, onResize, print }: { items: PlanIt
           )}
           style={{ left: `${it.x}%`, top: `${it.y}%`, width: `${it.w}%`, height: `${it.h}%`, ...(it.type === 'room' && it.door ? { [SIDE_WIDTH[it.door.side]]: 0 } : {}) }}
         >
-          <ItemBody it={it} nameOut={print && it.type === 'room'} />
+          {/* Oda adı ortada değil, kapının yanında (kapısız odada üst kenarda): ortaya bırakılan tahta kutusuyla çakışmaz */}
+          <ItemBody it={it} nameOut={it.type === 'room'} />
           {it.type === 'room' && it.door && <RoomDoor it={it} print={print} />}
-          {print && it.type === 'room' && !it.door && it.name?.trim() && (
-            <span className="absolute top-1.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-white px-1 text-[clamp(8px,1.5cqw,13px)] font-bold leading-none text-ink">{it.name.trim()}</span>
+          {it.type === 'room' && !it.door && it.name?.trim() && (
+            <span className={clsx('pointer-events-none absolute top-1.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded px-1 text-[clamp(8px,1.5cqw,13px)] font-bold leading-none', print ? 'bg-white text-slate-900' : 'bg-surface text-ink')}>{it.name.trim()}</span>
           )}
           {onResize && selected === it.id && (
             <span
@@ -473,7 +474,7 @@ export function PlanView<B extends PlanBoard>({ boards, workshopLabel, manager, 
   const troubleIn = (a: BuiltArea) => a.spots.filter((s) => byId.get(s.boardId) && planState(byId.get(s.boardId)!) === 'trouble').length;
   const selected = sel ? byId.get(sel) : undefined;
 
-  if (editing) return <PlanEditor boards={boards} built={built} onClose={() => setEditing(false)} />;
+  if (editing) return <PlanEditor boards={boards} built={built} initial={area?.id ?? null} onClose={() => setEditing(false)} />;
   if (!built.length) return <Card className="p-5 text-sm text-slate-500">Henüz tahta yok.</Card>;
   return (
     <div className="space-y-3">
@@ -712,18 +713,25 @@ interface EditArea {
 let seq = 0;
 const newKey = () => `yeni-${Date.now()}-${++seq}`;
 
-function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B[]; built: BuiltArea[]; onClose: () => void }) {
+function PlanEditor<B extends PlanBoard>({ boards, built, initial, onClose }: { boards: B[]; built: BuiltArea[]; /** İzlemede açık olan alan: düzenleme onunla açılır */ initial: string | null; onClose: () => void }) {
   const path = useSchoolPath('boards');
   const { schoolId } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
   const byId = useMemo(() => new Map<string, PlanBoard>(boards.map((b) => [b.id, b])), [boards]);
   // Kendiliğinden dizilmiş plan düzenlenince okulun alanlarına dönüşür (yerleştirilmemişler hariç)
+  // Kendiliğinden dizilmiş alanlar yeni anahtar alır; izlemede açık olan alanın anahtarı burada tutulur
+  const startKey = useRef<string | null>(null);
   const [areas, setAreas] = useState<EditArea[]>(() =>
     built
       .filter((a) => a.id !== PLAN_AUTO_UNPLACED)
-      .map((a) => ({
-        key: a.auto ? newKey() : a.id,
+      .map((a) => {
+        const k = a.auto ? newKey() : a.id;
+        if (a.id === initial) startKey.current = k;
+        return { a, k };
+      })
+      .map(({ a, k }) => ({
+        key: k,
         name: a.name,
         building: a.building ?? '',
         color: a.color,
@@ -734,7 +742,7 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
         spots: a.spots.map((s) => ({ ...s })),
       })),
   );
-  const [key, setKey] = useState<string | null>(() => areas[0]?.key ?? null);
+  const [key, setKey] = useState<string | null>(() => startKey.current ?? areas[0]?.key ?? null);
   const [sel, setSel] = useState<{ box: string } | { door: number } | { item: string } | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1059,7 +1067,23 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
         <Card className="min-w-0 p-4 sm:p-5">
           {area ? (
             <>
-              <AreaHead area={area} count={area.spots.length} />
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <AreaHead area={area} count={area.spots.length} />
+                </div>
+                {/* Alanı sil başlığın yanında: sayfanın en altındaki simge gözden kaçıyordu */}
+                <Button
+                  variant="delete"
+                  size="sm"
+                  icon={<Trash2 className="size-4" />}
+                  onClick={async () => {
+                    const ok = await confirm({ title: `“${area.name}” alanı silinsin mi?`, message: 'Alandaki tahtalar yerleştirilmemiş tahtalara döner. Kaydetmeden çıkarsanız silinmez.', tone: 'danger', confirmLabel: 'Sil' });
+                    if (ok) removeArea();
+                  }}
+                >
+                  Alanı sil
+                </Button>
+              </div>
               <div className="@container"><div className="grid gap-3 @4xl:grid-cols-[8.5rem_minmax(0,1fr)_15rem]">
                 {/* Tasarım A: solda öğe listesi, ortada kroki, sağda seçilenin ayarları */}
                 <div className="flex flex-wrap content-start gap-1.5 @4xl:flex-col" aria-label="Öğe ekle">
@@ -1245,7 +1269,6 @@ function PlanEditor<B extends PlanBoard>({ boards, built, onClose }: { boards: B
               <div className="mb-1.5 text-sm font-semibold text-slate-700">Kroki resmi (isteğe bağlı)</div>
               <ImageUpload value={area.imageUrl} onChange={(url) => change((a) => ({ ...a, imageUrl: url }))} hint="Krokinin bu alanı (PNG ya da JPG). Arkada soluk durur, tahtaları üstüne yerleştirirsiniz." aspect="aspect-[68/36]" />
             </div>
-            <DeleteButton label="Alanı sil" what={`“${area.name}” alanı`} message="Alandaki tahtalar yerleştirilmemiş tahtalara döner. Kaydetmeden çıkarsanız silinmez." onConfirm={removeArea} />
           </div>
         )}
       </div>
