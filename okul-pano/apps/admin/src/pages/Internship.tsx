@@ -9,4 +9,5 @@
 export { CELL_CLASS } from './internship/sheetShared.ts';
 export { InternLegend, InternshipSheet } from './internship/Sheet.tsx';
 export { Businesses } from './internship/Businesses.tsx';
+export { InternshipReceipts } from './internship/Receipts.tsx';
 export { AreasDialog } from './internship/AreasDialog.tsx';

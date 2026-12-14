@@ -43,6 +43,8 @@ export function inboxRoute(n: Pick<InboxItem, 'kind' | 'to'>): string | undefine
   if (n.kind === 'support-ticket') return id ? `/talep/${id}?p=1` : '/platform/destek';
   const day = n.kind === 'exam' ? /[?&]gun=(\d{4}-\d{2}-\d{2})/.exec(n.to ?? '')?.[1] : null;
   if (day) return `/sinav-takvimi?gun=${day}`;
+  // Dekont: yüklenen ayın dekontları açılır
+  if (n.kind === 'internship' && n.to?.startsWith('/isletme-devam/dekontlar')) return n.to;
   // İşletmede devamsızlık: bildirilen gün açılır
   const date = n.kind === 'internship' ? /[?&]gun=(\d{4}-\d{2}-\d{2})/.exec(n.to ?? '')?.[1] : null;
   return date ? `/isletme-devam?tarih=${date}` : ROUTES[n.kind];

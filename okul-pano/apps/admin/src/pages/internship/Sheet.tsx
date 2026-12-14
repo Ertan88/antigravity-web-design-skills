@@ -2,9 +2,9 @@ import { classLabel } from '../../lib/classLabel.ts';
 import { INTERN_HALF_SHORT, INTERN_LEGEND, formatDays, internLetter, internPickable, type InternDay, type InternHalf } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from "clsx";
-import { Building2, CheckCheck, Send, Undo2 } from '../../components/icons.tsx';
+import { Building2, CheckCheck, FileText, Send, Undo2 } from '../../components/icons.tsx';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../../components/Toast.tsx';
 import { Alert, Button, Card, EmptyState, MonthPicker, PageHeader, Segmented, Select, Spinner } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
@@ -101,6 +101,7 @@ export function InternshipSheet() {
   // İşletmeler sayfasıyla aynı kural: alan şefi ve koordinatörlüğü olan yönetici önce kendi işletmelerindeki öğrencileri
   // görür; isterse alanının (yönetimde bütün okulun) öğrencilerine geçer
   const access = useInternshipAccess();
+  const navigate = useNavigate();
   const scoped = Boolean(access.data?.manage || access.data?.areaHead);
   const mineCount = (data?.students ?? []).filter((x) => x.mine).length;
   const [view, setView] = useState<"mine" | "all" | null>(null);
@@ -135,6 +136,11 @@ export function InternshipSheet() {
         description="İşletmelerde mesleki eğitim gören öğrencilerin aylık devam çizelgesi. Okul günleri ve tatiller kendiliğinden dolar; kontrol ettiğiniz günleri X (işletmede) ya da devamsızlık olarak işaretleyin. Devamsızlıklar siz gönderince müdür yardımcısına gider."
         actions={
           <>
+          {access.data?.receipts && (
+            <Button variant="secondary" icon={<FileText className="size-4" />} onClick={() => navigate(`/isletme-devam/dekontlar?ay=${month}`)}>
+              Dekontlar
+            </Button>
+          )}
           <Button
             variant="secondary"
             icon={<CheckCheck className="size-4" />}

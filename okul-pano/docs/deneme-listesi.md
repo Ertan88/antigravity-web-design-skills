@@ -64,6 +64,14 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Aylık çizelge (telefon ve panel): "Benim öğrencilerim" açıkken işletme seçiminde yalnızca kendi işletmeleriniz var; "Bütün işletmeler" en başta. "Bütünü"ne geçince bütün işletmeler geliyor.
 - [ ] Telefon 1.54.29 Bildirim ayarları › Mesleki eğitim (yalnızca koordinatör öğretmen): "İşletme günü" açık, saat 15:00; özel saat seçilebiliyor. Öğrencilerin işletmede olduğu günler o saatte "İşletme günü" bildirimi geliyor (okul günü, tatil ve hafta sonu gelmiyor); bildirime dokununca İşletmede devam açılıyor.
   Telefonda animasyonlar kapalıysa arka plan hareketsiz.
+- [ ] Dekontlar (telefon 1.54.30): İşletmede devam ekranında sağ üstte "Dekontlar" yalnızca işletmesi olan koordinatör öğretmende ve koordinatör müdür yardımcısında görünüyor; okul müdürü, alan şefi ve başka öğretmen görmüyor.
+- [ ] Dekontlar: ay seçimi, öğrenciler işletmelere göre; üstte "2 / 3" özeti; öğrencide "Bekleniyor" ya da "✓ Siz yüklediniz / Ad yükledi".
+- [ ] Dekont yükleme: Fotoğraf çek, Galeriden seç ve PDF seç çalışıyor; gelecek ay seçilemiyor; aynı aya yeniden yüklenen dekont öncekinin yerine geçiyor.
+- [ ] Dekont yüklenince koordinatör müdür yardımcısına bildirim gidiyor; telefon bildiriminde öğrenci adı yok, bildirim kutusunda var; dokununca o ayın dekontları açılıyor.
+- [ ] "Gör": fotoğraf uygulamanın içinde açılıyor (Paylaş, Yeniden yükle); PDF paylaşım menüsünden PDF uygulamasıyla açılıyor.
+- [ ] Dekontu yükleyen ve koordinatör müdür yardımcısı silebiliyor (onay penceresiyle); başkası silemiyor.
+- [ ] Dekontlar 30 gün sonra kendiliğinden siliniyor.
+- [ ] Panel İşletmede Devam › "Dekontlar" düğmesi: aynı liste, Yükle / Gör (yeni sekmede) / Yeniden yükle / Sil; açık ve koyu temada okunuyor.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.
 - [ ] Telefonda kat planı (1.54.20): odanın kapısı duvarda boşluk olarak görünüyor, açık ve koyu temada.

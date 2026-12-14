@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sentPushes } from '../src/lib/push.ts';
-import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from './helpers.ts';
+import { runReceiptRetention } from '../src/routes/internship/receipts.ts';
+import { client, createTestApp, expectStatus, login, multipartBody, PNG_1PX, SUPER, type TestCtx } from './helpers.ts';
 
 /* İşletmelerde mesleki eğitim: işletmeler, aylık devam çizelgesi, koordinatör müdür yardımcısına bildirim */
 
@@ -560,5 +561,60 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
     const fl = (await owner.get(`${base}/internship/forms?type=attendance&month=2026-10`)).json() as { items: { id: string; signerName: string | null; signerRole: string }[] };
     expect(fl.items.find((b) => b.id === biz.usta)).toMatchObject({ signerName: 'Zeynep KURT', signerRole: 'trainer' });
     expect(media((await owner.get(`${base}/internship/forms.pdf?type=daily&week=2026-10-05&paper=a4`)).rawPayload)[0]).toEqual([595, 842]);
+  });
+});
+
+describe('dekontlar', () => {
+  const upload = async (email: string, studentId: string, month: string, data: Buffer, type = 'image/png') => {
+    const token = (await login(t.app, email, 'GizliSifre42')).token;
+    const body = multipartBody('file', 'dekont', data, type);
+    return t.app.inject({ method: 'POST', url: `${base}/internship/receipts?studentId=${studentId}&month=${month}`, headers: { ...body.headers, authorization: `Bearer ${token}` }, payload: body.payload });
+  };
+
+  it('koordinatör yükler, müdür yardımcısına ad içermeyen bildirim gider; başkası göremez', async () => {
+    expectStatus(await owner.patch(base, { settings: { internshipManagerUserId: vpId } }), 200);
+    const list = (await coord.get(`${base}/internship/receipts?month=2026-11`)).json();
+    expect(list.vp).toBe(false);
+    const arda = list.students.find((s: { fullName: string }) => s.fullName === 'Arda Kaya');
+    expect(arda.receipt).toBeNull();
+    expect(list.students.some((s: { fullName: string }) => s.fullName === 'Burak Şahin')).toBe(false);
+    // Başka işletmenin öğrencisi, gelecek ay ve sahte dosya reddedilir
+    expect((await upload('koord@meslek.test', ids['Burak Şahin']!, '2026-11', PNG_1PX)).statusCode).toBe(403);
+    expect((await upload('koord@meslek.test', arda.id, '2099-01', PNG_1PX)).statusCode).toBe(400);
+    expect((await upload('koord@meslek.test', arda.id, '2026-11', Buffer.from('<svg/>'))).statusCode).toBe(400);
+    const before = sentPushes.length;
+    expectStatus(await upload('koord@meslek.test', arda.id, '2026-11', PNG_1PX), 200);
+    await vi.waitFor(() => expect(sentPushes.slice(before).some((p) => p.to.includes(VP_TOKEN))).toBe(true));
+    const push = sentPushes.slice(before).find((p) => p.to.includes(VP_TOKEN))!.message;
+    expect(push.title).toBe('Dekont yüklendi');
+    expect(push.body).not.toContain('Arda');
+    const mine = (await coord.get(`${base}/internship/receipts?month=2026-11`)).json().students.find((s: { id: string }) => s.id === arda.id);
+    expect(mine.receipt).toMatchObject({ mine: true, pdf: false });
+    // Aynı ay ikinci yükleme öncekinin yerine geçer (PDF)
+    expectStatus(await upload('koord@meslek.test', arda.id, '2026-11', Buffer.from('%PDF-1.4 deneme'), 'application/pdf'), 200);
+    const vpList = (await vp.get(`${base}/internship/receipts?month=2026-11`)).json();
+    expect(vpList.vp).toBe(true);
+    const r = vpList.students.find((s: { id: string }) => s.id === arda.id).receipt;
+    expect(r).toMatchObject({ mine: false, pdf: true, userName: expect.stringContaining('Koordinat') });
+    const file = await vp.get(`${base}/internship/receipts/${r.id}/file`);
+    expect(file.statusCode).toBe(200);
+    expect(file.headers['content-type']).toContain('application/pdf');
+    expect(file.headers['cache-control']).toContain('no-store');
+    // Okul müdürü ve başka öğretmen göremez
+    expect((await owner.get(`${base}/internship/receipts?month=2026-11`)).statusCode).toBe(403);
+    expect((await other.get(`${base}/internship/receipts/${r.id}/file`)).statusCode).toBe(403);
+  });
+
+  it('müdür yardımcısı siler; 30 gün sonra kendiliğinden silinir', async () => {
+    const arda = ids['Arda Kaya']!;
+    const nov = (await vp.get(`${base}/internship/receipts?month=2026-11`)).json().students.find((s: { id: string }) => s.id === arda).receipt;
+    expect((await other.del(`${base}/internship/receipts/${nov.id}`)).statusCode).toBe(403);
+    expectStatus(await vp.del(`${base}/internship/receipts/${nov.id}`), 200);
+    expect((await vp.get(`${base}/internship/receipts/${nov.id}/file`)).statusCode).toBe(404);
+    expectStatus(await upload('koord@meslek.test', arda, '2026-10', PNG_1PX), 200);
+    const get = async () => (await coord.get(`${base}/internship/receipts?month=2026-10`)).json().students.find((s: { id: string }) => s.id === arda).receipt;
+    expect(await get()).not.toBeNull();
+    await runReceiptRetention({ db: t.database.db }, new Date(Date.now() + 31 * 86400_000));
+    expect(await get()).toBeNull();
   });
 });

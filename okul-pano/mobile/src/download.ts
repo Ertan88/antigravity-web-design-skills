@@ -52,3 +52,14 @@ export async function printPdf(path: string): Promise<void> {
   file.write(new Uint8Array(bytes));
   await Print.printAsync({ uri: file.uri });
 }
+
+/** Sunucudaki dosyayı ekranda göstermek için yerel adres (telefonda önbellek dosyası, web sürümünde geçici adres) */
+export async function localFileUri(path: string, name: string, mimeType: string): Promise<string> {
+  const bytes = await apiFile(path);
+  if (Platform.OS === 'web') return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+  const file = new File(Paths.cache, name.replace(/[\\/:*?"<>|]+/g, ' '));
+  if (file.exists) file.delete();
+  file.create();
+  file.write(new Uint8Array(bytes));
+  return file.uri;
+}

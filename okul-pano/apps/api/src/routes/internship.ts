@@ -6,6 +6,7 @@ import { areasRoutes } from './internship/areas.ts';
 import { sheetRoutes } from './internship/sheet.ts';
 import { formsRoutes } from './internship/forms.ts';
 import { marksRoutes } from './internship/marks.ts';
+import { receiptsRoutes } from './internship/receipts.ts';
 import { makeCtx } from './internship/context.ts';
 
 /*
@@ -29,4 +30,5 @@ export async function internshipRoutes(app: FastifyInstance) {
   sheetRoutes(app, ctx);
   formsRoutes(app, ctx);
   marksRoutes(app, ctx);
+  receiptsRoutes(app, ctx);
 }

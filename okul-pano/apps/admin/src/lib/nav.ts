@@ -69,6 +69,8 @@ export interface InternshipAccess {
   /** Bütün işletmeleri neden görüyor: okul müdürü, koordinatör müdür yardımcısı, "Mesleki eğitimi yönetir" yetkisi */
   why?: 'owner' | 'vp' | 'granted' | null;
   canPickManager: boolean;
+  /** Dekontları görür: işletmesi olan koordinatör ya da koordinatör müdür yardımcısı */
+  receipts?: boolean;
 }
 
 /** Mesleki eğitim menüsü: modül açık ve kişi yönetimde, işaretli koordinatör öğretmen ya da alan şefi */

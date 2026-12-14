@@ -18,11 +18,13 @@ export function settingsRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get(`${base}/access`, member, async (req) => {
     const enabled = settingsOf(req).internshipEnabled && !req.ctx.isSupport;
     const canPickManager = !req.ctx.isSupport && (req.ctx.role === 'owner' || isGranted(req));
-    if (!enabled) return { enabled: false, all: false, coordinator: false, manage: false, teacher: false, areaHead: false, canPickManager };
+    if (!enabled) return { enabled: false, all: false, coordinator: false, manage: false, teacher: false, areaHead: false, canPickManager, receipts: false };
     const r = await roleOf(deps, req);
     // Bütün işletmeleri neden görüyor: okul müdürü, koordinatör müdür yardımcısı ya da "Mesleki eğitimi yönetir" yetkisi
     const why = !r.all ? null : req.ctx.role === 'owner' ? 'owner' : isVp(req) ? 'vp' : 'granted';
-    return { enabled: true, all: r.all, coordinator: r.designated, manage: r.all, teacher: r.designated, areaHead: Boolean(r.head), canPickManager, why };
+    // Dekontlar: işletmesi olan koordinatör ve koordinatör müdür yardımcısı
+    const receipts = isVp(req) || r.mine.size > 0;
+    return { enabled: true, all: r.all, coordinator: r.designated, manage: r.all, teacher: r.designated, areaHead: Boolean(r.head), canPickManager, why, receipts };
   });
 
   /**

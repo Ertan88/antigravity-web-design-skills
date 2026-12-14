@@ -27,7 +27,7 @@ import {
 import { Sheet } from '../../src/sheet.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, radius, font } from '../../src/theme.ts';
-import { Button, Empty, ErrorNote, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
+import { Button, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
  * İşletmede devam · gün gün işaretleme (mobil): üstte haftanın beş günü (nokta: yeşil tamam, turuncu eksik, gri
@@ -147,7 +147,15 @@ export default function IsletmeDevam() {
   );
 
   return (
-    <Screen title="İşletmede Devam" subtitle={`${monthName(month)} · ${shortDate(date)} ${WEEKDAY_NAMES[isoWeekday(date)]}`} back refreshing={sheet.isRefetching} onRefresh={() => void sheet.refetch()} footer={footer}>
+    <Screen
+      title="İşletmede Devam"
+      subtitle={`${monthName(month)} · ${shortDate(date)} ${WEEKDAY_NAMES[isoWeekday(date)]}`}
+      back
+      refreshing={sheet.isRefetching}
+      onRefresh={() => void sheet.refetch()}
+      footer={footer}
+      right={access.data?.receipts ? <HeaderButton icon="document-text-outline" label="Dekontlar" onPress={() => router.push(`/isletme-devam/dekontlar?ay=${month}`)} /> : undefined}
+    >
       {/* Hafta: önceki / sonraki hafta oklarıyla */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Önceki hafta" hitSlop={8} onPress={() => setDate(addDays(date, -7))} style={{ padding: 4 }}>

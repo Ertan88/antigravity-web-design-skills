@@ -603,6 +603,38 @@ export const internshipMarks = pgTable(
   (t) => [uniqueIndex('internship_marks_uq').on(t.studentId, t.date, t.half), index('internship_marks_school_idx').on(t.schoolId, t.date)],
 );
 
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (v) => (Buffer.isBuffer(v) ? v : Buffer.from(v)),
+});
+
+/**
+ * Mesleki eğitim dekontları (öğrencinin ücret ödemesi): ayda bir, öğrenci başına bir dosya. Koordinatör öğretmen
+ * yükler; yalnızca işletmenin koordinatörü ve koordinatör müdür yardımcısı görür. IBAN ve ücret içerdiği için
+ * (kişisel veri) 30 gün sonra kendiliğinden silinir. Dosya herkese açık /uploads'a değil buraya yazılır.
+ */
+export const internshipReceipts = pgTable(
+  'internship_receipts',
+  {
+    id: pk(),
+    schoolId: schoolId(),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    businessId: uuid('business_id').references(() => businesses.id, { onDelete: 'set null' }),
+    /** YYYY-AA */
+    month: text('month').notNull(),
+    contentType: text('content_type').notNull(),
+    size: integer('size').notNull(),
+    data: bytea('data').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    userName: text('user_name').notNull(),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('internship_receipts_uq').on(t.studentId, t.month), index('internship_receipts_school_idx').on(t.schoolId, t.month)],
+);
+
 /** Gözlem kriterleri: okul düzeyine göre ayrı şablon (artı / eksi puanlı davranışlar) */
 export const conductCriteria = pgTable(
   'conduct_criteria',
@@ -1017,11 +1049,6 @@ export const screens = pgTable(
   },
   (t) => [index('screens_school_idx').on(t.schoolId)],
 );
-
-const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
-  dataType: () => 'bytea',
-  fromDriver: (v) => (Buffer.isBuffer(v) ? v : Buffer.from(v)),
-});
 
 /**
  * Yüklenen görseller veritabanında (FILE_STORAGE=db): kalıcı diski olmayan ücretsiz barındırmalarda

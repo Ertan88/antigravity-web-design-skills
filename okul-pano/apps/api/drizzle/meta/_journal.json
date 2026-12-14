@@ -610,6 +610,13 @@
       "when": 1799376000000,
       "tag": "0086_board_pano_off",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1799462400000,
+      "tag": "0087_internship_receipts",
+      "breakpoints": true
     }
   ]
 }

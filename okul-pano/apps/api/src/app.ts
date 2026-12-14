@@ -27,6 +27,7 @@ import { conductRoutes, runConductRetention } from './routes/conduct.ts';
 import { internshipRoutes } from './routes/internship.ts';
 import { examScheduleRoutes } from './routes/examSchedule.ts';
 import { issueRoutes, runIssuePhotoRetention } from './routes/issues.ts';
+import { runReceiptRetention } from './routes/internship/receipts.ts';
 import { runScreenKeyExpiry } from './lib/screenSecurity.ts';
 import { authRoutes } from './routes/auth.ts';
 import { contentRoutes } from './routes/content.ts';
@@ -257,6 +258,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       void runContactRetention(deps).catch((err) => app.log.error(err, 'iletişim talebi saklama süresi'));
       void runTrialMarkRetention(deps).catch((err) => app.log.error(err, 'deneme işareti saklama süresi'));
       void runIssuePhotoRetention(deps).catch((err) => app.log.error(err, 'sorun fotoğrafı saklama süresi'));
+      void runReceiptRetention(deps).catch((err) => app.log.error(err, 'dekont saklama süresi'));
       // Özel günlerde telefona bir kez bildirim (okulun saatiyle 08.00'den sonra)
       void runSpecialDayNotices(deps).catch((err) => app.log.error(err, 'özel gün bildirimi'));
       void runBoardUsageRetention(deps).catch((err) => app.log.error(err, 'tahta kullanım özeti saklama süresi'));
