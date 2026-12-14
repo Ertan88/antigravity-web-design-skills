@@ -59,7 +59,9 @@ export default function OgrenciTasi() {
     try {
       await api(path, { method: 'POST', body: { studentIds: [p.id], businessId: removing ? null : to, from: date, reason: place ? null : reason } });
       await qc.invalidateQueries({ predicate: (x) => x.queryKey[0] === school?.id && String(x.queryKey[1] ?? '').startsWith('internship') });
-      router.back();
+      // İşletmeden çıkarılan öğrencinin sayfasında gösterilecek işletme kalmaz: öğrenci listesine dönülür
+      if (removing && router.canDismiss()) router.dismiss(2);
+      else router.back();
     } catch (e) {
       setError(errorText(e, 'Kaydedilemedi'));
     } finally {

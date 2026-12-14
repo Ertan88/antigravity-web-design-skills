@@ -52,6 +52,12 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Telefon 1.54.25 alarm: tam ekran alarmın arka planında turkuaz, mor ve mavi renkler yavaşça akıyor; yazılar okunaklı.
 - [ ] Telefon 1.54.26 alarm: saat ve dakika çarkı telefonun kendi çarkıyla akıcı dönüyor, bırakınca seçilen saat kaydediliyor; alarm ekranının arka planındaki renkler gözle görülür biçimde akıyor (pil tasarrufunda da).
 - [ ] Telefon 1.54.27 alarm: saat ve dakika çarkı parmağı birebir izliyor, savrulunca yumuşakça yavaşlayıp bir sayıya oturuyor; uzaktaki sayılar küçülüp soluyor.
+- [ ] Telefon 1.54.28 menü: menüdeki satır adları kalın.
+- [ ] Telefon 1.54.28 hesap geçişi: hesaba dokununca geçiş ekranı hemen kaplıyor; geçiş bitince hesap listesi alttan bir an açılıp kapanmıyor.
+- [ ] Telefon 1.54.28 kat planı tam ekran: telefonun üstteki bildirim alanı görünmüyor; uzun tahta ve oda adları kutuya sığacak kadar küçülüyor; geri tuşu tam ekranı kapatıyor.
+- [ ] Telefon 1.54.28 İşletmeler › Öğrenciler (idare, bütün okul): öğrenciler işletmelere göre kapalı satırlar; dokununca açılıyor; arama ya da sınıf seçimi bütün öğrencilerde düz liste veriyor. Yerleştirilmeyi bekleyenler listenin altında.
+- [ ] Telefon 1.54.28 öğrenci sayfası: "İşletme değiştir" işletme kartının içinde; işletmeden çıkarınca öğrenci listesine dönülüyor (taşıyınca öğrenci sayfasında kalınıyor).
+- [ ] Telefon 1.54.28 Yardım ve destek › Hakkında: ortada uygulama logosu, altında ad ve sürüm.
   Telefonda animasyonlar kapalıysa arka plan hareketsiz.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.

@@ -200,6 +200,8 @@ export default function Isletmelerim() {
         ? { ...interns.data, students: interns.data.students.filter((x) => mineIds.has(x.businessId)) }
         : interns.data,
     error: interns.error,
+    // İdare bütün okulu görürken öğrenciler işletmelere göre kapalı gruplar hâlinde gelir (hepsi bir anda açılmaz)
+    grouped: manager && scopeView !== "mine",
   });
   // İşletme kartları ekranın FlatList'inde çizilir (büyük okulda yüzlerce işletme olabilir)
   const businessList: ScreenList<Business> = {
@@ -301,10 +303,38 @@ export default function Isletmelerim() {
     },
   };
 
+  // Yerleştirilmeyi bekleyenler listenin altında (öğrenciler önce)
+  const unplacedCard = unplaced.data?.length ? (
+    <View style={{ marginTop: 12 }}>
+<Card style={{ gap: 8 }}>
+              <Text style={{ fontSize: font.base, fontWeight: "800", color: colors.ink }}>Yerleştirilmeyi bekleyenler · {unplaced.data!.length}</Text>
+              {unplaced.data!.map((u) => (
+                <View key={u.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: font.base, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
+                      {u.fullName}
+                    </Text>
+                    <T size={font.sm} color={colors.faint}>
+                      {[u.className, `No ${u.schoolNo}`, u.lastBusinessName, u.endReason && INTERN_END_REASONS[u.endReason as InternEndReason]].filter(Boolean).join(" · ")}
+                    </T>
+                  </View>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => router.push({ pathname: "/stajyer/tasi", params: { id: u.id, ad: u.fullName, yerlestir: "1" } } as never)}
+                  >
+                    Yerleştir
+                  </Button>
+                </View>
+              ))}
+            </Card>
+    </View>
+  ) : null;
+
   return (
     <Screen<Intern | Business>
       title={tab === "students" ? "Öğrenciler" : "İşletmeler"}
-      list={(tab === "students" ? studentsTab.list : businessList) as ScreenList<Intern | Business>}
+      list={(tab === "students" ? { ...studentsTab.list, after: (<>{studentsTab.list.after}{unplacedCard}</>) } : businessList) as unknown as ScreenList<Intern | Business>}
       subtitle={
         tab === "students"
           ? interns.data
@@ -342,30 +372,6 @@ export default function Isletmelerim() {
     >
       {tab === "students" ? (
         <>
-          {Boolean(unplaced.data?.length) && (
-            <Card style={{ gap: 8 }}>
-              <Text style={{ fontSize: font.base, fontWeight: "800", color: colors.ink }}>Yerleştirilmeyi bekleyenler · {unplaced.data!.length}</Text>
-              {unplaced.data!.map((u) => (
-                <View key={u.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: font.base, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
-                      {u.fullName}
-                    </Text>
-                    <T size={font.sm} color={colors.faint}>
-                      {[u.className, `No ${u.schoolNo}`, u.lastBusinessName, u.endReason && INTERN_END_REASONS[u.endReason as InternEndReason]].filter(Boolean).join(" · ")}
-                    </T>
-                  </View>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => router.push({ pathname: "/stajyer/tasi", params: { id: u.id, ad: u.fullName, yerlestir: "1" } } as never)}
-                  >
-                    Yerleştir
-                  </Button>
-                </View>
-              ))}
-            </Card>
-          )}
           {/* Öğrenciler de önce kendi işletmelerinizinkiler (işletmeler ekranıyla aynı kural) */}
           {(areaHead || manager) && mineCount > 0 && (
             <Segmented<"mine" | "area">

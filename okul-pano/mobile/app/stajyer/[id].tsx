@@ -264,6 +264,18 @@ export default function InternRecord() {
                   </Text>
                 </Pressable>
               ))}
+              {/* İşletme değiştir kartın içinde: sayfanın sonunda (devamsızlıkların altında) gözden kaçıyordu */}
+              {d.editable && (
+                <View style={{ marginTop: 6 }}>
+                  <Button
+                    variant="secondary"
+                    icon="swap-horizontal-outline"
+                    onPress={change}
+                  >
+                    İşletme değiştir
+                  </Button>
+                </View>
+              )}
             </Card>
           ) : (
             <Card tone="warning">
@@ -421,18 +433,6 @@ export default function InternRecord() {
             ))
           )}
 
-          {d.editable && b && (
-            <View style={{ alignItems: "flex-start", marginTop: 4 }}>
-              <Button
-                variant="secondary"
-                size="sm"
-                icon="swap-horizontal-outline"
-                onPress={change}
-              >
-                İşletme değiştir
-              </Button>
-            </View>
-          )}
         </>
       )}
     </Screen>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { deviceAccount } from './api.ts';
-import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, Easing, Modal, Platform, Pressable, View } from 'react-native';
 import { maskEmail, type SavedAccount } from './accounts.ts';
 import { useAuth } from './auth.tsx';
 import { Sheet } from './sheet.tsx';
@@ -99,7 +99,6 @@ export function AccountRow({
 export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { me, accounts, switchAccount, addAccount, forgetAccount } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const activeId = me?.user.id;
   // Açık olmayan hesapların okunmamış bildirim sayısı (sayfa her açıldığında)
   const [unread, setUnread] = useState<Record<string, number>>({});
@@ -115,18 +114,20 @@ export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () =>
   const list = [...accounts].sort((a, b) => (a.userId === activeId ? -1 : b.userId === activeId ? 1 : 0));
 
   const go = async (a: SavedAccount) => {
-    setError(null);
     if (!a.refresh) {
       onClose();
       await addAccount();
       return;
     }
     setBusy(a.userId);
+    // Geçiş ekranı hemen kaplar; liste onun altında kapanır. (Önceden liste geçiş boyunca açık kalıyor, geçiş bitince
+    // yeni hesabın ana sayfasının üstünde bir an görünüp aşağı kayıyordu.)
+    const run = switchAccount(a.userId);
+    onClose();
     try {
-      await switchAccount(a.userId);
-      onClose();
+      await run;
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Hesaba geçilemedi');
+      Alert.alert('Hesaba geçilemedi', e instanceof Error ? e.message : 'Hesaba geçilemedi');
     } finally {
       setBusy(null);
     }
@@ -167,11 +168,6 @@ export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () =>
           <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }}>Hesap ekle</Text>
         </Pressable>
       </View>
-      {error && (
-        <T size={font.md} color={colors.danger} style={{ marginTop: 6 }}>
-          {error}
-        </T>
-      )}
       <T size={font.sm} color={colors.faint} style={{ marginTop: 10 }}>
         Hesaplar yalnızca bu telefonda kayıtlıdır. Platform ve okul işlemleri birbirine karışmaz. Telefonunuzda ekran kilidi açık olsun.
       </T>
@@ -232,7 +228,8 @@ export function SwitchingOverlay() {
   const { switching } = useAuth();
   if (!switching) return null;
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent>
+    // Anında kaplar: altında kapanan hesap listesi görünmez
+    <Modal visible transparent animationType="none" statusBarTranslucent>
       <SwitchingView switching={switching} />
     </Modal>
   );

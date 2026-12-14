@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StatusBar, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Fullscreen } from './fullscreenHost.tsx';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from './api.ts';
 import { useAuth, useSchoolPath } from './auth.tsx';
@@ -78,17 +79,17 @@ function Items({ items, w, h, k }: { items: PlanItem[]; w: number; h: number; k:
                 <>
                   <View style={[seg(0, a), wall]} />
                   <View style={[seg(b, len + 2), wall]} />
-                  {name && <Text numberOfLines={2} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.ink, textAlign: 'center', paddingHorizontal: 2 }}>{name}</Text>}
+                  {name && <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.ink, textAlign: 'center', paddingHorizontal: 2 }}>{name}</Text>}
                 </>
               );
               break;
             }
-            body = name && <Text numberOfLines={2} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.ink, textAlign: 'center', paddingHorizontal: 2 }}>{name}</Text>;
+            body = name && <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.ink, textAlign: 'center', paddingHorizontal: 2 }}>{name}</Text>;
             break;
           }
           case 'hall':
             style = { backgroundColor: colors.borderStrong };
-            body = name && !tall && <Text numberOfLines={1} style={{ fontSize: fs, color: colors.muted }}>{name}</Text>;
+            body = name && !tall && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontSize: fs, color: colors.muted }}>{name}</Text>;
             break;
           case 'stairs':
             style = { ...line, overflow: 'hidden' };
@@ -97,7 +98,7 @@ function Items({ items, w, h, k }: { items: PlanItem[]; w: number; h: number; k:
                 {Array.from({ length: 6 }, (_, i) => (
                   <View key={i} style={tall ? { position: 'absolute', left: 0, right: 0, top: ((i + 1) * ih) / 7, height: 1, backgroundColor: colors.muted } : { position: 'absolute', top: 0, bottom: 0, left: ((i + 1) * iw) / 7, width: 1, backgroundColor: colors.muted }} />
                 ))}
-                <Text numberOfLines={1} style={{ fontSize: fs, fontWeight: '700', color: colors.ink, backgroundColor: colors.card, paddingHorizontal: 2 }}>{name ?? 'Merdiven'}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontSize: fs, fontWeight: '700', color: colors.ink, backgroundColor: colors.card, paddingHorizontal: 2 }}>{name ?? 'Merdiven'}</Text>
               </>
             );
             break;
@@ -110,7 +111,7 @@ function Items({ items, w, h, k }: { items: PlanItem[]; w: number; h: number; k:
             body = (
               <>
                 <Text style={{ fontSize: fs * 1.15, fontWeight: '800', color: colors.ink }}>WC</Text>
-                {name && <Text numberOfLines={1} style={{ fontSize: fs * 0.9, color: colors.muted }}>{name}</Text>}
+                {name && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontSize: fs * 0.9, color: colors.muted }}>{name}</Text>}
               </>
             );
             break;
@@ -123,7 +124,7 @@ function Items({ items, w, h, k }: { items: PlanItem[]; w: number; h: number; k:
             );
             break;
           case 'text':
-            body = name && <Text numberOfLines={2} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.muted, textAlign: 'center' }}>{name}</Text>;
+            body = name && <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontSize: fs * 1.15, fontWeight: '700', color: colors.muted, textAlign: 'center' }}>{name}</Text>;
             break;
         }
         return (
@@ -190,10 +191,10 @@ function Room({ area, byId, onBox, selected, big }: { area: BuiltArea; byId: Map
                 <View style={s.vertical ? { position: 'absolute', right: 3, top: '10%', bottom: '10%', width: 3, borderRadius: 2, backgroundColor: c } : { position: 'absolute', left: '10%', right: '10%', top: 3, height: 3, borderRadius: 2, backgroundColor: c }} />
                 {/* Dik kutuda yazı aşağıdan yukarı okunur */}
                 <View style={s.vertical ? { width: bh, alignItems: 'center', transform: [{ rotate: '-90deg' }] } : { width: bw, alignItems: 'center', paddingHorizontal: 2 }}>
-                  <Text numberOfLines={1} style={{ fontSize: font.xs * k, fontWeight: '700', color: colors.ink }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontSize: font.xs * k, fontWeight: '700', color: colors.ink }}>
                     {t.main}
                   </Text>
-                  <Text numberOfLines={1} style={{ fontSize: 8.5 * k, color: colors.faint }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ fontSize: 8.5 * k, color: colors.faint }}>
                     {sub}
                   </Text>
                 </View>
@@ -364,8 +365,7 @@ function FullPlan({ built, areaId, onArea, byId, onClose, onDetail }: { built: B
     </Pressable>
   );
   return (
-    <Modal visible animationType="fade" statusBarTranslucent navigationBarTranslucent supportedOrientations={['portrait', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={onClose}>
-      <StatusBar hidden />
+    <Fullscreen onClose={onClose}>
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.card }}>
         <View style={{ flex: 1, paddingLeft: insets.left + 14, paddingRight: board ? 14 : insets.right + 14, paddingTop: 10, paddingBottom: insets.bottom + 8, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -401,7 +401,7 @@ function FullPlan({ built, areaId, onArea, byId, onClose, onDetail }: { built: B
         </View>
         {board && <SidePanel key={board.id} board={board} width={panelW + insets.right} padRight={insets.right} onClose={() => setSel(null)} onDetail={() => onDetail(board)} />}
       </View>
-    </Modal>
+    </Fullscreen>
   );
 }
 

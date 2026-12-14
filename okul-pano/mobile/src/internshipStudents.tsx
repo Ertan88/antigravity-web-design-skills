@@ -172,14 +172,23 @@ function SearchBox({
  * ekranın FlatList'inde çizilir (Screen list): header listenin üstüne (arama, sınıf süzgeci), list satırlara gider.
  * Görünüş tek kartın içinde alt alta satırlardır (groupedRowStyle).
  */
+/** İdare görünümünde işletme başlığı satırı (dokununca öğrencileri açılır) */
+export type InternGroupRow = { group: true; id: string; name: string; count: number; unexcused: number; open: boolean };
+export type InternListRow = Intern | InternGroupRow;
+const isGroup = (x: InternListRow): x is InternGroupRow => "group" in x;
+
 export function useStudentsTab({
   data,
   error,
+  grouped = false,
 }: {
   data: { students: Intern[] } | undefined;
   error: unknown;
-}): { header: ReactNode; list: ScreenList<Intern> } {
+  /** Bütün okul (idare): öğrenciler işletmelere göre kapalı gruplar hâlinde; arama ya da sınıf seçimi düz listeler */
+  grouped?: boolean;
+}): { header: ReactNode; list: ScreenList<InternListRow> } {
   const [q, setQ] = useState("");
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
   const [classId, setClassId] = useState("");
   const list = useMemo(() => data?.students ?? [], [data]);
   const classes = useMemo(
@@ -207,6 +216,26 @@ export function useStudentsTab({
     [list, classId, needle],
   );
   const ready = Boolean(data && list.length);
+  const flat = !grouped || Boolean(needle) || Boolean(classId);
+  const rows = useMemo<InternListRow[]>(() => {
+    if (flat) return shown;
+    const groups = new Map<string, Intern[]>();
+    for (const x of shown) groups.set(x.businessId, [...(groups.get(x.businessId) ?? []), x]);
+    const out: InternListRow[] = [];
+    for (const [id, xs] of [...groups.entries()].sort((a, b) => trCompare(a[1][0]!.businessName, b[1][0]!.businessName))) {
+      const open = openIds.has(id);
+      out.push({ group: true, id, name: xs[0]!.businessName, count: xs.length, unexcused: xs.filter((x) => x.unexcused > 0).length, open });
+      if (open) out.push(...xs);
+    }
+    return out;
+  }, [flat, shown, openIds]);
+  const toggle = (id: string) =>
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const header = (
     <View style={{ gap: 10 }}>
       <ErrorNote error={error} />
@@ -264,11 +293,40 @@ export function useStudentsTab({
   return {
     header,
     list: {
-      data: ready ? shown : [],
-      keyOf: (x) => x.id,
+      data: ready ? rows : [],
+      keyOf: (x) => (isGroup(x) ? `g-${x.id}` : x.id),
       top: 10,
-      render: (x, i) => (
-        <View style={groupedRowStyle(i, shown.length)}>
+      extra: openIds,
+      render: (x, i) =>
+        isGroup(x) ? (
+          <View style={groupedRowStyle(i, rows.length)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: x.open }}
+              accessibilityLabel={`${x.name}, ${x.count} öğrenci`}
+              onPress={() => toggle(x.id)}
+              style={({ pressed }) => ({
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                paddingVertical: 13,
+                borderTopWidth: i ? 1 : 0,
+                borderTopColor: colors.divider,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Icon name={x.open ? "chevron-down" : "chevron-forward"} size={17} color={colors.muted} />
+              <Text style={{ flex: 1, fontSize: font.base, fontWeight: "800", color: colors.ink }} numberOfLines={1}>
+                {x.name}
+              </Text>
+              {x.unexcused > 0 && <Badge tone="danger">{`${x.unexcused} devamsız`}</Badge>}
+              <T size={font.md} weight="700" color={colors.muted}>
+                {x.count}
+              </T>
+            </Pressable>
+          </View>
+        ) : (
+        <View style={groupedRowStyle(i, rows.length)}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${x.fullName}, ${x.businessName}`}
@@ -278,6 +336,7 @@ export function useStudentsTab({
               alignItems: "center",
               gap: 8,
               paddingVertical: 11,
+              paddingLeft: flat ? 0 : 25,
               borderTopWidth: i ? 1 : 0,
               borderTopColor: colors.divider,
               opacity: pressed ? 0.6 : 1,
@@ -287,7 +346,7 @@ export function useStudentsTab({
               no={x.schoolNo}
               className={x.className}
               name={x.fullName}
-              sub={x.businessName}
+              sub={flat ? x.businessName : undefined}
             />
             {x.unexcused > 0 && (
               <Badge tone="danger">{`${days(x.unexcused)} D`}</Badge>
@@ -295,7 +354,7 @@ export function useStudentsTab({
             <Icon name="chevron-forward" size={17} color={colors.subtle} />
           </Pressable>
         </View>
-      ),
+        ),
       after: ready ? (
         <T size={font.sm} color={colors.faint}>
           {shown.length} öğrenci. “D” bu öğretim yılındaki özürsüz

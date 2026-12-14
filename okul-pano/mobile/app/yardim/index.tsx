@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Linking, View } from 'react-native';
+import { Image, Linking, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
 import { colors, font } from '../../src/theme.ts';
@@ -30,8 +30,8 @@ export default function Yardim() {
   const info = useQuery({ queryKey: ['support-info'], queryFn: () => api<SupportInfo>('/api/support-info'), staleTime: 60 * 60_000 });
   const i = info.data;
   const host = i?.website.replace(/^https?:\/\//, '');
-  // Telefondaki uygulamanın gerçek sürümü (web önizlemesinde yazılmaz)
-  const version = Constants.nativeApplicationVersion ?? '';
+  // Telefondaki uygulamanın gerçek sürümü (web sürümünde yapılandırmadaki sürüm)
+  const version = Constants.nativeApplicationVersion ?? Constants.expoConfig?.version ?? '';
   return (
     <Screen back title="Yardım ve destek">
       <View style={{ gap: 6 }}>
@@ -62,16 +62,17 @@ export default function Yardim() {
 
       <View style={{ gap: 6 }}>
         <SectionTitle>Hakkında</SectionTitle>
-        <Card style={{ gap: 6 }}>
+        <Card style={{ gap: 6, alignItems: 'center', paddingVertical: 20 }}>
+          <Image source={require('../../assets/icon.png')} accessibilityIgnoresInvertColors accessible={false} style={{ width: 76, height: 76, borderRadius: 20, marginBottom: 6 }} />
           <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Okul Yayın</Text>
-          <T size={font.md} color={colors.muted}>
-            Okulun dijital panoları, duyuruları, nöbet ve ders programı, izinler, gözlem ve akıllı tahtaları tek yerden yöneten okul uygulaması.
-          </T>
           {version ? (
             <T size={font.md} weight="700" color={colors.muted}>
               Sürüm {version}
             </T>
           ) : null}
+          <T size={font.md} color={colors.muted} style={{ textAlign: 'center', marginTop: 4 }}>
+            Okulun dijital panoları, duyuruları, nöbet ve ders programı, izinler, gözlem ve akıllı tahtaları tek yerden yöneten okul uygulaması.
+          </T>
         </Card>
       </View>
     </Screen>

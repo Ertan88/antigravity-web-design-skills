@@ -145,7 +145,7 @@ export function ListRow({
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: small ? font.md : font.base, fontWeight: small ? '600' : '700', color: colors.ink, letterSpacing: -0.1 }} numberOfLines={2}>
+        <Text style={{ fontSize: small ? font.md : font.base, fontWeight: '700', color: colors.ink, letterSpacing: -0.1 }} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (

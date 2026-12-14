@@ -11,6 +11,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { FullscreenHost } from '../src/fullscreenHost.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { InAppNotices } from '../src/inAppNotice.tsx';
@@ -131,6 +132,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         </View>
       )}
       {status === 'signedIn' && fontsReady && splashHidden && <InAppNotices />}
+      <FullscreenHost />
       <ConfirmHost />
       <SwitchingOverlay />
       {!splashHidden &&
