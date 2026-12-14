@@ -1360,7 +1360,7 @@ const BOARD_SETTINGS_TABS: { key: BoardSettingsTab; label: string; hint: string 
   { key: 'open', label: 'Açma ve kilit', hint: 'Kim açar, parmak izi, ders sonrası' },
   { key: 'look', label: 'Kilit ekranı', hint: 'Arka plan, pano bilgileri' },
   { key: 'sound', label: 'Ses ve gürültü', hint: 'Ses sınırı, gürültü uyarısı' },
-  { key: 'security', label: 'Güvenlik', hint: 'USB bellek, ön panel tuşları, hesaplar' },
+  { key: 'security', label: 'Güvenlik', hint: 'USB bellek, tuşlar, hesaplar' },
   { key: 'faults', label: 'Arıza ve nöbet', hint: 'Arıza sorumluları, nöbet yerleri' },
   { key: 'setup', label: 'Kurulum', hint: 'Toplu kurulum, kurulum komutu' },
   { key: 'update', label: 'Güncelleme', hint: 'Kanal: kararlı ya da deneme' },

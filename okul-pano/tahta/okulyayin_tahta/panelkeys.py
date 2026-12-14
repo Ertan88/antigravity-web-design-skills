@@ -1,22 +1,28 @@
-"""Ön panel tuşları (ses, parlaklık, kaynak, menü): tahta kilitliyken öğrenciler oynamasın diye kapatılır.
+"""Ön panel tuşları (ses, parlaklık, kaynak, menü), uyku düğmesi ve klavye: tahta kilitliyken öğrenciler oynamasın diye
+kapatılır.
 
-Linux'ta bu tuşlar bir giriş aygıtından (/dev/input/event*) gelir. Kilitliyken bu aygıtlar EVIOCGRAB ile hizmete
-ayrılır; basışlar başka hiçbir programa ulaşmaz, hizmet yalnızca sayar. Açılınca bırakılır.
+Linux'ta bu tuşlar giriş aygıtlarından (/dev/input/event*) gelir. Kilitliyken bu aygıtlar EVIOCGRAB ile hizmete
+ayrılır; basışlar başka hiçbir programa (masaüstü, çekirdeğin Ctrl+Alt+Del'i dahil) ulaşmaz, hizmet yalnızca sayar.
+Uyku düğmesi ayrıca systemd-inhibit ile engellenir (güç tuşuyla aynı aygıttan gelen uyku tuşu için). Açılınca
+bırakılır.
 
 Dokunulmayan aygıtlar:
-- Güç düğmesi, uyku düğmesi ve kapak (ayrıca güç tuşunu da taşıyan aygıt): kapatma her zaman çalışır.
-- Dokunmatik (ABS): kilit ekranında kod ve parmak izi için gerekir.
-- Harf tuşu olan klavye: kilit ekranı klavyeyi zaten kendisi tutar.
+- Güç düğmesi ve kapak (ayrıca güç tuşunu da taşıyan aygıt): kapatma her zaman çalışır. 4 saniye basılı tutunca
+  donanım elektriği keser; bunu zaten hiçbir yazılım engelleyemez.
+- Dokunmatik (ABS): kilit ekranında internetsiz kod ve "Gördüm" için gerekir.
+- Fare (ya da fareyle aynı aygıttaki klavye).
 
-Bazı tahtalarda bu tuşlar bilgisayara hiç gelmez, ekran kartı ya da panelin kendi devresi işler. O zaman aday aygıt
-bulunmaz; arıza testinde "Tuş aygıtı bulunamadı" görünür ve yazılımla kapatılamaz.
+Bazı tahtalarda panel tuşları bilgisayara hiç gelmez, ekranın kendi devresi işler. O zaman aday aygıt bulunmaz;
+arıza testinde "Yazılımla kapatılamıyor" görünür.
 """
 
 import fcntl
 import glob
 import os
 import select
+import shutil
 import struct
+import subprocess
 import threading
 import time
 
@@ -27,6 +33,7 @@ ABS_X = 0x00
 ABS_MT_POSITION_X = 0x35
 KEY_POWER = 116
 KEY_SLEEP = 142
+BTN_LEFT = 0x110
 
 # Ön panelde görülen tuşlar
 PANEL_KEYS = {
@@ -75,21 +82,26 @@ def bits(raw):
 
 
 def classify(name, ev_types, keys, axes):
-    """Aygıt ön panel tuşu taşıyor mu, taşıyorsa kapatılabilir mi.
-    Dönüş: None (panel tuşu yok) ya da (kapatılır mı, neden)"""
+    """Aygıt kapatılacak tuş (panel tuşu, uyku düğmesi, klavye) taşıyor mu, taşıyorsa kapatılabilir mi.
+    Dönüş: None (ilgisiz aygıt) ya da (kapatılır mı, ne olduğu ya da neden dokunulmadığı)"""
     if EV_KEY not in ev_types:
         return None
-    found = keys & set(PANEL_KEYS)
-    if not found:
+    panel = keys & set(PANEL_KEYS)
+    keyboard = len(keys & LETTER_KEYS) >= 10
+    sleep = KEY_SLEEP in keys
+    if not (panel or keyboard or sleep):
         return None
     low = (name or "").lower()
-    if any(w in low for w in ("power button", "sleep button", "lid switch")) or KEY_POWER in keys or KEY_SLEEP in keys:
+    if any(w in low for w in ("power button", "lid switch")) or KEY_POWER in keys:
         return (False, "güç düğmesi de bu aygıtta")
     if EV_ABS in ev_types and (ABS_MT_POSITION_X in axes or ABS_X in axes):
-        return (False, "dokunmatik ya da fare")
-    if len(keys & LETTER_KEYS) >= 10:
-        return (False, "klavye")
-    return (True, ", ".join(sorted(PANEL_KEYS[k] for k in found)))
+        return (False, "dokunmatik")
+    if BTN_LEFT in keys:
+        return (False, "fareyle aynı aygıt")
+    if keyboard:
+        return (True, "klavye")
+    what = sorted(PANEL_KEYS[k] for k in panel) + (["uyku"] if sleep else [])
+    return (True, ", ".join(what))
 
 
 def _probe(path):
@@ -118,7 +130,7 @@ def _probe(path):
 
 
 def scan(pattern="/dev/input/event*"):
-    """Panel tuşu taşıyan aygıtlar: [{path, name, ok, why}]; /dev/input okunamazsa None"""
+    """Kapatılacak tuş taşıyan aygıtlar: [{path, name, ok, why}]; /dev/input okunamazsa None"""
     paths = sorted(glob.glob(pattern))
     if not paths:
         return None
@@ -147,6 +159,7 @@ class PanelKeys:
         self.day = time.strftime("%Y-%m-%d")
         self.locked = False
         self.grab_on = False
+        self.inhibit = None  # uyku düğmesini engelleyen systemd-inhibit süreci
 
     def rescan(self):
         found = scan()
@@ -189,6 +202,24 @@ class PanelKeys:
                     # Aygıt çıkarıldı ya da başka program ayırdı: bir sonraki taramada yeniden denenir
                     self.log("ön panel tuşları ayarlanamadı:", d["name"], e)
                     self._close(p)
+            self._sleep_key(self.grab_on)
+
+    def _sleep_key(self, block):
+        """Uyku düğmesi (logind): kilitliyken engellenir; güç düğmesine dokunulmaz"""
+        if block and self.inhibit is None and shutil.which("systemd-inhibit"):
+            try:
+                self.inhibit = subprocess.Popen(
+                    ["systemd-inhibit", "--what=handle-suspend-key:handle-hibernate-key", "--who=Okul Yayın", "--why=Tahta kilitli", "--mode=block", "sleep", "infinity"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError as e:
+                self.log("uyku düğmesi engellenemedi:", e)
+        elif not block and self.inhibit is not None:
+            self.inhibit.terminate()
+            try:
+                self.inhibit.wait(3)
+            except subprocess.TimeoutExpired:
+                self.inhibit.kill()
+            self.inhibit = None
 
     def read_once(self, timeout=1.0):
         """Bekleyen basışları okur; kilitliyken basılanlar sayılır (ölçüm)"""
@@ -208,7 +239,7 @@ class PanelKeys:
                 continue
             for i in range(0, len(data) - _EVENT.size + 1, _EVENT.size):
                 _, _, typ, code, value = _EVENT.unpack_from(data, i)
-                if typ == EV_KEY and value == 1 and code in PANEL_KEYS:
+                if typ == EV_KEY and value == 1 and (code in PANEL_KEYS or code == KEY_SLEEP):
                     self._count()
 
     def _count(self):
@@ -223,14 +254,15 @@ class PanelKeys:
         self.apply(False, False)
 
     def view(self):
-        """Arıza testi için: aday aygıt sayısı, bugün kilitliyken basış sayısı, aygıt adları"""
+        """Arıza testi için: kapatılabilen panel tuşu aygıtı sayısı (klavye sayılmaz), bugün kilitliyken panel tuşuna ve
+        uyku düğmesine basış sayısı, bütün aygıtların adları"""
         with self.lock:
             rep = self.report
             if rep is None:
                 return {"panelKeys": None, "panelKeysPressed": None, "panelKeyDevices": None}
             names = "; ".join(d["name"] + ("" if d["ok"] else " (dokunulmaz: " + d["why"] + ")") for d in rep)
             return {
-                "panelKeys": sum(1 for d in rep if d["ok"]),
+                "panelKeys": sum(1 for d in rep if d["ok"] and d["why"] != "klavye"),
                 "panelKeysPressed": self.pressed if self.day == time.strftime("%Y-%m-%d") else 0,
                 "panelKeyDevices": names[:200] or None,
             }

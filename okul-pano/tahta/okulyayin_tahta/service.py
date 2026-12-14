@@ -126,7 +126,7 @@ class Agent:
             self.request_clean("açılış", {"who": None, "dirty": False})
         self.unlock_admin = False  # son açan idare mi (USB "her zaman engelle"de idare açınca serbest)
         self.usb_blocked = None  # USB bellek şu an engelli mi (değişince uygulanır)
-        self.panel_keys = panelkeys.PanelKeys(log)  # ön panel tuşları (ses, parlaklık): kilitliyken kapatılır
+        self.panel_keys = panelkeys.PanelKeys(log)  # ön panel tuşları, uyku düğmesi, klavye: kilitliyken kapatılır
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
         self.muted = None  # ses kapalı mı (kilit ekranından)
@@ -1477,7 +1477,8 @@ class Agent:
     # ---------- Ön panel tuşları ----------
 
     def panel_keys_loop(self):
-        """Ön panel tuşları (ses, parlaklık, kaynak): okul kapatmadıysa tahta kilitliyken kapatılır. Sınavda kapatılmaz
+        """Ön panel tuşları (ses, parlaklık, kaynak), uyku düğmesi ve klavye: okul kapatmadıysa tahta kilitliyken kapatılır
+        (güç düğmesi ve dokunmatik her zaman çalışır). Sınavda kapatılmaz
         (dinleme sınavında ses gerekebilir), bağlanmamış tahtada da kapatılmaz (kurulum). Aygıtlar 30 saniyede bir taranır
         (takılan, çıkarılan aygıt)."""
         pk = self.panel_keys

@@ -71,8 +71,9 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Güncelleme sürerken öğretmen tahtayı açarsa tahta kullanılabiliyor; yeniden başlatma bir sonraki kilitli ve ders dışı ana kalıyor.
 - [ ] Tahta programı 0.25.0'dan eski tahtalar listede gönderilmiyor.
 - [ ] Tahta 0.26.0: tahta kilitliyken ön paneldeki ses ve parlaklık tuşları çalışmıyor; karekodla açınca yeniden çalışıyor.
-- [ ] Kilitliyken güç düğmesi çalışıyor; dokunmatik ve kilit ekranındaki kod girişi etkilenmiyor.
-- [ ] Ayarlar › Güvenlik › "Kilitliyken ön panel tuşlarını kapat" kapatılınca kilitliyken de tuşlar çalışıyor.
+- [ ] Kilitliyken güç düğmesi çalışıyor (kısa basınca düzgün kapanıyor); dokunmatik ve kilit ekranındaki kod girişi etkilenmiyor.
+- [ ] Tahta 0.26.1: kilitliyken uyku düğmesi tahtayı uyutmuyor; klavye (Ctrl+Alt+Del dahil) hiçbir şey yapmıyor. Açılınca ikisi de çalışıyor.
+- [ ] Ayarlar › Güvenlik › "Kilitliyken tuşları ve klavyeyi kapat" kapatılınca kilitliyken de tuşlar ve klavye çalışıyor.
 - [ ] Sınav sayacı açıkken ses tuşları çalışıyor.
 - [ ] Arıza bildirince Test ayrıntıları'nda "Ön panel tuşları" satırı çıkıyor; tuşlar hâlâ çalışıyorsa satırda "Yazılımla kapatılamıyor" yazıyor (tuşlar tahtanın kendi devresinde).
 - [ ] Dekontlar (telefon 1.54.30): İşletmede devam ekranında sağ üstte "Dekontlar" yalnızca işletmesi olan koordinatör öğretmende ve koordinatör müdür yardımcısında görünüyor; okul müdürü, alan şefi ve başka öğretmen görmüyor.

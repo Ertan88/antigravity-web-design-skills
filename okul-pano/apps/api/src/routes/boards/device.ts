@@ -103,7 +103,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       volumeMax: board.volumeMax ?? school.settings?.boardVolumeMax ?? 100,
       // USB bellek: kilitliyken engel (varsayılan), her zaman engel (idare açınca serbest) ya da engel yok
       usb: school.settings?.boardUsb ?? 'locked',
-      // Ön panel tuşları (ses, parlaklık, kaynak): kilitliyken kapatılır (sınavda kapatılmaz; güç düğmesine dokunulmaz)
+      // Ön panel tuşları (ses, parlaklık, kaynak), uyku düğmesi ve klavye: kilitliyken kapatılır (sınavda kapatılmaz; güç düğmesi ve dokunmatik çalışır)
       panelKeysLock: school.settings?.boardPanelKeysLock ?? true,
       // Gürültü uyarısı: okul açtıysa ve tahtada kapatılmadıysa; tahta kilitliyken teneffüs, öğle arası ve boş derste ölçer
       noise: { on: school.settings?.boardNoise === true && !board.noiseOff, level: school.settings?.boardNoiseLevel ?? 'mid' },

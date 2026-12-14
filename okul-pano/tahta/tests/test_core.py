@@ -174,9 +174,13 @@ class PanelKeysTest(unittest.TestCase):
         # Güç düğmesi her zaman çalışır
         self.assertFalse(panelkeys.classify("Power Button", {K}, {115}, set())[0])
         self.assertEqual(panelkeys.classify("Hotkeys", {K}, {115, 116}, set()), (False, "güç düğmesi de bu aygıtta"))
-        # Dokunmatik ve klavye dokunulmaz
+        # Dokunmatik ve fare dokunulmaz; güç tuşu yalnız olan aygıt ilgisiz
         self.assertFalse(panelkeys.classify("Touch", {K, A}, {115}, {0x35})[0])
-        self.assertFalse(panelkeys.classify("AT Keyboard", {K}, set(range(1, 120)) - {116, 142}, set())[0])
+        self.assertEqual(panelkeys.classify("Combo", {K, 2}, set(range(1, 60)) | {0x110}, set()), (False, "fareyle aynı aygıt"))
+        self.assertIsNone(panelkeys.classify("Power Button", {K}, {116}, set()))
+        # Klavye ve uyku düğmesi kapatılır
+        self.assertEqual(panelkeys.classify("AT Keyboard", {K}, set(range(1, 120)) - {116, 142}, set()), (True, "klavye"))
+        self.assertEqual(panelkeys.classify("Sleep Button", {K}, {142}, set()), (True, "uyku"))
 
     def test_bits_and_ioctl(self):
         self.assertEqual(panelkeys.bits(bytes([0b101, 0b1])), {0, 2, 8})
@@ -186,7 +190,7 @@ class PanelKeysTest(unittest.TestCase):
     def test_view_without_devices(self):
         pk = panelkeys.PanelKeys(log=lambda *a: None)
         self.assertEqual(pk.view()["panelKeys"], None)
-        pk.report = [{"path": "/x", "name": "Video Bus", "ok": True, "why": "ses"}, {"path": "/y", "name": "Hotkeys", "ok": False, "why": "güç düğmesi de bu aygıtta"}]
+        pk.report = [{"path": "/x", "name": "Video Bus", "ok": True, "why": "ses"}, {"path": "/k", "name": "Keyboard", "ok": True, "why": "klavye"}, {"path": "/y", "name": "Hotkeys", "ok": False, "why": "güç düğmesi de bu aygıtta"}]
         pk.locked = True
         pk._count()
         v = pk.view()
