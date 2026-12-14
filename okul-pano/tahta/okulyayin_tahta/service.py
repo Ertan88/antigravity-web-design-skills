@@ -23,7 +23,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import VERSION, crypto, desktop, diagnostics, jobs, lifecycle, netcheck, outbox, planner, updater
+from . import VERSION, crypto, desktop, diagnostics, jobs, lifecycle, netcheck, outbox, panelkeys, planner, updater
 
 CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
@@ -126,6 +126,7 @@ class Agent:
             self.request_clean("açılış", {"who": None, "dirty": False})
         self.unlock_admin = False  # son açan idare mi (USB "her zaman engelle"de idare açınca serbest)
         self.usb_blocked = None  # USB bellek şu an engelli mi (değişince uygulanır)
+        self.panel_keys = panelkeys.PanelKeys(log)  # ön panel tuşları (ses, parlaklık): kilitliyken kapatılır
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
         self.offset = 0.0  # sunucu saati - yerel saat
         self.muted = None  # ses kapalı mı (kilit ekranından)
@@ -692,7 +693,9 @@ class Agent:
         latency = diagnostics.timed(lambda: self.request("GET", "/api/health", timeout=10))
         with self.lock:
             muted = self.muted
-        body = {"faultId": fault_id, "checks": diagnostics.checks(latency, round(self.offset, 1), muted), "device": diagnostics.device(self.os_name(), VERSION)}
+        checks = diagnostics.checks(latency, round(self.offset, 1), muted)
+        checks.update(self.panel_keys.view())
+        body = {"faultId": fault_id, "checks": checks, "device": diagnostics.device(self.os_name(), VERSION)}
         try:
             self.request("POST", "/api/board/diagnosis", body)
             log("arıza testi gönderildi")
@@ -1471,6 +1474,39 @@ class Agent:
                     log("USB bellek ayarlanamadı:", e)
             time.sleep(5)
 
+    # ---------- Ön panel tuşları ----------
+
+    def panel_keys_loop(self):
+        """Ön panel tuşları (ses, parlaklık, kaynak): okul kapatmadıysa tahta kilitliyken kapatılır. Sınavda kapatılmaz
+        (dinleme sınavında ses gerekebilir), bağlanmamış tahtada da kapatılmaz (kurulum). Aygıtlar 30 saniyede bir taranır
+        (takılan, çıkarılan aygıt)."""
+        pk = self.panel_keys
+        # Basışlar ayrı iş parçacığında okunur (ölçüm; ayrılmış aygıtın olayları başka yere gitmez). Hizmet kapanınca
+        # aygıtlar da kapanır ve ayırma kendiliğinden kalkar; tuşlar kilitli kalmaz.
+        threading.Thread(target=self.panel_keys_reader, daemon=True).start()
+        last_scan = 0
+        while not self.stop:
+            now = time.monotonic()
+            if now - last_scan >= 30:
+                last_scan = now
+                try:
+                    pk.rescan()
+                except Exception as e:
+                    log("ön panel tuşları taranamadı:", e)
+            plan = self.plan or {}
+            locked = bool(self.plan) and not self.is_open()
+            grab = plan.get("panelKeysLock", True) is not False and not self.in_exam()
+            try:
+                pk.apply(locked, grab)
+            except Exception as e:
+                log("ön panel tuşları ayarlanamadı:", e)
+            time.sleep(2)
+        pk.release_all()
+
+    def panel_keys_reader(self):
+        while not self.stop:
+            self.panel_keys.read_once()
+
     # ---------- Tahtadan kilitle ve uzat ----------
 
     def lock_now(self):
@@ -1715,7 +1751,7 @@ def main():
     srv.agent = agent
     # Kilit ekranı oturum kullanıcısıyla çalışır: sokete herkes bağlanabilir, gizli bilgi verilmez
     os.chmod(SOCKET_PATH, 0o666)
-    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.jobs_loop, agent.os_count_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop):
+    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.jobs_loop, agent.os_count_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop, agent.panel_keys_loop):
         threading.Thread(target=target, daemon=True).start()
     updater.mark_healthy(STATE_DIR)
     log("başladı, sürüm", VERSION, "sunucu", agent.server)

@@ -103,6 +103,8 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       volumeMax: board.volumeMax ?? school.settings?.boardVolumeMax ?? 100,
       // USB bellek: kilitliyken engel (varsayılan), her zaman engel (idare açınca serbest) ya da engel yok
       usb: school.settings?.boardUsb ?? 'locked',
+      // Ön panel tuşları (ses, parlaklık, kaynak): kilitliyken kapatılır (sınavda kapatılmaz; güç düğmesine dokunulmaz)
+      panelKeysLock: school.settings?.boardPanelKeysLock ?? true,
       // Gürültü uyarısı: okul açtıysa ve tahtada kapatılmadıysa; tahta kilitliyken teneffüs, öğle arası ve boş derste ölçer
       noise: { on: school.settings?.boardNoise === true && !board.noiseOff, level: school.settings?.boardNoiseLevel ?? 'mid' },
       // Başka biri açınca (ve gün sonunda) tarayıcıdaki hesaplar kapatılır
@@ -335,7 +337,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const body = parse(
       z.object({
         faultId: z.string().regex(UUID_RE),
-        checks: z.object({ touch: num, displays: num, audio: num, muted: z.boolean().nullable().catch(null), latencyMs: num, diskFreePct: num, clockOffsetSec: num, uptimeSec: num }),
+        checks: z.object({ touch: num, displays: num, audio: num, muted: z.boolean().nullable().catch(null), latencyMs: num, diskFreePct: num, clockOffsetSec: num, uptimeSec: num, panelKeys: num.optional(), panelKeysPressed: num.optional(), panelKeyDevices: z.string().trim().max(200).nullable().optional().catch(null) }),
         device: z.object({ model: str, serial: str, os: str, version: str }),
       }),
       req.body,

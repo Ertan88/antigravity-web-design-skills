@@ -70,6 +70,11 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Deneme bitince "Bütün tahtalara gönder" (basılı tutarak) çalışıyor; tahtalar aynı anda değil, birkaç dakika arayla başlıyor; okulun interneti tıkanmıyor.
 - [ ] Güncelleme sürerken öğretmen tahtayı açarsa tahta kullanılabiliyor; yeniden başlatma bir sonraki kilitli ve ders dışı ana kalıyor.
 - [ ] Tahta programı 0.25.0'dan eski tahtalar listede gönderilmiyor.
+- [ ] Tahta 0.26.0: tahta kilitliyken ön paneldeki ses ve parlaklık tuşları çalışmıyor; karekodla açınca yeniden çalışıyor.
+- [ ] Kilitliyken güç düğmesi çalışıyor; dokunmatik ve kilit ekranındaki kod girişi etkilenmiyor.
+- [ ] Ayarlar › Güvenlik › "Kilitliyken ön panel tuşlarını kapat" kapatılınca kilitliyken de tuşlar çalışıyor.
+- [ ] Sınav sayacı açıkken ses tuşları çalışıyor.
+- [ ] Arıza bildirince Test ayrıntıları'nda "Ön panel tuşları" satırı çıkıyor; tuşlar hâlâ çalışıyorsa satırda "Yazılımla kapatılamıyor" yazıyor (tuşlar tahtanın kendi devresinde).
 - [ ] Dekontlar (telefon 1.54.30): İşletmede devam ekranında sağ üstte "Dekontlar" yalnızca işletmesi olan koordinatör öğretmende ve koordinatör müdür yardımcısında görünüyor; okul müdürü, alan şefi ve başka öğretmen görmüyor.
 - [ ] Dekontlar: ay seçimi, öğrenciler işletmelere göre; üstte "2 / 3" özeti; öğrencide "Bekleniyor" ya da "✓ Siz yüklediniz / Ad yükledi".
 - [ ] Dekont yükleme: Fotoğraf çek, Galeriden seç ve PDF seç çalışıyor; gelecek ay seçilemiyor; aynı aya yeniden yüklenen dekont öncekinin yerine geçiyor.

@@ -251,6 +251,14 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   kilitli ve ders dışındayken (teneffüste en az 4 dakika kalmışsa) kendini yeniden başlatır; açıksa kilitlenmesi
   beklenir. Sonuç tahta tahta görünür ("143 paket güncellendi · 12 dk · yeniden başlatılacak"). Tahta programı
   0.25.0'dan eski tahtalara gönderilmez.
+- **Ön panel tuşları (0.26.0):** Akıllı tahtalar › Ayarlar › Güvenlik › "Kilitliyken ön panel tuşlarını kapat"
+  (varsayılan açık). Ses, parlaklık, kaynak, menü gibi tuşlar Linux'ta bir giriş aygıtından gelir; hizmet tahta
+  kilitliyken bu aygıtları `EVIOCGRAB` ile kendine ayırır, basışlar başka programa ulaşmaz. Açılınca bırakılır; hizmet
+  durursa ayırma kendiliğinden kalkar. Dokunulmayanlar: güç ve uyku düğmesi (güç tuşunu da taşıyan aygıt dahil),
+  dokunmatik, harf tuşlu klavye. Sınav sayacı açıkken kapatılmaz (dinleme sınavı), bağlanmamış tahtada da
+  kapatılmaz. Bazı tahtalarda bu tuşlar ekranın kendi devresinde işlenir ve bilgisayara hiç gelmez; bunlar yazılımla
+  kapatılamaz. Arıza testinde "Ön panel tuşları" satırı bunu gösterir (aygıt adları satırın üzerine gelince) ve
+  kilitliyken bugün kaç kez basıldığını sayar.
 - **Doğrulanmış programlar:** Platform yöneticisi Platform › Tahta programları'nda denetlediği `.deb` dosyalarını
   listeye koyar (ad, açıklama, paket adı, sürüm). Okullar bunları Toplu işler'de kendi adıyla görür ve deneme
   kurulumu yapmadan kurar. Platform okulların kurulumlarını görmez.

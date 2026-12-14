@@ -136,7 +136,17 @@ interface Fault {
 type CheckLevel = 'ok' | 'warn' | 'bad' | 'unknown';
 
 /** Test ayrıntıları: her denetimin sonucu ve düzeyi */
-function checkRows(c: BoardFaultChecks): { label: string; value: string; level: CheckLevel }[] {
+/** Ön panel tuşları (tahta 0.26.0 ve sonrası): aygıt yoksa tuşlar tahtanın kendi devresindedir, yazılımla kapatılamaz */
+function panelKeysRow(c: BoardFaultChecks): { label: string; value: string; level: CheckLevel; note?: string }[] {
+  if (c.panelKeys === undefined) return [];
+  const note = c.panelKeyDevices ?? undefined;
+  if (c.panelKeys === null) return [{ label: 'Ön panel tuşları', value: 'Okunamadı', level: 'unknown', note }];
+  if (c.panelKeys === 0) return [{ label: 'Ön panel tuşları', value: 'Yazılımla kapatılamıyor', level: 'unknown', note }];
+  const pressed = c.panelKeysPressed ?? 0;
+  return [{ label: 'Ön panel tuşları', value: pressed > 0 ? `Kilitliyken bugün ${pressed} kez basıldı` : 'Kilitliyken kapatılabiliyor', level: 'ok', note }];
+}
+
+function checkRows(c: BoardFaultChecks): { label: string; value: string; level: CheckLevel; note?: string }[] {
   const count = (n: number | null, none: string, some: (n: number) => string) => (n === null ? { value: 'Okunamadı', level: 'unknown' as const } : n === 0 ? { value: none, level: 'bad' as const } : { value: some(n), level: 'ok' as const });
   return [
     { label: 'Dokunmatik', ...count(c.touch, 'Bağlı değil', (n) => (n > 1 ? `${n} aygıt bağlı` : 'Bağlı')) },
@@ -145,6 +155,7 @@ function checkRows(c: BoardFaultChecks): { label: string; value: string; level: 
     { label: 'İnternet', ...(c.latencyMs === null ? { value: 'Ölçülemedi', level: 'unknown' as const } : { value: `${c.latencyMs} ms`, level: c.latencyMs > 1500 ? ('warn' as const) : ('ok' as const) }) },
     { label: 'Disk', ...(c.diskFreePct === null ? { value: 'Okunamadı', level: 'unknown' as const } : { value: `%${Math.round(c.diskFreePct)} boş`, level: c.diskFreePct < 5 ? ('warn' as const) : ('ok' as const) }) },
     { label: 'Saat', ...(c.clockOffsetSec === null ? { value: 'Okunamadı', level: 'unknown' as const } : Math.abs(c.clockOffsetSec) >= 120 ? { value: `${Math.round(Math.abs(c.clockOffsetSec) / 60)} dk kaymış`, level: 'warn' as const } : { value: 'Doğru', level: 'ok' as const }) },
+    ...panelKeysRow(c),
   ];
 }
 
@@ -291,7 +302,7 @@ export function FaultList({ onChanged }: { onChanged: () => void }) {
                     {open === f.id && (
                       <div className="grid gap-1.5 rounded-xl border border-slate-200 px-3 py-2.5 sm:grid-cols-2 dark:border-white/10">
                         {checks.map((c) => (
-                          <div key={c.label} className="flex items-center gap-2 text-xs">
+                          <div key={c.label} className="flex items-center gap-2 text-xs" title={c.note}>
                             <span className={clsx('flex size-5 items-center justify-center rounded-full text-2xs font-extrabold', LEVEL_DOT[c.level])}>{LEVEL_MARK[c.level]}</span>
                             <span className="font-bold">{c.label}</span>
                             <span className="text-slate-500 dark:text-slate-400">{c.value}</span>
@@ -737,6 +748,27 @@ export function LockPanoCard() {
             )}
           </div>
         </div>
+      </div>
+    </Card>
+  );
+}
+
+/* ---------------- Ön panel tuşları ---------------- */
+
+export function PanelKeysCard() {
+  const school = useSchool();
+  const { busy, save } = useSaveSettings();
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Ön panel tuşları</h2>
+      <div className="mt-3">
+        <Toggle
+          checked={school.data?.settings.boardPanelKeysLock ?? true}
+          disabled={busy || !school.data}
+          onChange={(v) => void save({ boardPanelKeysLock: v })}
+          label="Kilitliyken ön panel tuşlarını kapat"
+          description="Tahta kilitliyken ses, parlaklık ve kaynak tuşları çalışmaz; tahta açılınca yeniden çalışır. Güç düğmesi her zaman çalışır, sınav sayacı açıkken tuşlar kapatılmaz. Bazı tahtalarda bu tuşlar tahtanın kendi devresine bağlıdır ve yazılımla kapatılamaz; arıza testinde görünür."
+        />
       </div>
     </Card>
   );

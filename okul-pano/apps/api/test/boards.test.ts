@@ -125,6 +125,7 @@ describe('akıllı tahta', () => {
     expect(plan.duty).toEqual([{ area: 'Bahçe', teacherName: 'Burak Demir' }]);
     expect(plan.lock).toBeNull();
     expect(plan.utcOffsetMin).toBe(180);
+    expect(plan.panelKeysLock).toBe(true);
     expect(plan.update.manifestUrl).toMatch(/okul-pano-tahta\/tahta\.json$/);
     expectStatus(await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: 'Bearer obt_yanlis' } }), 401);
   });
@@ -405,13 +406,14 @@ describe('akıllı tahta', () => {
           method: 'POST',
           url: '/api/board/diagnosis',
           headers: { authorization: `Bearer ${boardToken}` },
-          payload: { faultId, checks: { touch: 0, displays: 1, audio: 1, muted: false, latencyMs: 90, diskFreePct: 3, clockOffsetSec: 1, uptimeSec: 100 }, device: { model: 'Örnek Tahta 75', serial: 'SN-0001', os: 'Pardus 23', version: '0.9.0' } },
+          payload: { faultId, checks: { touch: 0, displays: 1, audio: 1, muted: false, latencyMs: 90, diskFreePct: 3, clockOffsetSec: 1, uptimeSec: 100, panelKeys: 1, panelKeysPressed: 4, panelKeyDevices: 'Video Bus' }, device: { model: 'Örnek Tahta 75', serial: 'SN-0001', os: 'Pardus 23', version: '0.9.0' } },
         });
       expectStatus(await diag(cmd.faultId), 204);
       const [f] = (await owner.get(path('boards/faults'))).json();
       expect(f.diagnosis.cause.hardware).toBe(true);
       expect(f.diagnosis.cause.text).toContain('dokunmatik çerçeveyi görmüyor');
       expect(f.diagnosis.cause.text).toContain('%3 boş');
+      expect(f.diagnosis.checks).toMatchObject({ panelKeys: 1, panelKeysPressed: 4, panelKeyDevices: 'Video Bus' });
       expect(f.diagnosis.device).toEqual({ model: 'Örnek Tahta 75', serial: 'SN-0001', os: 'Pardus 23', version: '0.9.0' });
       // İkinci sonuç ilkini değiştirmez
       expectStatus(await diag(cmd.faultId), 204);

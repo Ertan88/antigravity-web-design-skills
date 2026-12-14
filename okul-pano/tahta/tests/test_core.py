@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from okulyayin_tahta import crypto, diagnostics, jobs, lifecycle, outbox, planner, sessions, updater  # noqa: E402
+from okulyayin_tahta import crypto, diagnostics, jobs, lifecycle, outbox, panelkeys, planner, sessions, updater  # noqa: E402
 
 PERIODS = [
     {"no": 1, "start": "08:30", "end": "09:10"},
@@ -159,6 +159,39 @@ class PlannerTest(unittest.TestCase):
         self.assertEqual(v["announcements"][0]["title"], "Veli toplantısı")
         self.assertIsNone(v["duty"])
         self.assertEqual(v["details"][-1], ("Nöbetçi", "Burak Demir"))
+
+
+class PanelKeysTest(unittest.TestCase):
+    def test_classify(self):
+        K, A = panelkeys.EV_KEY, panelkeys.EV_ABS
+        # Panel tuş aygıtı: kapatılır
+        r = panelkeys.classify("Panel Keys", {K}, {114, 115, 225}, set())
+        self.assertTrue(r[0])
+        self.assertIn("ses artır", r[1])
+        # Panel tuşu yok
+        self.assertIsNone(panelkeys.classify("Mouse", {K, 2}, {0x110}, set()))
+        self.assertIsNone(panelkeys.classify("x", {A}, set(), {0}))
+        # Güç düğmesi her zaman çalışır
+        self.assertFalse(panelkeys.classify("Power Button", {K}, {115}, set())[0])
+        self.assertEqual(panelkeys.classify("Hotkeys", {K}, {115, 116}, set()), (False, "güç düğmesi de bu aygıtta"))
+        # Dokunmatik ve klavye dokunulmaz
+        self.assertFalse(panelkeys.classify("Touch", {K, A}, {115}, {0x35})[0])
+        self.assertFalse(panelkeys.classify("AT Keyboard", {K}, set(range(1, 120)) - {116, 142}, set())[0])
+
+    def test_bits_and_ioctl(self):
+        self.assertEqual(panelkeys.bits(bytes([0b101, 0b1])), {0, 2, 8})
+        self.assertEqual(panelkeys.EVIOCGRAB, 0x40044590)
+        self.assertEqual(panelkeys.EVIOCGNAME(256), 0x81004506)
+
+    def test_view_without_devices(self):
+        pk = panelkeys.PanelKeys(log=lambda *a: None)
+        self.assertEqual(pk.view()["panelKeys"], None)
+        pk.report = [{"path": "/x", "name": "Video Bus", "ok": True, "why": "ses"}, {"path": "/y", "name": "Hotkeys", "ok": False, "why": "güç düğmesi de bu aygıtta"}]
+        pk.locked = True
+        pk._count()
+        v = pk.view()
+        self.assertEqual((v["panelKeys"], v["panelKeysPressed"]), (1, 1))
+        self.assertIn("dokunulmaz", v["panelKeyDevices"])
 
 
 class PanoTest(unittest.TestCase):

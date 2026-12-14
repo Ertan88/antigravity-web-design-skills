@@ -170,6 +170,12 @@ export interface BoardFaultChecks {
   clockOffsetSec: number | null;
   /** Tahtanın açık kaldığı süre (saniye) */
   uptimeSec: number | null;
+  /** Ön panel tuş aygıtı sayısı (0.26.0 ve sonrası; kilitliyken kapatılabilenler) */
+  panelKeys?: number | null;
+  /** Bugün tahta kilitliyken ön panel tuşlarına basılma sayısı */
+  panelKeysPressed?: number | null;
+  /** Panel tuşu taşıyan aygıtların adları (dokunulmayanlar nedeniyle) */
+  panelKeyDevices?: string | null;
 }
 
 export interface BoardDevice {

@@ -1,6 +1,6 @@
 import { BoardJobs } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
-import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, LockPanoCard, FaultList, NoiseCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
+import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, LockPanoCard, FaultList, NoiseCard, PanelKeysCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
 import { BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1210,6 +1210,7 @@ export function BoardsPage() {
             {settingsTab === 'security' && (
               <>
                 <UsbCard />
+                <PanelKeysCard />
                 <CleanSessionsCard />
               </>
             )}
@@ -1359,7 +1360,7 @@ const BOARD_SETTINGS_TABS: { key: BoardSettingsTab; label: string; hint: string 
   { key: 'open', label: 'Açma ve kilit', hint: 'Kim açar, parmak izi, ders sonrası' },
   { key: 'look', label: 'Kilit ekranı', hint: 'Arka plan, pano bilgileri' },
   { key: 'sound', label: 'Ses ve gürültü', hint: 'Ses sınırı, gürültü uyarısı' },
-  { key: 'security', label: 'Güvenlik', hint: 'USB bellek, tarayıcı hesapları' },
+  { key: 'security', label: 'Güvenlik', hint: 'USB bellek, ön panel tuşları, hesaplar' },
   { key: 'faults', label: 'Arıza ve nöbet', hint: 'Arıza sorumluları, nöbet yerleri' },
   { key: 'setup', label: 'Kurulum', hint: 'Toplu kurulum, kurulum komutu' },
   { key: 'update', label: 'Güncelleme', hint: 'Kanal: kararlı ya da deneme' },
