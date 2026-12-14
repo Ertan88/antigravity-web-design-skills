@@ -64,6 +64,12 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Aylık çizelge (telefon ve panel): "Benim öğrencilerim" açıkken işletme seçiminde yalnızca kendi işletmeleriniz var; "Bütün işletmeler" en başta. "Bütünü"ne geçince bütün işletmeler geliyor.
 - [ ] Telefon 1.54.29 Bildirim ayarları › Mesleki eğitim (yalnızca koordinatör öğretmen): "İşletme günü" açık, saat 15:00; özel saat seçilebiliyor. Öğrencilerin işletmede olduğu günler o saatte "İşletme günü" bildirimi geliyor (okul günü, tatil ve hafta sonu gelmiyor); bildirime dokununca İşletmede devam açılıyor.
   Telefonda animasyonlar kapalıysa arka plan hareketsiz.
+- [ ] Tahta 0.25.0 Pardus güncellemeleri: tahta açıldıktan bir süre sonra (kilitli, ders dışında) kartta "N güncelleme" hapı çıkıyor; Toplu işler'de "Pardus güncellemeleri" satırında "N tahtada güncelleme bekliyor" yazıyor.
+- [ ] "1 tahtada dene": deneme tahtası seçiliyor (en çok güncellemesi olan başta); tahta kilitli ve ders dışındayken güncelliyor; satırda "143 paket güncellendi · 12 dk" gibi sonuç çıkıyor.
+- [ ] Çekirdek ya da masaüstü güncellendiyse tahta kilitli ve ders dışındayken kendini yeniden başlatıyor; kayıtlarda "Pardus güncellemesinden sonra yeniden başlatıldı" yazıyor. Açık tahta kapanmıyor.
+- [ ] Deneme bitince "Bütün tahtalara gönder" (basılı tutarak) çalışıyor; tahtalar aynı anda değil, birkaç dakika arayla başlıyor; okulun interneti tıkanmıyor.
+- [ ] Güncelleme sürerken öğretmen tahtayı açarsa tahta kullanılabiliyor; yeniden başlatma bir sonraki kilitli ve ders dışı ana kalıyor.
+- [ ] Tahta programı 0.25.0'dan eski tahtalar listede gönderilmiyor.
 - [ ] Dekontlar (telefon 1.54.30): İşletmede devam ekranında sağ üstte "Dekontlar" yalnızca işletmesi olan koordinatör öğretmende ve koordinatör müdür yardımcısında görünüyor; okul müdürü, alan şefi ve başka öğretmen görmüyor.
 - [ ] Dekontlar: ay seçimi, öğrenciler işletmelere göre; üstte "2 / 3" özeti; öğrencide "Bekleniyor" ya da "✓ Siz yüklediniz / Ad yükledi".
 - [ ] Dekont yükleme: Fotoğraf çek, Galeriden seç ve PDF seç çalışıyor; gelecek ay seçilemiyor; aynı aya yeniden yüklenen dekont öncekinin yerine geçiyor.

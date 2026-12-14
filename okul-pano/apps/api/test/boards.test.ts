@@ -616,6 +616,34 @@ describe('akıllı tahta', () => {
     for (const j of (await owner.get(path('boards/jobs'))).json() as { id: string }[]) expectStatus(await owner.del(path(`boards/jobs/${j.id}`)), 204);
   });
 
+  it('Pardus güncellemeleri: bekleyen sayısı kartta; önce bir tahtada denenir, sonra bütün tahtalara; eski sürüm atlanır', async () => {
+    const board = (method: 'GET' | 'POST', url: string, payload?: object) => t.app.inject({ method, url, headers: { authorization: `Bearer ${boardToken}` }, ...(payload ? { payload } : {}) });
+    // Eski tahta programı: deneme gönderilemez, bütün tahtalara da gönderilemez (denenmedi)
+    expectStatus(await board('POST', '/api/board/status', { version: '0.24.7', locked: true }), 204);
+    expect((await owner.post(path('boards/jobs'), { kind: 'osupdate', boardId })).statusCode).toBe(400);
+    expect((await owner.post(path('boards/jobs'), { kind: 'osupdate' })).statusCode).toBe(400);
+    // Öğretmen (sorumlu değil) gönderemez
+    expect((await as('Ayşe', 'POST', path('boards/jobs'), LESSON, { kind: 'osupdate', boardId })).statusCode).toBe(403);
+    // Tahta bekleyen güncellemeleri bildirir; sonraki bildirimde göndermezse önceki sayı kalır
+    expectStatus(await board('POST', '/api/board/status', { version: '0.25.0', locked: true, health: { uiAlive: true }, osUpdates: { pending: 143, checkedAt: '2026-12-14T08:00:00Z', reboot: false } }), 204);
+    expectStatus(await board('POST', '/api/board/status', { version: '0.25.0', locked: true, health: { uiAlive: true } }), 204);
+    const card = ((await owner.get(path('boards'))).json() as { id: string; health: { osUpdates?: { pending: number } } }[]).find((b) => b.id === boardId)!;
+    expect(card.health.osUpdates).toMatchObject({ pending: 143, reboot: false });
+    expectStatus(await owner.post(path('boards/jobs'), { kind: 'osupdate', boardId }), 201);
+    const pilot = (await board('GET', '/api/board/jobs')).json() as { id: string; kind: string }[];
+    expect(pilot[0]).toMatchObject({ kind: 'osupdate', params: { pilot: expect.any(String) } });
+    expectStatus(await board('POST', `/api/board/jobs/${pilot[0]!.id}/result`, { ok: true, detail: { count: 143, minutes: 12, reboot: true } }), 204);
+    const list = (await owner.get(path('boards/jobs'))).json() as { kind: string; pilot: string | null; boards: { note: string | null }[] }[];
+    const row = list.find((j) => j.kind === 'osupdate')!;
+    expect(row.pilot).not.toBeNull();
+    expect(row.boards[0]!.note).toBe('143 paket güncellendi · 12 dk · yeniden başlatılacak');
+    // Deneme sorunsuz bitti: bütün tahtalara gönderilir
+    const r = await owner.post(path('boards/jobs'), { kind: 'osupdate' });
+    expectStatus(r, 201);
+    expect(r.json().count).toBeGreaterThan(0);
+    for (const j of (await owner.get(path('boards/jobs'))).json() as { id: string }[]) expectStatus(await owner.del(path(`boards/jobs/${j.id}`)), 204);
+  });
+
   it('tahta sorumlusu: tahtaları yönetir, tahta ayarlarını değiştirir; okulun diğer ayarlarını ve sorumluları değiştiremez', async () => {
     const members = (await owner.get(path('members'))).json() as { email: string; userId: string }[];
     const cem = members.find((m) => m.email === 'cem@tahta.test')!.userId;

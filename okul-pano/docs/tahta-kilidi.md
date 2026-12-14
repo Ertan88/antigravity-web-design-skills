@@ -239,6 +239,18 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   kurulur (basılı tutarak). Orada kurulduktan sonra listeden "Bütün tahtalara gönder" (paket adı yazılır, basılı
   tutulur). Tahta programı ve sistem paketleri, işlemciye uymayan dosya ve başka paket kaldıracak kurulum reddedilir.
   Okulun dosyası bütün tahtalar bitirince ya da 14 gün kullanılmazsa sunucudan silinir.
+- **Pardus güncellemeleri (0.25.0):** Toplu işler › "Pardus güncellemeleri" (aynı kişiler). Her tahta günde bir,
+  kilitli ve ders dışındayken paket listesini yeniler ve bekleyen güncellemeleri sayar (`apt-get -s upgrade
+  --with-new-pkgs`); sayı tahta kartında "143 güncelleme" hapı, Toplu işler satırında "12 tahtada güncelleme bekliyor"
+  olarak görünür. Güncelleme önce seçilen tek tahtada yapılır; orada sorunsuz biterse (son 14 gün) satırdan "Bütün
+  tahtalara gönder" (basılı tutarak). Tahta kilitli, sınav ve acil durum yokken ve ders dışındayken başlar; bütün
+  tahtalara gönderilince okulun interneti tıkanmasın diye her tahta 0-20 dakika arası rastgele bekler. Önce yarım
+  kalmış kurulum tamamlanır (`dpkg --configure -a`), sonra `apt-get upgrade --with-new-pkgs` çalışır: hiçbir paket
+  kaldırılmaz, okulun değiştirdiği yapılandırma dosyaları korunur. Kurulum ayrı bir systemd biriminde çalışır; tahta
+  programı kendini güncellerse yarıda kesilmez. Çekirdek, masaüstü ya da sistemin temel paketleri güncellendiyse tahta
+  kilitli ve ders dışındayken (teneffüste en az 4 dakika kalmışsa) kendini yeniden başlatır; açıksa kilitlenmesi
+  beklenir. Sonuç tahta tahta görünür ("143 paket güncellendi · 12 dk · yeniden başlatılacak"). Tahta programı
+  0.25.0'dan eski tahtalara gönderilmez.
 - **Doğrulanmış programlar:** Platform yöneticisi Platform › Tahta programları'nda denetlediği `.deb` dosyalarını
   listeye koyar (ad, açıklama, paket adı, sürüm). Okullar bunları Toplu işler'de kendi adıyla görür ve deneme
   kurulumu yapmadan kurar. Platform okulların kurulumlarını görmez.

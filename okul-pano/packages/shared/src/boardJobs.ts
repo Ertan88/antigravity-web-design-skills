@@ -19,13 +19,28 @@ export const BOARD_APP_IDS = BOARD_APPS.map((a) => a.id) as [BoardAppId, ...Boar
  * tahtaya kurulup denenir, sonra bütün tahtalara gönderilir. Platformun doğruladığı dosyalar doğrudan kurulur.
  * Bu türleri okul müdürü, müdür yardımcıları ve tahta sorumluları kullanır.
  */
-export const BOARD_JOB_KINDS = ['app', 'package', 'remove', 'deb', 'wifi', 'homepage', 'shortcut'] as const;
+export const BOARD_JOB_KINDS = ['app', 'package', 'remove', 'deb', 'wifi', 'homepage', 'shortcut', 'osupdate'] as const;
 export type BoardJobKind = (typeof BOARD_JOB_KINDS)[number];
 
 /** Debian paket adı (seçenek ya da kabuk karakteri olamaz) */
 export const BOARD_PACKAGE_RE = /^[a-z0-9][a-z0-9+.-]{1,62}$/;
 /** Paketle kurma ve kaldırma için gereken en düşük tahta programı sürümü */
 export const BOARD_PACKAGE_MIN_VERSION = '0.17.0';
+
+/**
+ * Pardus güncellemeleri (osupdate): önce bir deneme tahtasında, sonra bütün tahtalarda. Tahta kilitli ve ders
+ * dışındayken başlar; bütün tahtalara gönderilince her tahta 0-20 dakika arası rastgele bekler. Hiçbir paket
+ * kaldırılmaz. Çekirdek ya da masaüstü güncellenirse tahta kilitli ve ders dışındayken kendini yeniden başlatır.
+ */
+export const BOARD_OSUPDATE_MIN_VERSION = '0.25.0';
+
+/** Tahtanın bildirdiği bekleyen Pardus güncellemeleri (günde bir sayılır) */
+export interface BoardOsUpdates {
+  pending: number;
+  checkedAt: string | null;
+  /** Güncellendi, yeniden başlatma bekliyor */
+  reboot: boolean;
+}
 
 /** .deb dosyasından kurma için gereken en düşük tahta programı sürümü */
 export const BOARD_DEB_MIN_VERSION = '0.18.0';

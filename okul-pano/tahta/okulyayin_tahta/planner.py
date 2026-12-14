@@ -407,6 +407,31 @@ def update_allowed(st, is_open, busy, open_safe=False):
     return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= UPDATE_BREAK_MIN_SEC
 
 
+# Pardus güncellemesi: bütün tahtalara gönderilince her tahta 0-20 dakika arası rastgele bekler (okulun interneti tıkanmaz)
+OS_UPDATE_SPREAD_SEC = 20 * 60
+# Pardus güncellemesinden sonra yeniden başlatma: teneffüste en az bu kadar süre kalmalı
+OS_REBOOT_BREAK_MIN_SEC = 4 * 60
+
+
+def os_update_allowed(st, is_open, busy):
+    """Pardus güncellemesi başlayabilir mi: tahta kilitli, sınav ve acil durum yok, ders dışında (ders başında
+    öğretmen tahtayı açsa da kurulum arka planda sürer; yalnızca yeniden başlatma ertelenir)"""
+    if busy or is_open:
+        return False
+    if st["kind"] in ("after", "off", "before"):
+        return True
+    return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= UPDATE_BREAK_MIN_SEC
+
+
+def os_reboot_allowed(st, is_open, busy):
+    """Güncellemeden sonra kendiliğinden yeniden başlatma: kilitli, sınav ve acil durum yok, ders dışında"""
+    if busy or is_open:
+        return False
+    if st["kind"] in ("after", "off", "before"):
+        return True
+    return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= OS_REBOOT_BREAK_MIN_SEC
+
+
 def open_update_safe(opened_for, playing, transferring):
     """Açık tahtada kurulum güvenli mi: açılalı en az 10 dakika olmuş, ses ya da video çalmıyor, dosya inmiyor ya da
     telefona gönderilmiyor. Açılış anı bilinmiyorsa (hizmet yeniden başladıysa) beklenir."""

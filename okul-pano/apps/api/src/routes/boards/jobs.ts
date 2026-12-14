@@ -4,6 +4,7 @@ import {
   BOARD_DEB_MAX_MB,
   BOARD_DEB_MIN_VERSION,
   BOARD_JOB_INFO,
+  BOARD_OSUPDATE_MIN_VERSION,
   BOARD_PACKAGE_MIN_VERSION,
   BOARD_PACKAGE_RE,
 } from '@okulpano/shared';
@@ -42,6 +43,8 @@ export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
       password: z.string().min(8, 'Wi-Fi şifresi en az 8 karakter olmalı.').max(63, 'Wi-Fi şifresi en çok 63 karakter olabilir.'),
       floor: z.string().trim().max(40).nullable().optional(),
     }),
+    /** Pardus güncellemeleri: boardId verilirse yalnızca o tahtada (deneme); yoksa denemesi başarılı olduktan sonra bütün tahtalarda */
+    z.object({ kind: z.literal('osupdate'), boardId: z.uuid().nullable().optional(), floor: z.string().trim().max(40).nullable().optional() }),
     z.object({ kind: z.literal('homepage'), url: z.string().trim().min(4).max(500), floor: z.string().trim().max(40).nullable().optional() }),
     z.object({ kind: z.literal('shortcut'), name: z.string().trim().min(2, 'Kısayolun adını yazın.').max(40), url: z.string().trim().min(4).max(500), floor: z.string().trim().max(40).nullable().optional() }),
   ]);
@@ -51,7 +54,7 @@ export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
     const jobs = await db.select().from(boardJobs).where(eq(boardJobs.schoolId, req.ctx.schoolId)).orderBy(desc(boardJobs.createdAt)).limit(40);
     const results = jobs.length
       ? await db
-          .select({ jobId: boardJobResults.jobId, boardId: boardJobResults.boardId, boardName: boards.name, status: boardJobResults.status, error: boardJobResults.error, updatedAt: boardJobResults.updatedAt })
+          .select({ jobId: boardJobResults.jobId, boardId: boardJobResults.boardId, boardName: boards.name, status: boardJobResults.status, error: boardJobResults.error, note: boardJobResults.note, updatedAt: boardJobResults.updatedAt })
           .from(boardJobResults)
           .innerJoin(boards, eq(boards.id, boardJobResults.boardId))
           .where(inArray(boardJobResults.jobId, jobs.map((j) => j.id)))
@@ -63,14 +66,14 @@ export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
         kind: j.kind,
         app: j.kind === 'app' ? j.params.app : null,
         debId: j.kind === 'deb' ? (j.params.debId ?? null) : null,
-        pilot: j.kind === 'deb' ? (j.params.pilot ?? null) : null,
+        pilot: j.kind === 'deb' || j.kind === 'osupdate' ? (j.params.pilot ?? null) : null,
         label: j.label,
         floor: j.floor,
         createdAt: j.createdAt.toISOString(),
         total: rows.length,
         done: rows.filter((r) => r.status === 'done').length,
         failed: rows.filter((r) => r.status === 'failed').length,
-        boards: rows.map((r) => ({ boardId: r.boardId, name: r.boardName, status: r.status, error: r.error, at: r.updatedAt.toISOString() })),
+        boards: rows.map((r) => ({ boardId: r.boardId, name: r.boardName, status: r.status, error: r.error, note: r.note, at: r.updatedAt.toISOString() })),
       };
     });
   });
@@ -79,7 +82,7 @@ export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
     const body = parse(jobSchema, req.body);
     let params: Record<string, string>;
     let label: string;
-    if ((body.kind === 'package' || body.kind === 'remove' || body.kind === 'deb') && !req.ctx.boardInstaller) throw forbidden(INSTALLER_ONLY);
+    if ((body.kind === 'package' || body.kind === 'remove' || body.kind === 'deb' || body.kind === 'osupdate') && !req.ctx.boardInstaller) throw forbidden(INSTALLER_ONLY);
     if (body.kind === 'app') {
       params = { app: body.app };
       label = BOARD_APPS.find((a) => a.id === body.app)!.name;
@@ -109,6 +112,24 @@ export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
           if (!tried) throw badRequest('Önce dosyayı bir tahtaya kurup orada deneyin.');
         }
       }
+    } else if (body.kind === 'osupdate') {
+      params = {};
+      label = 'Pardus güncellemeleri';
+      if (body.boardId) {
+        const [b] = await db.select({ id: boards.id, name: boards.name, agentVersion: boards.agentVersion }).from(boards).where(and(eq(boards.id, body.boardId), eq(boards.schoolId, req.ctx.schoolId)));
+        if (!b) throw notFound('Tahta bulunamadı.');
+        if (!b.agentVersion || versionLess(b.agentVersion, BOARD_OSUPDATE_MIN_VERSION)) throw badRequest(`Bu tahtada tahta programı ${BOARD_OSUPDATE_MIN_VERSION} ya da daha yeni olmalı.`);
+        params.pilot = b.name;
+      } else {
+        // Bütün tahtalara: son 14 günde bir tahtada denenmiş ve sorunsuz bitmiş olmalı
+        const [tried] = await db
+          .select({ b: boardJobResults.boardId })
+          .from(boardJobResults)
+          .innerJoin(boardJobs, eq(boardJobs.id, boardJobResults.jobId))
+          .where(and(eq(boardJobs.schoolId, req.ctx.schoolId), eq(boardJobs.kind, 'osupdate'), eq(boardJobResults.status, 'done'), sql`${boardJobs.createdAt} > now() - interval '14 days'`))
+          .limit(1);
+        if (!tried) throw badRequest('Önce güncellemeyi bir tahtada deneyin.');
+      }
     } else if (body.kind === 'wifi') {
       params = { ssid: body.ssid, password: encryptSecret(body.password, jobKey()) };
       label = body.ssid;
@@ -118,14 +139,18 @@ export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
       params = body.kind === 'shortcut' ? { name: body.name.replace(/[\r\n]/g, ' '), url: href } : { url: href };
       label = body.kind === 'shortcut' ? body.name : new URL(href).host;
     }
-    const pilotId = body.kind === 'deb' && params.pilot ? body.boardId : null;
-    const targets = (await db.select({ id: boards.id, floor: boards.floor }).from(boards).where(eq(boards.schoolId, req.ctx.schoolId))).filter((b) => (pilotId ? b.id === pilotId : !body.floor || b.floor === body.floor));
+    const pilotId = (body.kind === 'deb' || body.kind === 'osupdate') && params.pilot ? body.boardId : null;
+    const targets = (await db.select({ id: boards.id, floor: boards.floor, agentVersion: boards.agentVersion }).from(boards).where(eq(boards.schoolId, req.ctx.schoolId)))
+      .filter((b) => (pilotId ? b.id === pilotId : !body.floor || b.floor === body.floor))
+      // Pardus güncellemesini eski tahta programı yapamaz: o tahtalar atlanır (programı güncellenince yeniden gönderilir)
+      .filter((b) => body.kind !== 'osupdate' || (b.agentVersion && !versionLess(b.agentVersion, BOARD_OSUPDATE_MIN_VERSION)));
+    if (!targets.length && body.kind === 'osupdate') throw badRequest(`Tahta programı ${BOARD_OSUPDATE_MIN_VERSION} ya da daha yeni olan tahta yok. Önce tahta programını güncelleyin.`);
     if (!targets.length) throw badRequest('Kurulacak tahta yok.');
     const [job] = await db.insert(boardJobs).values({ schoolId: req.ctx.schoolId, kind: body.kind, params, label, floor: body.floor || null, createdBy: req.ctx.userId }).returning({ id: boardJobs.id });
     await db.insert(boardJobResults).values(targets.map((b) => ({ jobId: job!.id, boardId: b.id })));
     for (const b of targets) boardHub.send(b.id, { type: 'jobs' });
     const what =
-      body.kind === 'app' ? 'Program' : body.kind === 'package' ? 'Program kur' : body.kind === 'remove' ? 'Program kaldır' : body.kind === 'deb' ? (params.pilot ? `.deb dosyası (deneme: ${params.pilot})` : '.deb dosyası') : BOARD_JOB_INFO[body.kind].name;
+      body.kind === 'app' ? 'Program' : body.kind === 'package' ? 'Program kur' : body.kind === 'remove' ? 'Program kaldır' : body.kind === 'deb' ? (params.pilot ? `.deb dosyası (deneme: ${params.pilot})` : '.deb dosyası') : body.kind === 'osupdate' ? (params.pilot ? `Pardus güncellemesi (deneme: ${params.pilot})` : 'Pardus güncellemesi') : BOARD_JOB_INFO[body.kind].name;
     await audit(req, 'create', 'Tahta kurulumu', job!.id, `${what}: ${label}`);
     return reply.status(201).send({ id: job!.id, count: targets.length });
   });

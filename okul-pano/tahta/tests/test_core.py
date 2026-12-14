@@ -124,6 +124,20 @@ class PlannerTest(unittest.TestCase):
         self.assertFalse(planner.update_allowed(st("09:31"), True, False, True))  # dersin ilk 5 dakikası yine beklenir
         self.assertFalse(planner.update_allowed(st("09:45"), True, True, True))  # sınav
 
+    def test_os_update_allowed(self):
+        st = lambda h: planner.bell_status(PERIODS, planner.clock_sec(h))
+        self.assertTrue(planner.os_update_allowed(st("08:00"), False, False))  # dersten önce
+        self.assertTrue(planner.os_update_allowed(st("09:12"), False, False))  # teneffüs, 18 dk kaldı
+        self.assertFalse(planner.os_update_allowed(st("09:45"), False, False))  # derste kilitli tahtada da başlamaz
+        self.assertFalse(planner.os_update_allowed(st("08:00"), True, False))  # açık tahta
+        self.assertFalse(planner.os_update_allowed(st("08:00"), False, True))  # sınav ya da acil durum
+        # Yeniden başlatma: teneffüste en az 4 dakika kalmalı
+        self.assertTrue(planner.os_reboot_allowed(st("09:12"), False, False))
+        self.assertFalse(planner.os_reboot_allowed(st("09:27"), False, False))
+        self.assertFalse(planner.os_reboot_allowed(st("09:45"), False, False))
+        self.assertFalse(planner.os_reboot_allowed(st("09:12"), True, False))
+        self.assertIn("Pardus", lifecycle.stop_event("reboot-update", False, self.NOW if hasattr(self, "NOW") else 0)["note"])
+
     def test_open_update_safe(self):
         self.assertTrue(planner.open_update_safe(11 * 60, False, False))
         self.assertFalse(planner.open_update_safe(3 * 60, False, False))  # öğretmen dersi yeni başlattı

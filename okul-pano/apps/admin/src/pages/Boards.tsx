@@ -187,6 +187,14 @@ function versionPill(b: Board): { label: string; tone: 'red' | 'amber' | 'green'
   return { label: 'Güncelleme bekliyor', tone: 'amber' };
 }
 
+/** Bekleyen Pardus güncellemeleri (tahta günde bir sayar): kartta "143 güncelleme" ya da "Yeniden başlatılacak" */
+export function osUpdatePill(b: Board): string | null {
+  const u = b.health?.osUpdates as { pending?: number; reboot?: boolean } | undefined;
+  if (!b.paired || !u) return null;
+  if (u.reboot) return 'Yeniden başlatılacak';
+  return u.pending ? `${u.pending} güncelleme` : null;
+}
+
 const GLASS = 'inline-flex max-w-full items-center rounded-2xl leading-tight bg-linear-to-b px-2.5 py-0.5 text-2xs font-extrabold ring-1 backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_3px_rgb(0_0_0/0.4)]';
 const GLASS_TONE = {
   red: 'from-red-500/25 to-red-500/10 text-red-700 ring-red-500/35',
@@ -850,6 +858,12 @@ export function BoardsPage() {
                 )}
                 <span className="relative">{versionPill(b)!.label}</span>
               </span>
+              {osUpdatePill(b) && <span className={clsx(GLASS, GLASS_TONE.blue, 'ml-1')} title="Pardus güncellemeleri (Toplu işler sayfasından kurulur)">{osUpdatePill(b)}</span>}
+            </div>
+          )}
+          {!versionPill(b) && osUpdatePill(b) && (
+            <div className="mt-1.5">
+              <span className={clsx(GLASS, GLASS_TONE.blue)} title="Pardus güncellemeleri (Toplu işler sayfasından kurulur)">{osUpdatePill(b)}</span>
             </div>
           )}
           {/* Çevrimiçi ve eski sürümdeki tahtada hapın altında sürüm ve bekleme nedeni */}

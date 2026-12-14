@@ -165,6 +165,9 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       await tell(app.deps, school.id, admins.map((a) => a.userId), { kind: 'board-problem', title: `${board.name}: sorun`, body: `${board.name} ${text}.`, to: '/akilli-tahtalar', url: '/tahta', key: `board-problem:${board.id}:${problem}:${now.toISOString().slice(0, 13)}` });
     }
     health.alerted = problem;
+    // Bekleyen Pardus güncellemeleri: tahta bildirmediyse (eski sürüm ya da henüz sayılmadı) önceki değer kalır
+    if (body.osUpdates) health.osUpdates = { pending: body.osUpdates.pending, checkedAt: body.osUpdates.checkedAt ?? null, reboot: Boolean(body.osUpdates.reboot) };
+    else if (prev.osUpdates) health.osUpdates = prev.osUpdates;
     // Kapanış nedeni (tasarım C): hizmet kapanırken son olay olarak bildirir; bağlantı kopunca hap buna göre yazar.
     // Geriye dönük gelen eski kapanışlar (tahta yeniden bağlanınca) sayılmaz.
     const lastEv = [...(body.events ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1);
@@ -373,10 +376,20 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const { board } = await resolveBoard(req);
     const { id } = req.params as { id: string };
     if (!UUID_RE.test(id)) throw notFound();
-    const body = parse(z.object({ ok: z.boolean(), error: z.string().trim().max(200).optional() }), req.body);
+    const body = parse(
+      z.object({
+        ok: z.boolean(),
+        error: z.string().trim().max(200).optional(),
+        /** Pardus güncellemesi: kurulan paket sayısı, süre (dk), yeniden başlatma gerekiyor mu */
+        detail: z.object({ count: z.number().int().min(0).max(100000), minutes: z.number().int().min(0).max(10000).optional(), reboot: z.boolean().optional() }).optional(),
+      }),
+      req.body,
+    );
+    const d = body.detail;
+    const note = body.ok && d ? (d.count ? `${d.count} paket güncellendi${d.minutes ? ` · ${d.minutes} dk` : ''}${d.reboot ? ' · yeniden başlatılacak' : ''}` : 'Güncelleme yoktu, tahta güncel.') : null;
     await db
       .update(boardJobResults)
-      .set({ status: body.ok ? 'done' : 'failed', error: body.ok ? null : body.error || 'Kurulamadı', updatedAt: new Date() })
+      .set({ status: body.ok ? 'done' : 'failed', error: body.ok ? null : body.error || 'Kurulamadı', note, updatedAt: new Date() })
       .where(and(eq(boardJobResults.jobId, id), eq(boardJobResults.boardId, board.id)));
     await forgetSecret(id);
     // Okulun .deb dosyası: bütün tahtalara gönderilen kurulum bitince sunucudan silinir (deneme kurulumunda kalır)

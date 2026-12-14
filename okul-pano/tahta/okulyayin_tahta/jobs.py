@@ -422,6 +422,81 @@ def add_shortcut(name, url):
             pass
 
 
+# ---------- Pardus (işletim sistemi) güncellemeleri ----------
+
+# Güncellenince yeniden başlatma gereken paketler (çekirdek, masaüstü, sistemin temel parçaları)
+REBOOT_RE = re.compile(r"^(linux-image|linux-modules|linux-firmware|firmware-|intel-microcode|amd64-microcode|systemd|libc6|libsystemd|dbus|udev|xserver-xorg|xorg|lightdm|gdm3|cinnamon|muffin|nemo|xfce4|xfwm4|xfdesktop4|mate-|marco|gnome-shell|mutter|libgtk-3|nvidia|mesa-|libgl1-mesa|eta-|pardus-)")
+UPGRADE_ARGS = ["-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "upgrade", "--with-new-pkgs"]
+
+
+def _apt_lock_error(out):
+    return "Could not get lock" in out or "Unable to acquire" in out or "dpkg was interrupted" in out
+
+
+def pending_os_updates():
+    """Bekleyen Pardus güncellemesi sayısı (paket listesi yenilenir; hiçbir şey kurulmaz). Hata olursa None."""
+    if not shutil.which("apt-get"):
+        return None
+    try:
+        if _run(["apt-get", "update"], 900).returncode != 0:
+            return None
+        r = _run(["apt-get", "-s"] + UPGRADE_ARGS, 300)
+    except subprocess.TimeoutExpired:
+        return None
+    if r.returncode != 0:
+        return None
+    return len(re.findall(r"^Inst (\S+)", r.stdout, re.M))
+
+
+def _in_own_unit(args, timeout):
+    """Uzun kurulum ayrı bir systemd biriminde çalışır: tahta programı kendini güncelleyip yeniden başlarsa kurulum
+    yarıda kesilmez (paket sistemi bozulmaz). systemd-run yoksa doğrudan çalışır."""
+    if shutil.which("systemd-run"):
+        args = ["systemd-run", "--unit=okulyayin-pardus-guncelleme", "--wait", "--collect", "--pipe", "--quiet",
+                "--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LC_ALL=C"] + args
+    return _run(args, timeout)
+
+
+def os_upgrade():
+    """Pardus güncellemelerini kurar. Hiçbir paket kaldırılmaz (apt-get upgrade --with-new-pkgs); yapılandırma
+    dosyalarında okulun değişikliği korunur. Dönen: {"count": kurulan paket sayısı, "reboot": yeniden başlatma gerekir mi}"""
+    if not shutil.which("apt-get"):
+        raise JobError("Tahtada paket yöneticisi yok.")
+    try:
+        # Yarım kalmış bir kurulum varsa önce tamamlanır
+        _in_own_unit(["dpkg", "--configure", "-a"], 1800)
+        upd = _run(["apt-get", "update"], 900)
+    except subprocess.TimeoutExpired:
+        raise JobError("Paket deposuna ulaşılamadı.")
+    if upd.returncode != 0:
+        if _apt_lock_error(upd.stdout):
+            raise JobError("Tahtada başka bir güncelleme sürüyor. Daha sonra yeniden denenecek.")
+        raise JobError("Paket deposuna ulaşılamadı.")
+    sim = _run(["apt-get", "-s"] + UPGRADE_ARGS, 300)
+    if sim.returncode != 0:
+        if _apt_lock_error(sim.stdout):
+            raise JobError("Tahtada başka bir güncelleme sürüyor. Daha sonra yeniden denenecek.")
+        raise JobError("Güncellemeler denetlenemedi.")
+    pkgs = re.findall(r"^Inst (\S+)", sim.stdout, re.M)
+    if not pkgs:
+        return {"count": 0, "reboot": False}
+    try:
+        r = _in_own_unit(["apt-get"] + UPGRADE_ARGS, 3 * 3600)
+    except subprocess.TimeoutExpired:
+        raise JobError("Güncelleme çok uzun sürdü.")
+    if r.returncode != 0:
+        out = r.stdout
+        last = [l for l in out.splitlines() if l.startswith("E:")][-3:]
+        print("apt-get upgrade başarısız:", " | ".join(last) or out[-500:], flush=True)
+        if "No space left" in out:
+            raise JobError("Diskte yer yok.")
+        if _apt_lock_error(out):
+            raise JobError("Tahtada başka bir güncelleme sürüyor. Daha sonra yeniden denenecek.")
+        raise JobError("Güncellemenin bir kısmı kurulamadı.")
+    reboot = os.path.exists("/var/run/reboot-required") or any(REBOOT_RE.match(p) for p in pkgs)
+    return {"count": len(pkgs), "reboot": reboot}
+
+
 def run(kind, params):
     """Bir işi uygular; hata olursa JobError (panelde görünen metinle)"""
     p = params or {}

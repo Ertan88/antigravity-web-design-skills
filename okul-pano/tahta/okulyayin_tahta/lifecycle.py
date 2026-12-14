@@ -71,6 +71,8 @@ def stop_event(reason, is_open, now=None):
         return {"action": "power-off", "at": at, "note": "yeniden başlatıldı"}
     if reason == "reboot-remote":
         return {"action": "power-off", "at": at, "note": "panelden yeniden başlatıldı"}
+    if reason == "reboot-update":
+        return {"action": "power-off", "at": at, "note": "Pardus güncellemesinden sonra yeniden başlatıldı"}
     if reason == "service":
         return {"action": "service-stop", "at": at, "note": "tahta açıkken" if is_open else "tahta kilitliyken"}
     return None

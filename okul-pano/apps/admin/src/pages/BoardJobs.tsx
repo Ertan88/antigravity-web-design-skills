@@ -1,4 +1,4 @@
-import { BOARD_APPS, BOARD_DEB_MAX_MB, BOARD_DEB_MIN_VERSION, BOARD_JOB_INFO, BOARD_PACKAGE_MIN_VERSION, BOARD_PACKAGE_RE, errorText, type BoardAppId, type BoardJobKind, type BoardJobStatus, type BoardPackageCheck } from '@okulpano/shared';
+import { BOARD_APPS, BOARD_DEB_MAX_MB, BOARD_DEB_MIN_VERSION, BOARD_JOB_INFO, BOARD_OSUPDATE_MIN_VERSION, BOARD_PACKAGE_MIN_VERSION, BOARD_PACKAGE_RE, errorText, type BoardAppId, type BoardJobKind, type BoardJobStatus, type BoardPackageCheck } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -33,11 +33,13 @@ interface JobRow {
   total: number;
   done: number;
   failed: number;
-  boards: { boardId: string; name: string; status: BoardJobStatus; error: string | null; at: string }[];
+  boards: { boardId: string; name: string; status: BoardJobStatus; error: string | null; note?: string | null; at: string }[];
 }
 
 type CatalogItem = { key: string; kind: BoardJobKind; app?: BoardAppId; debId?: string; name: string; hint: string };
-type BoardLite = { id: string; name: string; online: boolean; agentVersion: string | null };
+type BoardLite = { id: string; name: string; online: boolean; agentVersion: string | null; paired?: boolean; health?: Record<string, unknown> | null };
+/** Tahtanın bildirdiği bekleyen Pardus güncellemesi sayısı (günde bir sayılır) */
+const osPending = (b: BoardLite) => ((b.health?.osUpdates as { pending?: number } | undefined)?.pending ?? 0);
 interface CatalogDeb {
   id: string;
   name: string;
@@ -49,6 +51,7 @@ const CATALOG: CatalogItem[] = [
   ...(['wifi', 'homepage', 'shortcut'] as const).map((k) => ({ key: k, kind: k, name: BOARD_JOB_INFO[k].name, hint: BOARD_JOB_INFO[k].hint })),
 ];
 const PACKAGE_ITEM: CatalogItem = { key: 'pkg', kind: 'package', name: 'Başka program', hint: 'Paket deposundaki bir programı kurun ya da kaldırın' };
+const OS_ITEM: CatalogItem = { key: 'osupdate', kind: 'osupdate', name: 'Pardus güncellemeleri', hint: 'Tahtaların işletim sistemi güncellemeleri' };
 const DEB_ITEM: CatalogItem = { key: 'debfile', kind: 'deb', name: '.deb dosyasından kur', hint: 'Paket deposunda olmayan programlar için' };
 
 /** "0.12.8" < "0.12.10" */
@@ -62,7 +65,7 @@ const mb = (n: number) => `${Math.max(1, Math.round(n / 1048576))} MB`;
 
 /** Listede: kaldırma işi adıyla ayrılır */
 const jobLabel = (j: Pick<JobRow, 'kind' | 'label' | 'pilot'>) => (j.kind === 'remove' ? `${j.label} (kaldırma)` : j.pilot ? `${j.label} (deneme: ${j.pilot})` : j.label);
-const statusLabel = (kind: BoardJobKind, s: BoardJobStatus) => (kind === 'remove' && s === 'done' ? 'Kaldırıldı' : STATUS[s].label);
+const statusLabel = (kind: BoardJobKind, s: BoardJobStatus) => (kind === 'remove' && s === 'done' ? 'Kaldırıldı' : kind === 'osupdate' && s === 'done' ? 'Güncellendi' : STATUS[s].label);
 
 const STATUS: Record<BoardJobStatus, { label: string; cls: string }> = {
   done: { label: 'Kuruldu', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
@@ -94,9 +97,34 @@ export function BoardJobs({ floors, boards, installer }: { floors: string[]; boa
           ? j.kind === 'deb' && !verifiedIds.has(j.debId ?? undefined)
           : j.kind === c.kind && (c.kind !== 'app' || j.app === c.app) && (c.kind !== 'deb' || j.debId === c.debId),
     );
-  const catalog = installer ? [...CATALOG.slice(0, BOARD_APPS.length), ...verified, ...CATALOG.slice(BOARD_APPS.length), PACKAGE_ITEM, DEB_ITEM] : CATALOG;
+  const catalog = installer ? [OS_ITEM, ...CATALOG.slice(0, BOARD_APPS.length), ...verified, ...CATALOG.slice(BOARD_APPS.length), PACKAGE_ITEM, DEB_ITEM] : CATALOG;
+  // Pardus güncellemesi bekleyen tahtalar (özet satırı)
+  const osWaiting = boards.filter((b) => b.paired !== false && osPending(b) > 0).length;
+
+  const sendAllOs = async (j: JobRow) => {
+    const ok = await confirm({
+      title: 'Pardus güncellemeleri bütün tahtalara gönderilsin mi?',
+      message: `Güncelleme ${j.pilot} tahtasında sorunsuz kuruldu. Tahtalar kilitliyken ve ders dışındayken, internet tıkanmasın diye birkaç dakika arayla başlar. Çekirdek ya da masaüstü güncellenirse tahta kilitliyken kendini yeniden başlatır.`,
+      tone: 'warning',
+      confirmLabel: 'Gönder',
+      hold: true,
+      holdLabel: 'Göndermek için basılı tutun',
+    });
+    if (!ok) return;
+    setBusy(j.id);
+    try {
+      const r = await api<{ count: number }>(`${path}/jobs`, { method: 'POST', body: { kind: 'osupdate' } });
+      await qc.invalidateQueries({ queryKey: key });
+      toast.success(`${r.count} tahtaya gönderildi. Tahtalar uygun anda günceller.`);
+    } catch (e) {
+      toast.error(errorText(e, 'Gönderilemedi'));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const sendAll = async (j: JobRow) => {
+    if (j.kind === 'osupdate') return sendAllOs(j);
     if (!j.debId) return;
     const ok = await confirm({
       title: `“${j.label}” bütün tahtalara gönderilsin mi?`,
@@ -162,13 +190,15 @@ export function BoardJobs({ floors, boards, installer }: { floors: string[]; boa
                     <div className="text-xs text-slate-500 dark:text-slate-400">
                       {last
                         ? `${c.kind === 'app' ? '' : `${jobLabel(last)} · `}${last.done} / ${last.total} tahtada${last.total - last.done - last.failed > 0 ? ` · ${last.total - last.done - last.failed} bekliyor` : ''}${last.failed ? ` · ${last.failed} hata` : ''}`
-                        : c.hint}
+                        : c.key === 'osupdate' && osWaiting
+                          ? `${osWaiting} tahtada güncelleme bekliyor`
+                          : c.hint}
                     </div>
                   </div>
                   {jobs.length > 0 && <ChevronDown className={clsx('size-4 shrink-0 text-slate-400 transition-transform', expanded && 'rotate-180')} />}
                 </button>
                 <Button size="sm" variant={last ? 'secondary' : 'primary'} onClick={() => setForm(c)}>
-                  {c.key === 'pkg' ? 'Kur / kaldır' : c.key === 'debfile' ? 'Yükle' : c.kind === 'app' || c.kind === 'deb' ? (last ? 'Yeniden gönder' : 'Kur') : 'Gönder'}
+                  {c.key === 'osupdate' ? '1 tahtada dene' : c.key === 'pkg' ? 'Kur / kaldır' : c.key === 'debfile' ? 'Yükle' : c.kind === 'app' || c.kind === 'deb' ? (last ? 'Yeniden gönder' : 'Kur') : 'Gönder'}
                 </Button>
               </div>
               {expanded &&
@@ -194,15 +224,15 @@ export function BoardJobs({ floors, boards, installer }: { floors: string[]; boa
                     </div>
                     <div className="grid gap-1.5 sm:grid-cols-2">
                       {j.boards
-                        .filter((b) => b.status !== 'done')
+                        .filter((b) => b.status !== 'done' || (j.kind === 'osupdate' && b.note))
                         .map((b) => (
                           <div key={b.boardId} className="flex items-center gap-2 text-xs">
                             <span className={clsx('rounded-full px-2 py-0.5 font-bold', STATUS[b.status].cls)}>{statusLabel(j.kind, b.status)}</span>
                             <span className="font-bold">{b.name}</span>
-                            {b.error && <span className="truncate text-slate-500 dark:text-slate-400">{b.error}</span>}
+                            {(b.error || (b.status === 'done' && b.note)) && <span className="truncate text-slate-500 dark:text-slate-400">{b.error ?? b.note}</span>}
                           </div>
                         ))}
-                      {j.boards.every((b) => b.status === 'done') && <div className="text-xs text-emerald-700 dark:text-emerald-300">{j.kind === 'remove' ? 'Bütün tahtalarda kaldırıldı.' : 'Bütün tahtalarda kuruldu.'}</div>}
+                      {j.boards.every((b) => b.status === 'done') && <div className="text-xs text-emerald-700 dark:text-emerald-300">{j.kind === 'remove' ? 'Bütün tahtalarda kaldırıldı.' : j.kind === 'osupdate' ? 'Bütün tahtalarda güncellendi.' : 'Bütün tahtalarda kuruldu.'}</div>}
                     </div>
                   </div>
                 ))}
@@ -211,9 +241,10 @@ export function BoardJobs({ floors, boards, installer }: { floors: string[]; boa
         })}
       </Card>
       <p className="text-xs text-slate-500 dark:text-slate-400">Kurulum tahta kilitliyken ve ders dışındayken yapılır.</p>
+      {form?.key === 'osupdate' && <OsUpdateModal boards={boards} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
       {form?.key === 'debfile' && <DebModal boards={boards} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
       {form?.key === 'pkg' && <PackageModal floors={floors} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
-      {form && form.key !== 'pkg' && form.key !== 'debfile' && <JobModal item={form} floors={floors} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
+      {form && form.key !== 'pkg' && form.key !== 'debfile' && form.key !== 'osupdate' && <JobModal item={form} floors={floors} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
     </div>
   );
 }
@@ -275,6 +306,72 @@ function JobModal({ item, floors, onClose, onSent }: { item: CatalogItem; floors
         {item.kind === 'shortcut' && <Field label="Kısayolun adı">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Ör. EBA" />}</Field>}
         {(item.kind === 'homepage' || item.kind === 'shortcut') && (
           <Field label="Adres">{(id) => <Input id={id} value={url} onChange={(e) => setUrl(e.target.value)} maxLength={500} placeholder="Ör. eba.gov.tr" inputMode="url" />}</Field>
+        )}
+        {error && <p className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+/** Pardus güncellemesi: önce seçilen tek tahtada (deneme); sorunsuz biterse karttan bütün tahtalara gönderilir */
+function OsUpdateModal({ boards, onClose, onSent }: { boards: BoardLite[]; onClose: () => void; onSent: () => void }) {
+  const path = useSchoolPath('boards');
+  const toast = useToast();
+  // Güncellemesi en çok olan tahta önce (denemenin bir anlamı olsun)
+  const ready = boards
+    .filter((b) => b.paired !== false && b.agentVersion && !versionLess(b.agentVersion, BOARD_OSUPDATE_MIN_VERSION))
+    .sort((a, b) => osPending(b) - osPending(a) || a.name.localeCompare(b.name, 'tr', { numeric: true }));
+  const [boardId, setBoardId] = useState(ready[0]?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`${path}/jobs`, { method: 'POST', body: { kind: 'osupdate', boardId } });
+      toast.success('Deneme tahtasına gönderildi. Tahta kilitliyken ve ders dışındayken günceller.');
+      onSent();
+      onClose();
+    } catch (e) {
+      setError(errorText(e, 'Gönderilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Pardus güncellemeleri"
+      description="Önce bir tahtada denenir. Güncelleme o tahtada sorunsuz biterse bu satırdan bütün tahtalara gönderilir. Hiçbir program kaldırılmaz; tahta kilitliyken ve ders dışındayken güncellenir, gerekirse kendini yeniden başlatır."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <Button loading={busy} disabled={!boardId || busy} onClick={() => void send()}>
+            Bu tahtada dene
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {ready.length ? (
+          <Field label="Deneme tahtası">
+            {(id) => (
+              <Select id={id} value={boardId} onChange={(e) => setBoardId(e.target.value)}>
+                {ready.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                    {osPending(b) ? ` · ${osPending(b)} güncelleme` : ''}
+                    {b.online ? '' : ' · kapalı'}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        ) : (
+          <p className="text-sm text-slate-600 dark:text-slate-300">{`Tahta programı ${BOARD_OSUPDATE_MIN_VERSION} ya da daha yeni olan tahta yok. Tahtalar programı kendiliğinden günceller; biraz sonra yeniden bakın.`}</p>
         )}
         {error && <p className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>}
       </div>

@@ -617,6 +617,13 @@
       "when": 1799462400000,
       "tag": "0087_internship_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1799548800000,
+      "tag": "0088_board_job_note",
+      "breakpoints": true
     }
   ]
 }

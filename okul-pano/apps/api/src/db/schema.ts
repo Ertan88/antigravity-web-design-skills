@@ -1431,7 +1431,7 @@ export const boardJobs = pgTable(
   {
     id: pk(),
     schoolId: schoolId(),
-    kind: text('kind').$type<'app' | 'package' | 'remove' | 'deb' | 'wifi' | 'homepage' | 'shortcut'>().notNull(),
+    kind: text('kind').$type<'app' | 'package' | 'remove' | 'deb' | 'wifi' | 'homepage' | 'shortcut' | 'osupdate'>().notNull(),
     params: jsonb('params').$type<Record<string, string>>().notNull(),
     /** Listede görünen kısa açıklama (ör. "GeoGebra", "Okul-WiFi"); şifre içermez */
     label: text('label').notNull(),
@@ -1454,6 +1454,8 @@ export const boardJobResults = pgTable(
       .references(() => boards.id, { onDelete: 'cascade' }),
     status: text('status').$type<'pending' | 'done' | 'failed'>().notNull().default('pending'),
     error: text('error'),
+    /** Başarılı kurulumun özeti (Pardus güncellemesi: kurulan paket sayısı, süre, yeniden başlatma) */
+    note: text('note'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.jobId, t.boardId] }), index('board_job_results_board_idx').on(t.boardId, t.status)],

@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import pwd
+import random
 import re
 import shutil
 import signal
@@ -38,6 +39,8 @@ ENROLL_PATH = os.environ.get("OYT_ENROLL", "/etc/okulyayin-tahta/enroll.key")
 LOGO_DIR = os.environ.get("OYT_LOGO_DIR", "/var/lib/okulyayin-tahta-logo")
 # Kapanış ve açılış izi (lifecycle.py): gönderilmeyi bekleyen olaylar, son temiz kapanış, "yaşıyorum" izi, bekçi günlüğü
 EVENTS_PATH = os.path.join(STATE_DIR, "events.json")
+# Pardus güncellemeleri: {"pending": bekleyen sayı, "checkedAt": son sayım, "due": {iş kimliği: başlama anı}, "reboot": bool}
+OS_UPDATE_PATH = os.path.join(STATE_DIR, "os-update.json")
 STOP_PATH = os.path.join(STATE_DIR, "stop.json")
 ALIVE_PATH = os.path.join(STATE_DIR, "alive.json")
 WATCHDOG_LOG = os.path.join(STATE_DIR, "bekci.jsonl")
@@ -160,6 +163,7 @@ class Agent:
         self.prep = None
         # Toplu kurulum: panelden yeni iş gelince uyanır
         self.jobs_wake = threading.Event()
+        self.os_update = load_json(OS_UPDATE_PATH, {}) or {}
         self.qr = None
         self.stop = False
 
@@ -911,7 +915,7 @@ class Agent:
         with self.lock:
             events, self.events = self.events[:50], self.events[50:]
         try:
-            self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "events": events}, timeout=timeout)
+            self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "events": events, "osUpdates": self.os_update_view()}, timeout=timeout)
         except Exception:
             with self.lock:
                 self.events = events + self.events
@@ -1075,6 +1079,7 @@ class Agent:
         except Exception as e:
             log("kurulumlar alınamadı:", e)
             return
+        waiting = False
         for job in rows or []:
             if self.is_open():
                 return
@@ -1089,6 +1094,16 @@ class Agent:
                             os.remove(path)
                         except OSError:
                             pass
+                elif job.get("kind") == "osupdate":
+                    r = self.run_os_update(job, st, plan)
+                    if r is None:
+                        waiting = True
+                        continue
+                    result = {"ok": True, "detail": r}
+                    self.report_job(job, result)
+                    if r.get("reboot"):
+                        self.save_os_update(reboot=True)
+                    continue
                 else:
                     jobs.run(job.get("kind"), job.get("params"))
                 result = {"ok": True}
@@ -1099,10 +1114,94 @@ class Agent:
             except Exception as e:
                 result = {"ok": False, "error": "Beklenmeyen hata."}
                 log("kurulum olmadı:", job.get("kind"), e)
-            try:
-                self.request("POST", "/api/board/jobs/{}/result".format(job.get("id")), result)
-            except Exception as e:
-                log("kurulum sonucu gönderilemedi:", e)
+            self.report_job(job, result)
+        # Güncellemeden sonra yeniden başlatma bekliyorsa ve an uygunsa
+        self.maybe_os_reboot(plan)
+        return "blocked" if waiting else None
+
+    def report_job(self, job, result):
+        try:
+            self.request("POST", "/api/board/jobs/{}/result".format(job.get("id")), result)
+        except Exception as e:
+            log("kurulum sonucu gönderilemedi:", e)
+
+    # ---------- Pardus güncellemeleri ----------
+
+    def save_os_update(self, **changes):
+        with self.lock:
+            self.os_update = dict(self.os_update, **changes)
+            data = dict(self.os_update)
+        try:
+            save_json(OS_UPDATE_PATH, data)
+        except OSError as e:
+            log("güncelleme durumu kaydedilemedi:", e)
+
+    def os_update_view(self):
+        """Panelde tahta kartındaki "N güncelleme" hapı; sayılmadıysa None"""
+        with self.lock:
+            u = self.os_update
+            if u.get("pending") is None:
+                return None
+            return {"pending": u.get("pending"), "checkedAt": u.get("checkedAt"), "reboot": bool(u.get("reboot"))}
+
+    def run_os_update(self, job, st, plan):
+        """Pardus güncellemesi. Uygun an değilse ya da dağıtma için beklenen süre dolmadıysa None (sonra yeniden
+        bakılır). Deneme tahtasına gönderilen iş beklemeden başlar."""
+        busy = self.in_exam() or bool(plan.get("emergency")) or uptime_sec() < planner.BOOT_UPDATE_MIN_SEC
+        if not planner.os_update_allowed(st, self.is_open(), busy):
+            return None
+        jid = str(job.get("id", ""))
+        params = job.get("params") or {}
+        if not params.get("pilot"):
+            due = dict(self.os_update.get("due") or {})
+            if jid not in due:
+                due = {jid: time.time() + random.uniform(0, planner.OS_UPDATE_SPREAD_SEC)}
+                self.save_os_update(due=due)
+            if time.time() < due[jid]:
+                return None
+        log("Pardus güncellemesi başlıyor")
+        started = time.time()
+        r = jobs.os_upgrade()
+        r["minutes"] = max(1, round((time.time() - started) / 60))
+        self.save_os_update(due={}, pending=0, checkedAt=lifecycle.stamp())
+        log("Pardus güncellemesi bitti:", r)
+        threading.Thread(target=self.post_status, daemon=True).start()
+        return r
+
+    def maybe_os_reboot(self, plan):
+        if not self.os_update.get("reboot"):
+            return
+        # Kurulum uzun sürmüş olabilir: an yeniden hesaplanır
+        sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
+        st = planner.bell_status(plan.get("periods"), sec)
+        busy = self.in_exam() or bool(plan.get("emergency"))
+        if not planner.os_reboot_allowed(st, self.is_open(), busy):
+            return
+        log("Pardus güncellemesinden sonra yeniden başlatılıyor")
+        self.save_os_update(reboot=False)
+        if os.environ.get("OYT_NO_POWEROFF"):
+            return
+        self.own_stop = "reboot-update"
+        subprocess.run(["systemctl", "reboot"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def os_count_loop(self):
+        """Bekleyen Pardus güncellemesi sayısı: günde bir, kilitli ve ders dışındayken (panelde tahta kartında hap)"""
+        time.sleep(600)
+        while not self.stop:
+            last = self.os_update.get("countedAt") or 0
+            plan = self.plan or {}
+            if self.state.get("token") and plan and time.time() - last > 86400:
+                sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
+                st = planner.bell_status(plan.get("periods"), sec)
+                busy = self.in_exam() or bool(plan.get("emergency"))
+                if planner.os_update_allowed(st, self.is_open(), busy):
+                    n = jobs.pending_os_updates()
+                    if n is not None:
+                        self.save_os_update(pending=n, checkedAt=lifecycle.stamp(), countedAt=time.time())
+                        self.post_status()
+                    else:
+                        self.save_os_update(countedAt=time.time() - 86400 + 3 * 3600)
+            time.sleep(1800)
 
     def package_check(self, data):
         """Panelde "Dene": paket kurulmadan ya da kaldırılmadan sonucu bildirilir (apt-get -s)"""
@@ -1616,7 +1715,7 @@ def main():
     srv.agent = agent
     # Kilit ekranı oturum kullanıcısıyla çalışır: sokete herkes bağlanabilir, gizli bilgi verilmez
     os.chmod(SOCKET_PATH, 0o666)
-    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.jobs_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop):
+    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.jobs_loop, agent.os_count_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop):
         threading.Thread(target=target, daemon=True).start()
     updater.mark_healthy(STATE_DIR)
     log("başladı, sürüm", VERSION, "sunucu", agent.server)
