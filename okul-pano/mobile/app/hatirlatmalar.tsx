@@ -5,6 +5,7 @@ import { deviceToken, isMuted, mutePush, PUSH_TEXT, pushStatus, registerForPush,
 import { deviceAccount } from '../src/api.ts';
 import { AccountKind } from '../src/accountsSheet.tsx';
 import { useReminderSettings, type ReminderSettings } from '../src/reminders.ts';
+import { useInternshipAccess } from '../src/data.ts';
 import { TimePickSheet } from '../src/timePick.tsx';
 import { DutyAlarm } from '../modules/duty-alarm/index.ts';
 import { Text } from '../src/text.tsx';
@@ -64,8 +65,23 @@ const ROWS: Row[] = [
   },
 ];
 
+const INTERN_ROWS: Row[] = [
+  {
+    key: 'internship',
+    icon: 'business-outline',
+    tone: 'mint',
+    title: 'İşletme günü',
+    text: 'Öğrencileriniz işletmedeyken "Devam çizelgesini kontrol edin"',
+    choices: [{ label: '15:00', patch: { time: '15:00' }, sel: (s) => s.internship.time === '15:00' }],
+    custom: { field: 'time', value: (s) => (s.internship.time === '15:00' ? null : s.internship.time) },
+  },
+];
+
 export default function Hatirlatmalar() {
   const [s, save] = useReminderSettings();
+  // İşletme günü hatırlatması yalnızca koordinatör öğretmene
+  const access = useInternshipAccess();
+  const coordinator = Boolean(access.data?.enabled && access.data.coordinator);
   const { isTeacher, me, accounts } = useAuth();
   // Bu telefonda kayıtlı diğer hesaplar: her birinin bildirimi ayrı açılır / kapanır
   const others = accounts.filter((a) => a.userId !== me?.user.id);
@@ -125,62 +141,8 @@ export default function Hatirlatmalar() {
     else if (!DutyAlarm.canFullScreen()) DutyAlarm.openFullScreenSettings();
   };
 
-  return (
-    <Screen back title="Bildirim ayarları">
-      {Platform.OS !== 'web' && (
-        <Card style={{ paddingVertical: 4, gap: 0 }}>
-          <ListRow
-            tile={{ icon: 'phone-portrait-outline', tone: 'sky' }}
-            title="Telefon bildirimleri"
-            subtitle={push === 'error' ? 'Kaydedilemedi: internet bağlantınızı kontrol edip yeniden deneyin.' : push ? PUSH_TEXT[push] : undefined}
-            right={push === 'ok' || push === 'local' ? <Badge tone="success">Açık</Badge> : push === 'off' || push === 'denied' ? <Badge tone="warning">Kapalı</Badge> : undefined}
-            // Açıkken dokunmak kapatır, kapalıyken açar
-            onPress={() =>
-              void (push === 'ok' || push === 'local' ? mutePush().then(() => setPush('off')) : registerForPush().then((r) => setPush(r === 'denied' ? 'denied' : r))).catch(() =>
-                setPush('error'),
-              )
-            }
-            last
-          />
-        </Card>
-      )}
-      {Platform.OS !== 'web' && others.length > 0 && (
-        <>
-          <Label>Bu telefondaki diğer hesaplar</Label>
-          <Card style={{ paddingVertical: 4, gap: 0 }}>
-            {others.map((a, i) => (
-              <View key={a.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.ink, flexShrink: 1 }} numberOfLines={1}>
-                      {a.fullName}
-                    </Text>
-                    <AccountKind kind={a.kind} />
-                  </View>
-                  <T size={font.sm} color={colors.muted} lines={1}>
-                    {!a.refresh ? 'Oturum kapalı: bildirim için bu hesaba bir kez şifreyle girin' : otherOn[a.userId] === false ? 'Bildirimleri bu telefona gelmiyor' : 'Bildirimleri bu telefona da gelir'}
-                  </T>
-                </View>
-                <Toggle
-                  accessibilityLabel={`${a.fullName} bildirimleri`}
-                  value={Boolean(a.refresh) && otherOn[a.userId] !== false}
-                  disabled={!a.refresh}
-                  onValueChange={(v) => void toggleOther(a.userId, v)}
-                />
-              </View>
-            ))}
-          </Card>
-          {otherError && (
-            <T size={font.md} color={colors.danger}>
-              {otherError}
-            </T>
-          )}
-        </>
-      )}
-      {isTeacher && <Label>Nöbet hatırlatmaları</Label>}
-      {isTeacher && (
-      <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-        {ROWS.map((r, i) => {
+  const renderRows = (rows: Row[]) =>
+    rows.map((r, i) => {
           const on = s[r.key].on;
           const customValue = r.custom?.value(s) ?? null;
           const chip = (key: string, label: string, sel: boolean, press: () => void) => (
@@ -236,9 +198,68 @@ export default function Hatirlatmalar() {
               )}
             </View>
           );
-        })}
+    });
+
+  return (
+    <Screen back title="Bildirim ayarları">
+      {Platform.OS !== 'web' && (
+        <Card style={{ paddingVertical: 4, gap: 0 }}>
+          <ListRow
+            tile={{ icon: 'phone-portrait-outline', tone: 'sky' }}
+            title="Telefon bildirimleri"
+            subtitle={push === 'error' ? 'Kaydedilemedi: internet bağlantınızı kontrol edip yeniden deneyin.' : push ? PUSH_TEXT[push] : undefined}
+            right={push === 'ok' || push === 'local' ? <Badge tone="success">Açık</Badge> : push === 'off' || push === 'denied' ? <Badge tone="warning">Kapalı</Badge> : undefined}
+            // Açıkken dokunmak kapatır, kapalıyken açar
+            onPress={() =>
+              void (push === 'ok' || push === 'local' ? mutePush().then(() => setPush('off')) : registerForPush().then((r) => setPush(r === 'denied' ? 'denied' : r))).catch(() =>
+                setPush('error'),
+              )
+            }
+            last
+          />
+        </Card>
+      )}
+      {Platform.OS !== 'web' && others.length > 0 && (
+        <>
+          <Label>Bu telefondaki diğer hesaplar</Label>
+          <Card style={{ paddingVertical: 4, gap: 0 }}>
+            {others.map((a, i) => (
+              <View key={a.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={{ fontSize: font.base, fontWeight: '700', color: colors.ink, flexShrink: 1 }} numberOfLines={1}>
+                      {a.fullName}
+                    </Text>
+                    <AccountKind kind={a.kind} />
+                  </View>
+                  <T size={font.sm} color={colors.muted} lines={1}>
+                    {!a.refresh ? 'Oturum kapalı: bildirim için bu hesaba bir kez şifreyle girin' : otherOn[a.userId] === false ? 'Bildirimleri bu telefona gelmiyor' : 'Bildirimleri bu telefona da gelir'}
+                  </T>
+                </View>
+                <Toggle
+                  accessibilityLabel={`${a.fullName} bildirimleri`}
+                  value={Boolean(a.refresh) && otherOn[a.userId] !== false}
+                  disabled={!a.refresh}
+                  onValueChange={(v) => void toggleOther(a.userId, v)}
+                />
+              </View>
+            ))}
+          </Card>
+          {otherError && (
+            <T size={font.md} color={colors.danger}>
+              {otherError}
+            </T>
+          )}
+        </>
+      )}
+      {isTeacher && <Label>Nöbet hatırlatmaları</Label>}
+      {isTeacher && (
+      <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+        {renderRows(ROWS)}
       </Card>
       )}
+      {coordinator && <Label>Mesleki eğitim</Label>}
+      {coordinator && <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>{renderRows(INTERN_ROWS)}</Card>}
       <TimePickSheet
         open={picking !== null}
         title={picking ? `${picking.title} · özel saat` : ''}

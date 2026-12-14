@@ -3,7 +3,8 @@ import { atClock } from '@okulpano/shared/time';
 import { lunchIndex, type Period, type Shift } from '@okulpano/shared/bell';
 import { useEffect, useState } from 'react';
 import { examReminderText, examRoles } from '@okulpano/shared/examCore';
-import { useExamSchedule, useMeToday, useMyDuties } from './data.ts';
+import { useExamSchedule, useInternshipAccess, useMeToday, useMyDuties, useSchoolQuery } from './data.ts';
+import type { SheetData } from './intern.tsx';
 import { ackExamReminders, scheduleReminders } from './push.ts';
 import type { MeToday, MyDuties } from './data.ts';
 import { dayBellPeriods, lessonsOn } from './day.ts';
@@ -28,6 +29,8 @@ export interface ReminderSettings {
   transport: { on: boolean };
   /** Gün sonu nöbet defteri: son zilden 2 dk sonra ya da kişinin seçtiği saat (`time`) */
   logbook: { on: boolean; time: string | null };
+  /** Mesleki eğitim: öğrencilerin işletmede olduğu günler devam çizelgesini kontrol hatırlatması (koordinatör) */
+  internship: { on: boolean; time: string };
 }
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
@@ -36,6 +39,7 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   breaks: { on: false },
   transport: { on: true },
   logbook: { on: true, time: null },
+  internship: { on: true, time: '15:00' },
 };
 
 const KEY = 'okulpano.dutyReminders';
@@ -53,6 +57,7 @@ export async function loadReminders(): Promise<ReminderSettings> {
       breaks: { ...DEFAULT_REMINDERS.breaks, ...saved.breaks },
       transport: { ...DEFAULT_REMINDERS.transport, ...saved.transport },
       logbook: { ...DEFAULT_REMINDERS.logbook, ...saved.logbook },
+      internship: { ...DEFAULT_REMINDERS.internship, ...saved.internship },
     };
   } catch {
     return DEFAULT_REMINDERS;
@@ -86,7 +91,7 @@ export function useReminderSettings(): [ReminderSettings | null, (s: ReminderSet
 /** Menü satırında açık olanların kısa özeti */
 export function reminderSummary(s: ReminderSettings | null): string {
   if (!s) return 'Telefonunuza bildirim olarak gelir';
-  const on = [s.evening.on && 'akşamdan', s.morning.on && 'sabah', s.breaks.on && 'teneffüslerde', s.transport.on && 'taşımalı', s.logbook.on && 'gün sonu'].filter(Boolean);
+  const on = [s.evening.on && 'akşamdan', s.morning.on && 'sabah', s.breaks.on && 'teneffüslerde', s.transport.on && 'taşımalı', s.logbook.on && 'gün sonu', s.internship.on && 'işletme günü'].filter(Boolean);
   return on.length ? `Açık · ${on.join(', ')}` : 'Kapalı';
 }
 
@@ -229,4 +234,45 @@ export function useExamReminders(enabled: boolean) {
       .then((ok) => (ok ? ackExamReminders(items.map((i) => ({ examId: i.examId, notifyAt: i.notifyAt }))) : undefined))
       .catch(() => undefined);
   }, [enabled, me.data, exams.data]);
+}
+
+/**
+ * İşletme günü hatırlatması (koordinatör öğretmen): kendi işletmelerindeki öğrencilerden birinin işletmede olduğu
+ * günler (okul günü, tatil ve hafta sonu değil; ders programından) seçilen saatte "devam çizelgesini kontrol edin".
+ * Günler bu ayın ve gelecek ayın çizelgesinden çıkarılır; önümüzdeki 21 gün kurulur.
+ */
+export function internshipReminderDays(sheets: readonly { today: string; days: readonly { date: string }[]; students: readonly { mine?: boolean; editable: boolean; cells: readonly (readonly string[])[] }[] }[]): string[] {
+  const out = new Set<string>();
+  for (const sh of sheets)
+    sh.days.forEach((d, i) => {
+      if (d.date < sh.today) return;
+      // Gelecek işletme günü boş (''), bugünkü işaretsiz gün '?'; işaretlenmiş gün de işletme günüdür
+      if (sh.students.some((st) => (st.mine ?? st.editable) && st.cells[i]?.some((c) => c === '' || c === '?' || c === 'X'))) out.add(d.date);
+    });
+  return [...out].sort().slice(0, 21);
+}
+
+export function useInternshipReminders(enabled: boolean, coordinator: boolean, sheets: Parameters<typeof internshipReminderDays>[0] | null) {
+  const [s] = useReminderSettings();
+  const key = sheets ? internshipReminderDays(sheets).join(',') : null;
+  useEffect(() => {
+    if (!s || key === null) return;
+    const on = enabled && coordinator && s.internship.on;
+    const items = on && key
+      ? key.split(',').map((date) => ({ at: at(date, s.internship.time), title: 'İşletme günü', body: 'Öğrencilerinizin devamını kontrol edip çizelgeyi işaretleyin.', url: '/isletme-devam', day: date }))
+      : [];
+    void scheduleReminders(items, 'internship').catch(() => undefined);
+  }, [s, key, enabled, coordinator]);
+}
+
+/** Koordinatör öğretmenin telefonunda işletme günü hatırlatmalarını kurar (bu ay ve gelecek ay) */
+export function useInternshipReminderSync(enabled: boolean) {
+  const access = useInternshipAccess();
+  const coordinator = Boolean(enabled && access.data?.enabled && access.data.coordinator);
+  const now = new Date();
+  const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const thisMonth = useSchoolQuery<SheetData>(`internship/sheet?month=${ym(now)}`, { enabled: coordinator });
+  const nextMonth = useSchoolQuery<SheetData>(`internship/sheet?month=${ym(new Date(now.getFullYear(), now.getMonth() + 1, 1))}`, { enabled: coordinator });
+  const sheets = !access.data ? null : !coordinator ? [] : thisMonth.data && nextMonth.data ? [thisMonth.data, nextMonth.data] : null;
+  useInternshipReminders(enabled, coordinator, sheets);
 }

@@ -61,6 +61,8 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Panel kat planı: "Planı düzenle" o an açık olan alanla açılıyor (ilk alanla değil).
 - [ ] Panel kat planı düzenleme: alan başlığının yanında "Alanı sil" düğmesi; onaydan sonra alan listeden çıkıyor, Kaydet'le siliniyor, tahtaları yerleştirilmemişlere dönüyor.
 - [ ] Panel kat planı: oda adı odanın ortasında değil, kapısının yanında (kapısız odada üst kenarda) yazıyor; açık ve koyu temada okunuyor; yazdırınca da aynı.
+- [ ] Aylık çizelge (telefon ve panel): "Benim öğrencilerim" açıkken işletme seçiminde yalnızca kendi işletmeleriniz var; "Bütün işletmeler" en başta. "Bütünü"ne geçince bütün işletmeler geliyor.
+- [ ] Telefon 1.54.29 Bildirim ayarları › Mesleki eğitim (yalnızca koordinatör öğretmen): "İşletme günü" açık, saat 15:00; özel saat seçilebiliyor. Öğrencilerin işletmede olduğu günler o saatte "İşletme günü" bildirimi geliyor (okul günü, tatil ve hafta sonu gelmiyor); bildirime dokununca İşletmede devam açılıyor.
   Telefonda animasyonlar kapalıysa arka plan hareketsiz.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.

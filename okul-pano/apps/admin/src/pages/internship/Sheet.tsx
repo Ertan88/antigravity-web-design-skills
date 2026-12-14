@@ -105,16 +105,19 @@ export function InternshipSheet() {
   const mineCount = (data?.students ?? []).filter((x) => x.mine).length;
   const [view, setView] = useState<"mine" | "all" | null>(null);
   const scopeView = scoped && mineCount ? (view ?? "mine") : "all";
+  // İşletme listesi görünen öğrencilerin işletmeleri: "Benim öğrencilerim" açıkken yalnızca kendi işletmeleri
+  const bizOptions = (data?.businesses ?? []).filter((b) => (data?.students ?? []).some((s) => s.businessId === b.id && (scopeView === "all" || s.mine)));
+  const pickedBiz = bizOptions.some((b) => b.id === businessId) ? businessId : "";
   const visible = useMemo(
     () =>
       (data?.students ?? []).filter(
         (s) =>
           (scopeView === "all" || s.mine) &&
           (!classId || s.classId === classId) &&
-          (!businessId || s.businessId === businessId) &&
+          (!pickedBiz || s.businessId === pickedBiz) &&
           (!areaId || s.areaId === areaId),
       ),
-    [data, classId, businessId, areaId, scopeView],
+    [data, classId, pickedBiz, areaId, scopeView],
   );
   const className = data?.classes.find((c) => c.id === classId)?.name;
 
@@ -225,13 +228,13 @@ export function InternshipSheet() {
                 ))}
               </Select>
               <Select
-                value={businessId}
+                value={pickedBiz}
                 onChange={(e) => setBusinessId(e.target.value)}
                 aria-label="İşletme"
                 className="w-48!"
               >
                 <option value="">Bütün işletmeler</option>
-                {data?.businesses.map((b) => (
+                {bizOptions.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
                   </option>
@@ -301,7 +304,7 @@ export function InternshipSheet() {
           month={month}
           today={data.today}
           businesses={data.businesses}
-          businessId={businessId}
+          businessId={pickedBiz}
           onClose={() => setFilling(false)}
           onDone={(n) => {
             setFilling(false);

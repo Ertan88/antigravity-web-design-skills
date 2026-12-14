@@ -30,7 +30,10 @@ export default function AylikCizelge() {
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
 
-  const rows = useMemo(() => (d?.students ?? []).filter((s) => scope.visible(s) && (!businessId || s.businessId === businessId)), [d, scope, businessId]);
+  // İşletme hapları görünen öğrencilerin işletmeleri: "Benim öğrencilerim" açıkken yalnızca kendi işletmeleri
+  const businesses = useMemo(() => (d?.businesses ?? []).filter((b) => (d?.students ?? []).some((s) => s.businessId === b.id && scope.visible(s))), [d, scope]);
+  const pickedBiz = businesses.some((b) => b.id === businessId) ? businessId : '';
+  const rows = useMemo(() => (d?.students ?? []).filter((s) => scope.visible(s) && (!pickedBiz || s.businessId === pickedBiz)), [d, scope, pickedBiz]);
 
   // Hafta içi günler haftalara: her hafta pazartesiden cumaya (ay sınırında kısalır)
   const weeks = useMemo(() => {
@@ -88,11 +91,11 @@ export default function AylikCizelge() {
         </Button>
       </View>
       {scope.options && <Segmented<'mine' | 'all'> value={scope.value} onChange={scope.setView} options={scope.options} />}
-      {d && d.businesses.length > 1 && (
+      {businesses.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
-          <Chip label="Bütün işletmeler" selected={!businessId} onPress={() => setBusinessId('')} />
-          {d.businesses.map((b) => (
-            <Chip key={b.id} label={b.name} selected={businessId === b.id} onPress={() => setBusinessId(b.id)} />
+          <Chip label="Bütün işletmeler" selected={!pickedBiz} onPress={() => setBusinessId('')} />
+          {businesses.map((b) => (
+            <Chip key={b.id} label={b.name} selected={pickedBiz === b.id} onPress={() => setBusinessId(b.id)} />
           ))}
         </ScrollView>
       )}

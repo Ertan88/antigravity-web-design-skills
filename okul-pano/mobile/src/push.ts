@@ -156,14 +156,14 @@ export async function unregisterPush() {
 }
 
 /** Hatırlatmanın bildirim türü: nöbet "Nöbet ve ders", sınav "Takvim ve sınav", alarm "Alarm" */
-const REMINDER_CATEGORY: Record<'duty' | 'exam' | 'alarm', PushCategory> = { duty: 'nobet', exam: 'takvim', alarm: 'alarm' };
+const REMINDER_CATEGORY: Record<'duty' | 'exam' | 'alarm' | 'internship', PushCategory> = { duty: 'nobet', exam: 'takvim', alarm: 'alarm', internship: 'ogrenci' };
 
 /**
  * Hatırlatmalar telefonda yerel olarak kurulur (sunucu ve internet gerekmez); her kurulumda aynı türdeki
  * öncekiler silinir. Tür: "duty" (nöbet) ya da "exam" (sınav takvimi). Bildirimde türün simgesi, rengi ve adı
  * (kartın başında, tasarım 1B) görünür; tür kendi kanalından gelir.
  */
-export async function scheduleReminders(items: { at: Date; title: string; body: string; url: string; day?: string }[], kind: 'duty' | 'exam' | 'alarm' = 'duty'): Promise<boolean> {
+export async function scheduleReminders(items: { at: Date; title: string; body: string; url: string; day?: string }[], kind: 'duty' | 'exam' | 'alarm' | 'internship' = 'duty'): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return false;

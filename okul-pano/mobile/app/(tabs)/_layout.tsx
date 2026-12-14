@@ -3,7 +3,7 @@ import { setClassNames } from "../../src/day.ts";
 import { useSchoolQuery } from "../../src/data.ts";
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactElement } from "react";
 import { useTabsBackGuard } from "../../src/exitGuard.ts";
-import { useDutyReminders, useExamReminders } from "../../src/reminders.ts";
+import { useDutyReminders, useExamReminders, useInternshipReminderSync } from "../../src/reminders.ts";
 import { useHomeWidgets } from "../../src/widget.ts";
 import { useMyAlarmSync } from "../../src/alarms.ts";
 import { SpecialDayPopup } from "../../src/specialDay.tsx";
@@ -262,6 +262,8 @@ export default function TabsLayout() {
   // Nöbet hatırlatmaları: öğretmen kaydı olan herkesin telefonunda kurulur
   useDutyReminders(isTeacher);
   useExamReminders(isTeacher);
+  // İşletme günü hatırlatmaları: yalnızca koordinatör öğretmenin telefonunda
+  useInternshipReminderSync(isTeacher);
   useMyAlarmSync();
   // Ana ekran widget'ları ve uygulama simgesi kısayolları (Android)
   useHomeWidgets();
