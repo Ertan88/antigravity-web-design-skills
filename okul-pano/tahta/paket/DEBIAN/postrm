@@ -3,6 +3,10 @@ set -e
 # USB bellek engeli kalkar (program kaldırılınca bellek yeniden kullanılır)
 rm -f /etc/modprobe.d/okulyayin-usb.conf
 modprobe usb_storage 2>/dev/null || true
+# Otomatik oturum ayarı program kaldırılınca geri alınır (güncellemede değil)
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+  rm -f /etc/lightdm/lightdm.conf.d/90-okulyayin-tahta.conf
+fi
 # Tamamen kaldırmada (purge) tahtanın anahtarı, gelen dosyalar ve logo da silinir
 if [ "$1" = "purge" ]; then
   rm -rf /var/lib/okulyayin-tahta /var/lib/okulyayin-tahta-dosyalar /var/lib/okulyayin-tahta-logo /etc/okulyayin-tahta

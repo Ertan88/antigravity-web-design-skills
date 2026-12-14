@@ -29,6 +29,16 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Tahta 0.24.4: teneffüs panosunda yatay duyuru görseli kırpılmadan tam görünüyor; alttaki kayan yazı takılmadan akıyor; üstteki "Sıradaki" satırı uzun ders ve öğretmen adında küçülerek sığıyor.
 - [ ] Tahta 0.24.5: .deb dosyasından kur. Zoom ya da Signal gibi gerçek bir program .deb dosyası denenince bilgileri ve kaplayacağı yer görünüyor, kurulabiliyor. Sistem paketi (base-files gibi) ve tahta programının kendi .deb dosyası neden kurulmadığını açıkça söylüyor.
 - [ ] Tahta 0.24.6: teneffüs panosunda kayan yazı ve karekod çubuğu takılmadan akıyor. Görselli duyuruda uzun başlık kesilmiyor, kartın yüksekliğine sığana kadar küçülüyor.
+- [ ] Tahta 0.24.7: telefondan gönderilen dosya, kutu kapatılsa da masaüstündeki "Gelen dosyalar" klasörüne düşüyor.
+  Kilit ekranı yeniden başlayınca aynı dosya ikinci kez kopyalanmıyor.
+- [ ] Tahta 0.24.7: "Tahta açık" kutusu ve kilit ekranı tek kez görünüyor (oturum açılışı ve hizmet birlikte başlatsa da).
+- [ ] Tahta 0.24.7: karekod çubuğu ileri geri zıplamadan boşalıyor, yeni karekod gelince yeniden doluyor.
+- [ ] Tahta 0.24.7: günün son dersinde altta "Günün son dersi · Bitiş 15:40" gibi bitiş saati yazıyor.
+- [ ] Tahta 0.24.7: bilgisayar kapanırken "Etkileşimli tahta açılıyor" geçişi görünmüyor.
+- [ ] Tahta 0.24.7: kurulumdan sonra tahta açılınca kullanıcı seçme ekranı çıkmıyor, "ogretmen" hesabıyla oturum açılıyor.
+  Okul başka bir otomatik oturum ayarlamışsa o korunuyor. Program kaldırılınca bu ayar da kalkıyor.
+- [ ] Dersi olan müdür yardımcısı tahtayı derste açınca "Derslerimi hazırla"da eklediği dosya ve bağlantılar tahtaya geliyor.
+- [ ] Telefonda "Akıllı tahta" ekranı teneffüste açık bırakılsa da ders başlayınca en geç 30 saniyede "Parmak iziyle aç" çıkıyor.
 - [ ] Parmak iziyle açma: öğretmenin o saatteki dersi laboratuvarda ya da atölyede ise (tahtada ders seçili) telefonda o yerin tahtası çıkıyor, sınıfın dersliği değil.
 - [ ] Sınıfa çağrı (mobil 1.54.21): tahtalı atölyeyi kullanan sınıf listede; sınıf o saatte atölyede dersteyse çağrı atölyenin tahtasına gidiyor.
 - [ ] Telefonda kat planı (1.54.20): odanın kapısı duvarda boşluk olarak görünüyor, açık ve koyu temada.

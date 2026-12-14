@@ -24,7 +24,8 @@ type MyLesson = { board: { id: string; name: string; className: string | null; k
  */
 export default function TahtaBenim() {
   const q = useBoards();
-  const my = useSchoolQuery<MyLesson>('boards/my-lesson');
+  // Ders başlayınca kart kendiliğinden çıksın (ekran teneffüste açılmış olabilir)
+  const my = useSchoolQuery<MyLesson>('boards/my-lesson', { refetchInterval: 30_000 });
   const base = useSchoolPath('boards');
   const { school } = useAuth();
   const qc = useQueryClient();

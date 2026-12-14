@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import filecmp
 import shutil
 import subprocess
 import socket
@@ -917,7 +918,8 @@ class LockWindow(Gtk.Window):
 
         def bar_part(c, _v):
             lf = max(0.0, self.app.qr_deadline - time.monotonic()) if self.app.qr_deadline else float((self.app.state or {}).get("qrLeft") or 0)
-            rrect(c, bx, by, max(8 * s, bw * min(1.0, lf / 30.0)), 8 * s, 4 * s)
+            # Karekod 30 sn geçerli ama hizmet son 8 sn kala yenisini üretir: çubuk 22 sn'de boşalır, yeni kodla dolar
+            rrect(c, bx, by, max(8 * s, bw * min(1.0, max(0.0, lf - 8.0) / 22.0)), 8 * s, 4 * s)
             c.set_source_rgb(*GREEN)
             c.fill()
 
@@ -2637,7 +2639,8 @@ class App:
             self.last_view = self.state["view"]
             self.last_logo = self.state.get("logo")
         # Kilitliyken açıldı: 2 sn "Etkileşimli tahta açılıyor" geçişi, sonra kilit ekranı kaybolur
-        if not locked and self.was_locked and self.last_view is not None:
+        # Bilgisayar kapanırken geçiş gösterilmez (kapanışta "açılıyor" ekranı yanıp sönmesin)
+        if not locked and self.was_locked and self.last_view is not None and st and not system_stopping():
             self.opening_until = time.monotonic() + OPENING_SEC
             self.opening_view = self.last_view
             self.opening_logo = self.last_logo
@@ -2647,10 +2650,12 @@ class App:
         if self.opening_until:
             # Geçiş sürerken pencereler açık ve dokunma kapalı kalır
             locked = True
-        # Karekod değişince yenilenme sonu yeniden kurulur (saniyelik değerden akıcı çubuk)
-        if self.state.get("qr") != self.qr_text or abs((self.qr_deadline - time.monotonic()) - float(self.state.get("qrLeft") or 0)) > 1.5:
+        # Yenilenme sonu yalnızca karekod değişince kurulur; arada çubuk kendi saatiyle akar. (Her saniye hizmetin
+        # bildirdiği kalan süreye göre düzeltilirse hizmetin gecikmeli yanıtı çubuğu geri, sonra ileri zıplatır.)
+        if self.state.get("qr") != self.qr_text:
             self.qr_text = self.state.get("qr")
-            self.qr_deadline = time.monotonic() + float(self.state.get("qrLeft") or 0)
+            # qrLeft tam saniyeye aşağı yuvarlanır; yarım saniye eklenerek ortalanır
+            self.qr_deadline = time.monotonic() + float(self.state.get("qrLeft") or 0) + 0.5
         for w in self.windows:
             if locked and not w.get_visible():
                 w.show_all()
@@ -2689,9 +2694,16 @@ class App:
             self.notice = None
         # Gelen dosya: yalnızca tahta açıkken, sağ altta
         self.files = self.state.get("files") or [] if not locked else []
-        # Kapatılan (×) inmekte olan dosyanın kutusu yeniden açılmaz
+        # İnen dosya hemen masaüstündeki "Gelen dosyalar"a kopyalanır ("Aç" ya da "Sonra"ya basılmasa da orada olur)
+        for f in self.files:
+            if f.get("path"):
+                self.to_incoming(f)
+        # Kapatılan (×) dosyanın kutusu yeniden açılmaz: inince yalnızca "Gelen dosyalar"da kalır
         hidden = getattr(self, "toast_hidden", None)
-        if hidden and self.files and self.files[0].get("id") == hidden and not self.files[0].get("path"):
+        if hidden and self.files and self.files[0].get("id") == hidden:
+            if self.files[0].get("path"):
+                self.client.call({"op": "file-ack", "id": hidden})
+                self.toast_hidden = None
             self.files = []
         if self.files and self.toast is None:
             self.toast = FileToast(self)
@@ -2957,6 +2969,30 @@ class App:
             self.call_toast.destroy()
             self.call_toast = None
 
+    def to_incoming(self, f):
+        """Dosyayı bir kez "Gelen dosyalar"a kopyalar; kopyanın yolu (kopyalanamazsa None, neden günlüğe yazılır)"""
+        copied = self.__dict__.setdefault("incoming_copies", {})
+        dest = copied.get(f["id"])
+        if dest and os.path.exists(dest):
+            return dest
+        try:
+            d = incoming_dir()
+            os.makedirs(d, exist_ok=True)
+            base, dot, ext = f["name"].rpartition(".")
+            dest = os.path.join(d, f["name"])
+            n = 2
+            # Aynı dosya zaten kopyalanmışsa (ör. kilit ekranı yeniden başladı) ikinci kopya açılmaz
+            while os.path.exists(dest) and not filecmp.cmp(dest, f["path"], shallow=False):
+                dest = os.path.join(d, "{} ({}).{}".format(base, n, ext) if dot else "{} ({})".format(f["name"], n))
+                n += 1
+            if not os.path.exists(dest):
+                shutil.copyfile(f["path"], dest)
+        except OSError as e:
+            print("dosya Gelen dosyalar'a kopyalanamadı:", f.get("name"), e, file=sys.stderr)
+            return None
+        copied[f["id"]] = dest
+        return dest
+
     def file_action(self, f, kind, refresh=True):
         """Dosyayı "Gelen dosyalar"a kopyalar; "Aç"ta tahtanın programıyla açar"""
         if f and not f.get("path") and kind == "later":
@@ -2968,19 +3004,7 @@ class App:
             return
         if not f or not f.get("path"):
             return
-        dest = None
-        try:
-            d = incoming_dir()
-            os.makedirs(d, exist_ok=True)
-            base, dot, ext = f["name"].rpartition(".")
-            dest = os.path.join(d, f["name"])
-            n = 2
-            while os.path.exists(dest):
-                dest = os.path.join(d, "{} ({}).{}".format(base, n, ext))
-                n += 1
-            shutil.copyfile(f["path"], dest)
-        except OSError:
-            dest = f.get("path")
+        dest = self.to_incoming(f) or f.get("path")
         if kind == "open" and dest and shutil.which("xdg-open"):
             subprocess.Popen(["xdg-open", dest], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.client.call({"op": "file-ack", "id": f["id"]})
@@ -2988,7 +3012,28 @@ class App:
             self.tick()
 
 
+def single_instance():
+    """Kilit ekranı tek kopya çalışır: oturum açılışı (autostart) ve hizmet aynı anda başlatırsa ikincisi kapanır
+    (yoksa "Tahta açık" kutusu ve pencereler iki kez görünür)"""
+    import fcntl
+
+    uid = os.getuid()
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/{}".format(uid)
+    folder = run if os.path.isdir(run) and os.access(run, os.W_OK) else tempfile.gettempdir()
+    path = os.path.join(folder, "okulyayin-tahta-kilit-{}.lock".format(uid))
+    try:
+        f = open(path, "a")
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return None
+    return f
+
+
 def main():
+    lock = single_instance()
+    if lock is None:
+        print("kilit ekranı zaten çalışıyor", file=sys.stderr)
+        return 0
     App()
     Gtk.main()
 

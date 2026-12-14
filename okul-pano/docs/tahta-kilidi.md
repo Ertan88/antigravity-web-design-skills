@@ -429,7 +429,7 @@ Teneffüste, öğle arasında ve ders dışında kilit ekranı panodaki bilgiler
 
 Ders sırasında kilitli tahtada duyuru gösterilmez. Sayaç halkası ve ders bilgisi (sınıf, ders, öğretmen) büyür; altta
 "Sıradaki" şeridinde bu tahtanın bir sonraki dersi yazar (sınıf tahtasında sınıf adı yazılmaz, atölyede yazılır).
-Günün son dersinde "Bugünlük dersler bitti" yazar. Teneffüs, öğle arası ve ders dışı düzeni değişmez; idareden anons
+Günün son dersinde "Günün son dersi · Bitiş 15:40" gibi dersin bitiş saati yazar. Teneffüs, öğle arası ve ders dışı düzeni değişmez; idareden anons
 derste de görünür.
 
 ## Pano düzeltmeleri (0.24.4)

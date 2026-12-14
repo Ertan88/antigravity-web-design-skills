@@ -67,9 +67,12 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
       // Tahta çevrimdışıysa açılış telefona verilen internetsiz kodla olur (panelde "internetsiz kodla"); komut tahtaya ulaşmaz
       note: how === 'bio' ? 'parmak izi' : !online && secretOf(b) ? 'internetsiz kod' : how === 'remote' ? 'uzaktan' : null,
     });
-    // Dersi önceden hazırlama: dersin kendi öğretmeni açtıysa o derse eklediği içerik tahtaya gider
+    // Dersi önceden hazırlama: dersin kendi öğretmeni açtıysa o derse eklediği içerik tahtaya gider. Dersi olan idareci
+    // (müdür yardımcısı) "idare" olarak açar; onun hazırladıkları da gitsin diye ders öğretmeni olup olmadığına ayrıca bakılır.
     const p = periodNow(day);
-    if (access.as === 'lesson' && p) await sendPreps(b, req.ctx.userId, day.date, p.no);
+    const mine = access.as === 'lesson' ? access : req.ctx.teacherId ? accessFor(day, b, { admin: false, teacherId: req.ctx.teacherId }, false) : null;
+    const ownLesson = Boolean(mine?.allowed && mine.as === 'lesson');
+    if (ownLesson && p) await sendPreps(b, req.ctx.userId, day.date, p.no);
     await purge();
     // Tahta çevrimdışıysa: internetsiz kod (yetki az önce denetlendi)
     const secret = secretOf(b);

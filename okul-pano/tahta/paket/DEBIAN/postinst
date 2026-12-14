@@ -8,6 +8,15 @@ if [ -d /run/systemd/system ]; then
   # Bekçi: hizmet durdurulur ya da devre dışı bırakılırsa dakikada bir yeniden açar
   systemctl enable --now okulyayin-tahta-bekci.timer || true
 fi
+# Açılışta kullanıcı seçme ekranı çıkmasın: "ogretmen" hesabıyla kendiliğinden oturum açılır (kilit ekranı hemen
+# gelir). Yalnızca hesap varsa ve yönetici değilse; okul başka bir otomatik oturum ayarladıysa ona dokunulmaz.
+AUTO=/etc/lightdm/lightdm.conf.d/90-okulyayin-tahta.conf
+if [ -d /etc/lightdm ] && id ogretmen >/dev/null 2>&1 && ! id -nG ogretmen | grep -qwE 'sudo|admin|wheel'; then
+  if [ -f "$AUTO" ] || ! grep -rqsE '^[[:space:]]*autologin-user[[:space:]]*=[[:space:]]*[^[:space:]]' /etc/lightdm/lightdm.conf /etc/lightdm/lightdm.conf.d; then
+    mkdir -p /etc/lightdm/lightdm.conf.d
+    printf '[Seat:*]\nautologin-user=ogretmen\nautologin-user-timeout=0\n' > "$AUTO"
+  fi
+fi
 # Proje simgesi menüde hemen görünsün
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true
 exit 0

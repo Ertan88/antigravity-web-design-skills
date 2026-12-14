@@ -323,7 +323,7 @@ def lock_view(plan, now_utc, offset_min, images=None):
             more = [v for k, v in lesson_details(lesson_info(plan, nxt["no"]), board) if k != "Sınıf" or board.get("kind") == "workshop"]
             view["next"] = " · ".join(["{}. ders {}".format(nxt["no"], nxt["start"])] + more)
         else:
-            view["next"] = "Bugünlük dersler bitti"
+            view["next"] = "Günün son dersi · Bitiş {}".format(p["end"])
     elif st["kind"] == "after":
         view["headline"] = "Dersler bitti"
         view["subline"] = "Etüt ve kurs için öğretmenler karekodla açabilir"
