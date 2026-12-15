@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (Alt menüde anında geçiş ve titreşim; mobil 1.54.44)
+
+- [ ] Alt menüdeki bir sekmeye basınca sayfa yana kaymadan, anında açılır.
+- [ ] Alt menüdeki sekmeye ve ortadaki Okut düğmesine basınca telefon hafifçe titrer; açık olan sekmeye basınca titremez.
+- [ ] Menü'den açılan Gözlem, Duyurular ve Onaylar yine sağdan gelir; Geri'ye basınca Menü soldan döner.
+- [ ] Web sürümünde (/app) titreşim olmaz, geçiş anında olur.
+
 ## 15 Aralık 2026 (Alt menü geçişleri ve Menü'den açılan sekmeler; mobil 1.54.43)
 
 - [ ] Alt menüde hangi sekmeye basılırsa basılsın yeni sayfa sağdan gelir (sola doğru sekmeye geçerken de).

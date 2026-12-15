@@ -1,4 +1,5 @@
 import { router, Tabs, useSegments } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { setClassNames } from "../../src/day.ts";
 import { useSchoolQuery } from "../../src/data.ts";
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactElement } from "react";
@@ -85,13 +86,15 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 /*
  * Sekme geçişinin yönü. Kütüphanenin "shift" geçişi yönü sekme sırasından seçer: Menü en sonda olduğu için Menü'den
  * açılan sekme (Gözlem, Onaylar…) soldan geliyordu, öteki sayfalar (Zil saatleri, Kadro…) sağdan. Artık:
- * - açılan sekme (Menü'den, ana sayfadan, bir bağlantıdan ya da alt menüdeki düğmeyle) sayfalar gibi sağdan gelir,
- *   eskisi sola gider;
+ * - alt menüdeki düğmeyle açılan sekme kaymadan, anında görünür;
+ * - öteki yollarla açılan sekme (Menü'den, ana sayfadan, bir bağlantıdan) sayfalar gibi sağdan gelir, eskisi sola gider;
  * - geri dönüşte tersi (soldan gelir, eskisi sağa gider).
  */
-let tabMotion: "open" | "back" = "open";
+let tabMotion: "open" | "back" | "bar" = "open";
 type ShiftArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
 const shiftBy = (focused: boolean) => ({ current }: ShiftArgs) => {
+  // Alt menü: geçiş efekti yok, yeni sekme hemen görünür, eskisi hemen gizlenir
+  if (tabMotion === "bar") return { sceneStyle: { opacity: focused ? 1 : 0 } };
   const opacity = current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
   // Gelen sayfa (odakta) açılışta sağdan, geri dönüşte soldan; giden sayfa ters yöne
   const side = (tabMotion === "open" ? 50 : -50) * (focused ? 1 : -1);
@@ -206,6 +209,9 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
           const onPress = () => {
             const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
             if (!focused && !e.defaultPrevented) {
+              // Hafif "tık" titreşimi (web'de yok sayılır)
+              if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
+              tabMotion = "bar";
               setBarTab(route.name);
               navigateToTab(route.key);
             }
@@ -251,7 +257,10 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
           accessibilityRole="button"
           accessibilityLabel="Okut: tahta ya da pano karekodu"
           accessibilityHint="Basılı tutunca son açılan tahtayı kilitler"
-          onPress={() => router.push("/tahta/okut")}
+          onPress={() => {
+            if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
+            router.push("/tahta/okut");
+          }}
           onLongPress={() => void scanLongPress(school?.id)}
           style={({ pressed }) => ({
             position: "absolute",
@@ -526,7 +535,7 @@ export default function TabsLayout() {
         screenOptions={({ route }) => ({
           headerShown: false,
           sceneStyle: { backgroundColor: colors.bg },
-          // Sekme değişince yeni sayfa hafifçe kayarak gelir; yön tabMotion'a göre (yukarıdaki açıklama)
+          // Sekme değişince yeni sayfa hafifçe kayarak gelir (alt menüden açılınca anında); yön tabMotion'a göre
           animation: 'shift',
           sceneStyleInterpolator: shiftBy(route.name === focusedTab),
           transitionSpec: { animation: 'timing', config: { duration: 240 } },
