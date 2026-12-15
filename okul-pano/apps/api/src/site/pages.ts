@@ -98,7 +98,7 @@ function layout(i: SiteInfo, o: PageOpts): string {
       ${link(`${home}#sss`, 'SSS')}
       ${link('/iletisim', 'İletişim', o.nav === 'contact')}
     </nav>
-    <a class="btn btn-line nav-login" href="/admin/">Giriş yap</a>
+    <a class="btn btn-line nav-login" href="/giris">Giriş yap</a>
     <a class="btn btn-brand nav-trial" href="${trialHref(i)}">${trialText(i)}</a>
     <button class="menu-btn" type="button" aria-controls="menu" aria-expanded="false" aria-label="Menüyü aç">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -119,7 +119,7 @@ function footer(i: SiteInfo): string {
   <div class="wrap">
     <div class="foot-grid">
       <div>${brand('/')}<p>Okullar için dijital pano ve okul yönetimi.</p></div>
-      <div><h4>Ürün</h4><ul><li><a href="/#ozellikler">Özellikler</a></li><li><a href="/#fiyatlar">Paketler</a></li><li><a href="/#sss">SSS</a></li><li><a href="/admin/">Giriş yap</a></li></ul></div>
+      <div><h4>Ürün</h4><ul><li><a href="/#ozellikler">Özellikler</a></li><li><a href="/#fiyatlar">Paketler</a></li><li><a href="/#sss">SSS</a></li><li><a href="/giris">Giriş yap</a></li></ul></div>
       <div><h4>Yasal</h4><ul><li><a href="/kvkk">KVKK Aydınlatma Metni</a></li><li><a href="/gizlilik">Gizlilik ve Çerezler</a></li><li><a href="/kullanim-kosullari">Kullanım Koşulları</a></li><li><a href="${DPA_PATH}">Veri İşleme Sözleşmesi</a></li><li><a href="/hesap-sil">Hesabı silme</a></li></ul></div>
       <div><h4>İletişim</h4><ul><li><a href="/iletisim">İletişim formu</a></li><li>${i.email ? `<a href="mailto:${esc(i.email)}">${esc(i.email)}</a>` : '<span><span class="ph">E-posta</span></span>'}</li><li>${i.phone ? `<a href="${telHref(i.phone)}">${esc(i.phone)}</a>` : '<span><span class="ph">Telefon</span></span>'}</li></ul></div>
     </div>

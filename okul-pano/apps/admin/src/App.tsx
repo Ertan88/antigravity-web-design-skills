@@ -1,7 +1,7 @@
 import type { Permission } from '@okulpano/shared';
 import { ArrowRight, Loader2, Lock, SearchX } from './components/icons.tsx';
 import { lazy, useState, type ComponentType, type ReactNode } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout.tsx';
 import { Button, EmptyState } from './components/ui.tsx';
 import { useAuth } from './lib/auth.tsx';
@@ -82,6 +82,21 @@ function Guard({ permission, teacher, children }: { permission: Permission | Per
   return children;
 }
 
+/** Açılmak istenen sayfa (ör. e-postadaki bağlantı) giriş ekranına taşınır, girişten sonra oraya dönülür */
+type FromState = { from?: { pathname: string; search: string; hash: string } } | null;
+
+function ToLogin() {
+  const location = useLocation();
+  const from = location.pathname === '/' && !location.search ? undefined : { pathname: location.pathname, search: location.search, hash: location.hash };
+  return <Navigate to="/giris" replace state={from ? { from } : null} />;
+}
+
+function AfterLogin() {
+  const from = (useLocation().state as FromState)?.from;
+  const to = from && from.pathname !== '/giris' ? `${from.pathname}${from.search}${from.hash}` : '/';
+  return <Navigate to={to} replace />;
+}
+
 export function App() {
   const { me, loading, school } = useAuth();
 
@@ -92,14 +107,15 @@ export function App() {
       </div>
     );
   }
-  // Giriş yapılmamışken: kayıt, e-posta doğrulama ve davet sayfaları; diğer her adres giriş ekranı
+  // Giriş yapılmamışken: kayıt, e-posta doğrulama ve davet sayfaları; diğer her adres giriş ekranına (/giris) gider
   if (!me) {
     return (
       <Routes>
         <Route path="kayit" element={<Signup />} />
         <Route path="dogrula" element={<VerifySignup />} />
         <Route path="davet" element={<AcceptInvite />} />
-        <Route path="*" element={<Login />} />
+        <Route path="giris" element={<Login />} />
+        <Route path="*" element={<ToLogin />} />
       </Routes>
     );
   }
@@ -130,6 +146,7 @@ export function App() {
       {/* Davet ve doğrulama bağlantıları oturum açıkken de açılır: başka hesapla girilmişse önce çıkış önerilir */}
       <Route path="davet" element={<SignedInLink kind="invite" />} />
       <Route path="dogrula" element={<SignedInLink kind="verify" />} />
+      <Route path="giris" element={<AfterLogin />} />
       <Route element={<Layout />}>
         {/* Platform yöneticisi (okul açık değilken) ana sayfada platformun yapılacaklarını görür */}
         <Route index element={!school && me.user.isSuperAdmin ? <PlatformHome /> : needsSchool(<Dashboard />)} />

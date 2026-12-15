@@ -125,7 +125,7 @@ export async function platformAccountsRoutes(app: FastifyInstance) {
     const emailed = await trySendMail(env, {
       to: a.user.email,
       subject: 'Okulyayın şifreniz yenilendi',
-      text: `Merhaba ${a.user.fullName},\n\nOkulyayın şifreniz yenilendi.\n\nAdres: ${env.PUBLIC_URL.replace(/\/$/, '')}/admin/\nE-posta: ${a.user.email}\nŞifre: ${password}\n\nGiriş yaptıktan sonra Hesabım sayfasından şifrenizi değiştirin.\n`,
+      text: `Merhaba ${a.user.fullName},\n\nOkulyayın şifreniz yenilendi.\n\nAdres: ${env.PUBLIC_URL.replace(/\/$/, '')}/giris\nE-posta: ${a.user.email}\nŞifre: ${password}\n\nGiriş yaptıktan sonra Hesabım sayfasından şifrenizi değiştirin.\n`,
     });
     return { password, emailed, email: a.user.email, fullName: a.user.fullName };
   });

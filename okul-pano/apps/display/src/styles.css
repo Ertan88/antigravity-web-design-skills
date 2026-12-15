@@ -3630,6 +3630,11 @@ body.cursor-hidden * {
   contain: strict;
 }
 
+/* İsim çipleri (izinliler, doğum günleri) kendi yüksekliğini içerikten alır: "strict" boyutu sıfırlar ve adlar görünmezdi */
+.pager-chips .pager-body {
+  contain: layout paint;
+}
+
 /* TV'de (TV uygulaması ya da Android WebView) kart sayfaları efektsiz değişir: kayan yazı her zaman öncelikli */
 .tv-device .pager-page {
   animation: none;

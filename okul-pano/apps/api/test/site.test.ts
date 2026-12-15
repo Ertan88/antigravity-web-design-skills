@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { contactRequests } from '../src/db/schema.ts';
 import { createTestApp, login, SUPER, type TestCtx } from './helpers.ts';
@@ -38,6 +41,25 @@ describe('tanıtım sayfası kapalı (varsayılan)', () => {
     } finally {
       await off.app.close();
       await off.database.close();
+    }
+  });
+});
+
+describe('kısa giriş adresi', () => {
+  it('/giris panelin giriş ekranına gider; sorgu korunur', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'admin-'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><title>panel</title>');
+    const t2 = await createTestApp({ ADMIN_DIST: dir });
+    try {
+      const r = await t2.app.inject({ method: 'GET', url: '/giris' });
+      expect(r.statusCode).toBe(302);
+      expect(r.headers.location).toBe('/admin/giris');
+      expect((await t2.app.inject({ method: 'GET', url: '/giris?e=1' })).headers.location).toBe('/admin/giris?e=1');
+      // Panelin kendi giriş rotası index.html'e düşer
+      expect((await t2.app.inject({ method: 'GET', url: '/admin/giris' })).statusCode).toBe(200);
+    } finally {
+      await t2.app.close();
+      await t2.database.close();
     }
   });
 });

@@ -6,8 +6,9 @@ Kaynak: deneme kontrol listesi (Yapılacaklar bölümü), 10 Aralık 2026.
 - [x] **İletişim ve yasal sayfalara ulaşılamıyor.** /iletisim, /kvkk, /gizlilik sunucuda var ama tanıtım sayfası kapanınca
       hiçbir yerden bağlantı kalmadı. Giriş sayfasının altına KVKK, Gizlilik, İletişim bağlantıları eklenecek (KVKK ve
       Play Store için zorunlu).
-- [ ] **Giriş sayfası:** adres /admin/ yerine /giris olacak (eski adres yönlenir); başlık "Yönetim Paneli" değil
-      "Panele giriş"; sol taraf proje rengi, sağ taraf beyaz. Önce tasarım örneği gösterilecek.
+- [x] **Giriş sayfası (C, 15 Aralık):** adres /giris (panel içinde /admin/giris; eski /admin/ adresi oraya yönlenir);
+      başlık "Panele giriş"; sol taraf petrol rengi, gerçek pano ve telefon ekranları (örnek verilerle), sağ taraf beyaz
+      (koyu temada koyu yüzey). Görseller `scripts/giris-gorselleri.cjs` ile yeniden üretilir.
 
 ## 2. Önemli
 - [x] **Kat planı, Kaydet'te hizalama (karar: Kaydet, 10 Aralık):** Kaydet'e basınca birbirine yakın kenar ve ortalar

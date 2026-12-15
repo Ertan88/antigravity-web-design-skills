@@ -3,6 +3,18 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (giriş sayfası C, panoda izinli ve doğum günü adları)
+- [ ] okulyayin sitesinde "Giriş yap" ve adres çubuğuna /giris yazınca panelin giriş ekranı açılıyor; başlık "Panele giriş".
+- [ ] Eski adres /admin/ (oturum kapalıyken) giriş ekranına gidiyor; e-postadaki bir panel bağlantısı (ör. /admin/izinler)
+      açılınca giriş yapıldıktan sonra o sayfa açılıyor.
+- [ ] Oturum açıkken /giris açılınca doğrudan panel ana sayfası geliyor.
+- [ ] Bilgisayarda sol taraf petrol rengi: pano ve telefon görselleri, "Akıllı tahta" kartı ve dört özellik görünüyor;
+      sağ taraf beyaz, yasal bağlantılar formun altında. Koyu temada sağ taraf koyu, telefon görseli koyu sürümde.
+- [ ] Telefonda giriş ekranında yalnızca form var (görseller yüklenmiyor).
+- [ ] Şifre sıfırlama, platformun şifre yenileme ve kayıt onayı e-postalarında adres /giris.
+- [ ] Panoda (1920×1080) izinli öğretmen ve doğum günü kartlarında adlar görünüyor. Çok izinli ya da çok doğum günü
+      olan günde adlar tek satırda kalıyor, kalanlar sayfa sayfa dönüyor; nöbet kartı okunur kalıyor.
+
 ## 15 Aralık 2026 (hesabı silme, panel Yardım sayfası, yurt dışı aktarım; 1.54.33)
 - [ ] Panel › Hesabım › Güvenlik: en altta "Hesabı sil" kartı var; silinen ve okulda kalan bilgiler listeleniyor.
 - [ ] Öğretmen hesabıyla: yanlış şifrede "Şifre hatalı." çıkıyor; doğru şifreyle düğme basılı tutulunca hesap siliniyor

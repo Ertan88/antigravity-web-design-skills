@@ -478,7 +478,7 @@ export async function schoolRoutes(app: FastifyInstance) {
         await trySendMail(app.deps.env, {
           to: owner.email,
           subject: 'Okulyayın · okulunuz hazır',
-          text: `Merhaba ${owner.fullName},\n\n${schoolFullName(updated.name, updated.settings?.schoolType)} için Okulyayın hesabınız açıldı. Kayıtta belirlediğiniz şifreyle giriş yapabilirsiniz:\n${app.deps.env.PUBLIC_URL.replace(/\/$/, '')}/admin/\n`,
+          text: `Merhaba ${owner.fullName},\n\n${schoolFullName(updated.name, updated.settings?.schoolType)} için Okulyayın hesabınız açıldı. Kayıtta belirlediğiniz şifreyle giriş yapabilirsiniz:\n${app.deps.env.PUBLIC_URL.replace(/\/$/, '')}/giris\n`,
         });
       }
     }

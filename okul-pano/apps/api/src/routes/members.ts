@@ -1,4 +1,4 @@
-import { ADMIN_GRANTABLE, assignablePermissions, createMemberSchema, effectivePermissions, resetPasswordSchema, updateMemberSchema } from '@okulpano/shared';
+import { ADMIN_GRANTABLE, assignablePermissions, createMemberSchema, effectivePermissions, resetPasswordSchema, schoolFullName, updateMemberSchema } from '@okulpano/shared';
 import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -118,7 +118,7 @@ export async function memberRoutes(app: FastifyInstance) {
       // Telefona adsız (KVKK); adlar bildirim kutusunda ve e-postada
       notifyUsers(app.deps, [owner.id], { kind: 'approval', title, body: "Bir kişinin Yönetici yapılması önerildi. Kişiler ve Yetkiler'den onaylayabilirsiniz.", url: '/kullanicilar' });
       await addToInbox(db, [owner.id], { key: `promotion:${m.membership.id}:${Date.now()}`, kind: 'approval', title, body, to: '/kullanicilar', schoolId: req.ctx.schoolId, openSchoolId: req.ctx.schoolId });
-      await trySendMail(app.deps.env, { to: owner.email, subject: `${req.ctx.school.name} · ${title}`, text: `Merhaba ${owner.fullName},\n\n${body}\n` });
+      await trySendMail(app.deps.env, { to: owner.email, subject: `${schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)} · ${title}`, text: `Merhaba ${owner.fullName},\n\n${body}\n` });
     }
     return { ok: true };
   });
@@ -130,7 +130,7 @@ export async function memberRoutes(app: FastifyInstance) {
     await db.update(memberships).set({ role: 'admin', permissions: adminGrants(m.membership.permissions), promotionRequestedBy: null, promotionRequestedAt: null }).where(eq(memberships.id, m.membership.id));
     await audit(req, 'update', 'Yönetici önerisi', m.membership.id, `${m.fullName} Yönetici yapıldı (öneri onaylandı)`);
     const title = 'Yönetici yapıldınız';
-    const body = `${req.ctx.school.name} okulunda artık Yönetici olarak bütün bölümleri düzenleyebilirsiniz.`;
+    const body = `${schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)} için artık Yönetici olarak bütün bölümleri düzenleyebilirsiniz.`;
     notifyUsers(app.deps, [m.membership.userId], { kind: 'approved', title, body, url: '/' });
     await addToInbox(db, [m.membership.userId], { key: `promoted:${m.membership.id}:${Date.now()}`, kind: 'approved', title, body, schoolId: req.ctx.schoolId, openSchoolId: req.ctx.schoolId });
     return { ok: true };
@@ -296,10 +296,10 @@ export async function memberRoutes(app: FastifyInstance) {
     await audit(req, 'update', 'Kullanıcı şifresi', m.membership.id, `${m.fullName} şifresi sıfırlandı`);
     let emailed = false;
     if (body.sendEmail) {
-      const url = `${app.deps.env.PUBLIC_URL.replace(/\/$/, '')}/admin/`;
+      const url = `${app.deps.env.PUBLIC_URL.replace(/\/$/, '')}/giris`;
       emailed = await trySendMail(app.deps.env, {
         to: m.email,
-        subject: `${req.ctx.school.name} · Okulyayın şifreniz`,
+        subject: `${schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)} · Okulyayın şifreniz`,
         text: `Merhaba ${m.fullName},\n\nOkulyayın yönetim paneli şifreniz yenilendi.\n\nAdres: ${url}\nE-posta: ${m.email}\nŞifre: ${password}\n\nGiriş yaptıktan sonra Hesabım sayfasından şifrenizi değiştirin.\n`,
       });
     }

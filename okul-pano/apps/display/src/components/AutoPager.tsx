@@ -13,7 +13,10 @@ type Props<T> = {
       rowHeight: number;
     }
   | {
-      /** Çip düzeni: isimler yan yana akar, sayfa başına sabit sayıda öğe gösterilir */
+      /**
+       * Çip düzeni: isimler yan yana akar. Sayfa en çok pageSize öğe alır ve tek satırı aşmaz;
+       * uzun adlar sığmazsa sayfa başına daha az öğe gösterilir, kalanlar sonraki sayfada döner.
+       */
       layout: 'chips';
       pageSize: number;
     }
@@ -30,6 +33,11 @@ export function AutoPager<T>(props: Props<T>) {
   const ref = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState(1);
   const [page, setPage] = useState(0);
+  const pageSize = chips ? props.pageSize : 0;
+  const itemsKey = items.map(keyOf).join('|');
+  const [fit, setFit] = useState({ key: '', size: pageSize });
+  // Liste ya da sayfa boyu değişince sığma hesabı baştan yapılır
+  const chipFit = fit.key === `${itemsKey}#${pageSize}` ? fit.size : pageSize;
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -41,7 +49,19 @@ export function AutoPager<T>(props: Props<T>) {
     return () => ro.disconnect();
   }, [rowHeight, chips]);
 
-  const capacity = chips ? props.pageSize : measured;
+  // Çipler ikinci satıra taştıysa sayfa başına bir öğe azaltılır (konum ölçülür; giriş animasyonundaki kayma etkilemez)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !chips) return;
+    const list = el.querySelectorAll<HTMLElement>('.pager-chip');
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (first && last && last.offsetTop > first.offsetTop + 2 && chipFit > 1) {
+      setFit({ key: `${itemsKey}#${pageSize}`, size: chipFit - 1 });
+    }
+  }, [chips, chipFit, itemsKey, pageSize, page]);
+
+  const capacity = chips ? chipFit : measured;
   const pages = Math.max(1, Math.ceil(items.length / capacity));
 
   useEffect(() => {

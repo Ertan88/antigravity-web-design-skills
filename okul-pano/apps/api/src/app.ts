@@ -325,6 +325,13 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   if (spas.length) {
     // Tanıtım sitesi yoksa (dosyaları bulunamadıysa) kök adres panele gider
     if (!app.hasRoute({ method: 'GET', url: '/' })) app.get('/', (_req, reply) => reply.redirect('/admin/'));
+    // Kısa giriş adresi: okulyayin.com/giris → panelin giriş ekranı (oturum açıksa panel kendisi ana sayfaya geçer)
+    if (spas.some((s) => s.prefix === '/admin/')) {
+      app.get('/giris', (req, reply) => {
+        const query = req.url.split('?')[1];
+        return reply.redirect(`/admin/giris${query ? `?${query}` : ''}`);
+      });
+    }
     app.setNotFoundHandler((req, reply) => {
       const [path = '', query] = req.url.split('?');
       // Sondaki "/" unutulmuş adres (ör. /app, /display) uygulamanın kendisine gider

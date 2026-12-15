@@ -1,5 +1,5 @@
 import { errorText } from '@okulpano/shared';
-import { BellRing, GraduationCap, Megaphone, MonitorSmartphone, ShieldCheck } from '../components/icons.tsx';
+import { BellRing, GraduationCap, Megaphone, Presentation, ShieldCheck } from '../components/icons.tsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrandMark, BrandName } from '../components/Brand.tsx';
@@ -7,13 +7,45 @@ import { Alert, Button, Field, Input, PasswordInput } from '../components/ui.tsx
 import { useAuth } from '../lib/auth.tsx';
 import { useSignupConfig } from './Public.tsx';
 
-/** Giriş ekranının sol yarısı: uygulamanın ne yaptığını anlatan bento kutuları */
+import panoImg from '../assets/giris/pano.webp';
+import phoneDark from '../assets/giris/telefon-koyu.webp';
+import phoneLight from '../assets/giris/telefon-acik.webp';
+
+/**
+ * Giriş ekranının sol yarısı (C): okulun panosu, öğretmenin telefonu ve akıllı tahta.
+ * Görseller gerçek ekranlardan örnek verilerle alınır; görünüm değişince scripts/giris-gorselleri.cjs yeniden çalıştırılır.
+ */
 const FEATURES = [
-  { icon: Megaphone, title: 'Duyurular', text: 'Onaylı, zamanlanmış', cls: 'bg-tile-sun text-tile-sun-ink' },
-  { icon: BellRing, title: 'Zil saatleri', text: 'Bayram ve arife dahil', cls: 'bg-tile-sky text-tile-sky-ink' },
-  { icon: ShieldCheck, title: 'Nöbet', text: 'İzinliye yerine görevli', cls: 'bg-tile-mint text-tile-mint-ink' },
-  { icon: GraduationCap, title: 'Sınav sayacı', text: 'Gün gün geri sayım', cls: 'bg-tile-lilac text-tile-lilac-ink' },
+  { icon: Megaphone, title: 'Duyurular', text: 'Onaylı, zamanlanmış', cls: 'bg-fixed-sun text-fixed-sun-ink' },
+  { icon: BellRing, title: 'Zil saatleri', text: 'Bayram ve arife dahil', cls: 'bg-fixed-sky text-fixed-sky-ink' },
+  { icon: ShieldCheck, title: 'Nöbet', text: 'İzinliye yerine görevli', cls: 'bg-fixed-mint text-fixed-mint-ink' },
+  { icon: GraduationCap, title: 'Sınav sayacı', text: 'Gün gün geri sayım', cls: 'bg-fixed-lilac text-fixed-lilac-ink' },
 ];
+
+function Showcase() {
+  return (
+    // Ölçüler tasarımdaki 522×380 kutuya göre oransal: sol yarı daraldıkça bütün sahne birlikte küçülür
+    <div className="relative aspect-[522/380] w-full max-w-[522px]">
+      <div className="absolute top-0 left-0 w-[82.4%] rounded-xl bg-device-bezel p-[1.35%] shadow-2xl shadow-black/40">
+        <img src={panoImg} alt="Örnek okul panosu" loading="lazy" decoding="async" width={960} height={540} className="block aspect-video w-full rounded-[5px]" />
+      </div>
+      <div className="absolute top-[67%] left-[31.6%] h-[2.4%] w-[19%] rounded-b-md bg-device-bezel" aria-hidden="true" />
+      <div className="absolute top-[10.5%] left-[71.3%] w-[28.7%] rounded-[24px] bg-device-bezel p-[1.15%] shadow-2xl shadow-black/45">
+        <img src={phoneLight} alt="Öğretmen uygulamasında Bugün ekranı (örnek)" loading="lazy" decoding="async" width={330} height={672} className="block aspect-[412/839] w-full rounded-[19px] dark:hidden" />
+        <img src={phoneDark} alt="Öğretmen uygulamasında Bugün ekranı (örnek)" loading="lazy" decoding="async" width={330} height={672} className="hidden aspect-[412/839] w-full rounded-[19px] dark:block" />
+      </div>
+      <div className="absolute top-[76.8%] left-[3.8%] flex w-[44%] items-center gap-2.5 rounded-2xl bg-white/10 p-3 ring-1 ring-white/16 ring-inset">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fixed-lilac text-fixed-lilac-ink">
+          <Presentation className="size-5" />
+        </span>
+        <div className="min-w-0">
+          <div className="text-sm font-extrabold">Akıllı tahta</div>
+          <div className="text-xs text-white/70">Karekodla açılır</div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function Login() {
   const { login, loginWithCode } = useAuth();
@@ -62,39 +94,39 @@ export function Login() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="hidden flex-col justify-between gap-10 bg-slate-100 p-12 lg:flex">
-        <div className="flex items-center gap-2.5">
+      {/* Sol taraf iki temada da proje rengindedir (petrol); yazılar beyaz, vurgu logo sarısı */}
+      <div className="relative hidden flex-col justify-between gap-8 overflow-hidden bg-petrol p-12 text-white lg:flex">
+        <div aria-hidden="true" className="pointer-events-none absolute top-[15%] -right-48 size-[520px] rounded-full bg-[radial-gradient(#1a8a94,transparent_70%)] opacity-70" />
+        <div className="relative flex items-center gap-2.5">
           <BrandMark className="size-10" />
-          <BrandName className="text-xl font-extrabold tracking-tight text-ink" />
+          <BrandName className="text-xl font-extrabold tracking-tight" accent="text-logo-gold" />
         </div>
-        <div>
-          <h2 className="max-w-lg text-[44px] leading-[1.05] font-extrabold tracking-[-0.04em] text-ink">
+        <div className="relative">
+          <h2 className="max-w-lg text-[44px] leading-[1.05] font-extrabold tracking-[-0.04em]">
             Okulunuzun her anı,
-            <span className="block text-slate-400">tek ekranda.</span>
+            <span className="block text-logo-gold">tek ekranda.</span>
           </h2>
-          <div className="mt-10 grid max-w-lg grid-cols-2 gap-3">
-            <div className="col-span-2 flex items-center gap-4 rounded-3xl bg-tile-dark p-5 text-white">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-white/10">
-                <MonitorSmartphone className="size-6" />
-              </span>
-              <div>
-                <div className="text-lg font-extrabold tracking-tight">Koridordaki her ekran</div>
-                <div className="text-sm font-medium text-white/60">Değişiklik yaptığınız anda panolarda</div>
-              </div>
-            </div>
+          <div className="mt-8">
+            <Showcase />
+          </div>
+          <div className="mt-4 grid max-w-[522px] grid-cols-2 gap-x-5 gap-y-3">
             {FEATURES.map((f) => (
-              <div key={f.title} className={`rounded-3xl p-5 ${f.cls}`}>
-                <f.icon className="size-6" />
-                <div className="mt-6 text-base font-extrabold tracking-tight">{f.title}</div>
-                <div className="text-xs-plus font-semibold opacity-75">{f.text}</div>
+              <div key={f.title} className="flex items-center gap-2.5">
+                <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${f.cls}`}>
+                  <f.icon className="size-[18px]" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold">{f.title}</div>
+                  <div className="text-xs text-white/70">{f.text}</div>
+                </div>
               </div>
             ))}
           </div>
         </div>
-        <div className="text-xs font-medium text-slate-500">© {new Date().getFullYear()} Okulyayın</div>
+        <div className="relative text-xs font-medium text-white/60">© {new Date().getFullYear()} Okulyayın</div>
       </div>
 
-      <div className="flex items-center justify-center px-6 py-12">
+      <div className="flex flex-col items-center justify-center bg-surface px-6 py-12">
         <form onSubmit={submit} className="w-full max-w-sm space-y-5">
           <div className="lg:hidden">
             <div className="mb-6 flex items-center gap-2.5">
@@ -147,7 +179,7 @@ export function Login() {
           ) : (
           <>
           <div>
-            <h1 className="text-[30px] leading-tight font-extrabold tracking-[-0.03em]">Yönetim paneline giriş</h1>
+            <h1 className="text-[30px] leading-tight font-extrabold tracking-[-0.03em]">Panele giriş</h1>
             <p className="mt-1 text-sm text-slate-500">Okulunuzun size verdiği hesapla giriş yapın.</p>
           </div>
           {error && <Alert tone="red">{error}</Alert>}

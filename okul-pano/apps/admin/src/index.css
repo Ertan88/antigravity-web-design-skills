@@ -70,6 +70,10 @@
   --color-fixed-mint-ink: #14532d;
   --color-fixed-sky: #bae6fd;
   --color-fixed-sky-ink: #0c4a6e;
+  --color-fixed-lilac: #ddd6fe;
+  --color-fixed-lilac-ink: #3b0764;
+  /* Giriş ekranındaki TV ve telefon çerçevesi */
+  --color-device-bezel: #0b1416;
   --color-board-night: #1c2130;
   --color-screen-ink: #e2e8f0;
   --color-night-base: #161412;
