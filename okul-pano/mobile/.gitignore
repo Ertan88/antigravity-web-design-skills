@@ -10,3 +10,6 @@ web-build/
 *.mobileprovision
 google-services.json
 GoogleService-Info.plist
+
+# Derlemede node_modules'tan kopyalanır (src/webScanner.ts)
+public/zxing_reader.wasm

@@ -76,11 +76,33 @@ export const BOARD_FILE_TYPES: Record<string, string> = {
   wav: 'audio/wav',
 };
 
+/**
+ * Yüklenen dosyanın adı: telefon uygulaması adı ayrıca "name" metin alanıyla (dosyadan önce) gönderir. Android dosya
+ * başlığındaki Türkçe karakterleri ve boşlukları bozabiliyor; metin alanı UTF-8 olarak bozulmadan gelir.
+ */
+export function uploadedBoardFileName(file: { filename: string; fields: Record<string, unknown> }) {
+  const named = file.fields.name as { type?: string; value?: unknown } | undefined;
+  const given = named?.type === 'field' && typeof named.value === 'string' ? named.value : '';
+  return (given && boardFileName(given)) || boardFileName(file.filename);
+}
+
 /** Güvenli dosya adı: yol parçaları ve denetim karakterleri atılır; uzantı izinli türlerden olmalı */
 export function boardFileName(raw: string): { name: string; type: string } | null {
-  const base = raw.split(/[\\/]/).pop() ?? '';
+  // Bazı telefonlar adı adres biçiminde gönderir ("Ders%20notu.pdf"): boşluk içermeyen ad çözülür. Çözülen adda denetim
+  // karakteri çıkarsa (ör. gerçek "%100 başarı.pdf") ad olduğu gibi kalır
+  let decoded = raw;
+  if (!/\s/.test(raw) && /%[0-9a-f]{2}/i.test(raw)) {
+    try {
+      const d = decodeURIComponent(raw);
+      // eslint-disable-next-line no-control-regex
+      if (!/[\u0000-\u001f]/.test(d)) decoded = d;
+    } catch {
+      decoded = raw;
+    }
+  }
+  const base = decoded.split(/[\\/]/).pop() ?? '';
   // eslint-disable-next-line no-control-regex
-  const clean = base.replace(/[\u0000-\u001f<>:"|?*]/g, '').trim().slice(-120);
+  const clean = base.normalize('NFC').replace(/[\u0000-\u001f<>:"|?*]/g, '').replace(/\s+/g, ' ').trim().slice(-120);
   const ext = /\.([a-z0-9]{2,5})$/i.exec(clean)?.[1]?.toLowerCase();
   if (!ext || !BOARD_FILE_TYPES[ext] || clean.startsWith('.')) return null;
   return { name: clean, type: BOARD_FILE_TYPES[ext]! };

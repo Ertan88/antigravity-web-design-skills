@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { boardEvents, boardFiles, boardFileTargets, boards, users } from '../../db/schema.ts';
-import { BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, boardFileName, boardHub } from '../../lib/boards.ts';
+import { BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, uploadedBoardFileName, boardHub } from '../../lib/boards.ts';
 import { badRequest, forbidden, HttpError, parse } from '../../lib/errors.ts';
 import { boardLink } from './common.ts';
 import type { Ctx } from './context.ts';
@@ -21,7 +21,7 @@ export function filesRoutes(app: FastifyInstance, ctx: Ctx) {
       throw badRequest('Dosya okunamadı.');
     }
     if (!file) throw badRequest('Dosya bulunamadı.');
-    const meta = boardFileName(file.filename);
+    const meta = uploadedBoardFileName(file);
     if (!meta) throw badRequest('Bu dosya türü gönderilemez. PDF, resim, sunu, Word, Excel, ses ya da video gönderin.');
     let data: Buffer;
     try {

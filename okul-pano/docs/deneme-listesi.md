@@ -3,6 +3,16 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (iPhone karekod, tahta bağlama yetkisi, dosya adı, kat planı alan adı; mobil 1.54.35)
+- [ ] iPhone'da (Safari ve Chrome) telefonun web sürümünde "Okut" ile tahtanın karekodu okunuyor ve tahta açılıyor.
+- [ ] iPhone kamerasıyla tahtanın karekodu okutulunca sayfa doğrudan web sürümünü açıyor. Giriş yapılmamışsa girişten
+      sonra okutma ekranı açılıyor; tahtadaki yeni karekod okutulunca tahta açılıyor.
+- [ ] Android telefonun kamerasıyla okutunca "Uygulamada aç" tahtayı doğrudan açıyor (okutma ekranına düşmüyor).
+- [ ] Tahta sorumlusu öğretmen (Görev dağılımı › Akıllı tahta sorumluları) yeni tahtayı telefondan okula bağlayabiliyor.
+- [ ] Android uygulamasından "Ödev çözümü ğüşıöç.pdf" gibi boşluklu ve Türkçe karakterli bir dosya tahtaya
+      gönderilince tahtada adı bozulmadan görünüyor (Gönder ve Dersi hazırla).
+- [ ] Kat planında bir alanın adı değişip kaydedilince Akıllı tahtalar listesindeki kat ya da alan başlığı da değişiyor.
+
 ## 15 Aralık 2026 (giriş sayfası B düzeni, net görseller)
 - [ ] Geniş ekranda (1680 px ve üstü, ör. 1920×1080) giriş sayfasının solunda özellikler sahnenin sağında dikey liste;
       pano ve telefon sol alanı dolduruyor, sağda boşluk kalmıyor. Daha dar ekranda özellikler altta iki sütun.

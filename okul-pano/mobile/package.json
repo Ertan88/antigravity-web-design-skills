@@ -9,7 +9,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "export:web": "expo export --platform web",
+    "export:web": "cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm public/ && expo export --platform web",
     "typecheck": "tsc --noEmit",
     "postinstall": "patch-package"
   },
@@ -19,6 +19,7 @@
     "@expo/vector-icons": "^15.0.2",
     "@tabler/icons-react-native": "^3.50.0",
     "@tanstack/react-query": "^5.104.5",
+    "barcode-detector": "^3.2.3",
     "expo": "~58.0.19",
     "expo-audio": "~58.0.12",
     "expo-build-properties": "~58.0.11",

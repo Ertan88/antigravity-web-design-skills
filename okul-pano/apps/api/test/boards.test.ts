@@ -215,8 +215,15 @@ describe('akıllı tahta', () => {
       expectStatus(r, 200);
       expect(r.headers['content-type']).toContain('text/html');
       expect(r.body).toContain('Uygulamada aç');
-      expect(r.body).toContain('/app/tahta/ac?');
+      // Satır içi betik CSP'ye takılır: betik ayrı dosyadan gelir
+      expect(r.body).toContain('<script src="/tahta-sayfa.js"></script>');
+      expect(r.body).not.toMatch(/<script>/);
     }
+    const js = await t.app.inject({ method: 'GET', url: '/tahta-sayfa.js' });
+    expectStatus(js, 200);
+    expect(js.headers['content-type']).toContain('javascript');
+    expect(js.body).toContain('/app/tahta/ac?');
+    expect(js.body).toContain('\\d{9,11}');
   });
 
   it('tahtadan +2 dk ve şimdi kilitle; dersler bitince öğretmen karekodla açar', async () => {
@@ -347,6 +354,12 @@ describe('akıllı tahta', () => {
     expect((await owner.get(path('boards'))).json()[0].zone).toBe('Atölye binası');
     expect((await owner.get(path('boards/plan'))).json()).toHaveLength(2);
     expect((await owner.get(path(`boards/options`))).json().zones).toEqual(['Atölye binası']);
+    // Planda alanın adı değişince atölyenin alanı da değişir (tahta listesindeki başlık planla aynı kalır)
+    const renamed = withZone.map((a) => ({ ...planBody().areas[0], key: a.id, name: a.name === 'Atölye binası' ? 'B Blok atölyeler' : a.name }));
+    expectStatus(await owner.put(path('boards/plan'), { areas: renamed, boards: [{ id: boardId, area: withZone[1]!.id, x: 17, y: 22, vertical: false }] }), 200);
+    expect((await owner.get(path('boards'))).json()[0].zone).toBe('B Blok atölyeler');
+    expectStatus(await owner.put(path('boards/plan'), { areas: withZone.map((a) => ({ ...planBody().areas[0], key: a.id, name: a.name })), boards: [{ id: boardId, area: withZone[1]!.id, x: 17, y: 22, vertical: false }] }), 200);
+    expect((await owner.get(path('boards'))).json()[0].zone).toBe('Atölye binası');
     // Sınıfa dönünce alan silinir; katının adında alan yoksa tahta plandan çıkar ("Yerleştirilmemiş")
     expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, kind: 'class', classGroupId: classId }), 200);
     expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ zone: null, plan: null });

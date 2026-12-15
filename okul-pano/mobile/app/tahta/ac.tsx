@@ -17,7 +17,7 @@ import { Button, Card, Loading, Screen, T } from '../../src/ui.tsx';
 export default function TahtaAc() {
   const { q, kod } = useLocalSearchParams<{ q?: string; kod?: string }>();
   const path = useSchoolPath('boards/scan');
-  const { school, can } = useAuth();
+  const { school } = useAuth();
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
@@ -27,7 +27,7 @@ export default function TahtaAc() {
     started.current = true;
     const code = (kod ?? '').trim().toUpperCase();
     if (/^[A-Z0-9]{6}$/.test(code)) {
-      if (!can('screens.manage')) return setError('Tahtayı okula idare bağlar.');
+      if (!school?.boardManager) return setError('Tahtayı okula idare ve tahta sorumluları bağlar.');
       router.replace(`/tahta/bagla?kod=${code}`);
       return;
     }
@@ -43,7 +43,7 @@ export default function TahtaAc() {
         setError(errorText(e, 'Tahta açılamadı'));
       }
     })();
-  }, [school?.id, q, kod, path, can, qc]);
+  }, [school?.id, school?.boardManager, q, kod, path, qc]);
 
   if (!error) return <Screen back title="Tahtayı aç">{<Loading />}</Screen>;
   return (

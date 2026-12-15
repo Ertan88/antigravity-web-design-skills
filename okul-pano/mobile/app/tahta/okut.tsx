@@ -15,6 +15,9 @@ import { Sheet } from '../../src/sheet.tsx';
 import { centeredText, Text, TextInput } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Empty, Icon, Screen, T, type IconName } from '../../src/ui.tsx';
+import { prepareWebScanner } from '../../src/webScanner.ts';
+
+prepareWebScanner();
 
 // Okuma ekranı her temada koyudur (kamera görüntüsü öne çıksın)
 const BG = '#05080f';
@@ -38,6 +41,7 @@ export default function TahtaOkut() {
   const [torch, setTorch] = useState(false);
   const [typing, setTyping] = useState(false);
   const done = useRef(false);
+  const failed = useRef<string | null>(null);
 
   const finish = async (r: ScanResult) => {
     if ('setup' in r) return router.replace(`/tahta/kurulum?id=${r.boardId}`);
@@ -59,11 +63,13 @@ export default function TahtaOkut() {
     // Tahtayı okula bağlama karekodu: idare sınıfı ve katı seçer
     const bind = /\/tahta-bagla#([A-Z0-9]{6})/i.exec(text);
     if (bind) {
-      if (!can('screens.manage')) return setError('Tahtayı okula idare bağlar.');
+      if (!school?.boardManager) return setError('Tahtayı okula idare ve tahta sorumluları bağlar.');
       done.current = true;
       return router.replace(`/tahta/bagla?kod=${bind[1]!.toUpperCase()}`);
     }
     if (!text.includes('/tahta#')) return setError('Bu karekod bir Okul Yayın tahtasına ya da panosuna ait değil.');
+    // Reddedilen karekod kamera önünde durdukça sunucuya yeniden gönderilmez; tahtadaki yeni karekod (30 sn) okunur
+    if (failed.current === text) return;
     done.current = true;
     setBusy(true);
     setError(null);
@@ -71,6 +77,7 @@ export default function TahtaOkut() {
       await finish(await api<ScanResult>(path, { method: 'POST', body: { text } }));
     } catch (e) {
       setError(errorText(e, 'Okunamadı'));
+      failed.current = text;
       done.current = false;
     } finally {
       setBusy(false);

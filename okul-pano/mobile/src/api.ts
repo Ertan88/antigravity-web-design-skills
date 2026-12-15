@@ -307,6 +307,8 @@ async function upload<T>(path: string, form: FormData, onProgress?: (p: UploadPr
 /** Herhangi bir dosya (tahtaya gönderme): telefonda { uri, name, type }, web sürümünde tarayıcının dosyası */
 export async function uploadFile<T>(path: string, asset: { uri: string; name: string; mimeType?: string | null; file?: File }, onProgress?: (p: UploadProgress) => void): Promise<T> {
   const form = new FormData();
+  // Ad ayrıca metin alanı olarak (dosyadan önce) gider: Android'de dosya başlığındaki Türkçe karakter ve boşluk bozulabilir
+  form.append('name', asset.file?.name ?? asset.name);
   if (asset.file) form.append('file', asset.file);
   else form.append('file', { uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   return upload<T>(path, form, onProgress, 'Dosya');

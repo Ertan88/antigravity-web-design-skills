@@ -235,9 +235,9 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
       keys.add(a.key);
       if (a.imageUrl && parseUploadUrl(a.imageUrl)?.schoolId !== school) throw badRequest('Kroki resmi geçersiz.');
     }
-    const existing = await db.select({ id: boardPlanAreas.id }).from(boardPlanAreas).where(eq(boardPlanAreas.schoolId, school));
+    const existing = await db.select({ id: boardPlanAreas.id, name: boardPlanAreas.name }).from(boardPlanAreas).where(eq(boardPlanAreas.schoolId, school));
     const own = new Set(existing.map((a) => a.id));
-    const mine = await db.select({ id: boards.id }).from(boards).where(eq(boards.schoolId, school));
+    const mine = await db.select({ id: boards.id, kind: boards.kind, floor: boards.floor, zone: boards.zone }).from(boards).where(eq(boards.schoolId, school));
     const myBoards = new Set(mine.map((b) => b.id));
     await db.transaction(async (tx) => {
       const idOf = new Map<string, string>();
@@ -245,6 +245,16 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
         const values = { name: a.name, building: a.building?.trim() || null, color: a.color, doors: a.doors, items: (a.items ?? []).map((it) => ({ ...it, name: it.name || null })), imageUrl: a.imageUrl || null, sort: i };
         if (own.has(a.key)) {
           await tx.update(boardPlanAreas).set(values).where(eq(boardPlanAreas.id, a.key));
+          // Alanın adı değişti: adı alanla aynı olan kat (sınıf tahtaları) ve atölye alanı da yeni adı alır; tahta
+          // listesindeki başlık ve kilit ekranı planla aynı kalır
+          const before = existing.find((e) => e.id === a.key)?.name;
+          if (before !== undefined && before.trim() !== a.name) {
+            for (const b of mine) {
+              const place = b.kind === 'workshop' ? b.zone : b.floor;
+              if (!place || zoneKey(place) !== zoneKey(before)) continue;
+              await tx.update(boards).set(b.kind === 'workshop' ? { zone: a.name } : { floor: a.name }).where(eq(boards.id, b.id));
+            }
+          }
           idOf.set(a.key, a.key);
         } else {
           const [row] = await tx.insert(boardPlanAreas).values({ schoolId: school, ...values }).returning({ id: boardPlanAreas.id });

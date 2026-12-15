@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import cookie from '@fastify/cookie';
 import { autoLinkTeachers, autoLinkTeachersForUser } from './lib/teacherLink.ts';
 import helmet from '@fastify/helmet';
-import { boardLandingPage } from './lib/boardLanding.ts';
+import { BOARD_LANDING_SCRIPT, boardLandingPage } from './lib/boardLanding.ts';
 import jwt from '@fastify/jwt';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
@@ -126,7 +126,9 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
    */
   const CSP = [
     "default-src 'self'",
-    "script-src 'self' https://www.youtube.com https://s.ytimg.com",
+    // wasm-unsafe-eval: telefonun web sürümünde karekod okuyucu (ZXing, WebAssembly); yalnızca WebAssembly derlemeye
+    // izin verir, eval açmaz. Olmazsa iPhone'da (yerleşik okuyucu yok) karekod okunmaz
+    "script-src 'self' 'wasm-unsafe-eval' https://www.youtube.com https://s.ytimg.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     "img-src 'self' data: blob: https:",
@@ -206,6 +208,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   // Tahtadaki karekod telefonun kamerasıyla okutulunca: uygulamada ya da tarayıcıda açma sayfası
   app.get('/tahta', (_req, reply) => reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boardLandingPage('open')));
   app.get('/tahta-bagla', (_req, reply) => reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boardLandingPage('pair')));
+  app.get('/tahta-sayfa.js', (_req, reply) => reply.header('Cache-Control', 'no-cache').type('text/javascript; charset=utf-8').send(BOARD_LANDING_SCRIPT));
 
   await app.register(authRoutes);
   await app.register(schoolRoutes);

@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { UUID_RE } from '../../context.ts';
 import { lessonPreps, boardFiles, boardFileTargets, schools } from '../../db/schema.ts';
-import { BOARD_FILE_MAX_MB, boardFileName } from '../../lib/boards.ts';
+import { BOARD_FILE_MAX_MB, uploadedBoardFileName } from '../../lib/boards.ts';
 import { badRequest, notFound, parse } from '../../lib/errors.ts';
 import { loadExamContext } from '../../lib/examSchedule.ts';
 import { boardLink } from './common.ts';
@@ -71,7 +71,7 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
       throw badRequest('Dosya okunamadı.');
     }
     if (!file) throw badRequest('Dosya bulunamadı.');
-    const meta = boardFileName(file.filename);
+    const meta = uploadedBoardFileName(file);
     if (!meta) throw badRequest('Bu dosya türü eklenemez. PDF, resim, sunu, Word, Excel, ses ya da video ekleyin.');
     let data: Buffer;
     try {

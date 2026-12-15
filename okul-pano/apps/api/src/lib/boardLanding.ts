@@ -7,7 +7,7 @@
  */
 export function boardLandingPage(kind: 'open' | 'pair'): string {
   const title = kind === 'open' ? 'Tahtayı aç' : 'Tahtayı okula bağla';
-  const lead = kind === 'open' ? 'Bu karekod tahtayı Okul Yayın uygulamasıyla açar.' : 'Bu karekod tahtayı Okul Yayın uygulamasıyla okula bağlar. Bağlamayı idare yapar.';
+  const lead = kind === 'open' ? 'Bu karekod tahtayı Okul Yayın uygulamasıyla açar.' : 'Bu karekod tahtayı Okul Yayın uygulamasıyla okula bağlar. Bağlamayı idare ve tahta sorumluları yapar.';
   return `<!doctype html>
 <html lang="tr">
 <head>
@@ -32,7 +32,7 @@ small a{color:var(--brand)}
 [hidden]{display:none!important}
 </style>
 </head>
-<body>
+<body data-kind="${kind}">
 <main>
   <h1>${title}</h1>
   <p>${lead}</p>
@@ -42,18 +42,27 @@ small a{color:var(--brand)}
   <small id="bad" hidden>Karekod okunamadı. Tahtadaki güncel karekodu uygulamadaki karekod düğmesiyle okutun.</small>
   <small>Karekod 30 saniyede bir yenilenir. Açılmazsa tahtadaki yeni karekodu okutun.</small>
 </main>
-<script>
-(function () {
+<script src="/tahta-sayfa.js"></script>
+</body>
+</html>`;
+}
+
+/**
+ * Sayfanın betiği ayrı dosyadır: içerik güvenlik politikası (CSP) satır içi betiği engeller. Karekoddaki içerik
+ * adresin # sonrasındadır; betik onu okuyup "Uygulamada aç" ve "Tarayıcıda aç" bağlantılarına koyar.
+ */
+export const BOARD_LANDING_SCRIPT = String.raw`(function () {
   var h = decodeURIComponent(location.hash.slice(1));
-  var kind = ${JSON.stringify(kind)};
-  var ok = kind === 'open' ? /^[0-9a-f-]{36}\\.[A-Za-z0-9_-]{8,40}\\.\\d{9,11}\\.[A-Za-z0-9_-]{16,40}$/.test(h) : /^[A-Z0-9]{6}$/i.test(h);
+  var kind = document.body.getAttribute('data-kind');
+  var ok = kind === 'open' ? /^[0-9a-f-]{36}\.[A-Za-z0-9_-]{8,40}\.\d{9,11}\.[A-Za-z0-9_-]{16,40}$/.test(h) : /^[A-Z0-9]{6}$/i.test(h);
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) document.getElementById('app').hidden = true;
   if (!ok) { document.getElementById('bad').hidden = false; return; }
   var q = kind === 'open' ? 'q=' + encodeURIComponent(h) : 'kod=' + encodeURIComponent(h.toUpperCase());
   document.getElementById('app').href = 'okulpano:///tahta/ac?' + q;
   document.getElementById('web').href = '/app/tahta/ac?' + q;
+  // iPhone ve iPad'de uygulama yok: doğrudan telefonun web sürümü açılır (giriş yapılmamışsa önce giriş istenir)
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (ios) { location.replace(document.getElementById('web').href); return; }
   if (/android/i.test(navigator.userAgent)) document.getElementById('get').hidden = false;
 })();
-</script>
-</body>
-</html>`;
-}
+`;

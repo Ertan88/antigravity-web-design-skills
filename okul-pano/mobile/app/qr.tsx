@@ -5,6 +5,9 @@ import { View } from 'react-native';
 import { codeFromQr } from '../src/pair.tsx';
 import { colors } from '../src/theme.ts';
 import { Button, Card, Empty, Screen, T } from '../src/ui.tsx';
+import { prepareWebScanner } from '../src/webScanner.ts';
+
+prepareWebScanner();
 
 /** QR ile pano bağlama: televizyondaki eşleştirme ekranında görünen QR kodu okutulur */
 export default function Qr() {

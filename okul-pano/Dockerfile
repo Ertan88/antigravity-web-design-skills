@@ -10,7 +10,8 @@ COPY mobile/patches ./patches
 RUN npm ci
 COPY packages/shared /app/packages/shared
 COPY mobile ./
-RUN npx expo export --platform web --output-dir dist
+# iPhone'da karekod okuyucunun dosyası kendi sunucumuzdan sunulur (src/webScanner.ts)
+RUN cp node_modules/zxing-wasm/dist/reader/zxing_reader.wasm public/ && npx expo export --platform web --output-dir dist
 
 FROM node:22-alpine AS build
 WORKDIR /app

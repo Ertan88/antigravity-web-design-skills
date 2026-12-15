@@ -49,6 +49,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   const onLogin = segments[0] === 'login';
   // Hesap açma (giriş kodu ya da toplantı QR'ı) oturum açmadan kullanılır
   const onEnroll = segments[0] === 'katil';
+  const afterLogin = useRef<string | null>(null);
   // Açılış ekranı en az SPLASH_MIN_MS görünür; arkada ilk ekranın verisi yüklenir (sonra yuvarlak simge görünmesin)
   const fetching = useIsFetching();
   const [minDone, setMinDone] = useState(false);
@@ -72,9 +73,17 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   const hideSplash = useRef(() => setSplashHidden(true)).current;
 
   useEffect(() => {
-    if (status === 'signedOut' && !onLogin && !onEnroll) router.replace('/login');
-    if (status === 'signedIn' && onLogin) router.replace('/');
-  }, [status, onLogin, onEnroll]);
+    if (status === 'signedOut' && !onLogin && !onEnroll) {
+      // Tahtanın karekodu kamerayla okutulup giriş yapılmamış tarayıcıda açıldıysa: girişten sonra okutma ekranı açılır
+      // (karekod 30 sn'de yenilendiği için eski içerik giriş bitene kadar geçersiz olur)
+      afterLogin.current = (segments as string[]).join('/') === 'tahta/ac' ? '/tahta/okut' : null;
+      router.replace('/login');
+    }
+    if (status === 'signedIn' && onLogin) {
+      router.replace((afterLogin.current ?? '/') as never);
+      afterLogin.current = null;
+    }
+  }, [status, onLogin, onEnroll, segments]);
 
   useEffect(() => {
     if (status === 'signedIn')
