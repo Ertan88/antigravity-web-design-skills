@@ -1531,14 +1531,22 @@ def incoming_dir():
 
 
 def clean_incoming():
-    """Gelen dosyalar gün sonunda silinir"""
+    """Gelen dosyalar gün sonunda silinir; ders klasörlerinin (ders hazırlığı) içi de silinir, boş kalan klasör kalkar"""
     today = time.strftime("%Y-%m-%d")
+    old = lambda p: time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(p))) != today
     d = incoming_dir()
     try:
         for name in os.listdir(d):
             p = os.path.join(d, name)
-            if os.path.isfile(p) and time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(p))) != today:
+            if os.path.isfile(p) and old(p):
                 os.remove(p)
+            elif os.path.isdir(p) and not os.path.islink(p):
+                for sub in os.listdir(p):
+                    q = os.path.join(p, sub)
+                    if os.path.isfile(q) and old(q):
+                        os.remove(q)
+                if not os.listdir(p):
+                    os.rmdir(p)
     except OSError:
         pass
 
@@ -3142,6 +3150,10 @@ class App:
             return dest
         try:
             d = incoming_dir()
+            # Ders hazırlığından gelen dosya dersin adıyla açılan klasöre (ör. "Gelen dosyalar/Matematik")
+            folder = planner.safe_folder(f.get("folder"))
+            if folder:
+                d = os.path.join(d, folder)
             os.makedirs(d, exist_ok=True)
             base, dot, ext = f["name"].rpartition(".")
             dest = os.path.join(d, f["name"])

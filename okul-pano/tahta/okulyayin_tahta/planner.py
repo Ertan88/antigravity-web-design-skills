@@ -590,5 +590,14 @@ def safe_link(url):
     return url
 
 
+def safe_folder(name):
+    """Ders hazırlığı dosyalarının klasör adı (dersin adı): yol ayırıcı, gizli ad ve denetim karakteri olmaz"""
+    if not isinstance(name, str):
+        return None
+    name = re.sub(r"[\x00-\x1f/\\:*?\"<>|]", " ", name)
+    name = re.sub(r"\s+", " ", name).strip().strip(".").strip()[:60]
+    return name or None
+
+
 def now():
     return time.time()

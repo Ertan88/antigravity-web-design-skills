@@ -332,7 +332,8 @@ export function MineCompact() {
             Haftalık program
           </Button>
         )}
-        {school?.teacherId && (
+        {/* Müdür izin bildirmez (izni üst makamdan alır) */}
+        {school?.teacherId && school.role !== 'owner' && (
           <Button size="sm" variant="secondary" icon={<CalendarPlus className="size-4" />} onClick={() => setAsking(true)}>
             İzin bildir
           </Button>

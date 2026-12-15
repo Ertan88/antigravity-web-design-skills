@@ -170,11 +170,12 @@ export default function StudentCard() {
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.ink }}>{e.label}</Text>
                       <Text style={{ fontSize: font.sm, color: colors.faint }} numberOfLines={2}>
-                        {e.mine ? 'Siz' : (e.userName ?? 'Bir öğretmen')} · {CONDUCT_GROUPS[e.group]}
+                        {e.mine ? <Text style={{ fontWeight: '900', color: colors.ink }}>SİZ · </Text> : e.userName ? `${e.userName} · ` : ''}
+                        {CONDUCT_GROUPS[e.group]}
                         {e.note ? ` · “${e.note}”` : ''}
                       </Text>
                     </View>
-                    <Text style={{ fontSize: font.xs, color: colors.faint, fontWeight: '600' }}>{shortStamp(e.createdAt)}</Text>
+                    {e.createdAt && <Text style={{ fontSize: font.xs, color: colors.faint, fontWeight: '600' }}>{shortStamp(e.createdAt)}</Text>}
                     {e.mine && (
                       <DeleteIconButton label="Kaydı sil" onPress={() => void remove(e.id)} />
                     )}

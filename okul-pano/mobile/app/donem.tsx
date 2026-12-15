@@ -164,7 +164,6 @@ function Donem() {
                     >
                       No {s.schoolNo} · <Text style={{ color: colors.success, fontWeight: '800' }}>+{s.plus}</Text> / <Text style={{ color: colors.danger, fontWeight: '800' }}>−{s.minus}</Text>
                       {s.topPlus ? ` · ${s.topPlus}` : ''}
-                      {s.topMinus ? ` · gelişim: ${s.topMinus}` : ''}
                     </Text>
                   </View>
                   <BandPill band={s.band} />

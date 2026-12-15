@@ -2,7 +2,7 @@ import { errorText } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api, uploadFile } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
@@ -13,9 +13,11 @@ import { colors, font } from '../../src/theme.ts';
 import { Button, Card, Chip, confirm, DeleteIconButton, Empty, ErrorNote, Field, Icon, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 
 /*
- * Dersi önceden hazırlama (tasarım 4A): öğretmen derslerinin listesinden bir derse dosya ya da bağlantı ekler. O derste
- * tahtayı kendisi açınca tahtada "Bu ders için hazırladıklarınız" kartı çıkar. Görevlendirilen öğretmene ve internetsiz
- * kodla açılışa çıkmaz. İçerik ders gününün sonunda silinir.
+ * Dersi önceden hazırlama (tasarım 4A): öğretmen derslerinin listesinden bir derse dosya ya da bağlantı ekler. Aynı gün
+ * aynı sınıfta aynı dersin bütün saatleri tek satırdır (içerik bir kez eklenir). O derste tahtayı kendisi açınca tahtada
+ * "Bu ders için hazırladıklarınız" kartı çıkar; tahta o derste zaten açıksa içerik hemen gider. Dosyalar tahtada
+ * "Gelen dosyalar" içinde dersin adıyla açılan klasöre kaydedilir. Görevlendirilen öğretmene ve internetsiz kodla açılışa
+ * çıkmaz. İçerik ders gününün sonunda silinir. Eklenenlerin hepsi altta tek listede görünür ve oradan kaldırılır.
  */
 
 interface PrepItem {
@@ -27,12 +29,27 @@ interface PrepItem {
 }
 interface Lesson {
   periodNo: number;
+  periodNos: number[];
   classGroupId: string;
   className: string;
   subject: string;
   start: string;
+  end: string;
   items: PrepItem[];
 }
+interface AllItem extends PrepItem {
+  date: string;
+  className: string | null;
+  subject: string | null;
+  start: string | null;
+}
+
+/** "2. ders", ardışık saatler "3–4. ders", dağınık saatler "2, 5. ders" */
+const periodsLabel = (nos: number[]) => {
+  const s = [...nos].sort((a, b) => a - b);
+  const run = s.every((n, i) => !i || n === s[i - 1]! + 1);
+  return `${s.length > 1 && run ? `${s[0]}–${s.at(-1)}` : s.join(', ')}. ders`;
+};
 
 const keyOf = (l: Pick<Lesson, 'periodNo' | 'classGroupId'>) => `${l.periodNo}:${l.classGroupId}`;
 
@@ -52,13 +69,24 @@ function days(): { iso: string; label: string }[] {
 export default function DersHazirla() {
   const { gun } = useLocalSearchParams<{ gun?: string }>();
   const list = useMemo(days, []);
-  // Öğleden sonra açılınca varsayılan ertesi okul günü
-  const [date, setDate] = useState(gun ?? (new Date().getHours() >= 13 && list[1] ? list[1].iso : list[0]!.iso));
+  // Varsayılan bugün; bugün dersi kalmadıysa (ya da bugün okul günü değilse) ertesi okul günü
+  const [date, setDate] = useState(gun ?? list[0]!.iso);
+  const [picked, setPicked] = useState(Boolean(gun));
   const path = useSchoolPath('boards');
   const { school } = useAuth();
   const qc = useQueryClient();
   const key = [school?.id, 'boards', 'preps', date];
   const q = useQuery({ queryKey: key, queryFn: () => api<Lesson[]>(`${path}/preps?date=${date}`) });
+  const allKey = [school?.id, 'boards', 'preps', 'all'];
+  const all = useQuery({ queryKey: allKey, queryFn: () => api<AllItem[]>(`${path}/preps/all`) });
+  useEffect(() => {
+    if (picked || !q.data || date !== localIso(new Date()) || !list[1]) return;
+    const now = new Date();
+    const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (!q.data.some((l) => l.end > hm)) setDate(list[1].iso);
+    setPicked(true);
+  }, [q.data, picked, date, list]);
+  const [sentNote, setSentNote] = useState(false);
   const [adding, setAdding] = useState<Lesson | null>(null);
   const [kind, setKind] = useState<'file' | 'link'>('file');
   const [url, setUrl] = useState('');
@@ -66,7 +94,7 @@ export default function DersHazirla() {
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<Lesson | null>(null);
 
-  const refresh = () => qc.invalidateQueries({ queryKey: key });
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: allKey })]);
   const target = (l: Lesson) => ({ date, periodNo: l.periodNo, classGroupId: l.classGroupId });
 
   const addFile = async (l: Lesson) => {
@@ -76,7 +104,8 @@ export default function DersHazirla() {
     setBusy(true);
     setError(null);
     try {
-      await uploadFile(`${path}/preps/file?date=${date}&periodNo=${l.periodNo}&classGroupId=${l.classGroupId}`, { uri: a.uri, name: a.name, mimeType: a.mimeType, file: a.file });
+      const r = await uploadFile<{ sent?: boolean }>(`${path}/preps/file?date=${date}&periodNo=${l.periodNo}&classGroupId=${l.classGroupId}`, { uri: a.uri, name: a.name, mimeType: a.mimeType, file: a.file });
+      setSentNote(Boolean(r?.sent));
       await refresh();
       setAdding(null);
       setAdded(l);
@@ -90,7 +119,8 @@ export default function DersHazirla() {
     setBusy(true);
     setError(null);
     try {
-      await api(`${path}/preps/link`, { method: 'POST', body: { ...target(l), url: url.trim() } });
+      const r = await api<{ sent?: boolean }>(`${path}/preps/link`, { method: 'POST', body: { ...target(l), url: url.trim() } });
+      setSentNote(Boolean(r?.sent));
       setUrl('');
       await refresh();
       setAdding(null);
@@ -104,7 +134,8 @@ export default function DersHazirla() {
   const copyTo = async (from: Lesson, to: Lesson) => {
     setError(null);
     try {
-      await api(`${path}/preps/copy`, { method: 'POST', body: { from: target(from), to: target(to) } });
+      const r = await api<{ sent?: boolean }>(`${path}/preps/copy`, { method: 'POST', body: { from: target(from), to: target(to) } });
+      if (r?.sent) setSentNote(true);
       await refresh();
       setAdded(null);
     } catch (e) {
@@ -112,7 +143,8 @@ export default function DersHazirla() {
     }
   };
   const remove = async (it: PrepItem) => {
-    if (!(await confirm({ title: 'İçerik kaldırılsın mı?', message: `“${it.name}” bu dersten kaldırılır.`, confirmLabel: 'Kaldır', tone: 'danger' }))) return;
+    const message = it.sent ? `“${it.name}” listeden kaldırılır. Tahtaya gitmiş dosya gün sonunda tahtadan da silinir.` : `“${it.name}” bu dersten kaldırılır.`;
+    if (!(await confirm({ title: 'İçerik kaldırılsın mı?', message, confirmLabel: 'Kaldır', tone: 'danger' }))) return;
     try {
       await api(`${path}/preps/${it.id}`, { method: 'DELETE' });
       await refresh();
@@ -136,6 +168,7 @@ export default function DersHazirla() {
             selected={date === d.iso}
             onPress={() => {
               setDate(d.iso);
+              setPicked(true);
               setAdded(null);
             }}
           />
@@ -150,14 +183,19 @@ export default function DersHazirla() {
       {fresh && fresh.items.length > 0 && (
         <Card tone="primary" style={{ gap: 8 }}>
           <T size={font.md} weight="800">
-            {`${fresh.periodNo}. ders · ${fresh.className} için eklendi`}
+            {`${periodsLabel(fresh.periodNos)} · ${fresh.className} için eklendi`}
           </T>
           <T size={font.md} color={colors.muted}>
             {fresh.items.map((i) => (i.kind === 'link' ? 'bağlantı' : i.name)).join(' · ')}
           </T>
+          {sentNote && (
+            <T size={font.md} weight="700" color={colors.success}>
+              Tahta bu derste açık olduğu için içerik tahtaya gönderildi.
+            </T>
+          )}
           {twins.map((l) => (
             <Button key={keyOf(l)} size="sm" variant="secondary" icon="add" onPress={() => void copyTo(fresh, l)}>
-              {`Aynısını ${l.className} ${l.periodNo}. derse de ekle`}
+              {`Aynısını ${l.className} ${periodsLabel(l.periodNos)} için de ekle`}
             </Button>
           ))}
         </Card>
@@ -173,7 +211,7 @@ export default function DersHazirla() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ fontSize: font.base, fontWeight: '800', color: colors.ink }} numberOfLines={1}>
-                    {`${l.periodNo}. ders · ${l.className}`}
+                    {`${periodsLabel(l.periodNos)} · ${l.className}`}
                   </Text>
                   <T size={font.sm} color={colors.muted} lines={1}>
                     {`${l.subject} · ${l.start.replace(':', '.')}`}
@@ -183,6 +221,7 @@ export default function DersHazirla() {
                   accessibilityRole="button"
                   onPress={() => {
                     setAdding(l);
+                    setSentNote(false);
                     setKind('file');
                     setError(null);
                   }}
@@ -197,23 +236,47 @@ export default function DersHazirla() {
                   <T size={font.md} lines={1} style={{ flex: 1 }}>
                     {it.name}
                   </T>
-                  {it.sent ? (
+                  {it.sent && (
                     <T size={font.sm} color={colors.faint}>
                       tahtaya gitti
                     </T>
-                  ) : (
-                    <DeleteIconButton label={`${it.name} kaldır`} size={30} onPress={() => void remove(it)} />
                   )}
+                  <DeleteIconButton label={`${it.name} kaldır`} size={30} onPress={() => void remove(it)} />
                 </View>
               ))}
             </View>
           ))}
         </Card>
       )}
+      {/* Eklediklerim: bütün günlerdeki içerik tek listede; aynı derse eklenen öteki içerikler silinmez, hepsi burada görünür */}
+      {Boolean(all.data?.length) && (
+        <>
+          <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted, marginTop: 4 }}>{`Eklediklerim · ${all.data!.length}`}</Text>
+          <Card style={{ padding: 0 }}>
+            {all.data!.map((it, i) => (
+              <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
+                <Icon name={it.kind === 'link' ? 'link' : 'paperclip'} size={16} color={colors.muted} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <T size={font.md} weight="700" lines={1}>
+                    {it.name}
+                  </T>
+                  <T size={font.sm} color={colors.faint} lines={1}>
+                    {[list.find((d) => d.iso === it.date)?.label ?? it.date.split('-').reverse().join('.'), it.className, it.subject, it.sent ? 'tahtaya gitti' : null].filter(Boolean).join(' · ')}
+                  </T>
+                </View>
+                <DeleteIconButton label={`${it.name} kaldır`} size={30} onPress={() => void remove(it)} />
+              </View>
+            ))}
+          </Card>
+        </>
+      )}
       <Sheet open={Boolean(adding)} onClose={() => setAdding(null)}>
         {adding && (
           <View style={{ gap: 12 }}>
-            <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{`${adding.periodNo}. ders · ${adding.className}`}</Text>
+            <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>{`${periodsLabel(adding.periodNos)} · ${adding.className}`}</Text>
+            <T size={font.sm} color={colors.muted} style={{ marginTop: -8 }}>
+              {adding.periodNos.length > 1 ? `${adding.subject} · içerik bütün saatler için bir kez eklenir` : adding.subject}
+            </T>
             <Segmented
               options={[
                 { value: 'file', label: 'Dosya' },
@@ -240,7 +303,8 @@ export default function DersHazirla() {
               </T>
             )}
             <T size={font.sm} color={colors.faint}>
-              Kart yalnızca bu dersi siz açınca çıkar. İçerik ders gününün sonunda silinir.
+              Kart yalnızca bu dersi siz açınca çıkar; tahta bu derste zaten açıksa içerik hemen gider. Dosyalar tahtada “Gelen
+              dosyalar” içinde dersin adıyla açılan klasöre kaydedilir. İçerik ders gününün sonunda silinir.
             </T>
           </View>
         )}

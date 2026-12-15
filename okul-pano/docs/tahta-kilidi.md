@@ -542,3 +542,15 @@ süresi bitince doğru şekilde kilitleniyordu.
 - Eski sürümlerde: tahtanın son açılışı son 12 saat içinde internetsiz kodla olduysa (kayıtlarda `offline-unlock`)
   bildirim gönderilmez.
 
+
+## Ders hazırlığı: ders başına tek içerik, ders sırasında ekleme, ders klasörü (0.28.3)
+
+- Aynı gün aynı sınıfta aynı dersin bütün saatleri (blok ya da gün içine dağılmış) tek içeriktir. Telefonda tek satır
+  ("3–4. ders") görünür; içerik grubun ilk saatiyle kaydedilir. Tahtayı o derslerin herhangi birinde açınca henüz
+  gitmemiş içerik bir kez gider.
+- Öğretmen tahtayı kendisi açmışken (tahta hâlâ açık) o derse içerik eklerse içerik hemen tahtaya gider. Tahtada kart
+  açıksa yeni içerik karta eklenir.
+- `prep` iletisinde `folder` (dersin adı) gelir. Tahta dosyaları masaüstündeki "Gelen dosyalar" içinde bu adla açılan
+  klasöre kaydeder (yol ayırıcı ve denetim karakterleri temizlenir). Gün sonunda klasörün içi silinir, boş klasör kalkar.
+- Telefonda "Eklediklerim" listesi bugün ve sonraki günlerin bütün içeriğini gösterir; tahtaya gitmiş içerik de oradan
+  kaldırılabilir (tahtaya inmiş dosya gün sonunda tahtadan silinir).

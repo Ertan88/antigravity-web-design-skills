@@ -42,6 +42,8 @@ export default function ZilSaatleri() {
   const { can, school } = useAuth();
   const qc = useQueryClient();
   const editable = can('schedule.manage');
+  // İkili öğretim okul ayarıdır: sunucu settings.manage ister
+  const settingsEditable = can('settings.manage');
   const schoolPath = useSchoolPath();
   const schedules = useSchoolQuery<BellScheduleRow[]>('bell-schedules');
   const classes = useSchoolQuery<ClassRow[]>('classes');
@@ -127,7 +129,19 @@ export default function ZilSaatleri() {
     }
   };
 
-  // Sınıf seçimleri (ikili öğretim web panelden açılır / kapanır; mobilde düğmesi yok)
+  // Eğitim düzeni: tam gün / ikili öğretim (okul ayarı, web paneldeki Eğitim düzeni ile aynı)
+  const saveDual = (on: boolean) =>
+    run(
+      async () => {
+        await api(schoolPath, { method: 'PATCH', body: { settings: { dualShift: on } } });
+        if (!on) setShiftTab('morning');
+        await info.refetch();
+      },
+      on ? 'İkili öğretim açıldı. Öğlenci sınıfları seçin.' : 'Tam gün eğitime geçildi.',
+      [],
+    );
+
+  // Sınıf seçimleri: öğlenci sınıflar ve zil hesabına katılmayan sınıflar
   const [picker, setPicker] = useState<'afternoon' | 'exempt' | null>(null);
   const savePicker = async (picked: Set<string>) => {
     const path = `${schoolPath}/classes`;
@@ -229,11 +243,27 @@ export default function ZilSaatleri() {
         <>
           {message && <T size={font.md} color={colors.muted}>{message}</T>}
 
-          {/* Eğitim düzeni: yalnızca ikili öğretimli okulda (sabahçı / öğlenci); tam gün okulda kart yok. İkili öğretim web
-              panelin Zil Saatleri sayfasından açılır / kapanır. */}
-          {dual && (
+          {/* Eğitim düzeni: tam gün ya da ikili öğretim (sabahçı / öğlenci). Yetkili kullanıcı burada değiştirir (web ile
+              aynı ayar); yetkisi olmayan kullanıcıda kart yalnızca ikili öğretimli okulda görünür. */}
+          {(dual || settingsEditable) && (
             <Card style={{ gap: 10 }}>
-              <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Eğitim düzeni · İkili öğretim</Text>
+              <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Eğitim düzeni</Text>
+              {settingsEditable && (
+                <>
+                  <Segmented<'full' | 'half'>
+                    value={dual ? 'half' : 'full'}
+                    onChange={(v) => v !== (dual ? 'half' : 'full') && void saveDual(v === 'half')}
+                    options={[
+                      { value: 'full', label: 'Tam gün' },
+                      { value: 'half', label: 'İkili öğretim' },
+                    ]}
+                  />
+                  <T size={font.sm} color={colors.faint}>
+                    {dual ? 'Pano sabah sabahçı zilini, sabahçı dersleri bitince öğlenci zilini gösterir.' : 'Okul sabahçı ve öğlenci olarak ikili öğretim yapıyorsa İkili öğretim seçilir.'}
+                  </T>
+                </>
+              )}
+              {dual && (
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {(['morning', 'afternoon'] as const).map((sh) => {
                   const sum = summary(sh);
@@ -258,7 +288,8 @@ export default function ZilSaatleri() {
                   );
                 })}
               </View>
-              {editable && (
+              )}
+              {editable && dual && (
                 <Button variant="secondary" size="sm" icon="people-outline" onPress={() => setPicker('afternoon')}>
                   Öğlenci sınıfları seç
                 </Button>

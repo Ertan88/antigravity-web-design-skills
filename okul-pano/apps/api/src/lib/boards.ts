@@ -36,7 +36,7 @@ export type BoardMessage =
   | { type: 'diagnose'; faultId: string }
   | { type: 'restart' }
   | { type: 'call'; id: string; title: string; text: string }
-  | { type: 'prep'; files: { id: string; name: string }[]; links: { url: string; name: string }[] }
+  | { type: 'prep'; folder?: string; files: { id: string; name: string }[]; links: { url: string; name: string }[] }
   | { type: 'jobs' }
   /** Panelde "Dene": paket kurulmadan ya da kaldırılmadan sonucu sorulur */
   | { type: 'pkgcheck'; id: string; pkg: string; action: 'install' | 'remove' | 'deb'; debId?: string; sha256?: string };
@@ -237,7 +237,7 @@ export interface BoardDay {
   secondsOfDay: number;
   periods: Period[];
   /** Tahtanın sınıfının o günkü dersleri: ders saati numarası → öğretmenler ve ders */
-  lessons: Map<number, { teacherIds: string[]; subject: string; className?: string }>;
+  lessons: Map<number, { teacherIds: string[]; subject: string; className?: string; classGroupId?: string }>;
   covers: Map<number, string[]>;
   /** Bugün tahtanın katında nöbetçi olanlar (kat seçilmemişse bütün nöbetçiler) */
   dutyTeacherIds: string[];
@@ -261,17 +261,17 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
   const cls = zilClass ? ctx.classes.find((c) => c.id === zilClass) : undefined;
   const bell = classBell(dayBells(date, ctx.cal), zilClass, cls?.shift ?? null);
   const periods = bell?.periods ?? [];
-  const lessons = new Map<number, { teacherIds: string[]; subject: string; className?: string }>();
+  const lessons = new Map<number, { teacherIds: string[]; subject: string; className?: string; classGroupId?: string }>();
   if (workshop && roomClasses.length) {
     // Atölye: o saatte atölyeyi kullanan sınıflardan birinin atölye dersi; iki sınıf birden eşleşirse belirsiz (yazılmaz)
     const subjects = (board.roomSubjects ?? []).map((x) => normalizeName(x));
     const names = new Map(ctx.classes.map((c) => [c.id, c.name]));
-    const byPeriod = new Map<number, Map<string, { teacherIds: string[]; subject: string }>>();
+    const byPeriod = new Map<number, Map<string, { teacherIds: string[]; subject: string; className: string; classGroupId: string }>>();
     for (const l of ctx.lessons) {
       if (l.weekday !== z.weekday || !roomClasses.includes(l.classGroupId)) continue;
       if (subjects.length && !subjects.includes(normalizeName(l.subject))) continue;
       const per = byPeriod.get(l.periodNo) ?? new Map();
-      const cur = per.get(l.classGroupId) ?? { teacherIds: [], subject: l.subject, className: names.get(l.classGroupId) ?? '' };
+      const cur = per.get(l.classGroupId) ?? { teacherIds: [], subject: l.subject, className: names.get(l.classGroupId) ?? '', classGroupId: l.classGroupId };
       if (l.teacherId && !cur.teacherIds.includes(l.teacherId)) cur.teacherIds.push(l.teacherId);
       per.set(l.classGroupId, cur);
       byPeriod.set(l.periodNo, per);
@@ -280,7 +280,7 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
   } else if (board.classGroupId) {
     for (const l of ctx.lessons) {
       if (l.classGroupId !== board.classGroupId || l.weekday !== z.weekday) continue;
-      const cur = lessons.get(l.periodNo) ?? { teacherIds: [], subject: l.subject };
+      const cur = lessons.get(l.periodNo) ?? { teacherIds: [], subject: l.subject, classGroupId: l.classGroupId };
       if (l.teacherId && !cur.teacherIds.includes(l.teacherId)) cur.teacherIds.push(l.teacherId);
       lessons.set(l.periodNo, cur);
     }

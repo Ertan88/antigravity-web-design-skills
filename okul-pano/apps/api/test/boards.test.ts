@@ -533,15 +533,31 @@ describe('akıllı tahta', () => {
     expect(items.map((i) => i.kind).sort()).toEqual(['file', 'link']);
     // Başka öğretmen göremez
     expect((await as('Cem', 'GET', path(`boards/preps?date=${date}`), LESSON)).json().flatMap((l: { items: unknown[] }) => l.items)).toEqual([]);
+    // Aynı sınıfta aynı dersin iki saati (Fizik 3. ve 4. ders) tek satırdır; 4. derse eklenen içerik o satırda görünür
+    const cem = (await as('Cem', 'GET', path(`boards/preps?date=${date}`), LESSON)).json() as { periodNo: number; periodNos: number[] }[];
+    expect(cem.map((l) => [l.periodNo, l.periodNos])).toEqual([[3, [3, 4]]]);
+    expectStatus(await as('Cem', 'POST', path('boards/preps/link'), LESSON, { date, periodNo: 4, classGroupId: classId, url: 'phet.colorado.edu' }), 201);
+    expect((await as('Cem', 'GET', path(`boards/preps?date=${date}`), LESSON)).json()[0].items).toHaveLength(1);
     const sent = vi.spyOn(boardHub, 'send');
     try {
       expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'lesson' });
       const prep = sent.mock.calls.filter(([id, msg]) => id === boardId && msg.type === 'prep');
       expect(prep).toHaveLength(1);
-      expect(prep[0]![1]).toMatchObject({ files: [{ name: 'Üslü sayılar.pdf' }], links: [{ url: 'https://geogebra.org/m/abc' }] });
+      expect(prep[0]![1]).toMatchObject({ folder: 'Matematik', files: [{ name: 'Üslü sayılar.pdf' }], links: [{ url: 'https://geogebra.org/m/abc' }] });
       sent.mockClear();
       expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
       expect(sent.mock.calls.some(([, msg]) => msg.type === 'prep')).toBe(false);
+      // Ders sırasında eklenen içerik: tahta açıkken hemen gider
+      expect((await as('Ayşe', 'POST', path('boards/preps/link'), LESSON, { ...target, url: 'eba.gov.tr/ders' })).json()).toMatchObject({ sent: true });
+      const late = sent.mock.calls.filter(([id, msg]) => id === boardId && msg.type === 'prep');
+      expect(late).toHaveLength(1);
+      expect(late[0]![1]).toMatchObject({ folder: 'Matematik', files: [], links: [{ url: 'https://eba.gov.tr/ders' }] });
+      // Eklenenlerin hepsi tek listede (gitmiş olanlar da), buradan kaldırılır
+      const all = (await as('Ayşe', 'GET', path('boards/preps/all'), LESSON)).json() as { id: string; subject: string; sent: boolean }[];
+      expect(all).toHaveLength(3);
+      expect(all.every((x) => x.subject === 'Matematik' && x.sent)).toBe(true);
+      expectStatus(await as('Ayşe', 'DELETE', path(`boards/preps/${all[2]!.id}`), LESSON), 204);
+      expect((await as('Ayşe', 'GET', path('boards/preps/all'), LESSON)).json()).toHaveLength(2);
       expectStatus(await as('owner', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
     } finally {
       sent.mockRestore();

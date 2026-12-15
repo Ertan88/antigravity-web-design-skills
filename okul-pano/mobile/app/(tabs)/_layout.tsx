@@ -95,15 +95,24 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
   const current = state.routes[state.index];
   const onHome = current?.name === "index";
   const trail = useRef<string[]>([]);
+  // Alt menüdeki düğmeyle açılan sekme: geri ana ekrana. Menü'den, Merkez'den ya da bir bağlantıdan açılan sekme
+  // (alt menüde de olsa): geri geldiği yere (ör. Menü → Gözlem → geri: Menü).
+  const barPressed = useRef<string | null>(null);
+  const viaBar = useRef(new Set<string>());
   useEffect(() => {
     if (!current) return;
     const t = trail.current;
-    if (t[t.length - 1] !== current.key) t.push(current.key);
+    if (t[t.length - 1] !== current.key) {
+      t.push(current.key);
+      if (barPressed.current === current.key) viaBar.current.add(current.key);
+      else viaBar.current.delete(current.key);
+    }
+    barPressed.current = null;
     if (t.length > 20) t.splice(0, t.length - 20);
   }, [current]);
   const goBack = useCallback(() => {
     const t = trail.current;
-    const hiddenTab = current && !visible.includes(current.name as TabName);
+    const hiddenTab = current && (!visible.includes(current.name as TabName) || !viaBar.current.has(current.key));
     if (hiddenTab) {
       while (t.length && t[t.length - 1] === current.key) t.pop();
       const prev = t[t.length - 1];
@@ -183,7 +192,10 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
           const color = focused ? colors.ink : colors.muted;
           const onPress = () => {
             const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-            if (!focused && !e.defaultPrevented) navigateToTab(route.key);
+            if (!focused && !e.defaultPrevented) {
+              barPressed.current = route.key;
+              navigateToTab(route.key);
+            }
           };
           const spacer = scan && i === Math.floor(items.length / 2) ? [<View key="okut-yeri" style={{ width: SCAN_SIZE + 22 }} />] : [];
           return [

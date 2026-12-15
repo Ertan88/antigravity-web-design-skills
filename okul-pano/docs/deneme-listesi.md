@@ -3,6 +3,29 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (ders planlama, gözlem, geri dönüş, Formlar, eğitim düzeni; mobil 1.54.40, tahta 0.28.3)
+- [ ] Derslerimi hazırla: aynı sınıfta aynı dersin iki saati (blok ya da dağınık) tek satırda "3–4. ders" olarak
+      görünüyor; içerik bir kez ekleniyor.
+- [ ] Aynı derse ikinci içerik eklenince ilki silinmiyor; ikisi de satırda ve alttaki "Eklediklerim" listesinde görünüyor.
+- [ ] "Eklediklerim" listesinde bütün günlerdeki içerik (tahtaya gitmiş olanlar da) var; çöp kutusuyla onaylı kaldırılıyor.
+- [ ] Ekran açılınca bugün seçili geliyor; bugün dersi kalmadıysa ertesi okul günü seçili geliyor.
+- [ ] Ders sırasında, tahtayı kendiniz açmışken o derse içerik ekleyince içerik hemen tahtaya geliyor ve telefonda
+      "tahtaya gönderildi" yazıyor. Tahta kapalıyken eklenen içerik tahtayı o derste açınca geliyor.
+- [ ] Tahtaya gelen dosya masaüstündeki "Gelen dosyalar" içinde dersin adıyla açılan klasöre (ör. "Matematik")
+      kaydediliyor. Ertesi gün klasörün içi temizleniyor, boş klasör kalkıyor.
+- [ ] Gözlem: sınıf sayfasında öğrenci kartlarında artı/eksi sayısı yok.
+- [ ] Öğretmen hesabı: öğrenci kartına uzun basınca açılan sayfada kendi verdiği kayıtlarda kalın "SİZ" yazıyor;
+      başkalarının kayıtlarında ad, "Bir öğretmen" yazısı, tarih ve saat yok. İdare hesabında adlar, tarih ve saat görünüyor.
+- [ ] Dönem göstergesinde öğrenci adının yanında "gelişim: …" açıklaması yok.
+- [ ] Menü'den Gözlem, Nöbetlerim, Onaylar, Duyurular, MEB çalışma takvimi ve (platform) Abonelikler açılıp geri
+      basılınca Menü'ye dönülüyor; ana sayfaya atmıyor. Alt menüden açılan sekmede geri yine ana sayfaya gidiyor.
+- [ ] Menü › Formlar tam sayfa açılıyor (alttan açılan çekmece değil); geri ile Menü'ye dönülüyor. Yazdır ve PDF kaydet
+      düğmeleri altta duruyor. Açık ve koyu temada okunuyor.
+- [ ] Müdür hesabında "İzin bildir" Menü'de, ana sayfadaki hızlı işlemlerde ve web panelde görünmüyor; öğretmen ve
+      müdür yardımcısında görünüyor.
+- [ ] Genel ayarlar › Eğitim düzeni Zil saatleri'ni açıyor; üstte "Tam gün / İkili öğretim" seçimi var. İkili öğretim
+      seçilince sabahçı/öğlenci kartları ve "Öğlenci sınıfları seç" çıkıyor; Tam gün seçilince kalkıyor.
+
 ## 15 Aralık 2026 (geçici şifre sunucuda; tahta 0.28.2)
 - [ ] Geçici şifreyle giren hesap kalıcı şifresini belirlemeden hiçbir sayfadaki veriyi alamıyor (ekran atlanmaya
       çalışılsa bile). Şifre belirlenince her şey açılıyor; web ve mobilde.

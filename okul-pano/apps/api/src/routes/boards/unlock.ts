@@ -76,7 +76,7 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     const p = periodNow(day);
     const mine = access.as === 'lesson' ? access : req.ctx.teacherId ? accessFor(day, b, { admin: false, teacherId: req.ctx.teacherId }, false) : null;
     const ownLesson = Boolean(mine?.allowed && mine.as === 'lesson');
-    if (ownLesson && p) await sendPreps(b, req.ctx.userId, day.date, p.no);
+    if (ownLesson && p && req.ctx.teacherId) await sendPreps(b, req.ctx.userId, req.ctx.teacherId, day, p.no);
     await purge();
     // Tahta çevrimdışıysa: internetsiz kod (yetki az önce denetlendi)
     const secret = secretOf(b);

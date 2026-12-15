@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { BoardStop } from '@okulpano/shared';
 import { schoolGuard, UUID_RE } from '../../context.ts';
 import { boardDebs, boardJobResults, boardJobs, lessonPreps, boardEvents, boardFaults, boardFileTargets, boards, schools, users } from '../../db/schema.ts';
-import { accessFor, activeExam, boardCondition, inSchoolHours, boardDay, boardHub, classNames, todayAt, type Board } from '../../lib/boards.ts';
+import { accessFor, activeExam, boardCondition, inSchoolHours, boardDay, boardHub, classNames, todayAt, type Board, type BoardDay } from '../../lib/boards.ts';
 import { setupView } from '../../lib/boardSetup.ts';
 import { decryptSecret, sha256 } from '../../lib/crypto.ts';
 import { forbidden, notFound, unauthorized } from '../../lib/errors.ts';
@@ -198,18 +198,26 @@ export function makeCtx(app: FastifyInstance) {
       : { kind, classGroupId: body.classGroupId ?? null, roomClassIds: null, roomSubjects: null };
   };
 
-  /** Hazırlanan içerik tahtaya: dosyalar bilinen yoldan iner, kart "Bu ders için hazırladıklarınız" olarak çıkar */
-  async function sendPreps(b: Board, userId: string, date: string, periodNo: number) {
+  /**
+   * Dersi önceden hazırlama: öğretmenin o saatteki dersi için eklediği, henüz gitmemiş içerik tahtaya gider. Aynı gün aynı
+   * sınıfta aynı dersin bütün saatleri tek içeriktir (blok derste ikinci saatte yeniden gitmez). Dosyalar tahtada dersin
+   * adıyla açılan klasöre kaydedilir. Gönderilen içerik sayısı döner.
+   */
+  async function sendPreps(b: Board, userId: string, teacherId: string, day: BoardDay, periodNo: number) {
+    const cur = day.lessons.get(periodNo);
+    if (!cur?.classGroupId || !cur.teacherIds.includes(teacherId)) return 0;
+    const periods = [...day.lessons].filter(([, l]) => l.classGroupId === cur.classGroupId && l.subject === cur.subject && l.teacherIds.includes(teacherId)).map(([n]) => n);
     const rows = await db
       .select()
       .from(lessonPreps)
-      .where(and(eq(lessonPreps.userId, userId), eq(lessonPreps.date, date), eq(lessonPreps.periodNo, periodNo), isNull(lessonPreps.sentAt)));
-    if (!rows.length) return;
+      .where(and(eq(lessonPreps.userId, userId), eq(lessonPreps.date, day.date), eq(lessonPreps.classGroupId, cur.classGroupId), inArray(lessonPreps.periodNo, periods), isNull(lessonPreps.sentAt)));
+    if (!rows.length) return 0;
     const files = rows.filter((r) => r.kind === 'file' && r.fileId);
     if (files.length) await db.insert(boardFileTargets).values(files.map((r) => ({ fileId: r.fileId!, boardId: b.id }))).onConflictDoNothing();
     await db.update(lessonPreps).set({ sentAt: new Date() }).where(inArray(lessonPreps.id, rows.map((r) => r.id)));
-    boardHub.send(b.id, { type: 'prep', files: files.map((r) => ({ id: r.fileId!, name: r.name })), links: rows.filter((r) => r.kind === 'link' && r.url).map((r) => ({ url: r.url!, name: r.name })) });
+    boardHub.send(b.id, { type: 'prep', folder: cur.subject, files: files.map((r) => ({ id: r.fileId!, name: r.name })), links: rows.filter((r) => r.kind === 'link' && r.url).map((r) => ({ url: r.url!, name: r.name })) });
     if (files.length) boardHub.send(b.id, { type: 'file' });
+    return rows.length;
   }
 
   return { db, env, voiceClips, manifestUrl, secretOf, nowFor, lockedNow, resolveBoard, base, member, boardManagerGuard, manage, boardAdmin, isAdmin, actorOf, loadBoard, purge, toPublic, jobKey, forgetSecret, forgetDeb, canStartExam, placeOf, sendPreps };

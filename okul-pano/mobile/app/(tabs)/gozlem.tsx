@@ -173,7 +173,7 @@ function Gozlem() {
               <Pressable
                 key={st.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${st.fullName}, numara ${st.schoolNo}, bu ay ${signed(st.net)}${off ? ', pasif' : ''}`}
+                accessibilityLabel={`${st.fullName}, numara ${st.schoolNo}${off ? ', pasif' : ''}`}
                 // Pasif öğrenciye artı/eksi verilmez: dokununca genel durum sayfası açılır (oradan listeye geri alınır)
                 onPress={() => (off ? router.push(`/ogrenci/${st.id}` as never) : tapStudent(st.id))}
                 onLongPress={() => router.push(`/ogrenci/${st.id}` as never)}
@@ -187,10 +187,7 @@ function Gozlem() {
                   opacity: off ? 0.42 : pressed ? 0.8 : 1,
                 })}
               >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <Avatar name={st.fullName} size={32} />
-                  <NetChip n={st.net} />
-                </View>
+                <Avatar name={st.fullName} size={32} />
                 {/* Ad ve soyad ayrı satırda; uzun ad kesilmez, satıra sığacak kadar küçülür */}
                 <View style={{ marginTop: 7 }}>
                   <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.ink, lineHeight: 16 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
@@ -259,16 +256,6 @@ function Gozlem() {
           }}
         />
       )}
-    </View>
-  );
-}
-
-function NetChip({ n }: { n: number }) {
-  const bg = n > 0 ? colors.successSoft : n < 0 ? colors.dangerSoft : colors.primarySoft;
-  const fg = n > 0 ? colors.success : n < 0 ? colors.danger : colors.faint;
-  return (
-    <View style={{ backgroundColor: bg, borderRadius: 9, paddingHorizontal: 7, paddingVertical: 2 }}>
-      <Text style={{ color: fg, fontSize: font.xs, fontWeight: '800' }}>{signed(n)}</Text>
     </View>
   );
 }

@@ -508,10 +508,12 @@ export async function conductRoutes(app: FastifyInstance) {
       },
       byCriterion: [...byLabel.values()].sort((a, b) => Math.abs(b.points) - Math.abs(a.points)),
       canSeeAuthors,
-      // Kaydı kimin girdiğini yalnızca idare ve rehber öğretmen görür; öğretmen kendi kayıtlarını tanır
+      // Kaydı kimin ve ne zaman girdiğini yalnızca idare ve rehber öğretmen görür; öğretmen yalnızca kendi kayıtlarının
+      // tarihini görür, başkalarınınkinde ne ad ne zaman vardır
       entries: entries.map(({ userId, ...e }) => {
         const mine = userId === req.ctx.userId;
-        return { ...e, userName: canSeeAuthors || mine ? e.userName : null, mine };
+        const open = canSeeAuthors || mine;
+        return { ...e, userName: open ? e.userName : null, createdAt: open ? e.createdAt : null, mine };
       }),
     };
   });

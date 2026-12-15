@@ -98,7 +98,7 @@ export function IconTile({ name, tone = 'primary', size = 48 }: { name: IconName
 
 /** Öğretmenin ana ekranı (tasarım B): renkli başlıkta şu an kartı; üstüne binen hızlı işlemler, nöbet, sınav, gözlem, yaklaşanlar */
 export function TeacherHome() {
-  const { me, school, can } = useAuth();
+  const { me, school, can, role } = useAuth();
   const today = useMeToday();
   const now = useNow(60_000);
   const day = today.data ? teacherDay(today.data, now) : null;
@@ -109,7 +109,8 @@ export function TeacherHome() {
   const observing = day && !day.holiday ? day.lessons.find((l) => l.state === 'now')?.className : undefined;
   // Kadroda olmayan kişide (ör. memur) gözlem ve izin bildirme yok; rehber öğretmen gözlemi yine görür
   const quick: { label: string; icon: IconName; tone: TileTone; to: string }[] = [
-    ...(linked ? [{ label: 'İzin bildir', icon: 'calendar-plus' as IconName, tone: 'peach' as TileTone, to: '/izin' }] : []),
+    // Müdür izin bildirmez
+    ...(linked && role !== 'owner' ? [{ label: 'İzin bildir', icon: 'calendar-plus' as IconName, tone: 'peach' as TileTone, to: '/izin' }] : []),
     // Duyurular: yetkisi olan yönetir, olmayan yayındakileri görür
     { label: 'Duyurular', icon: 'megaphone-outline', tone: 'sky', to: '/duyurular' },
     ...(linked ? [{ label: 'Hatırlatma', icon: 'alarm' as IconName, tone: 'sun' as TileTone, to: '/hatirlatmalar' }] : []),

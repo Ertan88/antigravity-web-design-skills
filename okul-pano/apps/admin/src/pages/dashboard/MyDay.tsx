@@ -64,6 +64,8 @@ export function MyDay() {
   const assignPath = useSchoolPath('my-assignments');
   const leavesPath = useSchoolPath('me/leaves');
   const hasTeacher = Boolean(school?.teacherId);
+  // Müdür izin bildirmez (izni üst makamdan alır)
+  const canLeave = hasTeacher && school?.role !== 'owner';
   // Gözlem Profesyonel pakette; paket kapalıysa kısayol gösterilmez (menüde kilitli görünür)
   const conduct = useFeature('conduct');
   const me = useQuery({ queryKey: [schoolId, 'me/today'], queryFn: () => api<MeToday>(todayPath), enabled: Boolean(schoolId) && hasTeacher, refetchInterval: 5 * 60_000 });
@@ -73,9 +75,9 @@ export function MyDay() {
 
   // "Sorun bildir" yalnızca soldaki menüde (Okul Sorunları); burada tek başına kalmasın
   const actions = (withLeave: boolean) =>
-    (hasTeacher && withLeave) || (conduct && can('conduct.counsel')) ? (
+    (canLeave && withLeave) || (conduct && can('conduct.counsel')) ? (
     <div className="flex flex-wrap gap-2">
-      {hasTeacher && withLeave && (
+      {canLeave && withLeave && (
         <Button icon={<CalendarPlus className="size-4" />} onClick={() => setAsking(true)}>
           İzin bildir
         </Button>

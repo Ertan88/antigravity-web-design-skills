@@ -1,17 +1,17 @@
 import { classBell, dayBells, classDisplayName, zonedParts } from '@okulpano/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { UUID_RE } from '../../context.ts';
-import { lessonPreps, boardFiles, boardFileTargets, schools } from '../../db/schema.ts';
-import { BOARD_FILE_MAX_MB, uploadedBoardFileName } from '../../lib/boards.ts';
+import { lessonPreps, boardFiles, boardFileTargets, boards, schools } from '../../db/schema.ts';
+import { BOARD_FILE_MAX_MB, boardDay, periodNow, uploadedBoardFileName } from '../../lib/boards.ts';
 import { badRequest, notFound, parse } from '../../lib/errors.ts';
 import { loadExamContext } from '../../lib/examSchedule.ts';
 import { boardLink } from './common.ts';
 import type { Ctx } from './context.ts';
 
 export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
-  const { db, nowFor, base, member } = ctx;
+  const { db, nowFor, base, member, sendPreps } = ctx;
 
   /** Öğretmenin o günkü dersleri (ders programı ve zil), tatilde boş */
   async function myLessons(req: FastifyRequest, date: string) {
@@ -27,10 +27,28 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
         const cls = ctx.classes.find((c) => c.id === l.classGroupId);
         const period = classBell(bells, l.classGroupId, cls?.shift ?? null)?.periods.find((x) => x.no === l.periodNo);
         if (!cls || !period) return [];
-        return [{ periodNo: l.periodNo, classGroupId: l.classGroupId, className: classDisplayName(cls.name, ctx.mainProgram), subject: l.subject, start: period.start }];
+        return [{ periodNo: l.periodNo, classGroupId: l.classGroupId, className: classDisplayName(cls.name, ctx.mainProgram), subject: l.subject, start: period.start, end: period.end }];
       })
       .sort((a, b) => a.start.localeCompare(b.start) || a.periodNo - b.periodNo);
   }
+
+  /**
+   * Öğretmenin o günkü dersleri ders başına bir satır: aynı sınıfta aynı dersin bütün saatleri (blok ya da gün içine
+   * dağılmış) tek içeriktir. periodNo grubun ilk saatidir; içerik bu saatle kaydedilir.
+   */
+  async function myGroups(req: FastifyRequest, date: string) {
+    const groups: { periodNo: number; periodNos: number[]; classGroupId: string; className: string; subject: string; start: string; end: string }[] = [];
+    for (const l of await myLessons(req, date)) {
+      const g = groups.find((x) => x.classGroupId === l.classGroupId && x.subject === l.subject);
+      if (g) {
+        g.periodNos.push(l.periodNo);
+        if (l.end > g.end) g.end = l.end;
+      } else groups.push({ periodNo: l.periodNo, periodNos: [l.periodNo], classGroupId: l.classGroupId, className: l.className, subject: l.subject, start: l.start, end: l.end });
+    }
+    return groups;
+  }
+  type Group = Awaited<ReturnType<typeof myGroups>>[number];
+  const inGroup = (g: Group, p: { periodNo: number; classGroupId: string }) => p.classGroupId === g.classGroupId && g.periodNos.includes(p.periodNo);
 
   const prepDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
   /** Bugünden itibaren bir hafta içindeki dersler hazırlanabilir */
@@ -42,28 +60,70 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
   const prepTarget = z.object({ date: prepDate, periodNo: z.coerce.number().int().min(0).max(20), classGroupId: z.string().regex(UUID_RE) });
   async function checkLesson(req: FastifyRequest, t: z.infer<typeof prepTarget>) {
     checkPrepDate(req, t.date);
-    const ok = (await myLessons(req, t.date)).some((l) => l.periodNo === t.periodNo && l.classGroupId === t.classGroupId);
-    if (!ok) throw badRequest('Bu ders sizin ders programınızda yok.');
+    const g = (await myGroups(req, t.date)).find((x) => inGroup(x, t));
+    if (!g) throw badRequest('Bu ders sizin ders programınızda yok.');
+    return g;
+  }
+
+  /**
+   * Ders sırasında eklenen içerik: öğretmen bu dersin tahtasını kendisi açtıysa (tahta hâlâ açık) içerik hemen tahtaya
+   * gider; yoksa tahtayı o derste açınca gider. Gönderildiyse true.
+   */
+  async function sendNow(req: FastifyRequest, date: string) {
+    const teacherId = req.ctx.teacherId;
+    const school = req.ctx.school as typeof schools.$inferSelect;
+    const now = nowFor(req);
+    if (!teacherId || date !== zonedParts(now, school.timezone).isoDate) return false;
+    const open = await db
+      .select()
+      .from(boards)
+      .where(and(eq(boards.schoolId, req.ctx.schoolId), eq(boards.unlockedBy, req.ctx.userId), gt(boards.unlockedUntil, now)));
+    let sent = 0;
+    for (const b of open) {
+      const day = await boardDay(db, school, b, now);
+      const p = periodNow(day);
+      if (p) sent += await sendPreps(b, req.ctx.userId, teacherId, day, p.no);
+    }
+    return sent > 0;
   }
 
   /** Yarınki (ya da seçilen gün) derslerim ve eklenen içerik */
   app.get(`${base}/preps`, member, async (req) => {
     const { date } = parse(z.object({ date: prepDate }), req.query);
     checkPrepDate(req, date);
-    const lessons = await myLessons(req, date);
+    const groups = await myGroups(req, date);
     const preps = await db.select().from(lessonPreps).where(and(eq(lessonPreps.userId, req.ctx.userId), eq(lessonPreps.schoolId, req.ctx.schoolId), eq(lessonPreps.date, date)));
-    return lessons.map((l) => ({
-      ...l,
-      items: preps.filter((p) => p.periodNo === l.periodNo && p.classGroupId === l.classGroupId).map((p) => ({ id: p.id, kind: p.kind, name: p.name, url: p.url, sent: Boolean(p.sentAt) })),
+    return groups.map((g) => ({
+      ...g,
+      items: preps.filter((p) => inGroup(g, p)).map((p) => ({ id: p.id, kind: p.kind, name: p.name, url: p.url, sent: Boolean(p.sentAt) })),
     }));
+  });
+
+  /** Eklenenlerin hepsi (bugün ve sonrası): gün, ders ve içerik; buradan da kaldırılır */
+  app.get(`${base}/preps/all`, member, async (req) => {
+    const today = zonedParts(nowFor(req), (req.ctx.school as typeof schools.$inferSelect).timezone).isoDate;
+    const rows = await db
+      .select()
+      .from(lessonPreps)
+      .where(and(eq(lessonPreps.userId, req.ctx.userId), eq(lessonPreps.schoolId, req.ctx.schoolId), gte(lessonPreps.date, today)));
+    const dates = [...new Set(rows.map((r) => r.date))].sort();
+    const out = [];
+    for (const date of dates) {
+      const groups = await myGroups(req, date);
+      for (const r of rows.filter((x) => x.date === date).sort((a, b) => a.periodNo - b.periodNo || a.createdAt.getTime() - b.createdAt.getTime())) {
+        const g = groups.find((x) => inGroup(x, r));
+        out.push({ id: r.id, date, kind: r.kind, name: r.name, url: r.url, sent: Boolean(r.sentAt), className: g?.className ?? null, subject: g?.subject ?? null, start: g?.start ?? null });
+      }
+    }
+    return out;
   });
 
   /** Gün sonunda silinir (dosya ve hazırlık birlikte) */
   const prepExpiry = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 36 * 3600_000);
 
   app.post(`${base}/preps/file`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const t = parse(prepTarget, req.query);
-    await checkLesson(req, t);
+    const q = parse(prepTarget, req.query);
+    const t = { ...q, periodNo: (await checkLesson(req, q)).periodNo };
     let file;
     try {
       file = await req.file({ limits: { fileSize: BOARD_FILE_MAX_MB * 1024 * 1024, files: 1 } });
@@ -85,43 +145,42 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
       .values({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, name: meta.name, size: data.length, contentType: meta.type, data, expiresAt: prepExpiry(t.date) })
       .returning({ id: boardFiles.id });
     const [row] = await db.insert(lessonPreps).values({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, ...t, kind: 'file', name: meta.name, fileId: f!.id }).returning({ id: lessonPreps.id });
-    return reply.status(201).send({ id: row!.id, name: meta.name });
+    return reply.status(201).send({ id: row!.id, name: meta.name, sent: await sendNow(req, t.date) });
   });
 
   app.post(`${base}/preps/link`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = parse(prepTarget.extend({ url: z.string().trim().min(4).max(1000) }), req.body);
-    await checkLesson(req, body);
+    const g = await checkLesson(req, body);
     const href = boardLink(body.url);
     if (!href) throw badRequest('Geçerli bir site adresi yazın (ör. eba.gov.tr).');
     const u = new URL(href);
     const [row] = await db
       .insert(lessonPreps)
-      .values({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, date: body.date, periodNo: body.periodNo, classGroupId: body.classGroupId, kind: 'link', name: (u.host + u.pathname).replace(/\/$/, '').slice(0, 80), url: href })
+      .values({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, date: body.date, periodNo: g.periodNo, classGroupId: body.classGroupId, kind: 'link', name: (u.host + u.pathname).replace(/\/$/, '').slice(0, 80), url: href })
       .returning({ id: lessonPreps.id });
-    return reply.status(201).send({ id: row!.id });
+    return reply.status(201).send({ id: row!.id, sent: await sendNow(req, body.date) });
   });
 
   /** "Aynısını … derse de ekle": bir dersin içeriği başka derse kopyalanır (dosya ortak kullanılır) */
   app.post(`${base}/preps/copy`, member, async (req) => {
     const body = parse(z.object({ from: prepTarget, to: prepTarget }), req.body);
-    await checkLesson(req, body.to);
-    const src = await db
-      .select()
-      .from(lessonPreps)
-      .where(and(eq(lessonPreps.userId, req.ctx.userId), eq(lessonPreps.date, body.from.date), eq(lessonPreps.periodNo, body.from.periodNo), eq(lessonPreps.classGroupId, body.from.classGroupId)));
+    const toGroup = await checkLesson(req, body.to);
+    const fromGroup = (await myGroups(req, body.from.date)).find((x) => inGroup(x, body.from));
+    const mine = (t: z.infer<typeof prepTarget>, periods: number[]) =>
+      and(eq(lessonPreps.userId, req.ctx.userId), eq(lessonPreps.date, t.date), eq(lessonPreps.classGroupId, t.classGroupId), inArray(lessonPreps.periodNo, periods));
+    const src = await db.select().from(lessonPreps).where(mine(body.from, fromGroup?.periodNos ?? [body.from.periodNo]));
     if (!src.length) throw badRequest('Kopyalanacak içerik yok.');
-    const have = await db
-      .select({ name: lessonPreps.name, fileId: lessonPreps.fileId, url: lessonPreps.url })
-      .from(lessonPreps)
-      .where(and(eq(lessonPreps.userId, req.ctx.userId), eq(lessonPreps.date, body.to.date), eq(lessonPreps.periodNo, body.to.periodNo), eq(lessonPreps.classGroupId, body.to.classGroupId)));
+    const have = await db.select({ name: lessonPreps.name, fileId: lessonPreps.fileId, url: lessonPreps.url }).from(lessonPreps).where(mine(body.to, toGroup.periodNos));
     const fresh = src.filter((p) => !have.some((h) => (p.fileId ? h.fileId === p.fileId : h.url === p.url)));
     if (fresh.length) {
       // Dosya ötekinin gününden önce silinmesin: son kullanım günü uzatılır
       const ids = fresh.map((p) => p.fileId).filter((x): x is string => Boolean(x));
       if (ids.length && body.to.date > body.from.date) await db.update(boardFiles).set({ expiresAt: prepExpiry(body.to.date) }).where(inArray(boardFiles.id, ids));
-      await db.insert(lessonPreps).values(fresh.map((p) => ({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, ...body.to, kind: p.kind, name: p.name, url: p.url, fileId: p.fileId })));
+      await db
+        .insert(lessonPreps)
+        .values(fresh.map((p) => ({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, date: body.to.date, periodNo: toGroup.periodNo, classGroupId: body.to.classGroupId, kind: p.kind, name: p.name, url: p.url, fileId: p.fileId })));
     }
-    return { ok: true, count: fresh.length };
+    return { ok: true, count: fresh.length, sent: fresh.length ? await sendNow(req, body.to.date) : false };
   });
 
   app.delete(`${base}/preps/:prepId`, member, async (req, reply) => {

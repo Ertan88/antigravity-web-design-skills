@@ -526,6 +526,13 @@ class OutboxTest(unittest.TestCase):
         for bad in ["javascript:alert(1)", "file:///etc/passwd", "https://u:p@a.b/", "https://a b.c", "smb://x.y/z", None, "https://" + "a" * 1000 + ".com"]:
             self.assertIsNone(planner.safe_link(bad))
 
+    def test_safe_folder(self):
+        self.assertEqual(planner.safe_folder("Türk Dili ve Edebiyatı"), "Türk Dili ve Edebiyatı")
+        self.assertEqual(planner.safe_folder("../etc"), "etc")
+        self.assertEqual(planner.safe_folder("Fizik/Kimya"), "Fizik Kimya")
+        for bad in [None, "", "..", " / ", 5]:
+            self.assertIsNone(planner.safe_folder(bad))
+
     def test_lock_bg(self):
         self.assertEqual(planner.lock_bg(None), {"theme": "teal", "imageUrl": None, "dim": 3})
         self.assertEqual(planner.lock_bg({"theme": "purple", "dim": 9})["dim"], 4)

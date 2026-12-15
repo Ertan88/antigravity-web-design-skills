@@ -6,11 +6,10 @@ import { openChoice } from './confirm.tsx';
 import { printPdf, sharePdf } from './download.ts';
 import { useSchoolPath } from './auth.tsx';
 import { useSchoolQuery } from './data.ts';
-import { Sheet, SheetScroll } from './sheet.tsx';
 import { Text } from './text.tsx';
 import { colors, font } from './theme.ts';
 import { userStorage } from './storage.ts';
-import { Button, Chip, Icon, Loading, Segmented, T, ToggleRow } from './ui.tsx';
+import { Button, Chip, Icon, Loading, Screen, Segmented, T, ToggleRow } from './ui.tsx';
 
 /*
  * İşletmelerde mesleki eğitim formları (mobil): görev günü seçimi ve form yazdırma sayfası. PDF sunucuda hazırlanır;
@@ -109,8 +108,8 @@ const addMonths = (month: string, n: number) => {
 const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
-/** Formlar: tür, hafta ya da ay, işletmeler; PDF yazdırılır ya da paylaşım menüsüyle kaydedilir */
-export function FormsSheet({ onClose }: { onClose: () => void }) {
+/** Formlar sayfası (tam sayfa): tür, hafta ya da ay, işletmeler; PDF yazdırılır ya da paylaşım menüsüyle kaydedilir */
+export function FormsPage() {
   const path = useSchoolPath('internship');
   const [type, setType] = useState<FormType>('daily');
   const [week, setWeek] = useState(() => mondayOf(localToday()));
@@ -187,7 +186,6 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
           ],
         });
         if (c === 'go') {
-          onClose();
           router.push('/isletme-devam');
           return;
         }
@@ -217,10 +215,22 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
   const fri = addDays(week, 4);
   const period = daily ? (week.slice(5, 7) === fri.slice(5, 7) ? `${Number(week.slice(8, 10))}–${dayMonth(fri)}` : `${dayMonth(week)} – ${dayMonth(fri)}`) : monthName(month);
 
+  const footer = formCount ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button variant="secondary" icon="share-outline" loading={busy === 'share'} disabled={Boolean(busy)} onPress={() => void run('share')} style={{ flex: 1 }}>
+              PDF kaydet
+            </Button>
+            <Button icon="print-outline" loading={busy === 'print'} disabled={Boolean(busy)} onPress={() => void run('print')} style={{ flex: 1 }}>
+              Yazdır
+            </Button>
+          </View>
+        ) : (
+          <Button disabled>Seçili form yok</Button>
+        );
+
   return (
-    <Sheet open onClose={onClose}>
-      <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink }}>Formlar</Text>
-      <T size={font.sm} color={colors.faint} style={{ marginTop: 2, marginBottom: 10 }}>
+    <Screen back title="Formlar" footer={footer}>
+      <T size={font.sm} color={colors.faint} style={{ marginBottom: 2 }}>
         Kâğıt seçilir: bir A4'e iki A5 form, tek A4 ya da tek A5. Yazdırırken ölçeği “Gerçek boyut” (%100) seçin.
       </T>
       <Segmented
@@ -250,7 +260,7 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
           />
         </View>
       )}
-      <SheetScroll style={{ maxHeight: 340, marginTop: 10 }} contentContainerStyle={{ gap: 8 }}>
+      <View style={{ gap: 8 }}>
         {!q.data ? (
           <Loading />
         ) : !shown.length ? (
@@ -427,27 +437,13 @@ export function FormsSheet({ onClose }: { onClose: () => void }) {
             </View>
           </View>
         )}
-      </SheetScroll>
+      </View>
       {error && (
         <T size={font.md} color={colors.danger} style={{ marginTop: 8 }}>
           {error}
         </T>
       )}
-      <View style={{ marginTop: 12 }}>
-        {formCount ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button variant="secondary" icon="share-outline" loading={busy === 'share'} disabled={Boolean(busy)} onPress={() => void run('share')} style={{ flex: 1 }}>
-              PDF kaydet
-            </Button>
-            <Button icon="print-outline" loading={busy === 'print'} disabled={Boolean(busy)} onPress={() => void run('print')} style={{ flex: 1 }}>
-              Yazdır
-            </Button>
-          </View>
-        ) : (
-          <Button disabled>Seçili form yok</Button>
-        )}
-      </View>
-    </Sheet>
+    </Screen>
   );
 }
 

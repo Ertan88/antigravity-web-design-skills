@@ -763,15 +763,23 @@ class Agent:
         log("bağlantı geldi")
 
     def set_prep(self, data):
-        """Dersin öğretmeni tahtayı açtı ve bu derse önceden içerik eklemişti: tek kartta gösterilir"""
+        """Dersin öğretmeni tahtayı açtı ve bu derse önceden içerik eklemişti: tek kartta gösterilir. Kart açıkken yeni
+        içerik gelirse (ders sırasında eklenen) karta eklenir. Dosyalar "Gelen dosyalar" içinde dersin adıyla açılan
+        klasöre kaydedilir."""
         files = {str(f.get("id", ""))[:40]: str(f.get("name", ""))[:160] for f in (data.get("files") or []) if f.get("id")}
+        folder = planner.safe_folder(data.get("folder"))
         links = []
         for l in data.get("links") or []:
             url = planner.safe_link(l.get("url"))
             if url:
                 links.append({"url": url, "name": str(l.get("name") or url)[:120]})
         with self.lock:
-            self.prep = {"files": files, "links": links} if files or links else None
+            if files or links:
+                old = self.prep or {"files": {}, "links": [], "folders": {}}
+                old["files"].update(files)
+                old.setdefault("folders", {}).update({fid: folder for fid in files} if folder else {})
+                old["links"] += [l for l in links if l["url"] not in {x["url"] for x in old["links"]}]
+                self.prep = old
         log("ders hazırlığı geldi:", len(files), "dosya,", len(links), "bağlantı")
 
     def prep_view(self):
@@ -780,7 +788,8 @@ class Agent:
             if not self.prep:
                 return None
             rows = {f["id"]: f for f in self.file_rows(include_prep=True)}
-            files = [dict(rows.get(fid) or {"id": fid, "name": name, "path": None}, kind="file") for fid, name in self.prep["files"].items()]
+            folders = self.prep.get("folders") or {}
+            files = [dict(rows.get(fid) or {"id": fid, "name": name, "path": None}, kind="file", folder=folders.get(fid)) for fid, name in self.prep["files"].items()]
             return {"items": files + [{"kind": "link", "url": l["url"], "name": l["name"]} for l in self.prep["links"]]}
 
     def prep_done(self):

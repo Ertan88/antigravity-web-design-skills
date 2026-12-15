@@ -1,12 +1,11 @@
 import { errorText, INTERN_END_REASONS, type InternEndReason } from "@okulpano/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api } from "../src/api.ts";
 import { useAuth, useSchoolPath } from "../src/auth.tsx";
 import {
-  FormsSheet,
   VISIT_DAYS,
   VisitDayPicker,
 } from "../src/internshipForms.tsx";
@@ -105,10 +104,12 @@ function Isletmelerim() {
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<Business | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Menüde üç giriş: İşletmeler (/isletme), Öğrenciler (/isletme?sekme=ogrenciler), Formlar (/isletme?formlar=1).
-  // Formlar yalnızca Menü'den açılır; İşletmeler sayfasında Formlar düğmesi yoktur.
+  // Menüde üç giriş: İşletmeler (/isletme), Öğrenciler (/isletme?sekme=ogrenciler), Formlar (/formlar, tam sayfa).
+  // Eski bağlantı (/isletme?formlar=1) Formlar sayfasına yönlenir.
   const { sekme, formlar } = useLocalSearchParams<{ sekme?: string; formlar?: string }>();
-  const [forms, setForms] = useState(formlar === "1");
+  useEffect(() => {
+    if (formlar === "1") router.replace("/formlar");
+  }, [formlar]);
   const tab: "businesses" | "students" = sekme === "ogrenciler" ? "students" : "businesses";
   const [adding, setAdding] = useState(false);
   // İşletme kartından "Öğrenci ekle": işletme belli, doğrudan öğrenci seçilir
@@ -479,15 +480,6 @@ function Isletmelerim() {
       )}
       {adding && <AddStudentsSheet onClose={() => setAdding(false)} />}
       {addingFor && <AddStudentsSheet presetBusinessId={addingFor} onClose={() => setAddingFor(null)} />}
-      {/* Menü › Formlar ile açıldı: kapatınca Menü'ye dönülür */}
-      {forms && (
-        <FormsSheet
-          onClose={() => {
-            setForms(false);
-            if (router.canGoBack()) router.back();
-          }}
-        />
-      )}
       {editing && (
         <InfoSheet
           business={editing === "new" ? null : editing}

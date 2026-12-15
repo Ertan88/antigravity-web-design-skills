@@ -282,11 +282,12 @@ export function StudentCard({ studentId, month, criteria, onClose, readOnly }: {
                     <div className="min-w-0 flex-1">
                       <div className="text-sm font-bold">{e.label}</div>
                       <div className="truncate text-xs text-slate-500">
-                        {e.mine ? 'Siz' : (e.userName ?? 'Bir öğretmen')} · {CONDUCT_GROUPS[e.group]}
+                        {e.mine ? <b className="font-black text-slate-800 dark:text-slate-100">SİZ · </b> : e.userName ? `${e.userName} · ` : ''}
+                        {CONDUCT_GROUPS[e.group]}
                         {e.note ? ` · “${e.note}”` : ''}
                       </div>
                     </div>
-                    <span className="shrink-0 text-xs text-slate-400" title={formatDateTime(e.createdAt)}>{formatDateTime(e.createdAt)}</span>
+                    {e.createdAt && <span className="shrink-0 text-xs text-slate-400">{formatDateTime(e.createdAt)}</span>}
                     {(can('conduct.manage') || e.mine) && <DeleteButton what="Bu kayıt" onConfirm={() => remove.mutate(e.id)} />}
                   </li>
                 ))}

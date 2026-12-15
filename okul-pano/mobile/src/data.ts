@@ -431,7 +431,7 @@ export interface ConductStudentCard {
   canSetStatus?: boolean;
   totals: { net: number; plus: number; minus: number; plusPoints: number; minusPoints: number; teachers: number };
   byCriterion: { label: string; group: ConductGroup; points: number; count: number }[];
-  entries: { id: string; group: ConductGroup; label: string; points: number; note: string | null; userName: string | null; createdAt: string; mine: boolean }[];
+  entries: { id: string; group: ConductGroup; label: string; points: number; note: string | null; userName: string | null; createdAt: string | null; mine: boolean }[];
   canSeeAuthors: boolean;
 }
 

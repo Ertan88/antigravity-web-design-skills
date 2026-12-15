@@ -275,7 +275,8 @@ export default function Menu() {
         : can('duties.manage') && { title: 'Nöbet çizelgesi', subtitle: 'Bugünkü nöbetçiler ve haftalık çizelge', icon: 'shield-checkmark-outline', to: '/nobet?g=cizelge' },
       can('duties.manage') && { title: 'Ders görevlendirme', subtitle: 'İzinli öğretmenin dersleri ve nöbet yeri', icon: 'people-outline', to: '/gorevlendirme' },
       can('directory.manage') && { title: 'Öğretmen kadrosu', subtitle: 'Ad, branş, görev, iletişim · ekle, düzenle', icon: 'school-outline', to: '/kadro' },
-      isTeacher && {
+      // Müdür izin bildirmez (izni üst makamdan alır; kendi onayına düşmesi anlamsız)
+      isTeacher && role !== 'owner' && {
         title: role === 'teacher' ? 'İzinlerim' : 'İzin bildir',
         subtitle: pendingLeaves ? `${pendingLeaves} bildirim onay bekliyor` : 'Onay durumu',
         icon: 'calendar-clear-outline',
@@ -294,7 +295,7 @@ export default function Menu() {
         { title: 'İşletmeler', subtitle: 'İşletme bilgileri, ekle, düzenle', icon: 'business-outline', to: '/isletme' },
         { title: 'Öğrenciler', subtitle: 'İşletmedeki öğrenciler, öğrenci ekle', icon: 'people-outline', to: '/isletme?sekme=ogrenciler' },
         { title: 'İşletmede devam', subtitle: 'Gün gün işaretleme ve aylık çizelge', icon: 'grid-outline', to: '/isletme-devam' },
-        { title: 'Formlar', subtitle: 'Günlük rehberlik formu, devam çizelgesi, aylık rehberlik raporu', icon: 'print-outline', to: '/isletme?formlar=1' },
+        { title: 'Formlar', subtitle: 'Günlük rehberlik formu, devam çizelgesi, aylık rehberlik raporu', icon: 'print-outline', to: '/formlar' },
       ]);
     } else if (!featureOn('internship') && info.data?.settings.internshipEnabled && can('settings.manage')) {
       // Paket düşünce modül açık kalmış okul: İşletmeler kilitli görünür (kayıtlar silinmez)
