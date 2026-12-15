@@ -66,7 +66,8 @@ export interface BoardRow {
   setup?: BoardSetup | { done: boolean };
 }
 
-export type BoardSetupItem = 'ok' | 'later' | 'todo' | 'bad' | 'unknown';
+/** off: okul açılış menüsü şifresi kullanmıyor, skip: kurulumda atlandı (ikisi de eksik sayılmaz) */
+export type BoardSetupItem = 'ok' | 'later' | 'todo' | 'bad' | 'unknown' | 'off' | 'skip';
 export interface BoardSetup {
   items: Record<'place' | 'vt' | 'grub' | 'bios' | 'source' | 'admin' | 'net' | 'clock' | 'unlock' | 'sound', BoardSetupItem>;
   required: number;

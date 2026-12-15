@@ -3,6 +3,17 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (açılış menüsü şifresi isteğe bağlı; tahta 0.28.0, mobil 1.54.38)
+- [ ] Panelde Akıllı tahtalar › Ayarlar › Kurulum'da "Açılış menüsü şifresi" kartı var; "Kullanma" ve "Şifre koy"
+      seçilebiliyor. Açık ve koyu temada okunuyor.
+- [ ] Türkçe harf ya da "i" harfi içeren şifre kabul edilmiyor, altında nedeni yazıyor.
+- [ ] Şifre konunca tahtalar (0.28.0) birkaç dakika içinde kuruyor; telefondaki kurulum listesinde "Kuruldu" oluyor.
+      Tahta yine şifresiz açılıyor; açılış menüsünde "e" ya da kurtarma kipi "okul" kullanıcı adı ve şifre istiyor.
+- [ ] "Kullanma"ya geçerken onay soruluyor; şifre tahtalardan kalkıyor. Tahtada komutla elle konan şifre kalıyor.
+- [ ] Okul şifre koymadıysa telefondaki kurulum listesinde "Tahtaya kur" ve "Bu adımı atla" çıkıyor. Atlanınca
+      "Kullanılmıyor (atlandı)" yazıyor; panelde "Kurulum eksik" sayılmıyor.
+- [ ] Okul şifre kullanmıyorsa listede "Kullanılmıyor (okul seçimi)" yazıyor ve eksik sayılmıyor.
+
 ## 15 Aralık 2026 (blok ders; mobil 1.54.37)
 - [ ] Zil düzenleyicisinde iki ders arasındaki "Blok yap" ile ara kalkıyor, sonraki dersler öne kayıyor; satır mor
       "Blok · teneffüs yok, tahta kilitlenmez" oluyor. "Teneffüs yap" ile ara geri geliyor. Açık ve koyu temada okunuyor.

@@ -189,6 +189,8 @@ export const schools = pgTable('schools', {
   dpaAcceptedBy: uuid('dpa_accepted_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
   /** Etkin acil durum (deprem, yangın…): doluysa bütün panolar tam ekran uyarı gösterir */
   emergency: jsonb('emergency').$type<{ type: EmergencyType; message: string | null; sound: boolean; startedAt: string; startedBy: string | null }>(),
+  /** Tahtaların açılış menüsü (GRUB) şifresi: yalnızca GRUB özeti (pbkdf2); boşsa okul kullanmıyor */
+  boardGrubHash: text('board_grub_hash'),
   isActive: isActive(),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
   /** Deneme bitiş hatırlatması: en son gönderilen eşik (kalan gün: 7, 3, 1, 0) */
@@ -1199,6 +1201,8 @@ export const boards = pgTable(
     needsSetup: boolean('needs_setup').notNull().default(false),
     /** İlk kurulum kontrol listesi (adımlar, "Sonra" denenler, bitiş) */
     setup: jsonb('setup').$type<BoardSetup | null>(),
+    /** Bu tahtaya kurulumda konan açılış menüsü şifresi (GRUB özeti); okulun şifresi yoksa kullanılır */
+    grubHash: text('grub_hash'),
     /** Programın tahtadan kaldırılması istendi (tahta açılınca kaldırır) */
     removeRequestedAt: timestamp('remove_requested_at', { withTimezone: true }),
     /** Tahtaya özel ses üst sınırı (yüzde); boşsa okulun sınırı */

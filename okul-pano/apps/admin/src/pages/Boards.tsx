@@ -1,6 +1,6 @@
 import { BoardJobs } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
-import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, LockPanoCard, FaultList, NoiseCard, PanelKeysCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
+import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, LockPanoCard, FaultList, GrubCard, NoiseCard, PanelKeysCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
 import { BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -61,7 +61,7 @@ interface Board {
   needsSetup: boolean;
   removeRequested: boolean;
   /** İlk kurulum kontrol listesi (telefonda yapılır); yalnızca yönetene ayrıntılı gelir */
-  setup?: { done: boolean; later?: number; legacy?: boolean; items?: Record<string, 'ok' | 'later' | 'todo' | 'bad' | 'unknown'> };
+  setup?: { done: boolean; later?: number; legacy?: boolean; items?: Record<string, 'ok' | 'later' | 'todo' | 'bad' | 'unknown' | 'off' | 'skip'> };
 }
 
 const SETUP_LABELS: Record<string, string> = { vt: 'konsola geçiş kilidi', grub: 'açılış menüsü şifresi', bios: 'BIOS şifresi', source: 'kaynak kilidi', admin: 'yönetici şifresi', unlock: 'aç-kilitle denemesi', sound: 'ses denemesi' };
@@ -1223,9 +1223,10 @@ export function BoardsPage() {
             {settingsTab === 'setup' && (
               <>
                 <EnrollCard />
+                <GrubCard />
                 <Card className="p-5">
                   <h2 className="text-base font-bold">Tahtaya kurulum</h2>
-                  <p className="mt-0.5 text-xs text-slate-500">Paketi USB bellekle (çift dokunup Kur) ya da uçbirimde şu satırla kurun. Kilit ekranı hemen açılır; ekrandaki karekodu telefonda ortadaki Okut düğmesiyle okutup sınıfı ve katı seçin. Sonra BIOS ve açılış menüsü şifresi ile tahtanın kaynak kilidini kurun.</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Paketi USB bellekle (çift dokunup Kur) ya da uçbirimde şu satırla kurun. Kilit ekranı hemen açılır; ekrandaki karekodu telefonda ortadaki Okut düğmesiyle okutup sınıfı ve katı seçin. Sonra BIOS şifresini ve tahtanın kaynak kilidini kurun.</p>
                   <div className="mt-3 flex items-start gap-2">
                     <code className="min-w-0 flex-1 rounded-xl bg-slate-100 p-3 text-2xs break-all dark:bg-white/5">{INSTALL}</code>
                     <Button variant="secondary" size="sm" icon={<Copy className="size-4" />} aria-label="Kurulum komutunu kopyala" onClick={() => void navigator.clipboard?.writeText(INSTALL).then(() => toast.success('Kopyalandı'))} />
@@ -1362,6 +1363,6 @@ const BOARD_SETTINGS_TABS: { key: BoardSettingsTab; label: string; hint: string 
   { key: 'sound', label: 'Ses ve gürültü', hint: 'Ses sınırı, gürültü uyarısı' },
   { key: 'security', label: 'Güvenlik', hint: 'USB bellek, tuşlar, hesaplar' },
   { key: 'faults', label: 'Arıza ve nöbet', hint: 'Arıza sorumluları, nöbet yerleri' },
-  { key: 'setup', label: 'Kurulum', hint: 'Toplu kurulum, kurulum komutu' },
+  { key: 'setup', label: 'Kurulum', hint: 'Toplu kurulum, açılış menüsü şifresi, kurulum komutu' },
   { key: 'update', label: 'Güncelleme', hint: 'Kanal: kararlı ya da deneme' },
 ];

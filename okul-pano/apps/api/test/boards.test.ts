@@ -115,6 +115,46 @@ describe('akıllı tahta', () => {
     if (mine) expect(mine.setup).toEqual({ done: true });
   });
 
+  it('açılış menüsü şifresi isteğe bağlı: okul belirleyince bütün tahtalara gider, yoksa eksik sayılmaz', async () => {
+    const db = t.app.deps.db;
+    const one = async () => (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === boardId);
+    const planGrub = async () => (await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } })).json().grub;
+    const HASH = /^grub\.pbkdf2\.sha512\.10000\.[0-9A-F]{128}\.[0-9A-F]{128}$/;
+    expect((await one()).setup.items.grub).toBe('off');
+    expect(await planGrub()).toBeNull();
+    // Sihirbazda atlanır: eksik sayılmaz
+    const skipped = await owner.put(path(`boards/${boardId}/grub`), { skip: true });
+    expectStatus(skipped, 200);
+    expect(skipped.json().setup.items.grub).toBe('skip');
+    // Tahtaya özel şifre: GRUB ekranında yazılamayan harfler kabul edilmez; öğretmen koyamaz
+    expectStatus(await owner.put(path(`boards/${boardId}/grub`), { password: 'şifre1234' }), 400);
+    expectStatus(await owner.put(path(`boards/${boardId}/grub`), { password: 'kilit1234' }), 400);
+    expectStatus(await as('Ayşe', 'PUT', path(`boards/${boardId}/grub`), LESSON, { password: 'okulyayin2' }), 403);
+    expectStatus(await owner.put(path(`boards/${boardId}/grub`), { password: 'Tahta2026' }), 200);
+    const own = await planGrub();
+    expect(own).toMatch(HASH);
+    expect((await one()).setup.items.grub).toBe('unknown');
+    await db.update(boards).set({ health: { grubPassword: false } }).where(eq(boards.id, boardId));
+    expect((await one()).setup.items.grub).toBe('bad');
+    // Okulun şifresi bütün tahtalara gider (tahtaya özel olanın yerine); şifrenin kendisi geri okunamaz
+    expect((await owner.get(path('boards/grub'))).json()).toEqual({ set: false });
+    expectStatus(await as('Ayşe', 'PUT', path('boards/grub'), LESSON, { password: 'Okul2026x' }), 403);
+    expectStatus(await owner.put(path('boards/grub'), { password: 'Okul2026x' }), 200);
+    expect((await owner.get(path('boards/grub'))).json()).toEqual({ set: true });
+    const school = await planGrub();
+    expect(school).toMatch(HASH);
+    expect(school).not.toBe(own);
+    await db.update(boards).set({ health: { grubPassword: true } }).where(eq(boards.id, boardId));
+    expect((await one()).setup.items.grub).toBe('ok');
+    // Kullanma: tahtaya özel şifre kalır; atlanınca o da kalkar
+    expectStatus(await owner.put(path('boards/grub'), { password: null }), 200);
+    expect(await planGrub()).toBe(own);
+    expectStatus(await owner.put(path(`boards/${boardId}/grub`), { skip: true }), 200);
+    expect(await planGrub()).toBeNull();
+    await db.update(boards).set({ health: {} }).where(eq(boards.id, boardId));
+    expect((await one()).setup.items.grub).toBe('skip');
+  });
+
   it('günün planı: zil, sınıfın dersleri, nöbetçi', async () => {
     const r = await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } });
     expectStatus(r, 200);

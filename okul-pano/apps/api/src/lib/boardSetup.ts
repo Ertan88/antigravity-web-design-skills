@@ -11,9 +11,12 @@ export interface BoardSetup {
   doneAt?: string;
   /** Bu özellikten önce kurulmuş tahta: eksik sayılmaz, liste yine de açılabilir */
   legacy?: boolean;
+  /** Sihirbazda açılış menüsü şifresi adımı atlandı (isteğe bağlı adım; eksik sayılmaz) */
+  grubSkip?: boolean;
 }
 
-export type SetupItemState = 'ok' | 'later' | 'todo' | 'bad' | 'unknown';
+/** off: okul açılış menüsü şifresi kullanmıyor, skip: sihirbazda atlandı (ikisi de eksik sayılmaz) */
+export type SetupItemState = 'ok' | 'later' | 'todo' | 'bad' | 'unknown' | 'off' | 'skip';
 export interface SetupView {
   items: Record<string, SetupItemState>;
   /** Zorunlu ve yapılmamış adım sayısı */
@@ -33,7 +36,18 @@ function auto(h: Record<string, unknown>, key: string): SetupItemState {
   return v === true ? 'ok' : v === false ? 'bad' : 'unknown';
 }
 
-export function setupView(b: Pick<Board, 'needsSetup' | 'health' | 'setup'>, online: boolean): SetupView {
+/**
+ * Açılış menüsü (GRUB) şifresi isteğe bağlıdır: okul ya da tahta için şifre belirlenmediyse "Kullanılmıyor".
+ * Belirlendiyse tahta kendisi kurar; kurulduğunu bildirirse "Kuruldu", bildirmezse eksik.
+ * Şifre tahtada elle (komutla) kurulduysa da "Kuruldu" sayılır.
+ */
+function grubState(h: Record<string, unknown>, wanted: boolean, skip: boolean): SetupItemState {
+  if (h.grubPassword === true) return 'ok';
+  if (!wanted) return skip ? 'skip' : 'off';
+  return h.grubPassword === false ? 'bad' : 'unknown';
+}
+
+export function setupView(b: Pick<Board, 'needsSetup' | 'health' | 'setup' | 'grubHash'>, online: boolean, schoolGrub = false): SetupView {
   const s = (b.setup ?? {}) as BoardSetup;
   const h = (b.health ?? {}) as Record<string, unknown>;
   const m = s.items ?? {};
@@ -41,7 +55,7 @@ export function setupView(b: Pick<Board, 'needsSetup' | 'health' | 'setup'>, onl
   const items: Record<string, SetupItemState> = {
     place: b.needsSetup ? 'todo' : 'ok',
     vt: auto(h, 'vtLock'),
-    grub: auto(h, 'grubPassword'),
+    grub: grubState(h, schoolGrub || Boolean(b.grubHash), Boolean(s.grubSkip)),
     bios: m.bios ?? 'todo',
     source: m.source ?? 'todo',
     admin: m.admin ?? 'todo',

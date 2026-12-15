@@ -121,6 +121,8 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       update: { channel: board.channel, manifestUrl: manifestUrl(await effectiveChannel({ db, env }, board.channel)) },
       // Kilit ekranı arka planı: hazır tema ya da okulun görseli (yalnızca bu okulun yüklediği görsel)
       lockBg: lockBackground(school),
+      // Açılış menüsü (GRUB) şifresi: okulun ya da kurulumda bu tahtaya konan şifrenin GRUB özeti; null kullanılmıyor (0.28.0)
+      grub: school.boardGrubHash ?? board.grubHash ?? null,
       // Kilit ekranında pano bilgileri (teneffüste ve ders dışında); kapalıysa null ve kilit ekranı eski hâlinde
       pano: empty ? null : await lockPano(db, school, board, day.date, now, day.dutyAll),
     };

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ChevronDown, Copy, FileSpreadsheet, RefreshCw, Tool } from '../components/icons.tsx';
 import { confirm } from '../components/confirm.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Button, Card, EmptyState, Segmented, Spinner, Toggle } from '../components/ui.tsx';
+import { Button, Card, EmptyState, Field, PasswordInput, Segmented, Spinner, Toggle } from '../components/ui.tsx';
 import { api, downloadFile } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useSchool, useSchoolPath, type School } from '../lib/data.ts';
@@ -715,6 +715,99 @@ export function UsbCard() {
           );
         })}
       </div>
+    </Card>
+  );
+}
+
+/* ---------------- Açılış menüsü (GRUB) şifresi ---------------- */
+
+/** GRUB ekranında klavye İngilizce düzendedir: sunucudaki kuralla aynı (Türkçe harf ve i harfi yok) */
+const GRUB_RE = /^[A-HJ-Za-hj-z0-9]{8,32}$/;
+
+export function GrubCard() {
+  const path = useSchoolPath();
+  const { schoolId } = useAuth();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: [schoolId, 'boards', 'grub'], queryFn: () => api<{ set: boolean }>(`${path}/boards/grub`) });
+  const set = q.data?.set ?? false;
+  const [pick, setPick] = useState<'off' | 'on' | null>(null);
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const mode = pick ?? (set ? 'on' : 'off');
+  const bad = pw.length > 0 && !GRUB_RE.test(pw);
+  const save = async (password: string | null) => {
+    setBusy(true);
+    try {
+      const data = await api<{ set: boolean }>(`${path}/boards/grub`, { method: 'PUT', body: { password } });
+      qc.setQueryData([schoolId, 'boards', 'grub'], data);
+      void qc.invalidateQueries({ queryKey: [schoolId, 'boards'] });
+      setPw('');
+      setPick(null);
+      toast.success(password ? 'Kaydedildi. Tahtalar birkaç dakika içinde kurar.' : 'Kaydedildi');
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chooseOff = async () => {
+    if (mode === 'off' || busy) return;
+    if (!set) return setPick('off');
+    const ok = await confirm({ title: 'Açılış menüsü şifresi kaldırılsın mı?', message: 'Şifre bütün tahtalardan kaldırılır. Tahtada elle konmuş şifrelere dokunulmaz.', tone: 'warning', confirmLabel: 'Kaldır' });
+    if (ok) void save(null);
+  };
+  const options = [
+    { value: 'off' as const, title: 'Kullanma', onClick: () => void chooseOff() },
+    { value: 'on' as const, title: 'Şifre koy', onClick: () => setPick('on') },
+  ];
+  return (
+    <Card className="p-5">
+      <h2 className="text-base font-bold">Açılış menüsü şifresi</h2>
+      <p className="mt-0.5 text-xs text-slate-500">Bütün tahtalara kendiliğinden kurulur. Tahta yine şifresiz açılır; şifre yalnızca açılış menüsünü değiştirmek için sorulur. Şifre sunucuda açık olarak tutulmaz.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Açılış menüsü şifresi">
+        {options.map((o) => {
+          const on = mode === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={busy || !q.data}
+              onClick={o.onClick}
+              className={clsx('flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors', on ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400')}
+            >
+              <span className={clsx('size-4 shrink-0 rounded-full', on ? 'border-[5px] border-brand-600' : 'border-2 border-slate-400')} />
+              <span className="text-sm font-bold">{o.title}</span>
+            </button>
+          );
+        })}
+      </div>
+      {mode === 'on' && (
+        <form
+          className="mt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (GRUB_RE.test(pw)) void save(pw);
+          }}
+        >
+          {set && <p className="mb-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">Şifre konuldu. Değiştirmek için yeni şifreyi yazın.</p>}
+          <Field label={set ? 'Yeni şifre' : 'Şifre'} error={bad ? 'Yalnızca İngilizce harf ve rakam kullanın; Türkçe harf ve “i” harfi olmaz (8–32 karakter).' : undefined} help="Açılış menüsünde kullanıcı adı “okul” olarak sorulur. Şifreyi okulun yönetici şifreleriyle birlikte saklayın.">
+            {(id) => (
+              <div className="flex gap-2">
+                <input type="text" autoComplete="username" value="okul" readOnly hidden />
+                <div className="min-w-0 flex-1">
+                  <PasswordInput id={id} autoComplete="new-password" value={pw} invalid={bad} onChange={(e) => setPw(e.target.value)} />
+                </div>
+                <Button type="submit" disabled={busy || !GRUB_RE.test(pw)}>
+                  {set ? 'Değiştir' : 'Kaydet'}
+                </Button>
+              </div>
+            )}
+          </Field>
+        </form>
+      )}
     </Card>
   );
 }

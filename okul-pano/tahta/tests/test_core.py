@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from okulyayin_tahta import crypto, diagnostics, jobs, lifecycle, outbox, panelkeys, planner, sessions, updater  # noqa: E402
+from okulyayin_tahta import crypto, diagnostics, grub, jobs, lifecycle, outbox, panelkeys, planner, sessions, updater  # noqa: E402
 
 PERIODS = [
     {"no": 1, "start": "08:30", "end": "09:10"},
@@ -741,3 +741,65 @@ class LockOffTest(unittest.TestCase):
         a = self.agent({"lockOff": True, "emergency": {"type": "fire"}})
         self.assertFalse(a.lock_off())
         self.assertFalse(a.is_open())
+
+
+class GrubTest(unittest.TestCase):
+    """Açılış menüsü şifresi: okulun belirlediği özet kurulur; elle konan şifreye dokunulmaz"""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.p = grub.Paths(self.root)
+        os.makedirs(os.path.dirname(self.p.linux_script))
+        os.makedirs(os.path.dirname(self.p.apt_hook))
+        os.makedirs(os.path.dirname(self.p.grub_cfg))
+        with open(self.p.linux_script, "w") as f:
+            f.write('#!/bin/sh\nCLASS="--class gnu-linux --class os"\necho menu\n')
+        self.runs = 0
+
+    def tearDown(self):
+        shutil.rmtree(self.root)
+
+    def fake_update(self):
+        """update-grub yerine: şifre betiği varsa menü şifreli, açılış satırı 10_linux'taki CLASS ile"""
+        self.runs += 1
+        with open(self.p.linux_script) as f:
+            cls = f.read().split('CLASS="')[1].split('"')[0]
+        text = "menuentry 'Pardus' {} {{\n}}\n".format(cls)
+        if os.path.exists(self.p.pass_script):
+            text = "password_pbkdf2 okul x\n" + text
+        with open(self.p.grub_cfg, "w") as f:
+            f.write(text)
+
+    def test_hash_format(self):
+        h = grub.pbkdf2("deneme123")
+        self.assertTrue(grub.valid_hash(h))
+        self.assertFalse(grub.valid_hash("grub.pbkdf2.sha512.10000.abc.def\npassword x"))
+
+    def test_apply_and_remove_managed(self):
+        h = grub.pbkdf2("deneme123")
+        self.assertEqual(grub.sync_action(h, self.p), "apply")
+        grub.apply(h, self.p, self.fake_update)
+        self.assertTrue(grub.boots_without_password(self.p))
+        self.assertEqual(grub.managed_hash(self.p), h)
+        self.assertIsNone(grub.sync_action(h, self.p))
+        self.assertEqual(grub.sync_action(None, self.p), "remove")
+        grub.sync(None, self.p, self.fake_update)
+        self.assertFalse(os.path.exists(self.p.pass_script))
+        with open(self.p.linux_script) as f:
+            self.assertNotIn("--unrestricted", f.read())
+
+    def test_manual_password_kept(self):
+        grub.apply(grub.pbkdf2("elle1234"), self.p, self.fake_update, managed=False)
+        self.assertIsNone(grub.sync_action(None, self.p))
+        self.assertTrue(os.path.exists(self.p.pass_script))
+
+    def test_rollback_when_boot_would_ask(self):
+        def broken():
+            self.runs += 1
+            with open(self.p.grub_cfg, "w") as f:
+                f.write("password_pbkdf2 okul x\nmenuentry 'Pardus' --class os {\n}\n")
+
+        with self.assertRaises(RuntimeError):
+            grub.apply(grub.pbkdf2("deneme123"), self.p, broken)
+        self.assertFalse(os.path.exists(self.p.pass_script))
+        self.assertIsNone(grub.managed_hash(self.p))

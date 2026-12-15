@@ -307,8 +307,8 @@ doldurulur. Yalnızca idare ve tahta sorumluları açar.
 
 1. **Tür ve yer** (zorunlu): sınıf ya da atölye, sınıf/kullanan sınıflar ve dersler, kat.
 2. **Kurallar**: teneffüste açık kalma, ses üst sınırı, gürültü uyarısı; okulun ayarıyla dolu gelir.
-3. **Güvenlik**: konsola geçiş kapalı (`vtLock`) ve açılış menüsü şifresi (`grubPassword`) tahtanın kendisi
-   denetler ve sağlık bildiriminde gönderir (0.21.0 öncesi "bilinmiyor"). BIOS şifresi, kaynak kilidi ve yönetici
+3. **Güvenlik**: konsola geçiş kapalı (`vtLock`) ve açılış menüsü şifresi (`grubPassword`, isteğe bağlı; bkz.
+   "Açılış menüsü şifresi okuldan") tahtanın kendisi denetler ve sağlık bildiriminde gönderir (0.21.0 öncesi "bilinmiyor"). BIOS şifresi, kaynak kilidi ve yönetici
    şifresi tahtadan doğrulanamaz: kurulumu yapan "Tamam" ya da "Sonra" işaretler.
 4. **Bağlantı ve saat** (zorunlu): tahta bağlı, saat farkı 1 dakikadan az.
 5. **Deneme** (zorunlu): telefondan aç, kilitle; ses denemesinde tahta üç kez uyarı sesi çalar ("Duydum"). Ses, sesli
@@ -485,3 +485,20 @@ sunucu plana `lockOff: true` yazar. Tahta programı bu durumda kilit ekranını 
 güncellemeler ders dışında kurulur. Acil durum ekranı yine her şeyin üstündedir. Eski sürümlü tahtalar da açık kalsın
 diye sunucu ayrıca 6 saatlik açık kalma süresi gönderir. Yeni tahta eşleştirilemez. Paket dönünce plan yeniden gelir
 ve kilit kendiliğinden başlar. Okul müdürüne "Paketiniz" bildirimi gider.
+
+## Açılış menüsü şifresi okuldan (0.28.0, telefon 1.54.38)
+
+- Şifre isteğe bağlıdır. Okul panelde **Akıllı tahtalar › Ayarlar › Kurulum › Açılış menüsü şifresi**'nde "Kullanma"
+  ya da "Şifre koy" seçer. Sunucu şifrenin kendisini tutmaz; yalnızca GRUB özetini (`grub.pbkdf2.sha512.10000`, 64
+  bayt tuz) `schools.board_grub_hash` sütununda saklar. Şifre geri okunamaz, yalnızca değiştirilir.
+- Telefondaki kurulum listesinde (Güvenlik) okul şifre koymadıysa bu tahtaya şifre konabilir ("Tahtaya kur") ya da adım
+  atlanır ("Bu adımı atla"). Tahtaya özel özet `boards.grub_hash` sütunundadır; okulun şifresi varsa okulunki geçerlidir.
+- Plan `grub` alanında özeti gönderir (yoksa `null`). Tahta (0.28.0) özet değişince kurar ya da kaldırır
+  (`okulyayin_tahta/grub.py`); kurduğu özeti `/var/lib/okulyayin-tahta/grub.json`'a yazar. Okul "Kullanma"ya geçince
+  yalnızca kendi kurduğu şifreyi kaldırır; tahtada `sudo okulyayin-tahta-grub-sifre` ile elle konan şifreye dokunmaz.
+  Aynı istek bir kez denenir (update-grub ağır iştir); hata olursa hizmet yeniden başlayınca tekrar denenir.
+- Durumlar: "Kuruldu" (tahta şifreyi bildirdi), "Kullanılmıyor (okul seçimi)", "Kullanılmıyor (atlandı)" (ikisi de
+  eksik sayılmaz), "Kuruluyor" (tahta henüz bildirmedi) ve "Kurulmadı" (istendi ama tahtada yok; eski sürümde de böyle).
+- GRUB ekranında klavye İngilizce (US) düzendedir: Türkçe harfler yazılamaz, Türkçe klavyedeki "i" tuşu başka harf
+  verir. Bu yüzden şifrede yalnızca İngilizce harfler (i ve I hariç) ve rakamlar kabul edilir (8–32 karakter).
+  Kullanıcı adı `okul`.

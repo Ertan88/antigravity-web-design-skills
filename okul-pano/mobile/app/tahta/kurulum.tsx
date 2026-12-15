@@ -11,7 +11,7 @@ import { useSchoolInfo } from '../../src/data.ts';
 import { classLabel } from '../../src/day.ts';
 import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
-import { Button, Card, Chip, ErrorNote, Icon, Loading, Screen, T, ToggleRow } from '../../src/ui.tsx';
+import { Button, Card, Chip, ErrorNote, Field, Icon, Loading, Screen, T, ToggleRow } from '../../src/ui.tsx';
 
 /*
  * Tahta ilk kurulumu (tasarım B): telefonda kontrol listesi. Altı bölüm istenen sırada doldurulur; her bölümün
@@ -83,6 +83,70 @@ function CheckRow({ title, help, item, mark, onMark }: { title: string; help?: s
   );
 }
 
+/** GRUB ekranında klavye İngilizce düzendedir: sunucudaki kuralla aynı (Türkçe harf ve i harfi yok) */
+const GRUB_RE = /^[A-HJ-Za-hj-z0-9]{8,32}$/;
+
+/**
+ * Açılış menüsü şifresi (isteğe bağlı adım). Okul panelden şifre koyduysa tahta onu kendisi kurar; koymadıysa burada
+ * bu tahtaya şifre konabilir ya da adım atlanır. Kullanılmıyorsa eksik sayılmaz.
+ */
+function GrubStep({ item, busy, onSave, onSkip }: { item: BoardSetupItem; busy: boolean; onSave: (password: string) => Promise<boolean>; onSkip: () => void }) {
+  const [pw, setPw] = useState('');
+  const [form, setForm] = useState(false);
+  const bad = pw.length > 0 && !GRUB_RE.test(pw);
+  const label = item === 'ok' ? 'Kuruldu' : item === 'off' ? 'Kullanılmıyor (okul seçimi)' : item === 'skip' ? 'Kullanılmıyor (atlandı)' : item === 'bad' ? 'Kurulmadı' : 'Kuruluyor';
+  const color = item === 'ok' ? colors.success : item === 'off' || item === 'skip' ? colors.muted : item === 'bad' ? colors.danger : colors.warning;
+  const showForm = item === 'off' || (item === 'skip' && form);
+  return (
+    <View style={{ gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ flex: 1, fontSize: font.md, fontWeight: '700', color: colors.ink }}>Açılış menüsü şifresi</Text>
+        <Text style={{ fontSize: font.sm, fontWeight: '800', color }}>{label}</Text>
+      </View>
+      {item === 'bad' || item === 'unknown' ? (
+        <T size={font.sm} color={colors.muted}>
+          Şifreyi tahta kendisi kurar (tahta programı 0.28.0 ve sonrası). Tahta güncellenince birkaç dakika içinde kurulur; tahta yine şifresiz açılır.
+        </T>
+      ) : item === 'skip' && !form ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Chip label="Şifre koy" icon="key-outline" onPress={() => setForm(true)} />
+        </View>
+      ) : null}
+      {showForm && (
+        <>
+          <T size={font.sm} color={colors.muted}>
+            İsteğe bağlıdır. Koyarsanız tahtanın kurtarma kipi şifreyle korunur.
+          </T>
+          <Field
+            label="Şifre"
+            value={pw}
+            onChangeText={setPw}
+            secureTextEntry
+            autoComplete="new-password"
+            autoCapitalize="none"
+            error={bad ? 'Yalnızca İngilizce harf ve rakam kullanın; Türkçe harf ve “i” harfi olmaz (8–32 karakter).' : undefined}
+            help="Açılış menüsünde kullanıcı adı “okul” olarak sorulur. Şifreyi okulun yönetici şifreleriyle birlikte saklayın."
+          />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Button icon="shield-checkmark-outline" loading={busy} disabled={busy || !GRUB_RE.test(pw)} onPress={() => void onSave(pw).then((ok) => ok && setPw(''))}>
+                Tahtaya kur
+              </Button>
+            </View>
+            {item !== 'skip' && (
+              <View style={{ flex: 1 }}>
+                <Button variant="secondary" disabled={busy} onPress={onSkip}>
+                  Bu adımı atla
+                </Button>
+              </View>
+            )}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 const VOLUMES = [null, 50, 60, 70, 80, 90, 100] as const;
 
 export default function TahtaKurulum() {
@@ -127,7 +191,8 @@ export default function TahtaKurulum() {
 
   // Bölümlerin durumu
   const placeOk = it.place === 'ok';
-  const security = [it.vt, it.grub, it.bios, it.source, it.admin];
+  // Açılış menüsü şifresi isteğe bağlı: kullanılmıyorsa (okul seçimi ya da atlandı) eksik sayılmaz
+  const security = [it.vt, it.grub, it.bios, it.source, it.admin].filter((x) => x !== 'off' && x !== 'skip');
   const secMissing = security.filter((x) => x !== 'ok').length;
   // Rozet: eksik olanlar ve sonraya bırakılanlar ayrı sayılır ("Sonra" bitirmeyi engellemez)
   const secBad = security.filter((x) => x === 'todo' || x === 'bad').length;
@@ -193,10 +258,10 @@ export default function TahtaKurulum() {
         onPress={() => toggle('security')}
       >
         <T size={font.sm} color={colors.muted}>
-          Bitirmek için BIOS, kaynak kilidi ve yönetici şifresinde “Tamam” ya da “Sonra” seçmeniz yeterli. Diğer ikisini tahta kendisi denetler.
+          Bitirmek için BIOS, kaynak kilidi ve yönetici şifresinde “Tamam” ya da “Sonra” seçmeniz yeterli. Konsola geçişi ve açılış menüsü şifresini tahta kendisi denetler.
         </T>
         <CheckRow title="Konsola geçiş kapalı" help={it.vt === 'bad' ? 'Tahta programını yeniden kurun; kilit ayarı programla gelir.' : it.vt === 'unknown' ? 'Tahta programı 0.21.0 ve sonrası denetler.' : 'Tahta denetler.'} item={it.vt} />
-        <CheckRow title="Açılış menüsü şifresi" help={it.grub === 'bad' ? 'Açılış menüsünden kurtarma kipine geçilip kilit atlatılabilir. Tahtada terminali açıp “sudo okulyayin-tahta-grub-sifre” yazın; şifreyi iki kez sorar. Tahta yine şifresiz açılır.' : it.grub === 'unknown' ? 'Tahta programı 0.21.0 ve sonrası denetler.' : 'Tahta denetler.'} item={it.grub} />
+        <GrubStep item={it.grub} busy={busy === 'grub'} onSave={(password) => call('grub', () => api(`${base}/${id}/grub`, { method: 'PUT', body: { password } }))} onSkip={() => void call('grub', () => api(`${base}/${id}/grub`, { method: 'PUT', body: { skip: true } }))} />
         <CheckRow title="BIOS şifresi" help="USB'den başka sistem açılamasın. Şifreyi ilçe biliyorsa “Sonra” seçin." item={it.bios} mark={(v) => void mark('bios', v)} onMark={busy === 'mark-bios'} />
         <CheckRow title="Kaynak kilidi" help="Tahtanın kumandasından HDMI ya da Android'e geçiş kapalı." item={it.source} mark={(v) => void mark('source', v)} onMark={busy === 'mark-source'} />
         <CheckRow title="Yönetici şifresi değişti" help="Pardus'un etapadmin şifresi okulun bildiği yeni şifre." item={it.admin} mark={(v) => void mark('admin', v)} onMark={busy === 'mark-admin'} />

@@ -127,7 +127,7 @@ export function makeCtx(app: FastifyInstance) {
       roomSubjects: b.roomSubjects ?? [],
       needsSetup: b.needsSetup,
       /** İlk kurulum kontrol listesi: yönetene ayrıntı, öğretmene yalnızca kurulup kurulmadığı */
-      setup: showWho ? setupView(b, boardHub.isOnline(b.id)) : { done: setupView(b, false).done },
+      setup: showWho ? setupView(b, boardHub.isOnline(b.id), Boolean(req.ctx.school.boardGrubHash)) : { done: setupView(b, false).done },
       removeRequested: Boolean(b.removeRequestedAt),
       paired: Boolean(b.tokenHash),
       online: boardHub.isOnline(b.id),

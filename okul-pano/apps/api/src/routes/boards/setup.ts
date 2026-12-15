@@ -4,13 +4,14 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, UUID_RE } from '../../context.ts';
-import { boardEnrollKeys, boardEvents, boardPairings, boardPlanAreas, boards } from '../../db/schema.ts';
+import { boardEnrollKeys, boardEvents, boardPairings, boardPlanAreas, boards, schools } from '../../db/schema.ts';
 import type { Board } from '../../lib/boards.ts';
 import { boardHub, offlineCode } from '../../lib/boards.ts';
 import { canFinish, setupView, SETUP_LATER_OK, SETUP_MANUAL, type BoardSetup } from '../../lib/boardSetup.ts';
 import { pairingCode, sha256 } from '../../lib/crypto.ts';
 import { badRequest, forbidden, notFound, parse } from '../../lib/errors.ts';
 import { beepWav } from '../../lib/beepWav.ts';
+import { GRUB_PASSWORD_HELP, GRUB_PASSWORD_RE, grubHash } from '../../lib/grubHash.ts';
 import { boardSchema, versionLess } from './common.ts';
 import type { Ctx } from './context.ts';
 
@@ -192,6 +193,45 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
     return (await toPublic([updated!], req))[0];
   });
 
+  /* ---------- Açılış menüsü (GRUB) şifresi (isteğe bağlı) ---------- */
+
+  const grubPassword = z.string().regex(GRUB_PASSWORD_RE, GRUB_PASSWORD_HELP);
+  const refreshAll = async (schoolId: string) => {
+    const rows = await db.select({ id: boards.id }).from(boards).where(eq(boards.schoolId, schoolId));
+    for (const r of rows) boardHub.send(r.id, { type: 'plan' });
+  };
+
+  /** Okulun seçimi: şifre konduysa bütün tahtalara kendiliğinden kurulur (şifrenin kendisi gösterilmez) */
+  app.get(`${base}/grub`, manage, async (req) => ({ set: Boolean(req.ctx.school.boardGrubHash) }));
+
+  /** "Şifre koy" (yeni şifre) ya da "Kullanma" (null): sunucuda yalnızca GRUB özeti tutulur */
+  app.put(`${base}/grub`, { ...manage, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const body = parse(z.object({ password: grubPassword.nullable() }), req.body);
+    const hash = body.password ? grubHash(body.password) : null;
+    await db.update(schools).set({ boardGrubHash: hash }).where(eq(schools.id, req.ctx.schoolId));
+    await audit(req, 'update', 'Tahta açılış menüsü şifresi', req.ctx.schoolId, hash ? 'Şifre konuldu' : 'Kullanılmıyor');
+    await refreshAll(req.ctx.schoolId);
+    return { set: Boolean(hash) };
+  });
+
+  /**
+   * Kurulum sihirbazındaki isteğe bağlı adım: bu tahtaya şifre koy ya da adımı atla. Okulun şifresi varsa o kullanılır
+   * (tahtaya özel şifre okulunkini geçmez; bkz. plan).
+   */
+  app.put(`${base}/:id/grub`, { ...manage, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const b = await loadBoard(req);
+    const body = parse(z.union([z.object({ password: grubPassword }), z.object({ skip: z.boolean() })]), req.body);
+    const cur = (b.setup ?? {}) as BoardSetup;
+    const patch =
+      'password' in body
+        ? { grubHash: grubHash(body.password), setup: { ...cur, grubSkip: false } }
+        : { ...(body.skip ? { grubHash: null } : {}), setup: { ...cur, grubSkip: body.skip } };
+    const [updated] = await db.update(boards).set(patch).where(eq(boards.id, b.id)).returning();
+    if ('password' in body) await audit(req, 'update', 'Tahta açılış menüsü şifresi', b.id, b.name);
+    boardHub.send(b.id, { type: 'plan' });
+    return (await toPublic([updated!], req))[0];
+  });
+
   /**
    * Ses denemesi: tahta üç kez uyarı sesi çalar ve bandında "Ses denemesi" yazar; telefonda "Duydum" işaretlenir.
    * Ses, sesli anons gibi kayıt olarak gönderilir: anonsu çalabilen her tahta sürümü bunu da çalar (uyarı sesi
@@ -212,7 +252,7 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
   /** Kurulumu bitir: zorunlu adımlar tamamsa; "Sonra" denenler panelde "Kurulum eksik" olarak kalır */
   app.post(`${base}/:id/setup/finish`, manage, async (req) => {
     const b = await loadBoard(req);
-    const why = canFinish(setupView(b, boardHub.isOnline(b.id)));
+    const why = canFinish(setupView(b, boardHub.isOnline(b.id), Boolean(req.ctx.school.boardGrubHash)));
     if (why) throw badRequest(why);
     const cur = (b.setup ?? {}) as BoardSetup;
     const [updated] = await db.update(boards).set({ setup: { ...cur, legacy: false, doneAt: new Date().toISOString() } }).where(eq(boards.id, b.id)).returning();

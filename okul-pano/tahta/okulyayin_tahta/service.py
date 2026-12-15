@@ -23,7 +23,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import VERSION, crypto, desktop, diagnostics, jobs, lifecycle, netcheck, outbox, panelkeys, planner, updater
+from . import VERSION, crypto, desktop, diagnostics, grub, jobs, lifecycle, netcheck, outbox, panelkeys, planner, updater
 
 CONFIG_PATH = os.environ.get("OYT_CONFIG", "/etc/okulyayin-tahta/config.json")
 STATE_DIR = os.environ.get("OYT_STATE_DIR", "/var/lib/okulyayin-tahta")
@@ -101,6 +101,7 @@ class Agent:
         self.state_path = os.path.join(STATE_DIR, "state.json")
         self.state = load_json(self.state_path, {})
         self.plan = load_json(os.path.join(STATE_DIR, "plan.json"), None)
+        self.grub_want = False  # son uygulanan açılış menüsü şifresi isteği (False: henüz plan gelmedi)
         self.lock = threading.RLock()
         self.unlocked_until = None
         self.lesson_end = None
@@ -454,9 +455,32 @@ class Agent:
         threading.Thread(target=self.fetch_logo, args=((plan.get("school") or {}).get("logoUrl"),), daemon=True).start()
         threading.Thread(target=self.fetch_lock_image, args=(planner.lock_bg(plan.get("lockBg"))["imageUrl"],), daemon=True).start()
         threading.Thread(target=self.fetch_pano_images, args=(planner.pano_image_urls(plan),), daemon=True).start()
+        if "grub" in plan:
+            self.sync_grub(plan.get("grub"))
         if plan.get("remove"):
             threading.Thread(target=self.uninstall, args=("panelden",), daemon=True).start()
         return True
+
+    def sync_grub(self, want):
+        """Açılış menüsü şifresi (okulun panelden belirlediği GRUB özeti): değişince kurulur ya da kaldırılır.
+        Aynı istek bir kez denenir (update-grub ağır iştir; hata olursa hizmet yeniden başlayınca tekrar denenir)."""
+        with self.lock:
+            if self.grub_want == (want or None):
+                return
+            self.grub_want = want or None
+        if grub.sync_action(want) is None:
+            return
+
+        def run():
+            try:
+                act = grub.sync(want)
+                if act:
+                    log("açılış menüsü şifresi:", "kuruldu" if act == "apply" else "kaldırıldı")
+                    self.post_status()
+            except Exception as e:
+                log("açılış menüsü şifresi kurulamadı:", e)
+
+        threading.Thread(target=run, daemon=True).start()
 
     def fetch_logo(self, url):
         """Okulun panoya yüklediği logo: kilit ekranının sol üstünde (yoksa okul simgesi)"""
