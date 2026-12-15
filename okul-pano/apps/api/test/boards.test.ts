@@ -1,5 +1,7 @@
 import { EMPTY_PLAN_MS, NUDGE_EVERY_MS, emptyPlanFor, runBoardUpdateNudge } from '../src/lib/boardUpdateNudge.ts';
 import { eq } from 'drizzle-orm';
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { isoCBOR } from '@simplewebauthn/server/helpers';
 import { boards } from '../src/db/schema.ts';
 import { runBoardUsage } from '../src/lib/boardUsage.ts';
 import { boardCondition, boardHub } from '../src/lib/boards.ts';
@@ -947,6 +949,49 @@ describe('akıllı tahta', () => {
     expect((await as('Ayşe', 'GET', path('boards/my-lesson'), LESSON)).json().board).toBeNull();
     expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { bio: true }), 403);
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardBioUnlock: true } }), 200);
+  });
+
+  it('web sürümünde Face ID: cihaz tanıtılır, imza sunucuda doğrulanır; tanıtılmamış ya da sahte imza açmaz', async () => {
+    const origin = 'http://localhost:5173';
+    const key = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const jwk = key.publicKey.export({ format: 'jwk' }) as { x: string; y: string };
+    const credId = randomBytes(16);
+    const rpHash = createHash('sha256').update('localhost').digest();
+    const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64url');
+    const client = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+    const call = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) =>
+      t.app.inject({ method, url, headers: { authorization: `Bearer ${tokens.Ayşe}`, origin, 'x-test-now': LESSON }, ...(payload ? { payload } : {}) });
+    // Kayıt: yazılımsal doğrulayıcı (none biçimi, kullanıcı doğrulandı)
+    const reg = (await call('POST', '/api/me/passkeys/options')).json();
+    expect(reg.rp.id).toBe('localhost');
+    const cose = new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, 'base64url')], [-3, Buffer.from(jwk.y, 'base64url')]]);
+    const counter = (n: number) => Buffer.from([0, 0, 0, n]);
+    const authData = Buffer.concat([rpHash, Buffer.from([0x45]), counter(0), Buffer.alloc(16), Buffer.from([0, credId.length]), credId, Buffer.from(isoCBOR.encode(cose))]);
+    const attestation = isoCBOR.encode(new Map<string, unknown>([['fmt', 'none'], ['attStmt', new Map()], ['authData', new Uint8Array(authData)]]) as never);
+    const regRes = { id: b64(credId), rawId: b64(credId), type: 'public-key', clientExtensionResults: {}, response: { clientDataJSON: b64(client('webauthn.create', reg.challenge)), attestationObject: b64(attestation), transports: ['internal'] } };
+    expectStatus(await call('POST', '/api/me/passkeys', { response: regRes }), 201);
+    expect((await call('GET', '/api/me/passkeys')).json()).toHaveLength(1);
+    // Aynı meydan okuma ikinci kez kullanılamaz
+    expectStatus(await call('POST', '/api/me/passkeys', { response: regRes }), 400);
+    const assertion = async (n: number, tamper = false) => {
+      const opts = (await call('POST', path(`boards/${boardId}/unlock/passkey-options`))).json();
+      expect(opts.allowCredentials[0].id).toBe(b64(credId));
+      const ad = Buffer.concat([rpHash, Buffer.from([0x05]), counter(n)]);
+      const cd = client('webauthn.get', opts.challenge);
+      const sig = sign('sha256', Buffer.concat([ad, createHash('sha256').update(cd).digest()]), key.privateKey);
+      if (tamper) sig[sig.length - 1] = sig.at(-1)! ^ 1;
+      return { id: b64(credId), rawId: b64(credId), type: 'public-key', clientExtensionResults: {}, response: { clientDataJSON: b64(cd), authenticatorData: b64(ad), signature: b64(sig) } };
+    };
+    expectStatus(await call('POST', path(`boards/${boardId}/unlock`), { passkey: await assertion(1, true) }), 400);
+    const ok = await call('POST', path(`boards/${boardId}/unlock`), { passkey: await assertion(2) });
+    expect(ok.json()).toMatchObject({ ok: true, as: 'lesson' });
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+    // Başka öğretmenin tanıtılmış cihazı yok
+    expectStatus(await as('Burak', 'POST', path(`boards/${boardId}/unlock/passkey-options`), LESSON), 400);
+    // Cihaz kaldırılınca açılmaz
+    const id = (await call('GET', '/api/me/passkeys')).json()[0].id;
+    expectStatus(await call('DELETE', `/api/me/passkeys/${id}`), 204);
+    expectStatus(await call('POST', path(`boards/${boardId}/unlock/passkey-options`)), 400);
   });
 
   it('bağlantı gönderme: yalnızca http ve https; kilitli ya da internetsiz tahtaya gitmez; açık tahtaya gider', async () => {

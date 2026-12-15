@@ -113,6 +113,28 @@ export const trustedDevices = pgTable(
   (t) => [index('trusted_devices_user_idx').on(t.userId)],
 );
 
+/**
+ * Geçiş anahtarı (WebAuthn): telefonun web sürümünde Face ID ya da parmak iziyle tahta açma. Sunucuda yalnızca açık
+ * anahtar tutulur; biyometrik veri cihazdan çıkmaz.
+ */
+export const passkeys = pgTable(
+  'passkeys',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    credentialId: text('credential_id').notNull().unique(),
+    publicKey: text('public_key').notNull(),
+    counter: integer('counter').notNull().default(0),
+    transports: jsonb('transports').$type<string[]>(),
+    deviceName: text('device_name'),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  },
+  (t) => [index('passkeys_user_idx').on(t.userId)],
+);
+
 export const sessions = pgTable(
   'sessions',
   {

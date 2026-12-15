@@ -7,6 +7,7 @@ import { AccountCard } from '../../src/accountCard.tsx';
 import { api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
 import { timeAgo } from '../../src/day.ts';
+import { PasskeyCard } from '../../src/passkey.tsx';
 import { SECURITY_KEY, useSecurity } from '../../src/security.ts';
 import { colors, font } from '../../src/theme.ts';
 import { Badge, Banner, Button, Card, ErrorNote, ListRow, Loading, Screen, SectionTitle, T, confirm } from '../../src/ui.tsx';
@@ -61,6 +62,8 @@ export function SecurityContent() {
         />
         {!me?.user.isSuperAdmin && <ListRow tile={{ icon: 'trash-outline', tone: 'rose' }} title="Hesabı sil" subtitle="Giriş hesabınız silinir; okul kayıtları kalır" onPress={() => router.push('/hesap/sil')} last />}
       </Card>
+
+      <PasskeyCard />
 
       <View style={{ gap: 6 }}>
         <SectionTitle>Açık oturumlar</SectionTitle>

@@ -14,7 +14,7 @@ import { Button, Card, Icon, Loading, Screen, T } from '../../src/ui.tsx';
  */
 export default function TahtaBenim() {
   const q = useBoards();
-  const { lesson, title, busy, error, unlock: bio } = useBioUnlock();
+  const { lesson, title, label, busy, error, unlock: bio } = useBioUnlock();
   if (q.isLoading) return <Screen back title="Akıllı tahta">{<Loading />}</Screen>;
   const mine = q.data?.find((b) => b.mine);
   if (mine) return <Redirect href={`/tahta/${mine.id}`} />;
@@ -57,8 +57,8 @@ export default function TahtaBenim() {
         </T>
       )}
       {lesson && (
-        <Button icon="finger-print" loading={busy} onPress={() => void bio()}>
-          Parmak iziyle aç
+        <Button icon={label.startsWith('Face') ? 'face-id' : 'finger-print'} loading={busy} onPress={() => void bio()}>
+          {label}
         </Button>
       )}
       <Button variant={lesson ? 'secondary' : 'primary'} icon="qr-code-outline" onPress={() => router.push('/tahta/okut')}>
@@ -69,7 +69,7 @@ export default function TahtaBenim() {
       </Button>
       {lesson && (
         <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
-          Parmak iziyle açma yalnızca kendi dersinizin tahtasında çalışır.
+          {`${label}ma yalnızca kendi dersinizin tahtasında çalışır.`}
         </T>
       )}
     </Screen>

@@ -10,6 +10,7 @@ import { type UnlockResult } from './boards.tsx';
 import { useSchoolQuery } from './data.ts';
 import { classLabel } from './day.ts';
 import { setLastResult } from './lastBoard.ts';
+import { bioName, passkeyAssertion, passkeySupported, useLocalPasskey } from './passkey.tsx';
 import { Text } from './text.tsx';
 import { colors, font } from './theme.ts';
 import { Button, Card, Icon, T } from './ui.tsx';
@@ -28,32 +29,45 @@ export function useBioUnlock() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Telefonun web sürümünde parmak izi yok
-  const lesson = Platform.OS !== 'web' && my.data?.board && !my.data.board.open ? my.data.board : null;
+  // Telefonun web sürümünde yalnızca Hesabım › Bu cihaz'dan tanıtılmış tarayıcıda (geçiş anahtarı, tasarım 5A)
+  const passkey = useLocalPasskey();
+  const web = Platform.OS === 'web';
+  const can = !web || (passkeySupported() && Boolean(passkey));
+  const lesson = can && my.data?.board && !my.data.board.open ? my.data.board : null;
+  const label = web ? `${bioName()} ile aç` : 'Parmak iziyle aç';
   const title = lesson ? (lesson.kind === 'workshop' ? lesson.name : lesson.className ? classLabel(lesson.className) : lesson.name) : '';
 
   const unlock = async () => {
     if (!lesson) return;
     setError(null);
     try {
+      if (web) {
+        const assertion = await passkeyAssertion(`${base}/${lesson.id}/unlock/passkey-options`);
+        if (!assertion) return;
+        setBusy(true);
+        return await done(await api<UnlockResult>(`${base}/${lesson.id}/unlock`, { method: 'POST', body: { passkey: assertion } }));
+      }
       if (!(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync()))
         return setError('Telefonunuzda parmak izi ya da yüz tanıma kurulu değil. Tahtadaki karekodu okutun.');
       const auth = await LocalAuthentication.authenticateAsync({ promptMessage: `${title} tahtasını aç`, cancelLabel: 'Vazgeç', disableDeviceFallback: true });
       if (!auth.success) return;
       setBusy(true);
-      const r = await api<UnlockResult>(`${base}/${lesson.id}/unlock`, { method: 'POST', body: { bio: true } });
-      await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
-      await qc.invalidateQueries({ queryKey: [school?.id, 'boards/my-lesson'] });
-      if (!r.ok) return setError(r.reason);
-      setLastResult(r);
-      router.push(`/tahta/${lesson.id}`);
+      await done(await api<UnlockResult>(`${base}/${lesson.id}/unlock`, { method: 'POST', body: { bio: true } }));
     } catch (e) {
       setError(errorText(e, 'Açılmadı'));
     } finally {
       setBusy(false);
     }
   };
-  return { lesson, title, busy, error, unlock };
+  const done = async (r: UnlockResult) => {
+    if (!lesson) return;
+    await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
+    await qc.invalidateQueries({ queryKey: [school?.id, 'boards/my-lesson'] });
+    if (!r.ok) return setError(r.reason);
+    setLastResult(r);
+    router.push(`/tahta/${lesson.id}`);
+  };
+  return { lesson, title, label, busy, error, unlock };
 }
 
 /**
@@ -63,7 +77,7 @@ export function useBioUnlock() {
  */
 export function MyLessonCard() {
   const { school } = useAuth();
-  const { lesson, title, busy, error, unlock } = useBioUnlock();
+  const { lesson, title, label, busy, error, unlock } = useBioUnlock();
   if (!school?.teacherId) return null;
   if (!lesson)
     return (
@@ -86,8 +100,8 @@ export function MyLessonCard() {
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button icon="finger-print" loading={busy} onPress={() => void unlock()} style={{ flex: 1.25 }}>
-          Parmak iziyle aç
+        <Button icon={label.startsWith('Face') ? 'face-id' : 'finger-print'} loading={busy} onPress={() => void unlock()} style={{ flex: 1.25 }}>
+          {label}
         </Button>
         <Button variant="secondary" icon="paperclip" onPress={() => router.push('/tahta/hazirla')} style={{ flex: 1 }}>
           Derslerimi hazırla

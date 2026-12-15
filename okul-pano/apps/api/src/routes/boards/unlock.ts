@@ -3,6 +3,8 @@ import { BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, PLAN_COLOR_KEYS, 
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+import { authenticationOptions, relyingParty, verifyPasskey } from '../../lib/passkeys.ts';
 import { audit } from '../../context.ts';
 import { boardEvents, boardPlanAreas, boards, lessonCovers, schools, timetableEntries, users } from '../../db/schema.ts';
 import {
@@ -131,10 +133,18 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     return reply.send({ ...r, boardId: b.id });
   });
 
+  /** Web sürümünde Face ID ile açma: cihaza imzalatılacak meydan okuma (yalnızca kullanıcının tanıttığı cihazlar) */
+  app.post(`${base}/:id/unlock/passkey-options`, { ...member, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    await loadBoard(req);
+    return authenticationOptions(db, relyingParty(app.deps.env.PUBLIC_URL, req), req.ctx.userId);
+  });
+
   app.post(`${base}/:id/unlock`, member, async (req, reply) => {
     const b = await loadBoard(req);
-    const { bio } = parse(z.object({ bio: z.boolean().optional() }), req.body ?? {});
-    const r = await unlock(req, b, bio ? 'bio' : 'remote');
+    const { bio, passkey } = parse(z.object({ bio: z.boolean().optional(), passkey: z.record(z.string(), z.unknown()).optional() }), req.body ?? {});
+    // Telefonun web sürümünde Face ID / parmak izi: cihazın imzası sunucuda doğrulanır, sonra parmak iziyle açma kuralı
+    if (passkey) await verifyPasskey(db, relyingParty(app.deps.env.PUBLIC_URL, req), req.ctx.userId, passkey as unknown as AuthenticationResponseJSON);
+    const r = await unlock(req, b, bio || passkey ? 'bio' : 'remote');
     return reply.send({ ...r, boardId: b.id });
   });
 

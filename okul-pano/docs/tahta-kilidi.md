@@ -513,3 +513,21 @@ ve kilit kendiliğinden başlar. Okul müdürüne "Paketiniz" bildirimi gider.
   30 saniye kartı kapatır (bir daha çıkmaz). "Şimdi yeniden başlat" yanlışlıkla basılmasın diye 2 saniye basılı
   tutulur (düğme dolar, erken bırakılırsa bir şey olmaz). Hizmet yalnızca tahta açıkken, yeniden başlatma bekliyorsa
   ve sınav ya da acil durum yokken kabul eder.
+
+## Web sürümünde Face ID ile açma (telefon 1.54.39)
+
+Uygulamada parmak iziyle açma telefonun kendi kilidiyle çalışır; telefonun web sürümünde (`/app`) bunun karşılığı
+tarayıcının geçiş anahtarıdır (WebAuthn).
+
+- Öğretmen Hesabım › Güvenlik › Bu cihaz'dan "Bu cihazı tanıt"a basar. Telefon Face ID ya da parmak izi ister ve bir
+  anahtar çifti oluşturur. Gizli anahtar telefonda kalır; sunucuya yalnızca açık anahtar gider (`passkeys` tablosu).
+  Yüz ya da parmak izi verisi telefondan hiç çıkmaz.
+- Tahta kartındaki "Face ID ile aç" (Android'de "Parmak iziyle aç"): sunucu tek kullanımlık bir istek üretir
+  (`POST …/boards/:id/unlock/passkey-options`, 5 dakika geçerli), telefon imzalar, sunucu imzayı açık anahtarla doğrular
+  (`POST …/boards/:id/unlock` gövdesinde `passkey`). Doğrulama geçince uygulamadaki parmak iziyle açmayla aynı kural
+  uygulanır: yalnızca kendi dersi, okul ayarında kapalıysa hiç.
+- Kullanıcı doğrulaması zorunludur (`userVerification: required`): ekran kilidi şifresi olmayan cihaz tanıtılamaz.
+- Anahtar yalnızca sunucunun alan adında geçerlidir (`PUBLIC_URL`). Alan adı değişirse cihazlar yeniden tanıtılır.
+- Şifre değişince (geçici şifreden kalıcı şifreye geçiş dahil) bütün geçiş anahtarları silinir.
+- Bekleyen istekler sunucu belleğinde tutulur; sunucu tam o sırada yeniden başlarsa bir kez daha basmak yeterlidir.
+

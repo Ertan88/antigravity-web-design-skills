@@ -3,6 +3,17 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (web sürümünde Face ID ile tahta açma; mobil 1.54.39)
+- [ ] iPhone'da Safari ile /app açılıyor; Hesabım › Güvenlik'te "Bu cihaz" kartında "Face ID ile tahta açma" yazıyor.
+      Android'de Chrome ile "Parmak izi ile tahta açma" yazıyor. Açık ve koyu temada okunuyor.
+- [ ] "Bu cihazı tanıt"a basınca telefon Face ID ya da parmak izi istiyor; sonra kartta "Açık" ve listede "Bu cihaz"
+      görünüyor.
+- [ ] Kendi dersinde tahta kilitliyken tahta kartında "Face ID ile aç" düğmesi çıkıyor; basınca karekod okutmadan
+      tahta açılıyor. Başkasının dersinde düğme çıkmıyor.
+- [ ] Okul ayarlarında parmak iziyle açma kapatılınca düğme web sürümünde de çıkmıyor.
+- [ ] Listede çöp kutusuna basınca onay penceresi çıkıyor; kaldırılınca düğme tahta kartından kalkıyor.
+- [ ] Şifre değiştirilince tanıtılmış cihazlar siliniyor; cihazı yeniden tanıtmak gerekiyor.
+
 ## 15 Aralık 2026 (Pardus güncellemesi göstergesi; tahta 0.28.1)
 - [ ] Pardus güncellemesi kurulurken kilit ekranının sol altında "Pardus güncelleniyor · %…" hapı var; yüzde artıyor,
       kartların üstüne binmiyor (teneffüste pano bilgileri açıkken de).

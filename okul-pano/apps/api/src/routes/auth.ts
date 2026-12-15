@@ -3,10 +3,11 @@ import { and, asc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { accessUser } from '../context.ts';
-import { accountLinks, auditLogs, memberships, trustedDevices, notifications, pushTokens, schools, sessions, teacherBranches, teachers, teacherTitles, timetableEntries, users } from '../db/schema.ts';
+import { accountLinks, auditLogs, memberships, passkeys, trustedDevices, notifications, pushTokens, schools, sessions, teacherBranches, teachers, teacherTitles, timetableEntries, users } from '../db/schema.ts';
 import { burnPasswordCheck, hashPassword, randomToken, sha256, verifyPassword } from '../lib/crypto.ts';
 import { dropLinksTo } from '../lib/accountLinks.ts';
 import { mfaRoutes } from './mfa.ts';
+import { passkeyRoutes } from './passkeys.ts';
 import { clearFailures, lockedFor, noteFailure } from '../lib/loginLock.ts';
 import { badRequest, conflict, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 
@@ -57,6 +58,7 @@ export async function authRoutes(app: FastifyInstance) {
   }
 
   const mfa = await mfaRoutes(app, { issueSession, accessToken, setRefreshCookie });
+  await passkeyRoutes(app);
 
   /*
    * Giriş hız sınırı: okul ağında bütün öğretmenler aynı internet adresinden çıkar. Sınır yalnızca adrese bağlı olsaydı
@@ -543,6 +545,8 @@ export async function authRoutes(app: FastifyInstance) {
     await dropLinksTo(db, sub);
     // Hatırlanan cihazlar da unutulur: yeni şifreyle ilk girişte kod sorulur
     await db.delete(trustedDevices).where(eq(trustedDevices.userId, sub));
+    // Tanıtılan cihazlar (Face ID ile tahta açma) da silinir: şifreyi bilen başkası cihaz tanıtmış olabilir
+    await db.delete(passkeys).where(eq(passkeys.userId, sub));
     const { token: refreshToken } = await issueSession(req, sub);
     setRefreshCookie(reply, refreshToken);
     // Mobil uygulama çerez kullanmaz: oturumu sürdürmek için yeni anahtarı yanıttan alır
@@ -566,6 +570,8 @@ export async function authRoutes(app: FastifyInstance) {
     await db.delete(sessions).where(eq(sessions.userId, sub));
     await dropLinksTo(db, sub);
     await db.delete(trustedDevices).where(eq(trustedDevices.userId, sub));
+    // Tanıtılan cihazlar (Face ID ile tahta açma) da silinir: şifreyi bilen başkası cihaz tanıtmış olabilir
+    await db.delete(passkeys).where(eq(passkeys.userId, sub));
     const s = await issueSession(req, sub);
     setRefreshCookie(reply, s.token);
     const mobile = (req.body as { client?: unknown } | undefined)?.client === 'mobile';
