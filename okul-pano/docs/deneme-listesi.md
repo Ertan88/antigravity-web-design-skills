@@ -3,6 +3,15 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (Alt menü geçişleri ve Menü'den açılan sekmeler; mobil 1.54.43)
+
+- [ ] Alt menüde hangi sekmeye basılırsa basılsın yeni sayfa sağdan gelir (sola doğru sekmeye geçerken de).
+- [ ] Öğretmen: Menü › Gözlem açılınca sağdan gelir, üstte Geri düğmesi vardır; Geri Menü'ye döner ve Menü soldan gelir.
+- [ ] Müdür/idare: Menü › Duyurular ve Onaylar aynı biçimde açılır ve Menü'ye döner.
+- [ ] Alt menüden açılan Gözlem/Duyurular'da Geri düğmesi görünmez.
+- [ ] Platform hesabı: Abonelikler ve MEB çalışma takvimi Menü'den açılınca Geri ile Menü'ye döner.
+- [ ] Web sürümünde (/app) de davranış aynıdır.
+
 ## 15 Aralık 2026 (Menü sayfalarının açılış yönü; mobil 1.54.42)
 - [ ] Menü'den açılan bütün sayfalar (Gözlem, Onaylar, Duyurular, Nöbetlerim, Zil saatleri, Kadro…) aynı yönde açılıyor:
       yeni sayfa sağdan geliyor, Menü sola çekiliyor. Geri basınca tersi oluyor (Menü soldan geri geliyor).

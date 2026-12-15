@@ -1,4 +1,5 @@
 import { MONTH_NAMES, WEEKDAY_NAMES_SUN } from '@okulpano/shared';
+import { useTabBack } from '../../src/tabs.ts';
 import { academicYearLabel, academicYearOf, semesterBreak, type AcademicCalendarData } from '@okulpano/shared/academicCalendar';
 import { breakName, calendarLeaves, type LeafKind } from '@okulpano/shared/calendarLeaves';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -61,6 +62,7 @@ function nowOf(data: AcademicCalendarData, t: string): Now {
  * itibaren MEB'in sitesi taranır; onaylanan takvim bütün okulların tatil takvimine işlenir.
  */
 export default function Takvim() {
+  const back = useTabBack('takvim');
   const calendars = useAcademicCalendars();
   const qc = useQueryClient();
   const [note, setNote] = useState<string | null>(null);
@@ -86,7 +88,7 @@ export default function Takvim() {
   const missingNext = !all.some((r) => r.startYear === current + 1);
 
   return (
-    <Screen title="MEB takvimi" subtitle="Bütün okullar için ortak" refreshing={calendars.isRefetching} onRefresh={() => void calendars.refetch()}>
+    <Screen back={back} title="MEB takvimi" subtitle="Bütün okullar için ortak" refreshing={calendars.isRefetching} onRefresh={() => void calendars.refetch()}>
       <ErrorNote error={calendars.error ?? scan.error ?? decide.error} />
       {note && (
         <Card tone="primary">

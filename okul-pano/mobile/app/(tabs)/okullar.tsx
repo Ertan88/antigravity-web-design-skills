@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTabBack } from '../../src/tabs.ts';
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { api } from '../../src/api.ts';
@@ -42,6 +43,7 @@ const initials = (name: string) =>
     .join('');
 
 export default function Abonelikler() {
+  const back = useTabBack('okullar');
   const schools = usePlatformSchools();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -56,7 +58,7 @@ export default function Abonelikler() {
   const current = all.find((s) => s.id === open) ?? null;
 
   return (
-    <Screen title="Abonelikler" subtitle={schools.data ? `${all.length} okul · ${active.length} etkin · ${screens} pano` : undefined} refreshing={schools.isRefetching} onRefresh={() => void schools.refetch()}>
+    <Screen back={back} title="Abonelikler" subtitle={schools.data ? `${all.length} okul · ${active.length} etkin · ${screens} pano` : undefined} refreshing={schools.isRefetching} onRefresh={() => void schools.refetch()}>
       <View style={{ height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 8 }}>
         <Icon name="search" size={16} color={colors.faint} />
         <TextInput value={q} onChangeText={setQ} placeholder="Okul adı ya da il" placeholderTextColor={colors.subtle} style={{ flex: 1, fontSize: font.md, color: colors.ink, paddingVertical: 0 }} accessibilityLabel="Okul ara" />

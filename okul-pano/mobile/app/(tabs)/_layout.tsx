@@ -10,7 +10,7 @@ import { SpecialDayPopup } from "../../src/specialDay.tsx";
 import { centeredText, Text } from "../../src/text.tsx";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth, type AppRole } from "../../src/auth.tsx";
-import { setTabBack, useScanButton, visibleTabs, type TabName } from "../../src/tabs.ts";
+import { getBarTab, setBarTab, setTabBack, useScanButton, visibleTabs, type TabName } from "../../src/tabs.ts";
 import Svg, { G, Path } from "react-native-svg";
 import { api } from "../../src/api.ts";
 import { lastBoard, rememberBoard } from "../../src/lastBoard.ts";
@@ -85,17 +85,14 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 /*
  * Sekme geçişinin yönü. Kütüphanenin "shift" geçişi yönü sekme sırasından seçer: Menü en sonda olduğu için Menü'den
  * açılan sekme (Gözlem, Onaylar…) soldan geliyordu, öteki sayfalar (Zil saatleri, Kadro…) sağdan. Artık:
- * - Menü'den, ana sayfadan ya da bir bağlantıdan açılan sekme sayfalar gibi sağdan gelir, eskisi sola gider;
- * - geri dönüşte tersi (soldan gelir, eskisi sağa gider);
- * - alt menüdeki düğmeyle geçişte sekmelerin sırasına göre kayar (alt menüdeki yerine uygun).
+ * - açılan sekme (Menü'den, ana sayfadan, bir bağlantıdan ya da alt menüdeki düğmeyle) sayfalar gibi sağdan gelir,
+ *   eskisi sola gider;
+ * - geri dönüşte tersi (soldan gelir, eskisi sağa gider).
  */
-let tabMotion: "open" | "back" | "bar" = "open";
+let tabMotion: "open" | "back" = "open";
 type ShiftArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
 const shiftBy = (focused: boolean) => ({ current }: ShiftArgs) => {
   const opacity = current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
-  if (tabMotion === "bar") {
-    return { sceneStyle: { opacity, transform: [{ translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [-50, 0, 50] }) }] } };
-  }
   // Gelen sayfa (odakta) açılışta sağdan, geri dönüşte soldan; giden sayfa ters yöne
   const side = (tabMotion === "open" ? 50 : -50) * (focused ? 1 : -1);
   return { sceneStyle: { opacity, transform: [{ translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [side, 0, side] }) }] } };
@@ -115,18 +112,11 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
   const onHome = current?.name === "index";
   const trail = useRef<string[]>([]);
   // Alt menüdeki düğmeyle açılan sekme: geri ana ekrana. Menü'den, Merkez'den ya da bir bağlantıdan açılan sekme
-  // (alt menüde de olsa): geri geldiği yere (ör. Menü → Gözlem → geri: Menü).
-  const barPressed = useRef<string | null>(null);
-  const viaBar = useRef(new Set<string>());
+  // (alt menüde de olsa): geri geldiği yere (ör. Menü → Gözlem → geri: Menü). Bkz. setBarTab (src/tabs.ts).
   useEffect(() => {
     if (!current) return;
     const t = trail.current;
-    if (t[t.length - 1] !== current.key) {
-      t.push(current.key);
-      if (barPressed.current === current.key) viaBar.current.add(current.key);
-      else viaBar.current.delete(current.key);
-    }
-    barPressed.current = null;
+    if (t[t.length - 1] !== current.key) t.push(current.key);
     // Geçiş bitince (240 ms) yön varsayılana döner; geçiş sırasında yeniden çizimde yön değişmez
     if (t.length > 20) t.splice(0, t.length - 20);
     const reset = setTimeout(() => (tabMotion = "open"), 400);
@@ -135,7 +125,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
   const goBack = useCallback(() => {
     tabMotion = "back";
     const t = trail.current;
-    const hiddenTab = current && (!visible.includes(current.name as TabName) || !viaBar.current.has(current.key));
+    const hiddenTab = current && (!visible.includes(current.name as TabName) || getBarTab() !== current.name);
     if (hiddenTab) {
       while (t.length && t[t.length - 1] === current.key) t.pop();
       const prev = t[t.length - 1];
@@ -216,8 +206,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
           const onPress = () => {
             const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
             if (!focused && !e.defaultPrevented) {
-              barPressed.current = route.key;
-              tabMotion = "bar";
+              setBarTab(route.name);
               navigateToTab(route.key);
             }
           };

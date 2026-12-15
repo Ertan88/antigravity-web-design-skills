@@ -1,4 +1,5 @@
 import type { Permission } from '@okulpano/shared/permissions';
+import { useSyncExternalStore } from 'react';
 import { useAuth, type AppRole } from './auth.tsx';
 import { useSchoolQuery } from './data.ts';
 
@@ -79,8 +80,28 @@ export function useVisibleTabs(): TabName[] {
 }
 
 /** Ekran alt menüde değilse (Merkez'den, Menü'den ya da bildirimden açıldıysa) başlıkta geri düğmesi gösterilir */
+/*
+ * Alt menüdeki düğmeyle en son açılan sekme. Alt menüde de bulunan bir sekme (ör. Gözlem, Duyurular) Menü'den, ana
+ * sayfadan ya da bir bağlantıdan açılınca öteki Menü sayfaları gibi davranır: başlıkta geri düğmesi olur, geri
+ * geldiği yere döner. Alt menüdeki düğmeyle açılınca geri düğmesi olmaz, geri ana sayfaya gider.
+ */
+let barTab: string | null = null;
+const barListeners = new Set<() => void>();
+export function setBarTab(name: string | null) {
+  barTab = name;
+  barListeners.forEach((l) => l());
+}
+export const getBarTab = () => barTab;
+const subscribeBarTab = (l: () => void) => {
+  barListeners.add(l);
+  return () => barListeners.delete(l);
+};
+
+/** Sekmenin başlığında geri düğmesi: alt menüde olmayan sekmede her zaman, alt menüdekinde düğmeyle açılmadıysa */
 export function useTabBack(name: TabName): boolean {
-  return !useVisibleTabs().includes(name);
+  const visible = useVisibleTabs().includes(name);
+  const bar = useSyncExternalStore(subscribeBarTab, getBarTab, getBarTab);
+  return !visible || bar !== name;
 }
 
 /** Acil yetkisi olup alt menüde Acil sekmesi olmayan kişide Acil düğmesi her ekranın başlığında durur */
