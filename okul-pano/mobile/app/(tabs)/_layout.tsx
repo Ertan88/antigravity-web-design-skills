@@ -91,8 +91,12 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
  * - geri dönüşte tersi (soldan gelir, eskisi sağa gider).
  */
 let tabMotion: "open" | "back" | "bar" = "open";
+// Alt menüde basılan sekme. Odak bilgisi (useSegments) bir çizim geç geldiği için alt menü geçişinde görünecek sayfa
+// buradan seçilir; eski sayfa aynı çizimde gizlenir, arkada izi kalmaz.
+let barTarget: string | null = null;
 type ShiftArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
-const shiftBy = (focused: boolean) => ({ current }: ShiftArgs) => {
+const shiftBy = (name: string, focused: boolean) => ({ current }: ShiftArgs) => {
+  if (tabMotion === "bar") return { sceneStyle: { opacity: name === barTarget ? 1 : 0 } };
   const opacity = current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
   // Gelen sayfa (odakta) açılışta sağdan, geri dönüşte soldan; giden sayfa ters yöne
   const side = (tabMotion === "open" ? 50 : -50) * (focused ? 1 : -1);
@@ -210,6 +214,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
               // Hafif "tık" titreşimi (web'de yok sayılır)
               if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
               tabMotion = "bar";
+              barTarget = route.name;
               setBarTab(route.name);
               navigateToTab(route.key);
             }
@@ -534,10 +539,10 @@ export default function TabsLayout() {
           headerShown: false,
           sceneStyle: { backgroundColor: colors.bg },
           // Sekme değişince yeni sayfa hafifçe kayarak gelir (alt menüden açılınca anında); yön tabMotion'a göre
-          // Alt menüden geçişte geçiş hiç yok: "none" eski sekmeyi hemen ayırır (kayma sürerken arkada iz kalmaz)
-          animation: tabMotion === "bar" ? 'none' : 'shift',
-          sceneStyleInterpolator: shiftBy(route.name === focusedTab),
-          transitionSpec: { animation: 'timing', config: { duration: 240 } },
+          // Alt menüden geçişte süre 0 ve eski sekme hemen saydam (shiftBy); "none" telefonda bir kare eski sayfayı gösteriyordu
+          animation: 'shift',
+          sceneStyleInterpolator: shiftBy(route.name, route.name === focusedTab),
+          transitionSpec: { animation: 'timing', config: { duration: tabMotion === "bar" ? 0 : 240 } },
         })}
       >
         {order.map((n) => screens[n])}
