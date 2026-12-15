@@ -25,12 +25,26 @@ def sign_qr(secret, board_id, nonce, exp):
     return b64url_encode(hmac.new(b64url_decode(secret), msg, hashlib.sha256).digest()[:16])
 
 
-def qr_text(server, secret, board_id, now=None, valid_sec=30):
-    """Karekoddaki metin: <sunucu>/tahta#<tahta>.<nonce>.<bitiş>.<imza>"""
+# Karekod adımın bitişinden sonra da bu kadar geçerli kalır (okutma ve ağ gecikmesi; sunucu en çok 90 sn kabul eder)
+SCAN_GRACE = 10
+
+
+def scan_step(now=None):
+    """Kilit ekranındaki karekod ve sayının ortak 30 sn'lik adımı (saat başına hizalı, sunucudaki adımla aynı)"""
     now = time.time() if now is None else now
+    return int(now // STEP)
+
+
+def scan_step_end(step):
+    return (step + 1) * STEP
+
+
+def scan_pair(server, secret, board_id, step):
+    """Aynı adımın karekodu ve sayısı: (karekod metni, bitiş, adım, sayı). İkisi birlikte üretilir, birlikte değişir."""
+    exp = scan_step_end(step) + SCAN_GRACE
     nonce = b64url_encode(os.urandom(9))
-    exp = int(now) + valid_sec
-    return "{}/tahta#{}.{}.{}.{}".format(server.rstrip("/"), board_id, nonce, exp, sign_qr(secret, board_id, nonce, exp)), exp
+    text = "{}/tahta#{}.{}.{}.{}".format(server.rstrip("/"), board_id, nonce, exp, sign_qr(secret, board_id, nonce, exp))
+    return text, exp, step, totp_at(offline_key(secret, "scan"), step)
 
 
 def offline_key(secret, kind):

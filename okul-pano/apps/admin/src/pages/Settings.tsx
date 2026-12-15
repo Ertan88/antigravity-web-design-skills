@@ -1,8 +1,8 @@
 import { Stepper } from '../components/numberControls.tsx';
 import { TimeInput } from '../components/pickers.tsx';
 import { PlaceSelect } from '../components/PlaceSelect.tsx';
-import { RESPONSIBILITY_AREAS, SCHOOL_TYPE_OPTIONS, shortTitle, SPECIAL_DAYS, type Member, type ResponsibilityArea, specialDayFor, splitSchoolName, updateSchoolSchema, type SchoolSettings, type EnrollRole, errorText } from '@okulpano/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SCHOOL_TYPE_OPTIONS, SPECIAL_DAYS, specialDayFor, splitSchoolName, updateSchoolSchema, type SchoolSettings, type EnrollRole, errorText } from '@okulpano/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, Download, ExternalLink, FileText, MapPin, Search, Settings2 } from '../components/icons.tsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ImageUpload } from '../components/ImageUpload.tsx';
@@ -16,13 +16,11 @@ import { confirm } from '../components/confirm.tsx';
 import { downloadJson } from '../lib/download.ts';
 import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { type SettingsTab } from '../components/SettingsLink.tsx';
+import { AssignmentsLink, type SettingsTab } from '../components/SettingsLink.tsx';
 import { TickerSources } from './TickerSources.tsx';
 import { ConductDataSettings } from './Conduct.tsx';
 import { AreasDialog } from './Internship.tsx';
 import { InternshipSettingsDialog } from './InternshipSettings.tsx';
-import { OwnersDialog } from './Issues.tsx';
-import { BoardManagersRow } from './BoardsExtra.tsx';
 import { TitleRoleDialog } from './users/dialogs.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -220,69 +218,6 @@ function PrivacySection({ value, onChange, slug }: { value: string; onChange: (v
   );
 }
 
-/**
- * Görev dağılımı: her iş için bildirim ve onayın gideceği yöneticiler (bir işe birden çok kişi seçilebilir). Seçilmeyen
- * işte yetkisi olan bütün yöneticilere gider. Ders görevlendirme o günün nöbetçi müdür yardımcısına, mesleki eğitim
- * koordinatör müdür yardımcısına gider (sabit satırlar).
- */
-function ResponsibilitiesTable({ value, onChange, internship }: { value: SchoolSettings['responsibilities']; onChange: (v: SchoolSettings['responsibilities']) => void; internship: boolean }) {
-  const { schoolId } = useAuth();
-  const path = useSchoolPath('members');
-  const list = useQuery({ queryKey: [schoolId, 'members'], queryFn: () => api<Member[]>(path) });
-  const managers = (list.data ?? []).filter((m) => m.role === 'owner' || m.role === 'admin').sort((a, b) => (a.role === b.role ? a.fullName.localeCompare(b.fullName, 'tr') : a.role === 'owner' ? 1 : -1));
-  const toggle = (area: ResponsibilityArea, userId: string) => {
-    const cur = value?.[area] ?? [];
-    onChange({ ...value, [area]: cur.includes(userId) ? cur.filter((x) => x !== userId) : [...cur, userId] });
-  };
-  if (list.isLoading) return <Spinner />;
-  const fixed = (label: string, text: string) => (
-    <tr className="border-t border-slate-200">
-      <td className="py-2.5 pr-3 font-semibold text-ink">{label}</td>
-      <td colSpan={managers.length} className="py-2.5 text-center text-sm font-semibold text-brand-700 dark:text-slate-100">
-        {text}
-      </td>
-    </tr>
-  );
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-xs font-bold text-slate-500">
-            <th className="py-2 pr-3 text-left">İş</th>
-            {managers.map((m) => (
-              <th key={m.userId} className="px-2 py-2 text-center">
-                {m.fullName}
-                <div className="font-medium">{m.role === 'owner' ? 'Müdür' : shortTitle('Müdür Yardımcısı')}</div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {RESPONSIBILITY_AREAS.map((a) => (
-            <tr key={a.key} className="border-t border-slate-200">
-              <td className="py-2.5 pr-3">
-                <div className="font-semibold text-ink">{a.label}</div>
-                <div className="text-xs text-slate-500">{a.text}</div>
-              </td>
-              {managers.map((m) => {
-                const on = (value?.[a.key] ?? []).includes(m.userId);
-                return (
-                  <td key={m.userId} className="px-2 py-2.5 text-center">
-                    <input type="checkbox" className="size-4 accent-brand-600" checked={on} onChange={() => toggle(a.key, m.userId)} aria-label={`${a.label}: ${m.fullName}`} />
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-          {fixed('Ders görevlendirme', 'O günün nöbetçi müdür yardımcısı (Nöbet Çizelgesi)')}
-          {internship && fixed('Mesleki eğitim', 'Koordinatör müdür yardımcısı (Mesleki eğitim sekmesi)')}
-        </tbody>
-      </table>
-      <p className="mt-2 text-xs text-slate-500">Bir işte kimse işaretlenmezse bildirim, o işin yetkisi olan bütün yöneticilere gider. Okul sorunlarında kategori sorumluları ayrıca bildirim alır.</p>
-    </div>
-  );
-}
-
 const OTHER_TYPE = '__other';
 
 /** Okul türü: MEB türleri açılır kutuda; listede olmayan tür "Diğer (kendim yazayım)" ile elle yazılır (kayıtlı özel tür korunur) */
@@ -322,7 +257,7 @@ function SchoolTypeField({ id, value, derived, onChange }: { id: string; value: 
 /** Genel Ayarlar kategorileri (sırasıyla); `keywords` "Ayar ara" kutusunda aranır */
 const TABS: { key: SettingsTab; label: string; hint: string; keywords: string }[] = [
   { key: 'okul', label: 'Okul', hint: 'Ad, logo, konum, KVKK', keywords: 'okul adı türü kurum kodu logo il ilçe konum hava durumu kvkk aydınlatma örnek veri' },
-  { key: 'gorev', label: 'Görev dağılımı', hint: 'Bildirim, sorumlular, görevlendirme', keywords: 'görev dağılımı bildirim onay izin nöbet sorun sorumlu rol görev rol eşleştirme görevlendirme akıllı tahta sorumlusu arıza' },
+  { key: 'gorev', label: 'Görev dağılımı', hint: 'Görev → hesap rolü', keywords: 'görev dağılımı bildirim onay izin nöbet sorun sorumlu rol görev rol eşleştirme görevlendirme akıllı tahta sorumlusu arıza' },
   { key: 'moduller', label: 'Modüller', hint: 'Duyuru onayı, staj, taşımalı', keywords: 'modül duyuru onayı mesleki eğitim işletme staj taşımalı eğitim servis' },
   { key: 'takvim', label: 'Takvim ve zil', hint: 'MEB takvimi, arife, öğle arası', keywords: 'takvim meb tatil arife yarım gün son zil öğle arası teneffüs zil' },
   { key: 'ogrenci', label: 'Öğrenci takibi', hint: 'Saklama süresi, uyarı', keywords: 'öğrenci gözlem saklama süresi kvkk rehberlik uyarı eksi' },
@@ -340,7 +275,6 @@ export function Settings() {
   const titles = useList<TeacherOption>('teacher-titles');
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
-  const [ownersOpen, setOwnersOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
   const path = useSchoolPath();
   const qc = useQueryClient();
@@ -526,31 +460,19 @@ export function Settings() {
           )}
           {active === 'gorev' && (
             <>
-              <Card className="p-6 sm:p-8">
-        <Section title="Görev dağılımı" description="Hangi işin bildirimi ve onayı hangi yöneticiye gider.">
-          <ResponsibilitiesTable
-            value={s.responsibilities ?? { leaves: [], duties: [], issues: [], announcements: [] }}
-            onChange={(x) => setting('responsibilities', x)}
-            internship={Boolean(s.internshipEnabled)}
-          />
-        </Section>
-
+              <Card className="flex flex-wrap items-center gap-4 p-6 sm:p-8">
+                <div className="min-w-60 flex-1">
+                  <h2 className="font-semibold">Görev dağılımı Kişiler ve Yetkiler sayfasındadır</h2>
+                  <p className="mt-1 text-sm text-slate-500">Kim neyi düzenler, hangi işin bildirimi ve onayı kime gider, okul sorunları ve akıllı tahta sorumluları tek yerde seçilir.</p>
+                </div>
+                <AssignmentsLink label="Görev dağılımını aç" />
               </Card>
               <Card className="grid gap-3 p-6 sm:p-8">
-                <SettingRow title="Okul sorunları sorumluları" text="Her sorun kategorisinde bildirimi alan idareci ve yardımcıları. Seçilmezse bildirim bütün idarecilere gider.">
-                  <Button size="sm" variant="secondary" onClick={() => setOwnersOpen(true)}>
-                    Düzenle
-                  </Button>
-                </SettingRow>
                 <SettingRow title="Görev → hesap rolü" text="Kadrodaki göreve göre hesap açılırken önerilen rol (ör. Müdür Yardımcısı → Yönetici).">
                   <Button size="sm" variant="secondary" onClick={() => setRolesOpen(true)}>
                     Düzenle
                   </Button>
                 </SettingRow>
-              </Card>
-              <Card className="grid gap-3 p-6 sm:p-8">
-                <h2 className="font-semibold">Görevlendirmeler</h2>
-                <BoardManagersRow />
               </Card>
             </>
           )}
@@ -635,7 +557,6 @@ export function Settings() {
       </div>
       {/* Bilgiler ve seçimler bütün sekmelerde birlikte kaydedilir; yalnızca değişiklik varsa altta yapışık Kaydet / İptal */}
       <SaveBar show={dirty} saving={save.isPending} onSave={() => void submit()} onCancel={() => school.data && form.reset(toForm(school.data))} />
-      {ownersOpen && <OwnersDialog onClose={() => setOwnersOpen(false)} />}
       <TitleRoleDialog
         open={rolesOpen}
         onClose={() => setRolesOpen(false)}

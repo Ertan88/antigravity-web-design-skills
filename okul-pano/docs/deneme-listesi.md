@@ -3,6 +3,22 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (görev dağılımı tek yerde; tahta 0.27.1, mobil 1.54.34)
+- [ ] Panel › Kişiler ve Yetkiler › "Görev dağılımı" sekmesinde üç bölüm var: 1. Yetkiler, 2. Bildirim ve onay,
+      3. Sorumlular (okul sorunları, akıllı tahta, mesleki eğitim açıksa mesleki eğitim).
+- [ ] "+ Ekle" ile izin bildirimlerine bir müdür yardımcısı ekleniyor; yalnızca o kişiye izin bildirimi gidiyor.
+      Çıkarınca "Geri al" bildirimi çıkıyor ve geri alınabiliyor.
+- [ ] Okul sorunlarında bir kategoriye idareci seçiliyor; "İdarecisi seçilmeyen kategoriler"de başka bir idareci
+      seçili olsa da o kategorinin sorunu seçilen idareciye gidiyor (eskiden gitmiyordu).
+- [ ] Kategoriye ek sorumlu (öğretmen) ekleniyor; öğretmen bildirimi alıyor ve durumu değiştirebiliyor.
+- [ ] Akıllı tahta sorumlusu buradan ekleniyor; Akıllı Tahtalar › Ayarlar'daki kartta görünüyor, "Sorumluları seç"
+      bu sekmeyi açıyor. Okul Sorunları sayfasındaki "Sorumlular" da bu sekmeyi açıyor.
+- [ ] Genel Ayarlar › Görev dağılımı sekmesinde yalnızca bağlantı kartı ve "Görev → hesap rolü" kalmış.
+- [ ] Koyu temada kartlar, kişi rozetleri, "+ Ekle" ve kişi seçme penceresi okunuyor.
+- [ ] Mobil › Genel ayarlar › Görev dağılımı: yazı yeni yeri (Kişiler ve Yetkiler) gösteriyor.
+- [ ] Tahta 0.27.1: "Karekod okunmuyor mu?"ya dokununca sayı çıkıyor; yanında süre halkası yok. Karekod ve sayı
+      aynı anda değişiyor; sayı telefona yazılınca tahta açılıyor. Tahta açılıp yeniden kilitlenince yine yazı görünüyor.
+
 ## 15 Aralık 2026 (giriş sayfası C, panoda izinli ve doğum günü adları)
 - [ ] okulyayin sitesinde "Giriş yap" ve adres çubuğuna /giris yazınca panelin giriş ekranı açılıyor; başlık "Panele giriş".
 - [ ] Eski adres /admin/ (oturum kapalıyken) giriş ekranına gidiyor; e-postadaki bir panel bağlantısı (ör. /admin/izinler)
@@ -211,7 +227,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Bağlanmamış tahtada "Masaüstüne dön": yönetici şifresi ekran klavyesiyle yazılıyor, kilit ekranı bir sonraki
       açılışa kadar kapanıyor; 5 yanlış denemeden sonra 5 dakika bekletiyor.
 - [ ] Sunucuya ulaşılamıyorsa nedeni yazıyor (saat, sertifika, DNS, engel); saat yanlışsa kendisi düzeltiyor.
-- [ ] Kilit ekranındaki sayı "Karekod okunmuyor mu?"ya dokununca 30 saniye görünüyor.
+- [ ] Kilit ekranındaki sayı "Karekod okunmuyor mu?"ya dokununca görünüyor (0.27.1'den beri süresi yok, karekodla birlikte değişir).
 - [ ] Kilitli kart dolu ve yeşil noktalı, çevrimdışı kart kesik çizgili (panel ve telefon).
 
 ## 9 Aralık 2026 (tahta ilk kurulumu: telefonda kontrol listesi, tasarım B)

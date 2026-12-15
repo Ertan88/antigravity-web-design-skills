@@ -1,8 +1,8 @@
-import { SettingsLink } from '../components/SettingsLink.tsx';
-import { isVocationalBranchName, ISSUE_CATEGORIES, ISSUE_CATEGORY_KEYS, ISSUE_STATUSES, trCompare, type IssueCategory, type IssueMessage, type IssueStatus, type SchoolIssue, errorText } from '@okulpano/shared';
+import { AssignmentsLink } from '../components/SettingsLink.tsx';
+import { ISSUE_CATEGORIES, ISSUE_CATEGORY_KEYS, ISSUE_STATUSES, type IssueCategory, type IssueMessage, type IssueStatus, type SchoolIssue, errorText } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -26,7 +26,7 @@ import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, UploadBar } from '../components/ui.tsx';
 import { api, type UploadProgress } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
-import { useList, useSchool, useSchoolPath, type Teacher } from '../lib/data.ts';
+import { useSchoolPath } from '../lib/data.ts';
 
 /*
  * Okul Sorunları: öğretmenler idareye arıza, temizlik, ısınma… bildirir. İdare (müdür ve yöneticiler) pano
@@ -90,7 +90,6 @@ export function Issues() {
   const [cat, setCat] = useState<IssueCategory | ''>('');
   // Genel Bakış'taki "Sorun bildir" düğmesi ?yeni=1 ile gelir; form doğrudan açılır
   const [creating, setCreating] = useState(() => params.get('yeni') === '1');
-  const [owners, setOwners] = useState(false);
   const openId = params.get('id');
   const qc = useQueryClient();
   const list = useQuery({ queryKey: [school?.id, 'issues', manager], queryFn: () => api<SchoolIssue[]>(`${path}?scope=${manager ? 'all' : 'mine'}`), refetchInterval: 30_000 });
@@ -124,7 +123,7 @@ export function Issues() {
         actions={
           <div className="flex gap-2">
             {manager && (
-              <SettingsLink tab="gorev" label="Sorumlular" />
+              <AssignmentsLink label="Sorumlular" />
             )}
             <Button icon={<Send className="size-4" />} onClick={() => setCreating(true)}>
               Sorun bildir
@@ -193,7 +192,6 @@ export function Issues() {
           }}
         />
       )}
-      {owners && <OwnersDialog onClose={() => setOwners(false)} />}
       {openId && <IssueDetail id={openId} manager={manager} onClose={() => setParams({})} />}
     </div>
   );
@@ -420,125 +418,6 @@ export function IssueForm({ onClose }: { onClose: () => void }) {
         <p className="text-xs text-slate-500">Fotoğrafta öğrenci yüzü ya da kişisel bilgi olmasın. Fotoğraflar sorun çözüldükten 90 gün sonra silinir.</p>
         {error && <Alert tone="red">{error}</Alert>}
       </div>
-    </Modal>
-  );
-}
-
-/**
- * Kategori sorumluları (okul ayarı): her kategoride bir idareci (issueOwners; seçilmezse bütün idareciler) ve isteğe bağlı
- * ek sorumlular (issueHelpers; ör. meslek ya da bilişim öğretmeni). Bildirim ikisine birden gider; ek sorumlu durumu değiştirebilir.
- */
-export function OwnersDialog({ onClose }: { onClose: () => void }) {
-  const { school: access } = useAuth();
-  const school = useSchool();
-  const path = useSchoolPath('issues');
-  const schoolPath = useSchoolPath();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const mgrs = useQuery({ queryKey: [access?.id, 'issues', 'managers'], queryFn: () => api<{ id: string; fullName: string }[]>(`${path}/managers`) });
-  const members = useList<{ userId: string; fullName: string; role: string; teacherId: string | null }>('members');
-  const teachers = useList<Teacher>('teachers');
-  const [owners, setOwners] = useState<Record<string, string>>({});
-  const [helpers, setHelpers] = useState<Record<string, string[]>>({});
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (school.data) {
-      setOwners(school.data.settings.issueOwners ?? {});
-      setHelpers(school.data.settings.issueHelpers ?? {});
-    }
-  }, [school.data]);
-  // Ek sorumlu adayları: hesabı olan herkes; meslek alanı öğretmenleri üstte
-  const branchOf = new Map((teachers.data ?? []).map((t) => [t.id, t.branch]));
-  const candidates = (members.data ?? [])
-    .filter((m) => m.role !== 'owner' && m.role !== 'admin')
-    .map((m) => {
-      const branch = m.teacherId ? (branchOf.get(m.teacherId) ?? null) : null;
-      return { id: m.userId, fullName: m.fullName, branch, vocational: Boolean(branch && isVocationalBranchName(branch)) };
-    })
-    .sort((a, b) => Number(b.vocational) - Number(a.vocational) || trCompare(a.fullName, b.fullName));
-  const nameOf = new Map(candidates.map((c) => [c.id, c]));
-  const save = async () => {
-    setBusy(true);
-    try {
-      const clean = Object.fromEntries(Object.entries(owners).filter(([, v]) => v));
-      const cleanHelpers = Object.fromEntries(Object.entries(helpers).filter(([, v]) => v.length));
-      const data = await api(schoolPath, { method: 'PATCH', body: { settings: { issueOwners: clean, issueHelpers: cleanHelpers } } });
-      qc.setQueryData([access?.id, 'school'], data);
-      toast.success('Sorumlular kaydedildi');
-      onClose();
-    } catch (err) {
-      toast.error(errorText(err, 'Kaydedilemedi'));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="lg"
-      title="Kategori sorumluları"
-      description="İdareci seçilmeyen kategoride bildirim bütün idarecilere gider. Ek sorumlu (ör. meslek ya da bilişim öğretmeni) bildirimi alır ve durumu “İşlemde” ya da “Çözüldü” yapabilir."
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            Vazgeç
-          </Button>
-          <Button loading={busy} onClick={() => void save()}>
-            Kaydet
-          </Button>
-        </>
-      }
-    >
-      <div className="divide-y divide-slate-100">
-        {ISSUE_CATEGORY_KEYS.map((k) => {
-          const list = helpers[k] ?? [];
-          return (
-            <div key={k} className="grid gap-2 py-3 sm:grid-cols-[11rem_1fr]">
-              <div className="pt-1.5">
-                <CategoryPill category={k} />
-              </div>
-              <div className="space-y-2">
-                <Select value={owners[k] ?? ''} onChange={(e) => setOwners({ ...owners, [k]: e.target.value })} aria-label={`${ISSUE_CATEGORIES[k]} idarecisi`}>
-                  <option value="">Bütün idareciler</option>
-                  {(mgrs.data ?? []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.fullName}
-                    </option>
-                  ))}
-                </Select>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {list.map((id) => (
-                    <span key={id} className="inline-flex items-center gap-1 rounded-full bg-amber-50 py-1 pr-1 pl-3 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
-                      {nameOf.get(id)?.fullName ?? 'Silinmiş kullanıcı'}
-                      {nameOf.get(id)?.branch ? <span className="font-normal text-amber-700/80">· {nameOf.get(id)!.branch}</span> : null}
-                      <button type="button" aria-label="Kaldır" onClick={() => setHelpers({ ...helpers, [k]: list.filter((x) => x !== id) })} className="rounded-full p-0.5 hover:bg-amber-100">
-                        <X className="size-3.5" />
-                      </button>
-                    </span>
-                  ))}
-                  {list.length < 10 && (
-                    <div className="w-56">
-                      <Select value="" onChange={(e) => e.target.value && setHelpers({ ...helpers, [k]: [...list, e.target.value] })} aria-label={`${ISSUE_CATEGORIES[k]} ek sorumlu ekle`}>
-                        <option value="">+ Ek sorumlu ekle</option>
-                        {candidates
-                          .filter((c) => !list.includes(c.id))
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.fullName}
-                              {c.branch ? ` · ${c.branch}` : ''}
-                            </option>
-                          ))}
-                      </Select>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {!candidates.length && <p className="mt-2 text-xs text-slate-500">Ek sorumlu seçebilmek için öğretmenin hesabı olmalı (Kullanıcılar → Kadro).</p>}
     </Modal>
   );
 }

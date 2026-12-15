@@ -1617,8 +1617,10 @@ class Agent:
                 code = (self.pairing or {}).get("code")
                 return {"mode": "pairing", "code": code, "pairQr": "{}/tahta-bagla#{}".format(self.server, code) if code else None, "server": self.server, "version": VERSION, "netError": netcheck.REASONS.get(self.net_error) if self.net_error and not code else None}
             plan = self.plan or {}
-            if not self.qr or now > self.qr[1] - 8:
-                self.qr = crypto.qr_text(self.server, self.state["secret"], self.state["boardId"], now)
+            # Karekod ve altındaki sayı aynı 30 sn'lik adımda birlikte yenilenir (ayrı sayaç yok)
+            step = crypto.scan_step(now)
+            if not self.qr or self.qr[2] != step:
+                self.qr = crypto.scan_pair(self.server, self.state["secret"], self.state["boardId"], step)
             offset_min = plan.get("utcOffsetMin", 180)
             em = plan.get("emergency")
             if em:
@@ -1638,9 +1640,9 @@ class Agent:
                 "online": self.online_view(),
                 "view": planner.lock_view(plan, now, offset_min, self.pano_images(plan)) if plan else None,
                 "qr": self.qr[0],
-                # Karekodun yazılabilen biçimi: kamera okumazsa öğretmen bu sayıyı telefona yazar (30 sn'de bir değişir)
-                "qrNumber": crypto.offline_code(self.state["secret"], "scan", now),
-                "qrLeft": max(0, int(self.qr[1] - now)),
+                # Karekodun yazılabilen biçimi: kamera okumazsa öğretmen bu sayıyı telefona yazar (karekodla birlikte değişir)
+                "qrNumber": self.qr[3],
+                "qrLeft": max(0, int(crypto.scan_step_end(step) - now)),
                 "warn": planner.warn_remaining(self.unlocked_until, now) if open_ else None,
                 "offerOut": bool(open_ and planner.outbox_offer(self.unlocked_until, now)),
                 # "Tahta açık" kartı: kilitlenmeye kalan süre ve açanın adı

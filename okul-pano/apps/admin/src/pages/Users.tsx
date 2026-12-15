@@ -13,6 +13,7 @@ import { useAuth } from '../lib/auth.tsx';
 import { useList, useSchool, useSchoolPath, type TeacherOption } from '../lib/data.ts';
 import { CredentialsDialog, InviteDialog, ResetPasswordDialog, type Credentials, type InviteResult } from './users/Credentials.tsx';
 import { CodeDialog, MeetingDialog, TitleRoleDialog } from './users/dialogs.tsx';
+import { AssignmentsTab, SectionTitle } from './users/AssignmentsTab.tsx';
 import { DutiesTab } from './users/DutiesTab.tsx';
 import { OpenAccountsDialog } from './users/OpenAccounts.tsx';
 import { PeopleTab } from './users/PeopleTab.tsx';
@@ -23,7 +24,8 @@ type Tab = 'kisiler' | 'gorevler';
 
 /**
  * Kişiler ve Yetkiler. Kadrodaki öğretmenler ve kadro dışı kişiler tek listede (Kişiler); rol 5 sabit rolden biri,
- * düzenleme yetkisi görev paketleriyle verilir. Görevler sekmesi iş bölümünü gösterir. Hesap tek pencereden açılır.
+ * düzenleme yetkisi görev paketleriyle verilir. Görev dağılımı sekmesi okuldaki bütün görevleri tek yerde toplar:
+ * yetkiler (kim neyi düzenler), bildirim ve onay (iş kime gider) ve sorumlular. Hesap tek pencereden açılır.
  */
 export function Users() {
   const { me, school, schoolId, reloadMe } = useAuth();
@@ -148,7 +150,7 @@ export function Users() {
             onChange={(v) => setParams(v === 'gorevler' ? { sekme: 'gorevler' } : {}, { replace: true })}
             options={[
               { value: 'kisiler', label: `Kişiler (${people.length})` },
-              { value: 'gorevler', label: 'Görevler' },
+              { value: 'gorevler', label: 'Görev dağılımı' },
             ]}
           />
         </div>
@@ -157,7 +159,11 @@ export function Users() {
       {loading ? (
         <Spinner />
       ) : tab === 'gorevler' ? (
-        <DutiesTab people={people} membersPath={membersPath} refresh={refresh} />
+        <>
+          <SectionTitle n={1} title="Yetkiler" hint="kim neyi düzenler" />
+          <DutiesTab people={people} membersPath={membersPath} refresh={refresh} />
+          <AssignmentsTab people={people} />
+        </>
       ) : (
         <PeopleTab people={people} ctx={ctx} initialQuery={params.get('ara') ?? undefined} onApproveAll={(l) => void approveAll(l)} approving={approving} />
       )}

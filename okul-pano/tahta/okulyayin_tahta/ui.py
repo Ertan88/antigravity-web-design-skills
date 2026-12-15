@@ -59,7 +59,6 @@ INK = (1, 1, 1)
 GOLD = (0.96, 0.72, 0.24)
 GREEN = (0.37, 0.83, 0.60)
 # Kilit ekranındaki sayı dokununca bu kadar görünür (tasarım 1A)
-NUMBER_SHOW_SEC = 30
 ORANGE = (0.98, 0.55, 0.22)
 OPENING_SEC = 2.2
 RED = (0.96, 0.33, 0.33)
@@ -400,7 +399,7 @@ class LockWindow(Gtk.Window):
         return (
             st.get("mode") == "locked" and bool(st.get("view")) and self.primary and st.get("online")
             and not self.app.opening_until and self.app.keypad is None and not st.get("notice")
-            and self.app.noise_until <= now and self.app.number_until <= now
+            and self.app.noise_until <= now and not self.app.number_shown
         )
 
     def key_for(self, st, w, h, sf):
@@ -876,29 +875,18 @@ class LockWindow(Gtk.Window):
             draw_qr(cr, st["qr"], qx, qy, qsize)
         if num:
             # Kamera okumazsa telefona yazılan sayı ("Sayıyı yaz", tasarım 1A): ekranda hep durmaz; "Karekod okunmuyor
-            # mu?" yazısına dokununca 30 saniye görünür (yanında kalan süre halkası), sonra yeniden yazıya döner
-            left_n = self.app.number_until - time.monotonic()
-            if left_n > 0:
+            # mu?" yazısına dokununca görünür. Ayrı süresi yoktur: karekodla aynı anda değişir (alttaki çubuk ikisinin
+            # yenilenmesini gösterir), kilit ekranı kapanınca yeniden yazıya döner.
+            if self.app.number_shown:
                 label = "Sayı:"
                 digits = "{} {}".format(num[:3], num[3:])
                 lw, _ = text(cr, label, -10000, -10000, 22 * s, weight=Pango.Weight.NORMAL)
                 dw, _ = text(cr, digits, -10000, -10000, 38 * s, weight=Pango.Weight.HEAVY)
-                ring = 30 * s
-                # Yazı ölçümü kalemi ekran dışına götürür; yeni yol açılmazsa halkaya oradan çizgi çekilir
+                # Yazı ölçümü kalemi ekran dışına götürür; yeni yol açılır
                 cr.new_path()
-                nx = cxk + (cw - ring - 14 * s - lw - 14 * s - dw) / 2
-                rcx, rcy = nx + ring / 2, qy + qsize + 56 * s
-                cr.set_line_width(4 * s)
-                cr.set_source_rgba(1, 1, 1, 0.18)
-                cr.new_sub_path()
-                cr.arc(rcx, rcy, ring / 2 - 2 * s, 0, 2 * math.pi)
-                cr.stroke()
-                cr.set_source_rgb(*GREEN)
-                cr.new_path()
-                cr.arc(rcx, rcy, ring / 2 - 2 * s, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(1.0, left_n / NUMBER_SHOW_SEC))
-                cr.stroke()
-                text(cr, label, nx + ring + 14 * s, qy + qsize + 44 * s, 22 * s, alpha=0.75, weight=Pango.Weight.NORMAL)
-                text(cr, digits, nx + ring + 14 * s + lw + 14 * s, qy + qsize + 32 * s, 38 * s, weight=Pango.Weight.HEAVY, spacing=2)
+                nx = cxk + (cw - lw - 14 * s - dw) / 2
+                text(cr, label, nx, qy + qsize + 44 * s, 22 * s, alpha=0.75, weight=Pango.Weight.NORMAL)
+                text(cr, digits, nx + lw + 14 * s, qy + qsize + 32 * s, 38 * s, weight=Pango.Weight.HEAVY, spacing=2)
             else:
                 tw_, _ = text(cr, "Karekod okunmuyor mu?", -10000, -10000, 22 * s, weight=Pango.Weight.SEMIBOLD)
                 lx, ly = cxk + (cw - tw_) / 2, qy + qsize + 40 * s
@@ -918,8 +906,8 @@ class LockWindow(Gtk.Window):
 
         def bar_part(c, _v):
             lf = max(0.0, self.app.qr_deadline - time.monotonic()) if self.app.qr_deadline else float((self.app.state or {}).get("qrLeft") or 0)
-            # Karekod 30 sn geçerli ama hizmet son 8 sn kala yenisini üretir: çubuk 22 sn'de boşalır, yeni kodla dolar
-            rrect(c, bx, by, max(8 * s, bw * min(1.0, max(0.0, lf - 8.0) / 22.0)), 8 * s, 4 * s)
+            # Karekod ve sayı her 30 sn'lik adımın başında birlikte yenilenir: çubuk 30 sn'de boşalır, yenileriyle dolar
+            rrect(c, bx, by, max(8 * s, bw * min(1.0, lf / 30.0)), 8 * s, 4 * s)
             c.set_source_rgb(*GREEN)
             c.fill()
 
@@ -2475,7 +2463,8 @@ class App:
         self.client = Client()
         self.state = None
         self.keypad = None
-        self.number_until = 0.0
+        # "Karekod okunmuyor mu?" ile açılan sayı (kilit ekranı kapanana kadar; karekodla birlikte değişir)
+        self.number_shown = False
         # Masaüstüne dön (bağlanmamış tahta): yazılan şifre (None: pencere kapalı) ve klavye durumu
         self.pw = None
         self.pw_msg = ""
@@ -2577,7 +2566,7 @@ class App:
             if time.monotonic() >= self.pw_wait_until:
                 self.desk_key(arg)
         elif kind == "number":
-            self.number_until = time.monotonic() + NUMBER_SHOW_SEC
+            self.number_shown = True
         elif kind == "keypad":
             self.keypad = ""
             self.message = ""
@@ -2667,6 +2656,7 @@ class App:
         else:
             self.ungrab()
             self.keypad = None
+            self.number_shown = False
         self.noise_tick()
         self.clean_tick()
         # Anonsun sesi (telefondan kayıt) bir kez çalar; kilitliyken de

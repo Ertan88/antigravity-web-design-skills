@@ -49,6 +49,26 @@ class CryptoTest(unittest.TestCase):
         self.assertIsNone(crypto.verify_offline(self.SECRET, "12", t))
         self.assertEqual(lesson, "192175")
 
+    def test_scan_pair_changes_together(self):
+        # Karekod ve altındaki sayı aynı 30 sn'lik adımdan üretilir: adım içinde ikisi de aynı, adım değişince ikisi de değişir
+        board = "0b5c3f0e-1111-4a2b-9c3d-123456789abc"
+        t = 1796200035  # adımın ortası (adım 30 sn'lik)
+        step = crypto.scan_step(t)
+        self.assertEqual(step, crypto.scan_step(t + 14))
+        self.assertNotEqual(step, crypto.scan_step(t + 15))
+        text, exp, st, number = crypto.scan_pair("https://okul.example", self.SECRET, board, step)
+        self.assertEqual(st, step)
+        # Sayı sunucunun beklediği "scan" kodu (o adım)
+        self.assertEqual(number, crypto.totp_at(crypto.offline_key(self.SECRET, "scan"), step))
+        # Karekod adımın sonundan biraz sonra biter (okutma payı) ve imzası doğrudur
+        self.assertEqual(exp, crypto.scan_step_end(step) + crypto.SCAN_GRACE)
+        board_id, nonce, exp_s, sig = text.split("#", 1)[1].split(".")
+        self.assertEqual(int(exp_s), exp)
+        self.assertEqual(sig, crypto.sign_qr(self.SECRET, board_id, nonce, exp))
+        nxt = crypto.scan_pair("https://okul.example", self.SECRET, board, step + 1)
+        self.assertNotEqual(nxt[3], number)
+        self.assertEqual(nxt[1] - exp, crypto.STEP)
+
 
 class PlannerTest(unittest.TestCase):
     def test_bell_status(self):

@@ -786,7 +786,7 @@ export function BoardsPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const isAdmin = school?.role === 'owner' || school?.role === 'admin';
-  // Tahta yönetimi: idare, "Ekranlar" yetkisi ve tahta sorumluları (Genel Ayarlar › Görev dağılımı › Görevlendirmeler)
+  // Tahta yönetimi: idare, "Ekranlar" yetkisi ve tahta sorumluları (Kişiler ve Yetkiler › Görev dağılımı › Sorumlular)
   const manager = isAdmin || can('screens.manage') || Boolean(school?.boardManager);
   // Güncelleme süren tahta varken ilerleme 3 saniyede bir yenilenir
   const boards = useQuery({ queryKey: [schoolId, 'boards'], queryFn: () => api<Board[]>(path), refetchInterval: (q) => (q.state.data?.some((b) => updateProgress(b)) ? 3000 : 20_000) });

@@ -203,9 +203,12 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 
 ## 6f. Kilit ekranındaki sayı ("Sayıyı yaz")
 
-- Kilit ekranında karekodun altında "Karekod okunmuyor mu?" yazar; dokununca 30 saniye "Sayı: 482 913" görünür
-  (yanında kalan süre halkası, tasarım 1A, 0.21.1). Sayı karekodla aynı sırdan ayrı anahtarla türer (TOTP,
-  6 hane, 30 sn); tahtaya yazılan internetsiz kodlarla karışmaz.
+- Kilit ekranında karekodun altında "Karekod okunmuyor mu?" yazar; dokununca "Sayı: 482 913" görünür (tasarım 1A,
+  0.21.1). Sayı karekodla aynı sırdan ayrı anahtarla türer (TOTP, 6 hane, 30 sn); tahtaya yazılan internetsiz
+  kodlarla karışmaz.
+- 0.27.1: Sayının ayrı süresi (30 saniyelik halka) kalktı. Karekod ve sayı aynı 30 saniyelik adımdan birlikte üretilir,
+  adım başında ikisi aynı anda değişir; alttaki çubuk ikisinin yenilenmesini gösterir. Sayı açıldıktan sonra tahta
+  açılana kadar ekranda kalır. Karekodun bitişi adımın sonundan 10 saniye sonradır (okutma payı).
 - Telefonda karekod ekranındaki "Sayıyı yaz" ile yazılır (`POST /boards/scan-code`). Sunucu sayının okuldaki hangi
   tahtaya uyduğunu bulur (bir önceki adım da kabul edilir); birden çok tahtaya uyarsa yeni sayı istenir. Sayı bir kez
   kullanılır, dakikada en çok 10 deneme yapılır. Açma kuralı karekodla aynıdır, kayıtlarda karekodla açma görünür.

@@ -152,12 +152,11 @@ export default function AyarKategorisi() {
       ) : kategori === 'gorev' ? (
         <>
           <Card style={{ paddingVertical: 4, gap: 0 }}>
-            <WebRow title="Görev dağılımı" text="Hangi işin bildirimi ve onayı hangi yöneticiye gider" />
-            <WebRow title="Okul sorunları sorumluları" text="Her sorun kategorisinde bildirimi alan idareci" />
+            <WebRow title="Görev dağılımı" text="Bildirim ve onay, okul sorunları ve akıllı tahta sorumluları" />
             <WebRow title="Görev → hesap rolü" text="Hesap açılırken göreve göre önerilen rol" last />
           </Card>
           <T size={font.sm} color={colors.muted}>
-            Bu ayarlar uzun tablolar olduğu için web panelindeki Genel Ayarlar › Görev dağılımı sekmesinden düzenlenir.
+            Görev dağılımı web panelindeki Kişiler ve Yetkiler › Görev dağılımı sekmesinde, görev → hesap rolü Genel Ayarlar › Görev dağılımı sekmesinde düzenlenir.
           </T>
         </>
       ) : kategori === 'moduller' ? (

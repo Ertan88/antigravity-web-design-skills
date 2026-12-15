@@ -8,7 +8,7 @@ import {
   issueCreateSchema,
   issueUpdateSchema,
   messageSchema,
-  responsibleFor,
+  issueRecipientsFor,
   schoolSettingsSchema,
   supportCreateSchema,
   supportStatusSchema,
@@ -64,7 +64,7 @@ export async function issueRoutes(app: FastifyInstance) {
   async function issueSettings(schoolId: string) {
     const [school] = await db.select({ settings: schools.settings }).from(schools).where(eq(schools.id, schoolId));
     const s = schoolSettingsSchema.parse(school?.settings ?? {});
-    return { owners: s.issueOwners, helpers: s.issueHelpers };
+    return { owners: s.issueOwners, helpers: s.issueHelpers, fallback: s.responsibilities.issues };
   }
 
   /** Kategorinin ek sorumluları (okulda hâlâ üye olanlar) */
@@ -78,14 +78,10 @@ export async function issueRoutes(app: FastifyInstance) {
     return rows.map((r) => r.userId);
   }
 
-  /** Kategorinin sorumlu idarecisi (okul ayarı) ya da bütün idareciler; ayrıca ek sorumlular (ör. meslek öğretmeni) */
+  /** Kategorinin sorumlu idarecisi (ya da idarecisi seçilmeyen kategorilerin sorumluları / bütün idareciler) ve ek sorumluları */
   async function recipients(schoolId: string, category: string): Promise<string[]> {
-    const { owners } = await issueSettings(schoolId);
-    // Görev dağılımında okul sorunlarının sorumlusu seçildiyse kategori sorumlusu olmayan sorunlar ona gider
-    const [sc] = await db.select({ settings: schools.settings }).from(schools).where(eq(schools.id, schoolId));
-    const all = responsibleFor(sc?.settings?.responsibilities?.issues, await managers(schoolId));
-    const owner = owners[category];
-    return [...new Set([...(owner && all.includes(owner) ? [owner] : all), ...(await helpersOf(schoolId, category))])];
+    const { owners, fallback } = await issueSettings(schoolId);
+    return issueRecipientsFor(owners[category], fallback, await managers(schoolId), await helpersOf(schoolId, category));
   }
 
   /** Kullanıcının ek sorumlu olduğu kategoriler */
