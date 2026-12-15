@@ -110,7 +110,7 @@ export function Login() {
           {/* Geniş ekranda (B) sahne solda kalan alanı doldurur, özellikler sağda dikey liste olur; daha dar ekranda
               sahne genişliği korunsun diye özellikler altta iki sütundur */}
           <div className="mt-8 flex min-h-0 flex-1 flex-col gap-4 min-[1680px]:max-h-[640px] min-[1680px]:flex-row min-[1680px]:items-center min-[1680px]:gap-8">
-            <div className="flex max-h-[400px] min-h-40 w-full flex-1 items-center [container-type:size] xl:max-h-[440px] min-[1680px]:h-full min-[1680px]:max-h-none min-[1680px]:min-w-0">
+            <div className="flex min-h-40 w-full flex-1 items-center [container-type:size] max-xl:max-h-[400px] xl:max-[1679px]:max-h-[440px] min-[1680px]:h-full min-[1680px]:min-w-0">
               <Showcase />
             </div>
             <div className="grid max-w-[600px] shrink-0 grid-cols-2 gap-x-5 gap-y-3 min-[1680px]:flex min-[1680px]:w-[210px] min-[1680px]:flex-col min-[1680px]:gap-6">
