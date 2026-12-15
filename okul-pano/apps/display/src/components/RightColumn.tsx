@@ -1,4 +1,4 @@
-import { formatDuration, gradeHue, groupExams, isLessonFree, periodLabel, type BellStatus, type DisplayState } from '@okulpano/shared/client';
+import { blockLabel, formatDuration, gradeHue, groupExams, isLessonFree, periodLabel, type BellStatus, type DisplayState } from '@okulpano/shared/client';
 import type { CSSProperties } from 'react';
 import { AutoPager } from './AutoPager.tsx';
 import { useLabel } from './Labels.tsx';
@@ -25,6 +25,19 @@ export function describeBell(status: BellStatus, ctx: BellDayContext = {}) {
   const wish = (name: string) => (/bayram/i.test(name) ? 'İyi bayramlar' : 'İyi tatiller');
   switch (status.kind) {
     case 'lesson':
+      // Blok ders (ör. 9-10. ders arada teneffüssüz): iki ders tek sayaçla, bloğun sonuna kadar
+      if (status.block) {
+        const b = status.block;
+        return {
+          title: blockLabel(b.first, b.last),
+          caption: 'Bloğun bitmesine',
+          range: `${b.first.start} – ${b.last.end}`,
+          next: b.next ? `Sıradaki: ${periodLabel(b.next)} · ${b.next.start}` : ctx.halfDay ? 'Son ders · öğleden sonra tatil' : 'Son ders',
+          remaining: b.remainingSec,
+          progress: 1 - b.remainingSec / b.totalSec,
+          tone: 'lesson',
+        };
+      }
       return {
         title: periodLabel(status.period),
         caption: 'Dersin bitmesine',

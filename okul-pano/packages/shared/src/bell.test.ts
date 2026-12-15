@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeBellStatus, generatePeriods, lunchIndex, pickSchedule, validatePeriods, type Period } from './bell.ts';
+import { blockLabel, compressDay, computeBellStatus, generatePeriods, lunchIndex, pickSchedule, setGapAfter, validatePeriods, type Period } from './bell.ts';
 import { parseClock } from './time.ts';
 
 const periods: Period[] = generatePeriods({
@@ -135,5 +135,42 @@ describe('öğleden sonra teneffüsü', () => {
     // Ders programı yoksa hafta içi ilk düzen; hafta sonu zil yok
     expect(pickSchedule(all, 2)?.id).toBe('9');
     expect(pickSchedule(all, 6)).toBeNull();
+  });
+});
+
+describe('blok ders', () => {
+  const periods: Period[] = [
+    { no: 8, start: '14:30', end: '15:10' },
+    { no: 9, start: '15:20', end: '16:00' },
+    { no: 10, start: '16:00', end: '16:40', block: true },
+    { no: 11, start: '16:50', end: '17:30' },
+  ];
+  const at = (hm: string) => Number(hm.slice(0, 2)) * 3600 + Number(hm.slice(3)) * 60;
+
+  it('blokta tek sayaç: bloğun sonuna kalan süre ve bloktan sonraki ders', () => {
+    const s = computeBellStatus(periods, at('15:30'));
+    expect(s.kind).toBe('lesson');
+    if (s.kind !== 'lesson') return;
+    expect(s.period.no).toBe(9);
+    expect(s.block).toMatchObject({ first: { no: 9 }, last: { no: 10 }, next: { no: 11 }, remainingSec: 70 * 60, totalSec: 80 * 60 });
+    const t = computeBellStatus(periods, at('16:10'));
+    expect(t.kind === 'lesson' && t.period.no === 10 && t.block?.remainingSec === 30 * 60).toBe(true);
+    // Bloğun dışındaki ders tek başına
+    const u = computeBellStatus(periods, at('17:00'));
+    expect(u.kind === 'lesson' && u.block === undefined).toBe(true);
+    expect(blockLabel(periods[1]!, periods[2]!)).toBe('9-10. Ders (blok)');
+  });
+
+  it('blok dersin başlangıcı önceki dersin bitişi olmalı; ilk ders blok olamaz', () => {
+    expect(validatePeriods(periods)).toBeNull();
+    expect(validatePeriods(periods.map((p) => (p.no === 10 ? { ...p, start: '16:05' } : p)))).toMatch(/blok/);
+    expect(validatePeriods([{ no: 1, start: '08:30', end: '09:10', block: true }])).toMatch(/İlk ders/);
+  });
+
+  it('araya teneffüs konunca blok çözülür; kısaltılmış günde blok korunur', () => {
+    const g = setGapAfter(periods, 9, 10);
+    expect(g.find((p) => p.no === 10)).toMatchObject({ start: '16:10', block: false });
+    const c = compressDay(periods, 30, 5);
+    expect(c.find((p) => p.no === 10)!.start).toBe(c.find((p) => p.no === 9)!.end);
   });
 });

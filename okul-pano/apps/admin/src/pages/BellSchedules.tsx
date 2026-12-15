@@ -26,7 +26,7 @@ import {
 } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { BellRing, Check, ChevronDown, ChevronLeft, ChevronRight, Coffee, CopyPlus, Minus, Plus, Trash2, Utensils, Wand2 } from '../components/icons.tsx';
+import { BellRing, Check, ChevronDown, ChevronLeft, ChevronRight, Coffee, CopyPlus, Link2, Minus, Plus, Trash2, Utensils, Wand2 } from '../components/icons.tsx';
 import { useMemo, useState } from 'react';
 import { Alert, Button, Card, DeleteButton, EditButton, EmptyState, Field, IconButton, Input, Modal, PageHeader, Spinner } from '../components/ui.tsx';
 import { useToast } from '../components/Toast.tsx';
@@ -50,7 +50,8 @@ export function deriveRule(periods: readonly Period[]) {
   const ps = [...periods].sort((a, b) => a.start.localeCompare(b.start));
   const first = ps[0];
   if (!first) return defaultGen;
-  const gaps = ps.slice(1).map((p, i) => toMin(p.start) - toMin(ps[i]!.end));
+  // Blok derslerin arası (0 dk) teneffüs sayılmaz
+  const gaps = ps.slice(1).flatMap((p, i) => (p.block ? [] : [toMin(p.start) - toMin(ps[i]!.end)]));
   const longest = Math.max(0, ...gaps);
   const lunchIdx = longest >= 20 ? gaps.indexOf(longest) : -1;
   const before = gaps.filter((_, i) => lunchIdx < 0 || i < lunchIdx);
@@ -120,7 +121,18 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
   const removeAt = (i: number) => {
     const p = lessons[i]!;
     const pull = i > 0 ? minutesBetween(lessons[i - 1]!.end, p.end) : lessons[i + 1] ? minutesBetween(p.start, lessons[i + 1]!.start) : 0;
-    commit([...lessons.slice(0, i), ...lessons.slice(i + 1).map((x) => ({ ...x, start: addMinutes(x.start, -pull), end: addMinutes(x.end, -pull) }))]);
+    // İlk ders silinirse yerine geçen ders blok olamaz
+    commit([...lessons.slice(0, i), ...lessons.slice(i + 1).map((x, k) => ({ ...x, start: addMinutes(x.start, -pull), end: addMinutes(x.end, -pull), ...(i === 0 && k === 0 ? { block: false } : {}) }))]);
+  };
+  /** Blok ders: i. dersten sonraki ara kalkar, sonraki ders hemen başlar (ders numaraları aynı kalır) */
+  const makeBlock = (i: number) => {
+    const gap = gapAfter(i) ?? 0;
+    commit(lessons.map((p, j) => (j > i ? { ...p, start: addMinutes(p.start, -gap), end: addMinutes(p.end, -gap) } : p)).map((p, j) => (j === i + 1 ? { ...p, block: true } : p)));
+  };
+  /** Bloğu çözer: araya teneffüs (düzenin teneffüs süresi) konur, sonraki dersler kayar */
+  const makeBreak = (i: number) => {
+    const brk = gen.breakMin || defaultGen.breakMin;
+    commit(lessons.map((p, j) => (j > i ? { ...p, start: addMinutes(p.start, brk), end: addMinutes(p.end, brk) } : p)).map((p, j) => (j === i + 1 ? { ...p, block: false } : p)));
   };
   const nextNew = newAfter(lessons.length - 1);
 
@@ -186,7 +198,8 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
         <div className="space-y-1">
           {lessons.map((p, i) => {
             const gap = gapAfter(i);
-            const lunch = lessons[i + 1]?.no === lunchNo;
+            const block = Boolean(lessons[i + 1]?.block);
+            const lunch = !block && lessons[i + 1]?.no === lunchNo;
             return (
               <div key={`${i}-${p.start}`}>
                 <div className="flex items-center gap-2">
@@ -200,7 +213,20 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
                     <Trash2 className="size-4" />
                   </IconButton>
                 </div>
-                {gap !== null && (
+                {gap !== null && block && (
+                  <div className="my-1 ml-[6rem] flex items-center gap-2 rounded-xl bg-tile-lilac py-1 pr-1.5 pl-3 text-xs font-semibold text-tile-lilac-ink">
+                    <Link2 className="size-3.5" />
+                    <span>Blok · teneffüs yok, tahta kilitlenmez</span>
+                    <button
+                      type="button"
+                      onClick={() => makeBreak(i)}
+                      className="ml-auto rounded-lg bg-surface/80 px-2 py-0.5 text-2xs font-bold ring-1 ring-black/5 hover:bg-surface"
+                    >
+                      Teneffüs yap
+                    </button>
+                  </div>
+                )}
+                {gap !== null && !block && (
                   <div
                     className={clsx(
                       'my-1 ml-[6rem] flex items-center gap-2 rounded-xl py-1 pr-1.5 pl-3 text-xs font-semibold',
@@ -225,6 +251,16 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
                     >
                       + Araya ders
                     </button>
+                    {!lunch && (
+                      <button
+                        type="button"
+                        onClick={() => makeBlock(i)}
+                        title="Arada teneffüs olmaz; dersin öğretmeni tahtayı yeniden açmak zorunda kalmaz"
+                        className="rounded-lg bg-surface/80 px-2 py-0.5 text-2xs font-bold ring-1 ring-black/5 hover:bg-surface"
+                      >
+                        Blok yap
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

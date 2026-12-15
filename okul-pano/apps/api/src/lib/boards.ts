@@ -1,4 +1,4 @@
-import { boardAccess, classBell, dayBells, normalizeName, zonedParts, type BoardAccess, type Period } from '@okulpano/shared';
+import { blockAround, boardAccess, classBell, sortPeriods, dayBells, normalizeName, zonedParts, type BoardAccess, type Period } from '@okulpano/shared';
 import { and, eq, inArray, lt } from 'drizzle-orm';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { EventEmitter } from 'node:events';
@@ -324,7 +324,33 @@ export function periodNow(day: BoardDay): Period | null {
 const toSec = (hhmm: string) => Number(hhmm.slice(0, 2)) * 3600 + Number(hhmm.slice(3, 5)) * 60;
 
 /** anyTeacher: okul ayarı "bütün öğretmenler" ve karekodla açma (uzaktan açmada her zaman false) */
+/**
+ * Blok ders: dersin öğretmeni (ya da görevlendirilen öğretmen) bloğun sonraki derslerini de veriyorsa tahta bloğun sonuna
+ * kadar açık kalır (arada teneffüs yok, yeniden açmak gerekmez). Öğretmen değişiyorsa o dersin sonunda kilitlenir.
+ */
+export function blockEndFor(day: BoardDay, teacherId: string | null): string | null {
+  const p = periodNow(day);
+  if (!p || !teacherId) return null;
+  const sorted = sortPeriods(day.periods);
+  const i = sorted.findIndex((x) => x.no === p.no);
+  const b = i < 0 ? null : blockAround(sorted, i);
+  if (!b) return null;
+  const teaches = (no: number) => (day.lessons.get(no)?.teacherIds ?? []).includes(teacherId) || (day.covers.get(no) ?? []).includes(teacherId);
+  let end: string | null = null;
+  for (let k = i + 1; k <= b.last && teaches(sorted[k]!.no); k++) end = sorted[k]!.end;
+  return end;
+}
+
 export function accessFor(day: BoardDay, board: Board, actor: { admin: boolean; teacherId: string | null }, anyTeacher = false): BoardAccess {
+  const access = baseAccessFor(day, board, actor, anyTeacher);
+  if (access.allowed && (access.as === 'lesson' || access.as === 'cover') && access.phase === 'lesson') {
+    const end = blockEndFor(day, actor.teacherId);
+    if (end && end > access.until) return { ...access, until: end };
+  }
+  return access;
+}
+
+function baseAccessFor(day: BoardDay, board: Board, actor: { admin: boolean; teacherId: string | null }, anyTeacher: boolean): BoardAccess {
   const p = periodNow(day);
   return boardAccess({
     secondsOfDay: day.secondsOfDay,

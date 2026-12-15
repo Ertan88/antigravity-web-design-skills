@@ -37,7 +37,10 @@ Kural `packages/shared/src/boardAccess.ts` içindedir ve test edilir. Sırası:
    Okul ayarı **"Bütün öğretmenler (karekodla)"** (varsayılan) seçiliyse sınıftaki karekodu okutan her öğretmen de
    açar; uzaktan açmada (karekodsuz) bu geçerli değildir, çünkü karekod sınıfta bulunmayı gösterir. "Yalnızca dersin
    öğretmeni" seçilirse yukarıdaki liste geçerlidir.
-   Açılan tahta o dersin bitiş ziline kadar açık kalır.
+   Açılan tahta o dersin bitiş ziline kadar açık kalır. **Blok derste** (zil düzenleyicisinde iki ders arası "Blok":
+   arada teneffüs yok) dersin öğretmeni ya da görevlendirilen öğretmen bloğun sonraki dersini de veriyorsa tahta bloğun
+   sonuna kadar açık kalır; öğretmen değişiyorsa ya da tahtayı idare veya nöbetçi açtıysa o dersin sonunda kilitlenir.
+   Tahta internetsizken (internetsiz kodla açılış) blok bilinmez; tahta dersin sonunda kilitlenir.
 3. **Teneffüs, öğle arası, ilk dersten önce:** öğretmenler ve idare karekodla açar; tahta sıradaki ders bitince
    kendiliğinden kilitlenir. **Tatil ve ders olmayan gün:** öğretmenler ve idare açar; okulun belirlediği süre sonra
    kilitlenir. Açanın adı kayıtlara yazılır.

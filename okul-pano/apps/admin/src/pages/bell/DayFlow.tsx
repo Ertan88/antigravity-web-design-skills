@@ -217,7 +217,7 @@ export function DayFlow({
                 )}
               >
                 {lunch ? <Utensils className="size-3" /> : <Coffee className="size-3" />}
-                {lunch ? 'Öğle arası' : 'Teneffüs'} · {duration(gap)}
+                {p.block && gap === 0 ? 'Blok · teneffüs yok' : `${lunch ? 'Öğle arası' : 'Teneffüs'} · ${duration(gap)}`}
                 {gapNow && ' · şu an'}
               </span>
               {gap !== baseGap && (

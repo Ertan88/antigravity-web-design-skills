@@ -6,6 +6,12 @@ export interface Period {
   start: string;
   end: string;
   label?: string | null;
+  /**
+   * Blok ders: bu ders bir öncekinin hemen ardından, arada teneffüs olmadan başlar (ör. 12. sınıfların 9-10. dersi).
+   * Ders numaraları ayrı kalır (ders programı, görevlendirme); pano iki dersi tek sayaçla gösterir, dersin öğretmeni
+   * açtığı tahta blok bitene kadar açık kalır.
+   */
+  block?: boolean;
 }
 
 /** İkili öğretimde vardiya; tekli öğretimde her şey sabahçı sayılır */
@@ -41,9 +47,33 @@ export const scheduleLessonCount = (s: Pick<BellScheduleLike, 'lessonCount' | 'p
 export type BellStatus =
   | { kind: 'off' }
   | { kind: 'before'; next: Period; remainingSec: number }
-  | { kind: 'lesson'; period: Period; next: Period | null; remainingSec: number; totalSec: number }
+  | { kind: 'lesson'; period: Period; next: Period | null; remainingSec: number; totalSec: number; block?: BellBlock }
   | { kind: 'break'; isLunch: boolean; prev: Period; next: Period; remainingSec: number; totalSec: number }
   | { kind: 'after'; last: Period };
+
+/** Şu anki ders bir bloğun parçasıysa bloğun tamamı: ilk ve son ders, bloğun bitişine kalan süre */
+export interface BellBlock {
+  first: Period;
+  last: Period;
+  /** Bloktan sonraki ders */
+  next: Period | null;
+  remainingSec: number;
+  totalSec: number;
+}
+
+/** Dersin bağlı olduğu blok (ilk ve son ders); blokta değilse null. Liste saate göre sıralı olmalı. */
+export function blockAround(sorted: readonly Period[], index: number): { first: number; last: number } | null {
+  let first = index;
+  while (first > 0 && sorted[first]!.block) first--;
+  let last = index;
+  while (sorted[last + 1]?.block) last++;
+  return first === last ? null : { first, last };
+}
+
+/** "9-10. Ders (blok)"; dersin kendi adı varsa "Uygulama (blok)" gibi */
+export function blockLabel(first: Period, last: Period): string {
+  return first.label?.trim() ? `${first.label.trim()} (blok)` : `${first.no}-${last.no}. Ders (blok)`;
+}
 
 export function periodLabel(p: Period): string {
   return p.label?.trim() || `${p.no}. Ders`;
@@ -125,12 +155,23 @@ export function computeBellStatus(
     const start = parseClock(p.start);
     const end = parseClock(p.end);
     if (secondsOfDay >= start && secondsOfDay < end) {
+      const b = blockAround(sorted, i);
+      const block: BellBlock | undefined = b
+        ? {
+            first: sorted[b.first]!,
+            last: sorted[b.last]!,
+            next: sorted[b.last + 1] ?? null,
+            remainingSec: parseClock(sorted[b.last]!.end) - secondsOfDay,
+            totalSec: parseClock(sorted[b.last]!.end) - parseClock(sorted[b.first]!.start),
+          }
+        : undefined;
       return {
         kind: 'lesson',
         period: p,
         next: sorted[i + 1] ?? null,
         remainingSec: end - secondsOfDay,
         totalSec: end - start,
+        ...(block ? { block } : {}),
       };
     }
     const next = sorted[i + 1];
@@ -203,7 +244,11 @@ export function validatePeriods(periods: readonly Period[]): string | null {
     if (parseClock(cur.start) < parseClock(prev.end)) {
       return `${periodLabel(prev)} ile ${periodLabel(cur)} çakışıyor.`;
     }
+    if (cur.block && cur.start !== prev.end) {
+      return `${periodLabel(cur)} bir önceki dersle blok: başlangıcı ${periodLabel(prev).toLocaleLowerCase('tr')} bitişiyle (${prev.end}) aynı olmalı.`;
+    }
   }
+  if (sorted[0]?.block) return 'İlk ders blok olamaz: blok bir önceki dersin devamıdır.';
   return null;
 }
 
@@ -230,7 +275,9 @@ export function setGapAfter(periods: readonly Period[], afterNo: number, gapMin:
   const next = sorted[i + 1];
   if (i < 0 || !next) return sorted;
   const current = (parseClock(next.start) - parseClock(sorted[i]!.end)) / 60;
-  return shiftPeriods(sorted, next.no, Math.max(0, gapMin) - current);
+  const shifted = shiftPeriods(sorted, next.no, Math.max(0, gapMin) - current);
+  // Araya teneffüs konunca blok çözülür
+  return gapMin > 0 && next.block ? shifted.map((p) => (p.no === next.no ? { ...p, block: false } : p)) : shifted;
 }
 
 /** Bir dersin süresini değiştirir (bitişi kayar); sonraki dersler aynı miktarda kayar */
@@ -256,7 +303,8 @@ export function compressDay(periods: readonly Period[], lessonMin: number, break
   return sorted.map((p, i) => {
     if (i > 0) {
       const gap = parseClock(p.start) - parseClock(sorted[i - 1]!.end);
-      t += i === lunchAt ? gap : breakMin * 60;
+      // Öğle arası aynı kalır; blok dersler arasında teneffüs olmaz
+      t += i === lunchAt ? gap : p.block ? 0 : breakMin * 60;
     }
     const out = { ...p, start: formatClock(Math.min(DAY_MAX, t)), end: formatClock(Math.min(DAY_MAX, t + lessonMin * 60)) };
     t += lessonMin * 60;

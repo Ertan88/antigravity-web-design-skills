@@ -782,6 +782,8 @@ export const periodSchema = z.object({
   start: clock,
   end: clock,
   label: optionalText(30),
+  /** Bir önceki dersle blok (arada teneffüs yok) */
+  block: z.boolean().optional(),
 });
 
 export const bellScheduleSchema = z

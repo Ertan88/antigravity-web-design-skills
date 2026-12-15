@@ -3,6 +3,15 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (blok ders; mobil 1.54.37)
+- [ ] Zil düzenleyicisinde iki ders arasındaki "Blok yap" ile ara kalkıyor, sonraki dersler öne kayıyor; satır mor
+      "Blok · teneffüs yok, tahta kilitlenmez" oluyor. "Teneffüs yap" ile ara geri geliyor. Açık ve koyu temada okunuyor.
+- [ ] Ders numaraları değişmiyor (9. ve 10. ders ders programında ayrı kalıyor).
+- [ ] Panoda blok sırasında zil kartında "9-10. Ders (blok)" ve bloğun sonuna tek geri sayım görünüyor.
+- [ ] Bloğun iki dersini de veren öğretmen tahtayı açınca tahta 10. dersin sonuna kadar açık kalıyor; iki derste farklı
+      öğretmen varsa 9. dersin sonunda kilitleniyor.
+- [ ] Gün düzenlemede (Bu günü düzenle) blok satırı "Blok · teneffüs yok" yazıyor; araya süre eklenince blok çözülüyor.
+
 ## 15 Aralık 2026 (geçici şifreden sonra kendi şifresini belirleme; mobil 1.54.36)
 - [ ] İdarenin eklediği (geçici şifreli) öğretmen panele girince "Kendi şifrenizi belirleyin" ekranı açılıyor; şifre
       belirlenmeden panel açılmıyor. Açık ve koyu temada okunuyor.

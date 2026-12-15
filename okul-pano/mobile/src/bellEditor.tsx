@@ -143,7 +143,7 @@ export function PeriodList({ periods, lunchThresholdMin, onPeriod, gapControls, 
                   </Pressable>
                 )}
                 <Text style={{ fontSize: font.xs, fontWeight: '700', color: lunch ? colors.gold : colors.success }}>
-                  {lunch ? 'Öğle arası' : 'Teneffüs'} · {gap} dk
+                  {next.block && gap === 0 ? 'Blok · teneffüs yok' : `${lunch ? 'Öğle arası' : 'Teneffüs'} · ${gap} dk`}
                 </Text>
                 {gapControls && (
                   <Pressable accessibilityRole="button" accessibilityLabel={`${p.no}. dersten sonraki arayı 5 dakika uzat`} hitSlop={8} onPress={() => gapControls(p.no, 5)}>

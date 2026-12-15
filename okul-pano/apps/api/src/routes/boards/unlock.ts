@@ -52,7 +52,9 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     const online = boardHub.isOnline(b.id) && fresh;
     if (!access.allowed) return { ok: false as const, board: b.name, phase: access.phase, reason: access.reason, nextOpen: access.nextOpen, online };
     const until = todayAt(now, school.timezone, access.until);
-    const lessonEnd = periodNow(day)?.end ?? null;
+    // Blokta açılış süresi bloğun sonuna uzadıysa "+2 dk uzat" da bloğun sonuna göre hesaplanır
+    const periodEnd = periodNow(day)?.end ?? null;
+    const lessonEnd = periodEnd && (access.as === 'lesson' || access.as === 'cover') && access.until > periodEnd ? access.until : periodEnd;
     await db.update(boards).set({ unlockedUntil: until, unlockedBy: req.ctx.userId, lessonEnd }).where(eq(boards.id, b.id));
     await recordBoardOpen(db, b, (req.ctx.school as typeof schools.$inferSelect).timezone, now).catch(() => undefined);
     // Açanın adı tahtadaki "Tahta açık" kartında görünür (sınıfta zaten bulunan öğretmen ya da idareci)

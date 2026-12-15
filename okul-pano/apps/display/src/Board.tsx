@@ -32,6 +32,7 @@ import {
   type DisplayAnnouncement,
   type LayoutItem,
   type ScreenLiveStatus,
+  blockLabel,
   computeBellStatus,
   isBirthdayToday,
   isWithinWindow,
@@ -774,6 +775,7 @@ function dayLabel(iso: string): string {
 /** Panoda ikinci zilin tek satırı: "7. Ders · 7 dk" / "Teneffüs · 3 dk" */
 function bellLine(b: ReturnType<typeof computeBellStatus>): string {
   const min = 'remainingSec' in b ? Math.max(1, Math.ceil(b.remainingSec / 60)) : 0;
+  if (b.kind === 'lesson' && b.block) return `${blockLabel(b.block.first, b.block.last)} · ${Math.max(1, Math.ceil(b.block.remainingSec / 60))} dk`;
   if (b.kind === 'lesson') return `${periodLabel(b.period)} · ${min} dk`;
   if (b.kind === 'break') return `${b.isLunch ? 'Öğle arası' : 'Teneffüs'} · ${min} dk`;
   return '';
