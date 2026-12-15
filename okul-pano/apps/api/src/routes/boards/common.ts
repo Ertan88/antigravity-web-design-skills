@@ -38,6 +38,8 @@ export const statusSchema = z.object({
   os: z.string().max(120).optional(),
   health: z.record(z.string(), z.unknown()).optional(),
   locked: z.boolean().optional(),
+  /** Tahtanın kendi açık kalma süresi (0.28.2): internetsiz kodla ya da tahtadan +2 dk ile açıldıysa sunucu bunu bilmez */
+  until: z.string().max(40).nullable().optional(),
   /** Bekleyen Pardus güncellemeleri (günde bir sayılır; sayılmadıysa null) */
   osUpdates: z.object({ pending: z.number().int().min(0).max(100000), checkedAt: z.string().max(40).nullable().optional(), reboot: z.boolean().optional() }).nullable().optional(),
   /** İnternet yokken kodla açılışlar, kurcalama denemeleri, kapanış ve açılış izi, bekçi (tahta bağlanınca bildirir) */

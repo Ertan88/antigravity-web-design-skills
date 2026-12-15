@@ -24,6 +24,8 @@ export interface AccessPayload {
   sid?: string;
   /** Hesapta iki adımlı doğrulama açık mı (platform yöneticisinde zorunlu) */
   mfa?: boolean;
+  /** Geçici şifreyle girildi: kalıcı şifre belirlenene kadar yalnızca /api/me ve şifre belirleme açık */
+  pwc?: boolean;
 }
 
 /** Şifre doğru, iki adımlı doğrulama kodu bekleniyor (5 dakika geçerli) */

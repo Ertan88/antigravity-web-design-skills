@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sentPushes, notifyUsers } from '../src/lib/push.ts';
+import { eq } from 'drizzle-orm';
+import { users } from '../src/db/schema.ts';
 import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from './helpers.ts';
 
 /* Hızlı hesap geçişi: aynı telefon iki hesaba bağlıdır, iki hesabın bildirimi de gelir; biri kaldırılınca diğeri sürer */
@@ -20,6 +22,8 @@ beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
   expectStatus(await root.post('/api/platform/schools', { name: 'Bildirim Lisesi', slug: 'bildirim-lisesi', ownerEmail: 'okul@bildirim.test', ownerName: 'Okul Hesabı', ownerPassword: 'OkulSifre42' }), 201);
+  // Platformun verdiği şifre geçicidir; bu test kalıcı şifreli hesapla çalışır
+  await t.app.deps.db.update(users).set({ mustChangePassword: false }).where(eq(users.email, 'okul@bildirim.test'));
   const s = await mobileLogin('okul@bildirim.test', 'OkulSifre42');
   const c = client(t.app, s.accessToken);
   schoolUser = { id: (await c.get('/api/me')).json().user.id, refresh: s.refreshToken, c };

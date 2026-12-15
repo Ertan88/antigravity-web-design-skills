@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { openDatabase, type Database } from '../src/db/client.ts';
+import { eq } from 'drizzle-orm';
 import { users } from '../src/db/schema.ts';
 import { hashPassword } from '../src/lib/crypto.ts';
 
@@ -29,11 +30,20 @@ export async function createTestApp(env: Record<string, unknown> = {}): Promise<
   return { app, database, uploadDir };
 }
 
-export async function login(app: FastifyInstance, email: string, password: string) {
+/**
+ * Giriş. Geçici şifreyle açılan hesaplarda sunucu kalıcı şifre belirlenene kadar her şeyi kapatır; testlerin çoğu bu
+ * adımı sınamadığı için bayrak kaldırılıp yeniden girilir. Geçici şifre adımını sınayan test `{ keepTemp: true }` verir.
+ */
+export async function login(app: FastifyInstance, email: string, password: string, opts: { keepTemp?: boolean } = {}) {
   const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password } });
   if (res.statusCode !== 200) throw new Error(`Giriş başarısız: ${res.body}`);
+  const token = res.json().accessToken as string;
+  if (!opts.keepTemp && (app.jwt.decode<{ pwc?: boolean }>(token)?.pwc ?? false)) {
+    await app.deps.db.update(users).set({ mustChangePassword: false }).where(eq(users.email, email.toLowerCase()));
+    return login(app, email, password);
+  }
   const cookie = res.cookies.find((c) => c.name === 'op_refresh')!;
-  return { token: res.json().accessToken as string, refreshCookie: cookie.value };
+  return { token, refreshCookie: cookie.value };
 }
 
 /** Kimlik doğrulamalı istek kısayolu */

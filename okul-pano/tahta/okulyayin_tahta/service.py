@@ -945,7 +945,7 @@ class Agent:
         with self.lock:
             events, self.events = self.events[:50], self.events[50:]
         try:
-            self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "events": events, "osUpdates": self.os_update_view()}, timeout=timeout)
+            self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "until": self.until_iso(), "events": events, "osUpdates": self.os_update_view()}, timeout=timeout)
         except Exception:
             with self.lock:
                 self.events = events + self.events
@@ -1460,6 +1460,13 @@ class Agent:
         Paket dönünce plan yeniden gelir ve kilit kendiliğinden başlar."""
         plan = self.plan or {}
         return bool(plan.get("lockOff")) and not plan.get("emergency")
+
+    def until_iso(self):
+        """Tahtanın kendi açık kalma süresi (internetsiz kodla ya da tahtadan uzatılınca sunucu bilmez): sunucu süre
+        bitmeden "kilitlenmedi" demesin diye bildirilir"""
+        with self.lock:
+            u = self.unlocked_until
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(u)) if u else None
 
     def is_open(self):
         """Açık: açık kalma süresi sürüyor ve sınav sayacı yok (sınavda tahta dokunmaya kapalıdır)"""

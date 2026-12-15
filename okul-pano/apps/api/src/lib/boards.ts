@@ -403,7 +403,10 @@ export function boardCondition(b: { online: boolean; health: Record<string, unkn
   // Yalnızca kilitlenmesi gereken andan sonra "açığım" dediyse (kilitlenmeden hemen önceki eski bildirim sayılmaz)
   const lockAt = b.unlockedUntil ? b.unlockedUntil.getTime() : typeof h.lockedAt === 'string' ? Date.parse(h.lockedAt) : NaN;
   const reportedAfterLock = !Number.isFinite(lockAt) || at > lockAt + LOCK_GRACE_MS;
-  if (h.locked === false && shouldLock && reportedAfterLock) return 'unlocked';
+  // Tahta kendi süresini bildiriyorsa (0.28.2) ve süre bitmediyse: internetsiz kodla ya da tahtadan uzatılmış, kendisi kilitlenir
+  const boardUntil = typeof h.until === 'string' ? Date.parse(h.until) : NaN;
+  const ownTimeLeft = Number.isFinite(boardUntil) && boardUntil > now.getTime() - LOCK_GRACE_MS;
+  if (h.locked === false && shouldLock && reportedAfterLock && !ownTimeLeft) return 'unlocked';
   return 'ok';
 }
 

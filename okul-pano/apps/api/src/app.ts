@@ -180,6 +180,10 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
     if (req.user.sa && !req.user.mfa && env.PLATFORM_MFA === 'required' && !/^\/api\/me(\/|\?|$)/.test(req.url)) {
       throw new HttpError(403, 'Platform hesabında iki adımlı doğrulamayı açın (Hesabım › Güvenlik).', 'mfa_setup');
     }
+    // Geçici şifreyle giren kişi kalıcı şifresini belirlemeden başka hiçbir işlem yapamaz (ekran atlansa bile)
+    if (req.user.pwc && !/^\/api\/me(\/initial-password|\/password)?(\?|$)/.test(req.url)) {
+      throw new HttpError(403, 'Devam etmek için önce kendi şifrenizi belirleyin.', 'password_change');
+    }
   });
 
   // Sağlık denetimi veritabanını da sınar: veritabanı yanıt vermezse 503 döner (uyanık tutma işi ve Render kırmızı görür)

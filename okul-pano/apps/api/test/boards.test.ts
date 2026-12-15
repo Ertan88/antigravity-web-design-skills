@@ -299,6 +299,10 @@ describe('akıllı tahta', () => {
     expect(boardCondition({ online: true, health: { ...before, lockedAt: new Date(now.getTime() - 30_000).toISOString() }, unlockedUntil: null, examActive: false }, now, true)).toBe('ok');
     // Kilitlendikten sonra hâlâ "açığım" diyorsa sorun
     expect(boardCondition({ online: true, health: { ...fresh, uiAlive: true, locked: false, lockedAt: new Date(now.getTime() - 5 * 60_000).toISOString() }, unlockedUntil: null, examActive: false }, now, true)).toBe('unlocked');
+    // İnternetsiz kodla açılan tahta kendi süresini bildirir (0.28.2): süre bitmeden sorun sayılmaz, bitince sayılır
+    const own = (min: number) => ({ ...fresh, uiAlive: true, locked: false, until: new Date(now.getTime() + min * 60_000).toISOString() });
+    expect(boardCondition({ online: true, health: own(20), unlockedUntil: null, examActive: false }, now, true)).toBe('ok');
+    expect(boardCondition({ online: true, health: own(-5), unlockedUntil: null, examActive: false }, now, true)).toBe('unlocked');
     // Tahta "kilit ekranı çalışmıyor" bildirince idareye bir kez bildirim
     const post = () => t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: false } } });
     expectStatus(await post(), 204);
@@ -852,6 +856,21 @@ describe('akıllı tahta', () => {
     expect(ev.some((e) => e.action === 'offline-unlock')).toBe(true);
     expect(ev.filter((e) => e.action === 'unlock').map((e) => `${e.via}|${e.userName}`)).toContain('lesson|Ayşe Yılmaz');
     expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ agentVersion: '0.1.0', health: { diskFreeGb: 120, os: 'Pardus ETAP 23' } });
+    // Eski sürüm internetsiz kodla açıldı, internet gelince "açığım" diyor: kendi saatiyle kilitlenir, "kilitlenmedi" denmez
+    const problems = async () => {
+      const inbox = (await owner.get(path('inbox'))).json();
+      const list = Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? []);
+      return list.filter((n: { kind: string; body?: string }) => n.kind === 'board-problem' && n.body?.includes('kilitlenmedi')).length;
+    };
+    const before = await problems();
+    const offline = await t.app.inject({
+      method: 'POST',
+      url: '/api/board/status',
+      headers: { authorization: `Bearer ${boardToken}` },
+      payload: { version: '0.28.1', locked: false, health: { uiAlive: true }, events: [{ action: 'offline-unlock', at: new Date().toISOString(), note: 'ders kodu' }] },
+    });
+    expectStatus(offline, 204);
+    expect(await problems()).toBe(before);
   });
 
   it('atölye: kullanan sınıfların atölye dersi tahtada görünür; meslek öğretmeni düzenler, kültür öğretmeni düzenleyemez', async () => {

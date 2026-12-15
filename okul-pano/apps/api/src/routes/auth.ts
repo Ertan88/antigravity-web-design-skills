@@ -53,8 +53,11 @@ export async function authRoutes(app: FastifyInstance) {
     return { token: refreshToken, id: row!.id };
   }
 
-  function accessToken(user: { id: string; isSuperAdmin: boolean; totpEnabledAt: Date | null }, sid: string) {
-    return app.jwt.sign({ typ: 'access', sub: user.id, sa: user.isSuperAdmin, sid, mfa: Boolean(user.totpEnabledAt) }, { expiresIn: ACCESS_TTL });
+  function accessToken(user: { id: string; isSuperAdmin: boolean; totpEnabledAt: Date | null; mustChangePassword?: boolean }, sid: string) {
+    return app.jwt.sign(
+      { typ: 'access', sub: user.id, sa: user.isSuperAdmin, sid, mfa: Boolean(user.totpEnabledAt), ...(user.mustChangePassword ? { pwc: true } : {}) },
+      { expiresIn: ACCESS_TTL },
+    );
   }
 
   const mfa = await mfaRoutes(app, { issueSession, accessToken, setRefreshCookie });
@@ -575,6 +578,6 @@ export async function authRoutes(app: FastifyInstance) {
     const s = await issueSession(req, sub);
     setRefreshCookie(reply, s.token);
     const mobile = (req.body as { client?: unknown } | undefined)?.client === 'mobile';
-    return { accessToken: accessToken(user, s.id), ...(mobile ? { refreshToken: s.token } : {}) };
+    return { accessToken: accessToken({ ...user, mustChangePassword: false }, s.id), ...(mobile ? { refreshToken: s.token } : {}) };
   });
 }

@@ -531,3 +531,14 @@ tarayıcının geçiş anahtarıdır (WebAuthn).
 - Şifre değişince (geçici şifreden kalıcı şifreye geçiş dahil) bütün geçiş anahtarları silinir.
 - Bekleyen istekler sunucu belleğinde tutulur; sunucu tam o sırada yeniden başlarsa bir kez daha basmak yeterlidir.
 
+## Yanlış "kilitlenmedi" bildirimi (0.28.2)
+
+Tahta internet yokken kodla ya da tahtadaki "+2 dk" ile açılınca sunucu bu süreyi bilmez. İnternet gelince tahta
+"açığım" deyince sunucu "süresi bittiği hâlde kilitlenmedi" sanıyor ve idareye bildirim gidiyordu; tahta ise kendi
+süresi bitince doğru şekilde kilitleniyordu.
+
+- 0.28.2'den itibaren tahta durum bildiriminde kendi açık kalma süresini (`until`) gönderir. Bu süre bitmeden sorun
+  sayılmaz; bittiği hâlde açıksa yine bildirilir.
+- Eski sürümlerde: tahtanın son açılışı son 12 saat içinde internetsiz kodla olduysa (kayıtlarda `offline-unlock`)
+  bildirim gönderilmez.
+

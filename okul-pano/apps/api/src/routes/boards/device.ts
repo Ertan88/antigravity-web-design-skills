@@ -35,6 +35,20 @@ import type { Ctx } from './context.ts';
 export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, env, manifestUrl, nowFor, lockedNow, resolveBoard, jobKey, forgetSecret, forgetDeb } = ctx;
 
+  /** Tahtanın son açılışı son 12 saat içinde internetsiz kodla mı (ya da tahtadan +2 dk ile) ve ardından kilitlenmedi mi */
+  async function openedOffline(boardId: string, incoming: { action: string; at: string }[], now: Date): Promise<boolean> {
+    const kinds = ['unlock', 'offline-unlock', 'lock', 'auto-lock'];
+    const fresh = incoming.filter((e) => kinds.includes(e.action)).map((e) => ({ action: e.action, at: Date.parse(e.at) })).filter((e) => Number.isFinite(e.at));
+    const [last] = await db
+      .select({ action: boardEvents.action, at: boardEvents.createdAt })
+      .from(boardEvents)
+      .where(and(eq(boardEvents.boardId, boardId), inArray(boardEvents.action, kinds)))
+      .orderBy(desc(boardEvents.createdAt))
+      .limit(1);
+    const latest = [...fresh, ...(last ? [{ action: last.action, at: last.at.getTime() }] : [])].sort((a, b) => b.at - a.at)[0];
+    return latest?.action === 'offline-unlock' && latest.at >= now.getTime() - 12 * 3600_000;
+  }
+
   /** 1) Tahta açılır, kod ister ve kodu gösterir */
   app.post('/api/board/pairings', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (_req, reply) => {
     await db.delete(boardPairings).where(lt(boardPairings.expiresAt, new Date()));
@@ -165,11 +179,14 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const now = nowFor(req);
     const prev = (board.health ?? {}) as Record<string, unknown>;
     // Kilit durumu ve kilit ekranı sağlığı: sunucu beklenenle karşılaştırır (liste ve idare bildirimi)
-    const health: Record<string, unknown> = body.health ? { ...body.health, os: body.os ?? null, locked: body.locked ?? null, at: now.toISOString() } : { ...prev };
+    const health: Record<string, unknown> = body.health ? { ...body.health, os: body.os ?? null, locked: body.locked ?? null, until: body.until ?? null, at: now.toISOString() } : { ...prev };
     const cond = boardCondition({ online: true, health, unlockedUntil: board.unlockedUntil, examActive: Boolean(activeExam(board, now)) }, now, false);
     // "Kilit ekranı çalışmıyor" yalnızca art arda iki bildirimde (en az bir dakika) sürerse sorun sayılır: kilit ekranı
     // kısa süre yeniden başlarken ya da tahta yeni açılırken bildirim gitmez
-    const problem = cond === 'unlocked' || (cond === 'ui' && prev.uiAlive === false) ? cond : null;
+    let problem = cond === 'unlocked' || (cond === 'ui' && prev.uiAlive === false) ? cond : null;
+    // İnternetsiz kodla açılmış tahta (0.28.2'den eski sürüm kendi süresini bildirmez): son açılış internetsiz koddansa
+    // tahta kendi saatiyle kilitlenir; "kilitlenmedi" denmez
+    if (problem === 'unlocked' && (await openedOffline(board.id, body.events ?? [], now))) problem = null;
     // Aynı sorun düzelmeden ikinci kez bildirilmez
     if (problem && prev.alerted !== problem) {
       const admins = await db.select({ userId: memberships.userId }).from(memberships).where(and(eq(memberships.schoolId, board.schoolId), inArray(memberships.role, ['owner', 'admin'])));

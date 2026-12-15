@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (geçici şifre sunucuda; tahta 0.28.2)
+- [ ] Geçici şifreyle giren hesap kalıcı şifresini belirlemeden hiçbir sayfadaki veriyi alamıyor (ekran atlanmaya
+      çalışılsa bile). Şifre belirlenince her şey açılıyor; web ve mobilde.
+- [ ] Tahta internet yokken kodla açılıyor; internet gelince idareye "süresi bittiği hâlde kilitlenmedi" bildirimi
+      gitmiyor. Tahta kendi süresi bitince kilitleniyor.
+- [ ] Gerçekten kilitlenmeyen tahta için (süresi ve kendi süresi bittiği hâlde açık) bildirim yine geliyor.
+
 ## 15 Aralık 2026 (web sürümünde Face ID ile tahta açma; mobil 1.54.39)
 - [ ] iPhone'da Safari ile /app açılıyor; Hesabım › Güvenlik'te "Bu cihaz" kartında "Face ID ile tahta açma" yazıyor.
       Android'de Chrome ile "Parmak izi ile tahta açma" yazıyor. Açık ve koyu temada okunuyor.

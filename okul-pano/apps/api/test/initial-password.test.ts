@@ -12,7 +12,7 @@ beforeAll(async () => {
   const res = await root.post('/api/platform/schools', { name: 'Şifre Ortaokulu', slug: 'sifre', ownerEmail: 'mudur@sifre.local', ownerName: 'Müdür', ownerPassword: 'SifreMudur2026!' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@sifre.local', 'SifreMudur2026!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@sifre.local', 'SifreMudur2026!', { keepTemp: true })).token);
 });
 
 afterAll(async () => {
@@ -24,12 +24,20 @@ describe('geçici şifreden sonra kendi şifresini belirleme', () => {
   it('yöneticinin verdiği şifreyle giren kişi kendi şifresini belirler', async () => {
     // Platformun verdiği müdür şifresi de geçicidir
     expect((await owner.get('/api/me')).json().user.mustChangePassword).toBe(true);
+    // Ekran atlansa bile sunucu kalıcı şifre belirlenene kadar başka işleme izin vermez
+    const blocked = await owner.post(path('members'), { email: 'x@sifre.local', fullName: 'Ali KAYA', role: 'editor', permissions: [] });
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json().error).toBe('password_change');
+    expectStatus(await owner.get(path('members')), 403);
+    const ownerOk = await owner.post('/api/me/initial-password', { newPassword: 'MudurKendi2026' });
+    expectStatus(ownerOk, 200);
+    owner = client(t.app, ownerOk.json().accessToken);
 
     const created = await owner.post(path('members'), { email: 'ogretmen@sifre.local', fullName: 'Ayşe YILMAZ', role: 'editor', permissions: [] });
     expectStatus(created, 201);
     const temp = created.json().password as string;
     expect(temp).toBeTruthy();
-    const first = await login(t.app, 'ogretmen@sifre.local', temp);
+    const first = await login(t.app, 'ogretmen@sifre.local', temp, { keepTemp: true });
     const me = client(t.app, first.token);
     expect((await me.get('/api/me')).json().user.mustChangePassword).toBe(true);
 
@@ -56,7 +64,7 @@ describe('geçici şifreden sonra kendi şifresini belirleme', () => {
     const m = list.find((x) => x.email === 'ogretmen@sifre.local')!;
     const reset = await owner.post(path(`members/${m.id}/password`), {});
     expectStatus(reset, 200);
-    const me = client(t.app, (await login(t.app, 'ogretmen@sifre.local', reset.json().password)).token);
+    const me = client(t.app, (await login(t.app, 'ogretmen@sifre.local', reset.json().password, { keepTemp: true })).token);
     expect((await me.get('/api/me')).json().user.mustChangePassword).toBe(true);
 
     // Kendi şifresini Hesabım'dan değiştiren kişide de bayrak kalkar
