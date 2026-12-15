@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (Alt menü geçişinde önceki sayfanın izi; mobil 1.54.45)
+
+- [ ] Alt menüde sekmeler arasında geçerken önceki sayfa (ör. Menü) arkada bir an bile görünmez.
+- [ ] Menü'den açılan Gözlem, Duyurular ve Onaylar yine sağdan kayarak gelir.
+
 ## 15 Aralık 2026 (Alt menüde anında geçiş ve titreşim; mobil 1.54.44)
 
 - [ ] Alt menüdeki bir sekmeye basınca sayfa yana kaymadan, anında açılır.

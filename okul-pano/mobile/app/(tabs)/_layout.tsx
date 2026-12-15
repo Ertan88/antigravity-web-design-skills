@@ -93,8 +93,6 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 let tabMotion: "open" | "back" | "bar" = "open";
 type ShiftArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
 const shiftBy = (focused: boolean) => ({ current }: ShiftArgs) => {
-  // Alt menü: geçiş efekti yok, yeni sekme hemen görünür, eskisi hemen gizlenir
-  if (tabMotion === "bar") return { sceneStyle: { opacity: focused ? 1 : 0 } };
   const opacity = current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
   // Gelen sayfa (odakta) açılışta sağdan, geri dönüşte soldan; giden sayfa ters yöne
   const side = (tabMotion === "open" ? 50 : -50) * (focused ? 1 : -1);
@@ -536,7 +534,8 @@ export default function TabsLayout() {
           headerShown: false,
           sceneStyle: { backgroundColor: colors.bg },
           // Sekme değişince yeni sayfa hafifçe kayarak gelir (alt menüden açılınca anında); yön tabMotion'a göre
-          animation: 'shift',
+          // Alt menüden geçişte geçiş hiç yok: "none" eski sekmeyi hemen ayırır (kayma sürerken arkada iz kalmaz)
+          animation: tabMotion === "bar" ? 'none' : 'shift',
           sceneStyleInterpolator: shiftBy(route.name === focusedTab),
           transitionSpec: { animation: 'timing', config: { duration: 240 } },
         })}
