@@ -120,7 +120,7 @@ function footer(i: SiteInfo): string {
     <div class="foot-grid">
       <div>${brand('/')}<p>Okullar için dijital pano ve okul yönetimi.</p></div>
       <div><h4>Ürün</h4><ul><li><a href="/#ozellikler">Özellikler</a></li><li><a href="/#fiyatlar">Paketler</a></li><li><a href="/#sss">SSS</a></li><li><a href="/admin/">Giriş yap</a></li></ul></div>
-      <div><h4>Yasal</h4><ul><li><a href="/kvkk">KVKK Aydınlatma Metni</a></li><li><a href="/gizlilik">Gizlilik ve Çerezler</a></li><li><a href="/kullanim-kosullari">Kullanım Koşulları</a></li><li><a href="${DPA_PATH}">Veri İşleme Sözleşmesi</a></li></ul></div>
+      <div><h4>Yasal</h4><ul><li><a href="/kvkk">KVKK Aydınlatma Metni</a></li><li><a href="/gizlilik">Gizlilik ve Çerezler</a></li><li><a href="/kullanim-kosullari">Kullanım Koşulları</a></li><li><a href="${DPA_PATH}">Veri İşleme Sözleşmesi</a></li><li><a href="/hesap-sil">Hesabı silme</a></li></ul></div>
       <div><h4>İletişim</h4><ul><li><a href="/iletisim">İletişim formu</a></li><li>${i.email ? `<a href="mailto:${esc(i.email)}">${esc(i.email)}</a>` : '<span><span class="ph">E-posta</span></span>'}</li><li>${i.phone ? `<a href="${telHref(i.phone)}">${esc(i.phone)}</a>` : '<span><span class="ph">Telefon</span></span>'}</li></ul></div>
     </div>
     <div class="foot-legal"><span>© ${new Date().getFullYear()} Okul Yayın</span><span>·</span><span>Hizmeti sunan: ${val(i.sellerName, 'Ad Soyad')}</span></div>
@@ -408,6 +408,28 @@ function legal(i: SiteInfo, path: string, title: string, description: string, co
 }
 
 export const legalPages: Record<string, (i: SiteInfo) => string> = {
+  '/hesap-sil': (i) =>
+    layout(i, {
+      path: '/hesap-sil',
+      nav: 'legal',
+      title: 'Hesabı silme · Okul Yayın',
+      description: 'Okul Yayın hesabınızı nasıl silersiniz; neler silinir, neler okulda kalır.',
+      body: `<article class="wrap legal"><h1>Hesabı silme</h1>
+<p>Okul Yayın mobil uygulamasındaki ya da yönetim panelindeki hesabınızı istediğiniz zaman kendiniz silebilirsiniz. Silme için şifreniz istenir; işlem geri alınamaz.</p>
+<h2>Uygulamadan</h2>
+<ol><li>Okul Yayın uygulamasında <b>Menü</b>’nün üstündeki profil kartına dokunarak <b>Hesabım</b> sayfasını açın.</li><li>Güvenlik bölümündeki <b>Hesabı sil</b> satırına dokunun.</li><li>Şifrenizi yazın, <b>Hesabı sil</b> düğmesine dokunun ve onay düğmesini basılı tutun.</li></ol>
+<h2>Web panelinden</h2>
+<ol><li><a href="/admin/hesap?sekme=guvenlik">Yönetim panelinde Hesabım › Güvenlik</a> sayfasını açın.</li><li><b>Hesabı sil</b> kartında şifrenizi yazın ve düğmeyi basılı tutun.</li></ol>
+<p>Okul müdürü hesabını silmeden önce müdürlüğü başka bir kişiye devreder (Kişiler ve Yetkiler sayfası).</p>
+<h2>Neler silinir</h2>
+<ul><li>Giriş hesabınız: ad soyad, e-posta ve şifre</li><li>Açık oturumlarınız, hatırlanan cihazlarınız ve iki adımlı doğrulama bilgileriniz</li><li>Bildirimleriniz ve telefonunuzun bildirim anahtarı</li><li>Duyuru taslaklarınız ve kişisel ayarlarınız</li></ul>
+<h2>Neler okulda kalır</h2>
+<p>Okulun öğretmen kaydı, ders programı, nöbet çizelgesi ve yayımlanmış duyurular okula aittir; hesabınız silinince bu kayıtlar okulda kalır. Okulun işlem geçmişinde hesabın silindiği not edilir. Bu kayıtların silinmesi için okulunuzun yönetimine başvurun.</p>
+<p>Silinen veriler sistemden hemen kalkar; veritabanı yedeklerinde, yedeğin saklama süresi dolana kadar kalabilir.</p>
+<h2>Uygulamaya giremiyorsanız</h2>
+<p>Şifrenizi unuttuysanız okulunuzun yönetimi şifrenizi yenileyebilir. Hesabınıza hiç ulaşamıyorsanız okulunuzun yönetimine ya da ${val(i.email, 'iletişim e-postası')} adresine yazın. Haklarınız: <a href="/kvkk">KVKK Aydınlatma Metni</a>.</p>
+</article>`,
+    }),
   '/kvkk': (i) =>
     legal(
       i,
@@ -480,7 +502,7 @@ ${processors(i)}
 <h2>Verilerin saklandığı yer ve hizmet sağlayıcılar</h2>
 ${processors(i)}
 <h2>Hesabın ve verilerin silinmesi</h2>
-<p>Kullanıcı hesabını okulun yönetimi kaldırır. Okul hesabı kapatılınca okulun verileri önce dışa aktarılabilir, sonra kalıcı olarak silinir. Silme ve diğer talepleriniz için: ${val(i.email, 'iletişim e-postası')}. Kişisel verilerle ilgili haklarınız <a href="/kvkk">KVKK Aydınlatma Metni</a>’ndedir.</p>`,
+<p>Kullanıcı hesabınızı uygulamada ya da panelde <b>Hesabım</b> sayfasındaki <b>Hesabı sil</b> ile kendiniz silebilirsiniz; adımlar <a href="/hesap-sil">Hesabı silme</a> sayfasındadır. Okulun yönetimi de sizi okuldan çıkarabilir. Okul hesabı kapatılınca okulun verileri önce dışa aktarılabilir, sonra kalıcı olarak silinir. Silme ve diğer talepleriniz için: ${val(i.email, 'iletişim e-postası')}. Kişisel verilerle ilgili haklarınız <a href="/kvkk">KVKK Aydınlatma Metni</a>’ndedir.</p>`,
     ),
   '/kullanim-kosullari': (i) =>
     legal(

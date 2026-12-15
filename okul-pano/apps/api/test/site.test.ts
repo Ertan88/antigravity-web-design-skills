@@ -57,7 +57,7 @@ describe('tanıtım sitesi', () => {
   });
 
   it('iletişim ve yasal sayfalar açılır; stil dosyası sunulur', async () => {
-    for (const url of ['/iletisim', '/kvkk', '/gizlilik', '/kullanim-kosullari', '/veri-isleme-sozlesmesi']) {
+    for (const url of ['/iletisim', '/kvkk', '/gizlilik', '/kullanim-kosullari', '/veri-isleme-sozlesmesi', '/hesap-sil']) {
       expect((await t.app.inject({ method: 'GET', url })).statusCode, url).toBe(200);
     }
     // Satış başlayana kadar satış sözleşmeleri yayında değil

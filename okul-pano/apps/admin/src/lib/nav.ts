@@ -3,6 +3,7 @@ import { useAuth } from './auth.tsx';
 import {
   AlertTriangle,
   Lifebuoy2,
+  HelpCircle,
   BellRing,
   Cake,
   CalendarClock,
@@ -176,6 +177,7 @@ export const NAV: NavGroup[] = [
       { to: '/sorunlar', label: 'Okul Sorunları', icon: AlertTriangle },
       // Herkes yazar (öğretmen yalnızca kendi taleplerini görür)
       { to: '/platforma-yaz', label: 'Platforma Yaz', icon: Lifebuoy2 },
+      { to: '/yardim', label: 'Yardım', icon: HelpCircle },
     ],
   },
   {

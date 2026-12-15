@@ -136,7 +136,7 @@ export async function signupRoutes(app: FastifyInstance) {
   const { db, env } = deps;
 
   /** Kayıt formunun ihtiyaç duyduğu ayar: kayıt açık mı, deneme kaç gün */
-  app.get('/api/signup/config', async () => ({ mode: env.SIGNUP_MODE, trialDays: env.TRIAL_DAYS, trialScreens: env.TRIAL_SCREENS }));
+  app.get('/api/signup/config', async () => ({ mode: env.SIGNUP_MODE, trialDays: env.TRIAL_DAYS, trialScreens: env.TRIAL_SCREENS, dataRegion: env.DATA_REGION }));
 
   app.post('/api/signup', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (req, reply) => {
     if (env.SIGNUP_MODE === 'closed') throw forbidden('Şu an yeni kayıt alınmıyor. Bizimle iletişime geçin.');

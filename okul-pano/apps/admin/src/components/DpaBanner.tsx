@@ -28,11 +28,11 @@ export function DpaBanner() {
   if (!school.data || access?.role !== 'owner' || access.support || dpaAccepted(school.data)) return null;
   const renewed = Boolean(school.data.dpaVersion);
   return (
-    <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 bg-amber-100 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+    <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
       <Lock className="size-4 shrink-0" />
       <span>{renewed ? 'Veri İşleme Sözleşmesi güncellendi; onayınızı bekliyor.' : 'Veri İşleme Sözleşmesi onayınızı bekliyor.'}</span>
       <span className="flex gap-2">
-        <a href={DPA_PATH} target="_blank" rel="noopener" className="inline-flex h-8 items-center rounded-lg px-3 font-semibold text-amber-900 underline dark:text-amber-200">
+        <a href={DPA_PATH} target="_blank" rel="noopener" className="inline-flex h-8 items-center rounded-lg px-3 font-semibold text-amber-900 underline">
           Oku
         </a>
         <Button size="sm" loading={accept.isPending} onClick={() => accept.mutate()}>

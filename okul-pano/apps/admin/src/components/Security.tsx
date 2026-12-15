@@ -1,4 +1,5 @@
 import { confirm } from './confirm.tsx';
+import { DeleteAccountCard } from './DeleteAccountCard.tsx';
 import { changePasswordSchema, errorText } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -87,6 +88,7 @@ export function SecurityTab() {
           action={<Button variant="secondary" onClick={() => setOpen('sessions')}>Gör</Button>}
         />
       </Card>
+      <DeleteAccountCard />
       <PasswordDialog open={open === 'password'} onClose={() => setOpen(null)} />
       {mfa && (mfa.enabled ? <MfaManageDialog open={open === 'mfa'} onClose={() => setOpen(null)} required={mfa.required} /> : <MfaSetupDialog open={open === 'mfa'} onClose={() => setOpen(null)} />)}
       <SessionsDialog open={open === 'sessions'} onClose={() => setOpen(null)} sessions={sessions} others={others.length} />

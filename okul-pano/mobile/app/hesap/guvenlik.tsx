@@ -57,8 +57,9 @@ export function SecurityContent() {
           title="İki adımlı doğrulama"
           subtitle={!mfa ? '…' : mfa.enabled ? `Açık · ${mfa.recoveryLeft} yedek kod` : mfa.required ? 'Kapalı · bu hesapta zorunlu' : 'Kapalı'}
           onPress={() => router.push('/hesap/dogrulama')}
-          last
+          last={Boolean(me?.user.isSuperAdmin)}
         />
+        {!me?.user.isSuperAdmin && <ListRow tile={{ icon: 'trash-outline', tone: 'rose' }} title="Hesabı sil" subtitle="Giriş hesabınız silinir; okul kayıtları kalır" onPress={() => router.push('/hesap/sil')} last />}
       </Card>
 
       <View style={{ gap: 6 }}>

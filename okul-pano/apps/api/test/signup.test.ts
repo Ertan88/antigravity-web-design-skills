@@ -55,7 +55,7 @@ afterAll(async () => {
 
 describe('web kaydı', () => {
   it('kayıt, e-posta doğrulanınca deneme paketiyle okulu açar; sahip kendi şifresiyle girer', async () => {
-    expect((await t.app.inject({ method: 'GET', url: '/api/signup/config' })).json()).toEqual({ mode: 'open', trialDays: 30, trialScreens: 2 });
+    expect((await t.app.inject({ method: 'GET', url: '/api/signup/config' })).json()).toEqual({ mode: 'open', trialDays: 30, trialScreens: 2, dataRegion: 'Türkiye' });
     const res = await t.app.inject({ method: 'POST', url: '/api/signup', payload: form() });
     expectStatus(res, 202);
     // SMTP yok: e-posta gitmedi, başvuru platform yöneticisinin listesine düşer

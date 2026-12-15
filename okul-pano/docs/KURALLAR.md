@@ -356,8 +356,15 @@ Zayıf TV işlemcilerinde edinilen dersler:
   değerlerinden gelir; kişisel bilgi koda ya da depoya yazılmaz. Şu an satış yoktur; mesafeli satış ve ön
   bilgilendirme sayfaları satış başlayınca satıcı bilgileriyle birlikte geri eklenir. Yeni bir hizmet sağlayıcı
   (alt işleyen) eklenince `processors()` listesi güncellenir ve `DPA_VERSION` artırılır; okul müdürlerine onay
-  şeridi kendiliğinden çıkar. Sık sorulan sorular tek kaynaktadır (`packages/shared/src/faq.ts`); site ve mobil
-  oradan okur. Metinler hukukçu kontrolünden geçene kadar "taslak" bandı kalır.
+  şeridi kendiliğinden çıkar. Sık sorulan sorular tek kaynaktadır (`packages/shared/src/faq.ts`); site, mobil ve
+  panelin Yardım sayfası oradan okur (panelde yol tarifi farklıysa `web` cevabı). Metinler hukukçu kontrolünden geçene
+  kadar "taslak" bandı kalır. Yurt dışındaki sağlayıcılarla standart sözleşme ve Kurul bildirimi adımları
+  `docs/yurt-disi-aktarim.md` belgesindedir; sağlayıcı eklemeden önce bu adımlar tamamlanır.
+- **Hesabı silme:** Her kullanıcı kendi hesabını Hesabım › Güvenlik'te şifresiyle ve basılı tutarak siler (panel ve
+  telefon); adımlar `/hesap-sil` sayfasındadır (Google Play bu bağlantıyı ister). Yalnızca giriş hesabı ve ona bağlı
+  kişisel kayıtlar silinir; öğretmen kaydı, ders programı, nöbet ve duyurular okulda kalır. Müdür önce müdürlüğü
+  devreder; platform yöneticisi hesabı buradan silinmez. Kullanıcıya bağlı yeni bir tablo eklenince yabancı anahtar
+  kişisel veriyse `cascade`, okul kaydıysa `set null` olur.
 
 ---
 

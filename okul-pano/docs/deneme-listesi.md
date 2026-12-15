@@ -3,6 +3,25 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (hesabı silme, panel Yardım sayfası, yurt dışı aktarım; 1.54.33)
+- [ ] Panel › Hesabım › Güvenlik: en altta "Hesabı sil" kartı var; silinen ve okulda kalan bilgiler listeleniyor.
+- [ ] Öğretmen hesabıyla: yanlış şifrede "Şifre hatalı." çıkıyor; doğru şifreyle düğme basılı tutulunca hesap siliniyor
+      ve giriş ekranına dönülüyor. Aynı e-postayla yeniden giriş yapılamıyor.
+- [ ] Silinen öğretmenin Öğretmen Kadrosu'ndaki kaydı, ders programı ve nöbetleri yerinde; Etkinlik Geçmişi'nde
+      "... kendi hesabını sildi" satırı var.
+- [ ] Müdür hesabıyla kartta "Önce müdürlüğü devredin" ve okulun türüyle adı görünüyor; Devret, Kişiler ve Yetkiler'i açıyor.
+- [ ] Platform yöneticisi hesabında "Hesabı sil" kartı ve satırı görünmüyor.
+- [ ] Telefon › Hesabım › Güvenlik: "Hesabı sil" satırı ayrı ekranı açıyor; onay penceresinde basılı tutunca hesap siliniyor,
+      uygulama giriş ekranına dönüyor ve hesap listesinden kalkıyor. Müdürde Devret düğmesi web panelini açıyor.
+- [ ] Kart, ekran ve onay penceresi açık ve koyu temada okunaklı; sil düğmesi yumuşak kırmızı.
+- [ ] okulyayin sitesinde /hesap-sil açılıyor; alt bilgide "Hesabı silme" bağlantısı var, Gizlilik sayfası bu sayfaya bağlanıyor.
+- [ ] Panel menüsünde İletişim altında "Yardım" var; arama "şifre" yazınca ilgili soruyu gösteriyor, eşleşme yoksa boş durum
+      çıkıyor; sorular açılıp kapanıyor; "Platforma Yaz" düğmesi o sayfayı açıyor.
+- [ ] Yardım sayfasında öğretmen hesabıyla paket, deneme ve pano eşleştirme soruları görünmüyor; müdür ve müdür yardımcısında görünüyor.
+- [ ] Telefon › Yardım › SSS'de "Hesabım nasıl silinir?" cevabı yeni yolu anlatıyor.
+- [ ] `docs/yurt-disi-aktarim.md` okundu; Render, Supabase, Brevo, Expo ve Google için standart sözleşmeler imzalanıp
+      5 iş günü içinde Kurul'a bildirildi (belgedeki Durum tablosu dolduruldu, belgeler depo dışında saklandı).
+
 ## 15 Aralık 2026 (yasal metinler, Veri İşleme Sözleşmesi, SSS; 1.54.32)
 - [ ] Render › Environment'a `SELLER_NAME` ve `CONTACT_EMAIL` girildi; /kvkk, /gizlilik, /kullanim-kosullari ve
       /veri-isleme-sozlesmesi sayfalarında ad ve e-posta görünüyor, sarı yer tutucu kalmadı.

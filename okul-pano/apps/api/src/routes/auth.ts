@@ -3,7 +3,7 @@ import { and, asc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { accessUser } from '../context.ts';
-import { accountLinks, memberships, trustedDevices, notifications, pushTokens, schools, sessions, teacherBranches, teachers, teacherTitles, timetableEntries, users } from '../db/schema.ts';
+import { accountLinks, auditLogs, memberships, trustedDevices, notifications, pushTokens, schools, sessions, teacherBranches, teachers, teacherTitles, timetableEntries, users } from '../db/schema.ts';
 import { burnPasswordCheck, hashPassword, randomToken, sha256, verifyPassword } from '../lib/crypto.ts';
 import { dropLinksTo } from '../lib/accountLinks.ts';
 import { mfaRoutes } from './mfa.ts';
@@ -491,6 +491,40 @@ export async function authRoutes(app: FastifyInstance) {
       .where(eq(users.id, sub))
       .returning({ id: users.id, email: users.email, fullName: users.fullName, isSuperAdmin: users.isSuperAdmin });
     return updated;
+  });
+
+  /**
+   * Hesabı silme (KVKK m.7, Google Play): kişi kendi hesabını şifresiyle siler. Okul kayıtları (öğretmen kaydı, ders
+   * programı, nöbet, duyuru) okula aittir ve kalır; yalnızca giriş hesabı ve ona bağlı kişisel kayıtlar (oturumlar,
+   * bildirimler, cihazlar, taslaklar) silinir. Müdür önce müdürlüğü devreder; platform yöneticisi hesabı buradan silinmez.
+   */
+  app.delete('/api/me', { preHandler: app.authenticate, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { sub } = accessUser(req);
+    const body = parse(z.object({ password: z.string().min(1, 'Şifrenizi girin').max(200) }), req.body);
+    const [user] = await db.select().from(users).where(eq(users.id, sub));
+    if (!user) throw unauthorized();
+    if (user.isSuperAdmin) throw new HttpError(403, 'Platform yöneticisi hesabı buradan silinmez.');
+    if (!(await verifyPassword(body.password, user.passwordHash))) throw badRequest('Şifre hatalı.');
+    const mine = await db
+      .select({ schoolId: memberships.schoolId, role: memberships.role, name: schools.name, settings: schools.settings })
+      .from(memberships)
+      .innerJoin(schools, eq(schools.id, memberships.schoolId))
+      .where(eq(memberships.userId, sub));
+    const owned = mine.filter((m) => m.role === 'owner');
+    if (owned.length) {
+      const names = owned.map((m) => schoolFullName(m.name, m.settings?.schoolType)).join(', ');
+      throw conflict(`Önce müdürlüğü devredin: ${names}.`);
+    }
+    // Her okulun işlem kaydına not düşülür (kayıt kişiye bağlı değil, okulda kalır)
+    if (mine.length) {
+      await db.insert(auditLogs).values(
+        mine.map((m) => ({ schoolId: m.schoolId, userId: null, action: 'delete', entity: 'Kullanıcı', entityId: sub, summary: `${user.fullName} kendi hesabını sildi`.slice(0, 200) })),
+      );
+    }
+    await dropLinksTo(db, sub);
+    await db.delete(users).where(eq(users.id, sub));
+    reply.clearCookie(COOKIE, { path: '/api/auth' });
+    return reply.status(204).send();
   });
 
   app.post('/api/me/password', { preHandler: app.authenticate }, async (req, reply) => {

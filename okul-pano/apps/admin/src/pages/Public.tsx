@@ -13,6 +13,8 @@ interface SignupConfig {
   mode: 'open' | 'approval' | 'closed';
   trialDays: number;
   trialScreens: number;
+  /** Verilerin saklandığı yer (SSS cevabında) */
+  dataRegion?: string;
 }
 
 export const useSignupConfig = () => useQuery({ queryKey: ['signup-config'], queryFn: () => api<SignupConfig>('/api/signup/config'), staleTime: 300_000 });

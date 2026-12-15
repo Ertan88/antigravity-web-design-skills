@@ -22,6 +22,7 @@ const BellSchedules = page(() => import('./pages/BellSchedules.tsx'), 'BellSched
 const Duties = page(() => import('./pages/Duties.tsx'), 'Duties');
 const Exams = page(() => import('./pages/Exams.tsx'), 'Exams');
 const ExamSchedule = page(() => import('./pages/ExamSchedule.tsx'), 'ExamSchedule');
+const Help = page(() => import('./pages/Help.tsx'), 'Help');
 const Issues = page(() => import('./pages/Issues.tsx'), 'Issues');
 const SupportPage = page(() => import('./pages/Support.tsx'), 'SupportPage');
 const PlatformSupportPage = page(() => import('./pages/Support.tsx'), 'PlatformSupportPage');
@@ -140,6 +141,7 @@ export function App() {
         <Route path="sinav-takvimi" element={needsSchool(<ExamSchedule />)} />
         <Route path="sorunlar" element={needsSchool(<Issues />)} />
         <Route path="platforma-yaz" element={needsSchool(<SupportPage />)} />
+        <Route path="yardim" element={needsSchool(<Help />)} />
         <Route path="platform/destek" element={me.user.isSuperAdmin ? <PlatformSupportPage /> : null} />
         <Route path="platform/e-posta" element={me.user.isSuperAdmin ? <MailSettingsPage /> : null} />
         <Route path="platform/iletisim" element={me.user.isSuperAdmin ? <ContactRequestsPage /> : null} />
