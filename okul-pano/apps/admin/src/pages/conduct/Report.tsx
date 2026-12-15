@@ -188,9 +188,9 @@ export function ConductReport() {
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {(
                   [
-                    ['Yüksek', `${r.class.counts.high} öğrenci`, 'bg-tile-mint text-tile-mint-ink'],
-                    ['Orta', `${r.class.counts.mid} öğrenci`, 'bg-slate-100 text-ink'],
-                    ['Gelişime açık', `${r.class.counts.low} öğrenci`, 'bg-tile-peach text-tile-peach-ink'],
+                    [CONDUCT_BANDS.high, `${r.class.counts.high} öğrenci`, 'bg-tile-mint text-tile-mint-ink'],
+                    [CONDUCT_BANDS.mid, `${r.class.counts.mid} öğrenci`, 'bg-slate-100 text-ink'],
+                    [CONDUCT_BANDS.low, `${r.class.counts.low} öğrenci`, 'bg-tile-peach text-tile-peach-ink'],
                     [mine ? 'Kayıtlarım' : 'Gözlem kaydı', String(r.class.entries), 'bg-tile-sun text-tile-sun-ink'],
                   ] as const
                 ).map(([label, value, cls]) => (
@@ -228,8 +228,8 @@ export function ConductReport() {
                 )}
               </Card>
               <Alert tone="blue">
-                <b>Bant kuralı:</b> eksisi artısından fazla olan <b>gelişime açık</b>; artıları en az {CONDUCT_MIN_TEACHERS} öğretmenden gelen ve sınıfın üst %{Math.round(CONDUCT_HIGH_SHARE * 100)}
-                'unda olan <b>yüksek</b>; diğerleri <b>orta</b>. Bir öğretmenin bir öğrenciye bir aydaki etkisi en fazla ±{CONDUCT_TEACHER_CAP} sayılır. “Yalnızca benim” seçilince sadece sizin
+                <b>Bant kuralı:</b> eksisi artısından fazla olan öğrenci <b>desteklenmeli</b>; artıları en az {CONDUCT_MIN_TEACHERS} öğretmenden gelen ve sınıfın üst %{Math.round(CONDUCT_HIGH_SHARE * 100)}
+                'unda olan öğrenci <b>çok olumlu</b>, diğerleri <b>olumlu</b> grubundadır. Bir öğretmenin bir öğrenciye bir aydaki etkisi en fazla ±{CONDUCT_TEACHER_CAP} sayılır. “Yalnızca benim” seçilince sadece sizin
                 kayıtlarınıza bakılır ve öğretmen sayısı şartı aranmaz.
               </Alert>
             </>

@@ -167,9 +167,9 @@ export function monthRange(month: string): { from: string; to: string } {
 /* ---------- Dönem göstergesi ---------- */
 
 export type ConductTerm = 1 | 2;
-export const CONDUCT_BANDS = { high: 'Yüksek', mid: 'Orta', low: 'Gelişime açık', none: 'Kayıt yok' } as const;
+export const CONDUCT_BANDS = { high: 'Çok olumlu', mid: 'Olumlu', low: 'Desteklenmeli', none: 'Kayıt yok' } as const;
 export type ConductBand = keyof typeof CONDUCT_BANDS;
-/** Yüksek bandı: sınıfın üstteki bu oranı */
+/** "Çok olumlu" bandı: sınıfın üstteki bu oranı */
 export const CONDUCT_HIGH_SHARE = 0.3;
 
 /**
@@ -225,8 +225,8 @@ export interface ConductReportRow {
 
 /**
  * Dönem sonu performans göstergesi. Not önermez; öğrencileri üç banda ayırır:
- * eksisi artısından fazla olan "gelişime açık"; artıları en az minTeachers öğretmenden gelen ve sınıfın üst %30'unda
- * olan "yüksek"; diğerleri "orta". Her öğretmenin bir öğrenciye bir ayda etkisi ±cap ile sınırlanır.
+ * eksisi artısından fazla olan "desteklenmeli"; artıları en az minTeachers öğretmenden gelen ve sınıfın üst %30'unda
+ * olan "çok olumlu"; diğerleri "olumlu". Her öğretmenin bir öğrenciye bir ayda etkisi ±cap ile sınırlanır.
  * `single`: yalnızca tek öğretmenin kendi kayıtları (öğretmen sınırı ve öğretmen sayısı şartı uygulanmaz).
  */
 export function conductBands(

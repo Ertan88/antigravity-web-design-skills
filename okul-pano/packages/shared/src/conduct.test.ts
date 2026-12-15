@@ -63,7 +63,7 @@ describe('gözlem', () => {
       e('b', 't1', 5), e('b', 't1', 5), e('b', 't1', 5),
       // c: iki ayda üç öğretmen -> yüksek (sınır her ay ayrı)
       e('c', 't1', 4, 'Ödev', '2026-10'), e('c', 't1', 4, 'Ödev', '2026-11'), e('c', 't2', 1), e('c', 't3', 1),
-      // d: eksisi artısından fazla -> gelişime açık
+      // d: eksisi artısından fazla -> desteklenmeli
       e('d', 't1', 2), e('d', 't2', -3, 'Dersi bölme'), e('d', 't3', -1, 'Geç kalma'),
       // e: az artı -> orta
       e('e', 't1', 1),

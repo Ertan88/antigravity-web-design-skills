@@ -3,6 +3,10 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (dönem göstergesi grup adları; mobil 1.54.41)
+- [ ] Dönem göstergesinde kartlar "Çok olumlu / Olumlu / Desteklenmeli" yazıyor; öğrenci satırındaki rozet, alttaki
+      açıklama, web paneldeki rapor ve indirilen Excel'deki sütun da aynı adları kullanıyor. Açık ve koyu temada okunuyor.
+
 ## 15 Aralık 2026 (ders planlama, gözlem, geri dönüş, Formlar, eğitim düzeni; mobil 1.54.40, tahta 0.28.3)
 - [ ] Derslerimi hazırla: aynı sınıfta aynı dersin iki saati (blok ya da dağınık) tek satırda "3–4. ders" olarak
       görünüyor; içerik bir kez ekleniyor.

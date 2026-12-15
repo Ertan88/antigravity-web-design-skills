@@ -121,9 +121,9 @@ function Donem() {
       ) : (
         <>
           <BentoRow>
-            <Tile tone="mint" label="Yüksek" value={r.class.counts.high} caption="öğrenci" style={{ flex: 0.85, minHeight: 112 }} />
-            <Tile tone="paper" label="Orta" value={r.class.counts.mid} caption="öğrenci" style={{ flex: 0.85, minHeight: 112 }} />
-            <Tile tone="peach" label="Gelişime açık" value={r.class.counts.low} caption="öğrenci" style={{ flex: 1.3, minHeight: 112 }} />
+            <Tile tone="mint" label={CONDUCT_BANDS.high} value={r.class.counts.high} caption="öğrenci" style={{ flex: 1.08, minHeight: 112 }} />
+            <Tile tone="paper" label={CONDUCT_BANDS.mid} value={r.class.counts.mid} caption="öğrenci" style={{ flex: 0.72, minHeight: 112 }} />
+            <Tile tone="peach" label={CONDUCT_BANDS.low} value={r.class.counts.low} caption="öğrenci" style={{ flex: 1.2, minHeight: 112 }} />
           </BentoRow>
           {r.class.students.length ? (
             <Card style={{ paddingVertical: 4, gap: 0 }}>
@@ -175,8 +175,8 @@ function Donem() {
           )}
           <Card>
             <T size={font.sm} color={colors.muted}>
-              Not önerisi değildir. Eksisi artısından fazla olan gelişime açık; artıları en az {CONDUCT_MIN_TEACHERS} öğretmenden gelen ve sınıfın üst %{Math.round(CONDUCT_HIGH_SHARE * 100)}'unda olan
-              yüksek; diğerleri orta. Excel dosyasını panelden indirebilirsiniz.
+              Not önerisi değildir. Eksisi artısından fazla olan öğrenci “desteklenmeli”; artıları en az {CONDUCT_MIN_TEACHERS} öğretmenden gelen ve sınıfın üst %{Math.round(CONDUCT_HIGH_SHARE * 100)}'unda olan
+              öğrenci “çok olumlu”, diğerleri “olumlu” grubundadır. Excel dosyasını panelden indirebilirsiniz.
             </T>
           </Card>
         </>
