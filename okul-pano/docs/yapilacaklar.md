@@ -8,7 +8,7 @@ Kaynak: deneme kontrol listesi (Yapılacaklar bölümü), 10 Aralık 2026.
       Play Store için zorunlu).
 - [x] **Giriş sayfası (C, 15 Aralık):** adres /giris (panel içinde /admin/giris; eski /admin/ adresi oraya yönlenir);
       başlık "Panele giriş"; sol taraf petrol rengi, gerçek pano ve telefon ekranları (örnek verilerle), sağ taraf beyaz
-      (koyu temada koyu yüzey). Görseller `scripts/giris-gorselleri.cjs` ile yeniden üretilir.
+      (koyu temada koyu yüzey). Görseller `scripts/giris-gorselleri.mjs` ile yeniden üretilir.
 
 ## 2. Önemli
 - [x] **Kat planı, Kaydet'te hizalama (karar: Kaydet, 10 Aralık):** Kaydet'e basınca birbirine yakın kenar ve ortalar

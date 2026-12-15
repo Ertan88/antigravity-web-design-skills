@@ -10,14 +10,19 @@
  *   npm run dev -w @okulpano/display                          (pano, 5174)
  *   cd mobile && npm run export:web                            (telefon ekranı /app altında sunulur)
  * Sonra:
- *   node scripts/giris-gorselleri.cjs
+ *   NODE_PATH=$(npm root -g) node scripts/giris-gorselleri.mjs
  * Çıktı: apps/admin/src/assets/giris/*.webp (Playwright ve ImageMagick "convert" gerekir)
  */
-const { chromium, devices } = require('playwright');
-const { execFileSync } = require('node:child_process');
-const { mkdtempSync, mkdirSync } = require('node:fs');
-const { tmpdir } = require('node:os');
-const { join, resolve } = require('node:path');
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Playwright projede bağımlılık değil; genel kurulumdan (NODE_PATH) yüklenir
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const API = process.env.API_URL ?? 'http://localhost:3000';
 const PANO = process.env.PANO_URL ?? 'http://localhost:5174/display/';

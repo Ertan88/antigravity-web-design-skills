@@ -13,7 +13,7 @@ import phoneLight from '../assets/giris/telefon-acik.webp';
 
 /**
  * Giriş ekranının sol yarısı (C): okulun panosu, öğretmenin telefonu ve akıllı tahta.
- * Görseller gerçek ekranlardan örnek verilerle alınır; görünüm değişince scripts/giris-gorselleri.cjs yeniden çalıştırılır.
+ * Görseller gerçek ekranlardan örnek verilerle alınır; görünüm değişince scripts/giris-gorselleri.mjs yeniden çalıştırılır.
  */
 const FEATURES = [
   { icon: Megaphone, title: 'Duyurular', text: 'Onaylı, zamanlanmış', cls: 'bg-fixed-sun text-fixed-sun-ink' },
