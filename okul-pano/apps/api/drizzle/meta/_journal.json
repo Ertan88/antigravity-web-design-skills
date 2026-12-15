@@ -638,6 +638,13 @@
       "when": 1799721600000,
       "tag": "0090_dpa",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1799808000000,
+      "tag": "0091_must_change_password",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { appView, schoolFullName } from '@okulpano/shared';
 import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, ChevronDown, Lock, Mail, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, MonitorSmartphone, Presentation, School, Sun, X } from './icons.tsx';
 import { LockedFeature } from './LockedFeature.tsx';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { InitialPassword } from './InitialPassword.tsx';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.tsx';
 import { useInternshipAccess, useList, useSchool, type ClassGroup } from '../lib/data.ts';
@@ -361,6 +362,8 @@ export function Layout() {
       if (!ok) setLeaving(false);
     });
   }, [me, school]);
+  // Geçici şifreyle giren kişi önce kendi şifresini belirler (panel ondan sonra açılır)
+  if (me?.user.mustChangePassword) return <InitialPassword />;
   // Platform yöneticisi iki adımlı doğrulamayı açana kadar yalnızca Hesabım › Güvenlik açılır (sunucu da diğer uçları kapatır)
   if (me?.user.mfaRequired && !me.user.mfaEnabled && location.pathname !== '/hesap') return <Navigate to="/hesap?sekme=guvenlik" replace />;
   if (leaving) {

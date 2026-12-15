@@ -118,7 +118,7 @@ export async function platformAccountsRoutes(app: FastifyInstance) {
     const a = await load((req.params as { id: string }).id);
     if (a.user.isSuperAdmin) throw badRequest('Platform yöneticisinin şifresi Hesabım sayfasından değiştirilir.');
     const password = readablePassword();
-    await db.update(users).set({ passwordHash: await hashPassword(password) }).where(eq(users.id, a.user.id));
+    await db.update(users).set({ passwordHash: await hashPassword(password), mustChangePassword: true }).where(eq(users.id, a.user.id));
     await db.delete(sessions).where(eq(sessions.userId, a.user.id));
     await dropLinksTo(db, a.user.id);
     await log(accessUser(req).sub, a.schoolsOf.map((m) => m.schoolId), 'update', `Platform yöneticisi ${a.user.fullName} şifresini yeniledi`);

@@ -35,6 +35,8 @@ export interface Me {
     /** İki adımlı doğrulama açık mı; bu hesapta zorunlu mu (platform yöneticisi) */
     mfaEnabled?: boolean;
     mfaRequired?: boolean;
+    /** Şifreyi başkası verdi (geçici şifre): kişi devam etmeden önce kendi şifresini belirler */
+    mustChangePassword?: boolean;
   };
   schools: SchoolAccess[];
   /** En son açılan okul (başka cihazda seçilmiş olabilir) */
@@ -58,6 +60,16 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null);
+
+/**
+ * Son girişte yazılan şifre yalnızca bellekte tutulur: "Kendi şifrenizi belirleyin" ekranı yeni şifrenin geçici
+ * şifreden farklı olduğunu yazarken gösterebilsin diye. Sayfa yenilenince kaybolur (sunucu yine denetler).
+ */
+let lastLoginPassword: string | null = null;
+export const loginPasswordHint = () => lastLoginPassword;
+export const forgetLoginPassword = () => {
+  lastLoginPassword = null;
+};
 const SCHOOL_KEY = 'okulpano.admin.school';
 
 function storedSchool(): string {
@@ -121,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         body: { email, password },
       });
+      lastLoginPassword = password;
       if (res.mfaRequired && res.mfaToken) return { mfaToken: res.mfaToken };
       setAccessToken(res.accessToken ?? null);
       await reloadMe();
@@ -149,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    lastLoginPassword = null;
     setAccessToken(null);
     setMe(null);
     queryClient.clear();

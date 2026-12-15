@@ -386,6 +386,15 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(8, 'Yeni şifre en az 8 karakter olmalı').max(200),
 });
 
+/** Geçici şifreyle girişten sonra kendi şifresini belirleme: en az 8 karakter ve en az bir rakam */
+export const initialPasswordSchema = z.object({
+  newPassword: z
+    .string()
+    .min(8, 'Şifre en az 8 karakter olmalı')
+    .max(200)
+    .regex(/\d/, 'Şifrede en az bir rakam olmalı'),
+});
+
 const permissionList = z.array(z.enum(PERMISSION_KEYS as [string, ...string[]])).max(PERMISSION_KEYS.length);
 
 export const createMemberSchema = z.object({

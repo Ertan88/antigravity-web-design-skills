@@ -164,7 +164,7 @@ export async function memberRoutes(app: FastifyInstance) {
     if (orphan) {
       [user] = await db
         .update(users)
-        .set({ fullName: body.fullName, passwordHash: body.invite ? INVITE_PENDING : await hashPassword(body.password ?? generated!) })
+        .set({ fullName: body.fullName, passwordHash: body.invite ? INVITE_PENDING : await hashPassword(body.password ?? generated!), mustChangePassword: !body.invite })
         .where(eq(users.id, user!.id))
         .returning();
       await db.delete(sessions).where(eq(sessions.userId, user!.id));
@@ -178,6 +178,8 @@ export async function memberRoutes(app: FastifyInstance) {
           fullName: body.fullName,
           // Davetle eklenen kişi şifresini bağlantıdan belirleyene kadar giriş yapamaz
           passwordHash: body.invite ? INVITE_PENDING : await hashPassword(body.password ?? generated!),
+          // Şifreyi yönetici verdi: kişi ilk girişte kendi şifresini belirler
+          mustChangePassword: !body.invite,
         })
         .returning();
     }
@@ -290,7 +292,7 @@ export async function memberRoutes(app: FastifyInstance) {
     const m = await loadMember(req);
     const body = parse(resetPasswordSchema, req.body ?? {});
     const password = body.password ?? readablePassword();
-    await db.update(users).set({ passwordHash: await hashPassword(password) }).where(eq(users.id, m.membership.userId));
+    await db.update(users).set({ passwordHash: await hashPassword(password), mustChangePassword: true }).where(eq(users.id, m.membership.userId));
     await db.delete(sessions).where(eq(sessions.userId, m.membership.userId));
     await dropLinksTo(db, m.membership.userId);
     await audit(req, 'update', 'Kullanıcı şifresi', m.membership.id, `${m.fullName} şifresi sıfırlandı`);

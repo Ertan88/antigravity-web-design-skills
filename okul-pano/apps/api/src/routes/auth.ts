@@ -1,4 +1,4 @@
-import { branchIsVocational, changePasswordSchema, effectivePermissions, schoolFullName, isInternshipSubject, loginSchema, pushTokenSchema, updateProfileSchema } from '@okulpano/shared';
+import { branchIsVocational, changePasswordSchema, initialPasswordSchema, effectivePermissions, schoolFullName, isInternshipSubject, loginSchema, pushTokenSchema, updateProfileSchema } from '@okulpano/shared';
 import { and, asc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -378,7 +378,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.get('/api/me', { preHandler: app.authenticate }, async (req) => {
     const { sub } = accessUser(req);
     const [user] = await db
-      .select({ id: users.id, email: users.email, fullName: users.fullName, isSuperAdmin: users.isSuperAdmin, lastSchoolId: users.lastSchoolId, totpEnabledAt: users.totpEnabledAt })
+      .select({ id: users.id, email: users.email, fullName: users.fullName, isSuperAdmin: users.isSuperAdmin, lastSchoolId: users.lastSchoolId, totpEnabledAt: users.totpEnabledAt, mustChangePassword: users.mustChangePassword })
       .from(users)
       .where(eq(users.id, sub));
     if (!user) throw unauthorized();
@@ -536,7 +536,7 @@ export async function authRoutes(app: FastifyInstance) {
     }
     await db
       .update(users)
-      .set({ passwordHash: await hashPassword(body.newPassword) })
+      .set({ passwordHash: await hashPassword(body.newPassword), mustChangePassword: false })
       .where(eq(users.id, sub));
     // Diğer cihazlardaki oturumları kapat; eski şifreyle kurulmuş hesap bağlantısı da kalkar
     await db.delete(sessions).where(eq(sessions.userId, sub));
@@ -548,5 +548,27 @@ export async function authRoutes(app: FastifyInstance) {
     // Mobil uygulama çerez kullanmaz: oturumu sürdürmek için yeni anahtarı yanıttan alır
     const mobile = (req.body as { client?: unknown } | undefined)?.client === 'mobile';
     return mobile ? { ok: true, refreshToken } : { ok: true };
+  });
+
+  /**
+   * Geçici şifreyle girişten sonra kişi kendi şifresini belirler (mevcut şifre sorulmaz: az önce onunla giriş yaptı).
+   * Yalnızca şifresi başkası tarafından verilmiş hesapta çalışır. Yeni şifre geçici şifreden farklı olmalı. Diğer
+   * oturumlar kapanır (geçici şifreyi bilen başka biri açmış olabilir); bu cihaz yeni anahtarla devam eder.
+   */
+  app.post('/api/me/initial-password', { preHandler: app.authenticate, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { sub } = accessUser(req);
+    const body = parse(initialPasswordSchema, req.body);
+    const [user] = await db.select().from(users).where(eq(users.id, sub));
+    if (!user) throw unauthorized();
+    if (!user.mustChangePassword) throw badRequest('Şifreniz zaten belirlenmiş. Değiştirmek için Hesabım › Güvenlik bölümünü kullanın.');
+    if (await verifyPassword(body.newPassword, user.passwordHash)) throw badRequest('Yeni şifre geçici şifreden farklı olmalı.');
+    await db.update(users).set({ passwordHash: await hashPassword(body.newPassword), mustChangePassword: false }).where(eq(users.id, sub));
+    await db.delete(sessions).where(eq(sessions.userId, sub));
+    await dropLinksTo(db, sub);
+    await db.delete(trustedDevices).where(eq(trustedDevices.userId, sub));
+    const s = await issueSession(req, sub);
+    setRefreshCookie(reply, s.token);
+    const mobile = (req.body as { client?: unknown } | undefined)?.client === 'mobile';
+    return { accessToken: accessToken(user, s.id), ...(mobile ? { refreshToken: s.token } : {}) };
   });
 }

@@ -45,6 +45,8 @@ export const users = pgTable('users', {
   id: pk(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  /** Şifreyi başkası verdi (geçici şifre, yöneticinin yazdığı ya da sıfırladığı şifre): kişi girişte kendi şifresini belirler */
+  mustChangePassword: boolean('must_change_password').notNull().default(false),
   fullName: text('full_name').notNull(),
   isSuperAdmin: boolean('is_super_admin').notNull().default(false),
   /** En son açılan okul: başka cihazdan girişte de aynı okul açılır (platform yöneticisi bütün okulları görür) */

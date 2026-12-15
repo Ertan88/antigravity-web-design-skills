@@ -79,11 +79,16 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       afterLogin.current = (segments as string[]).join('/') === 'tahta/ac' ? '/tahta/okut' : null;
       router.replace('/login');
     }
-    if (status === 'signedIn' && onLogin) {
+    // Geçici şifreyle giren kişi önce kendi şifresini belirler; uygulamanın geri kalanı ondan sonra açılır
+    if (status === 'signedIn' && auth.me?.user.mustChangePassword) {
+      if (segments[0] !== 'sifre-belirle') router.replace('/sifre-belirle');
+      return;
+    }
+    if (status === 'signedIn' && (onLogin || segments[0] === 'sifre-belirle')) {
       router.replace((afterLogin.current ?? '/') as never);
       afterLogin.current = null;
     }
-  }, [status, onLogin, onEnroll, segments]);
+  }, [status, onLogin, onEnroll, segments, auth.me?.user.mustChangePassword]);
 
   useEffect(() => {
     if (status === 'signedIn')
@@ -135,6 +140,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
           <Stack key={theme.key} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="login" />
+            <Stack.Screen name="sifre-belirle" options={{ gestureEnabled: false }} />
             <Stack.Screen name="duyuru-yeni" options={{ presentation: 'modal' }} />
             <Stack.Screen name="izin" options={{ presentation: 'modal' }} />
           </Stack>

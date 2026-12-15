@@ -405,7 +405,7 @@ export async function schoolRoutes(app: FastifyInstance) {
         if (!body.ownerPassword) throw badRequest('Yeni okul müdürü için bir şifre belirleyin.');
         [owner] = await tx
           .insert(users)
-          .values({ email, fullName: body.ownerName, passwordHash: await hashPassword(body.ownerPassword) })
+          .values({ email, fullName: body.ownerName, passwordHash: await hashPassword(body.ownerPassword), mustChangePassword: true })
           .returning();
       }
       const [school] = await tx

@@ -258,7 +258,7 @@ export async function signupRoutes(app: FastifyInstance) {
     const body = parse(acceptInviteSchema, req.body);
     const row = await loadInvite(body.token);
     await db.transaction(async (tx) => {
-      await tx.update(users).set({ passwordHash: await hashPassword(body.password) }).where(eq(users.id, row.invite.userId));
+      await tx.update(users).set({ passwordHash: await hashPassword(body.password), mustChangePassword: false }).where(eq(users.id, row.invite.userId));
       await tx.update(userInvites).set({ usedAt: new Date() }).where(eq(userInvites.id, row.invite.id));
       await tx.delete(sessions).where(eq(sessions.userId, row.invite.userId));
     });

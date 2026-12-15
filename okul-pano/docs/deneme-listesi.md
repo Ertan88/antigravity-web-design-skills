@@ -3,6 +3,16 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (geçici şifreden sonra kendi şifresini belirleme; mobil 1.54.36)
+- [ ] İdarenin eklediği (geçici şifreli) öğretmen panele girince "Kendi şifrenizi belirleyin" ekranı açılıyor; şifre
+      belirlenmeden panel açılmıyor. Açık ve koyu temada okunuyor.
+- [ ] Aynı ekran telefonda (uygulama ve web sürümü /app) da açılıyor; kaydedince ana sayfaya geçiliyor.
+- [ ] Kurallar: 8 karakterden kısa, rakamsız ya da geçici şifreyle aynı şifre kabul edilmiyor; iki kutu farklıysa uyarı.
+- [ ] Yönetici şifreyi sıfırlayınca kişi yeniden kendi şifresini belirliyor. Davet bağlantısıyla şifresini kendisi
+      belirleyen kişiye bu ekran çıkmıyor.
+- [ ] Şifre belirlenince geçici şifreyle açılmış diğer oturumlar kapanıyor.
+- [ ] "Çıkış yap" ile ekrandan çıkılabiliyor.
+
 ## 15 Aralık 2026 (giriş sayfası A: geniş sol alan)
 - [ ] Geniş ekranda (1280 px ve üstü) giriş sayfasının sol alanı sayfanın yaklaşık %60'ı; pano ve telefon görseli
       eskisinden büyük, sağdaki giriş formu rahat okunuyor. Açık ve koyu temada denenir.

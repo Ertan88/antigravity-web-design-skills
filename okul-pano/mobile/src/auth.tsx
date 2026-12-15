@@ -44,6 +44,8 @@ export interface Me {
     /** İki adımlı doğrulama açık mı; bu hesapta zorunlu mu (platform yöneticisi) */
     mfaEnabled?: boolean;
     mfaRequired?: boolean;
+    /** Şifreyi başkası verdi (geçici şifre): kişi devam etmeden önce kendi şifresini belirler */
+    mustChangePassword?: boolean;
   };
   schools: SchoolAccess[];
   /** En son açılan okul (panelde ya da başka cihazda seçilmiş olabilir) */

@@ -168,8 +168,23 @@ export async function apiFile(path: string): Promise<ArrayBuffer> {
 /** "Bu cihazı 30 gün hatırla" anahtarı: hesap başına şifreli depoda (anahtar adında yalnızca izinli karakterler) */
 const trustKey = (email: string) => `okulpano.trust.${email.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '_')}`;
 
+/**
+ * Son girişte yazılan şifre yalnızca bellekte tutulur (diske yazılmaz): "Kendi şifrenizi belirleyin" ekranı yeni
+ * şifrenin geçici şifreden farklı olduğunu yazarken gösterebilsin diye. Sunucu da ayrıca denetler.
+ */
+let lastLoginPassword: string | null = null;
+export const loginPasswordHint = () => lastLoginPassword;
+
+/** Geçici şifreyle girişten sonra kendi şifresini belirler; diğer oturumlar kapanır, bu cihaz yeni anahtarla sürer */
+export async function setInitialPassword(newPassword: string) {
+  const json = await api<{ accessToken: string; refreshToken?: string }>('/api/me/initial-password', { method: 'POST', body: { newPassword, client: 'mobile' } });
+  lastLoginPassword = null;
+  await session.setTokens(json.accessToken, json.refreshToken ?? session.refresh);
+}
+
 /** İki adımlı doğrulama açıksa (ve bu telefon hatırlanmıyorsa) oturum açılmaz; kod adımı için anahtar döner */
 export async function login(email: string, password: string): Promise<{ mfaToken?: string }> {
+  lastLoginPassword = password;
   const trustToken = (await storage.get(trustKey(email))) ?? undefined;
   const json = await api<{ accessToken?: string; refreshToken?: string; mfaRequired?: boolean; mfaToken?: string }>('/api/auth/login', {
     method: 'POST',
@@ -234,6 +249,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
 }
 
 export async function logout() {
+  lastLoginPassword = null;
   const token = refreshToken;
   await session.setTokens(null, null);
   if (token) await fetch(`${server}/api/auth/logout`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: token }) }).catch(() => undefined);
