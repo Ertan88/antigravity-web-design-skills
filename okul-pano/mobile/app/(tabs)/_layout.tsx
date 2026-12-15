@@ -1,4 +1,4 @@
-import { router, Tabs } from "expo-router";
+import { router, Tabs, useSegments } from "expo-router";
 import { setClassNames } from "../../src/day.ts";
 import { useSchoolQuery } from "../../src/data.ts";
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ReactElement } from "react";
@@ -82,6 +82,25 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
  * Kapsül temanın renginde (açık temada beyaz, koyu temada koyu), ince çerçeve ve gölgeyle sayfadan ayrışır; Okut
  * düğmesi varsa ortası tümseklidir. Simgeye uzun basınca adı kısa süre görünür. Klavye açıkken gizlenir.
  */
+/*
+ * Sekme geçişinin yönü. Kütüphanenin "shift" geçişi yönü sekme sırasından seçer: Menü en sonda olduğu için Menü'den
+ * açılan sekme (Gözlem, Onaylar…) soldan geliyordu, öteki sayfalar (Zil saatleri, Kadro…) sağdan. Artık:
+ * - Menü'den, ana sayfadan ya da bir bağlantıdan açılan sekme sayfalar gibi sağdan gelir, eskisi sola gider;
+ * - geri dönüşte tersi (soldan gelir, eskisi sağa gider);
+ * - alt menüdeki düğmeyle geçişte sekmelerin sırasına göre kayar (alt menüdeki yerine uygun).
+ */
+let tabMotion: "open" | "back" | "bar" = "open";
+type ShiftArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
+const shiftBy = (focused: boolean) => ({ current }: ShiftArgs) => {
+  const opacity = current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
+  if (tabMotion === "bar") {
+    return { sceneStyle: { opacity, transform: [{ translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [-50, 0, 50] }) }] } };
+  }
+  // Gelen sayfa (odakta) açılışta sağdan, geri dönüşte soldan; giden sayfa ters yöne
+  const side = (tabMotion === "open" ? 50 : -50) * (focused ? 1 : -1);
+  return { sceneStyle: { opacity, transform: [{ translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [side, 0, side] }) }] } };
+};
+
 function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, scan, visible }: TabBarProps & { bottom: number; scan: boolean; visible: TabName[] }) {
   const { school } = useAuth();
   const [keyboard, setKeyboard] = useState(false);
@@ -108,9 +127,13 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
       else viaBar.current.delete(current.key);
     }
     barPressed.current = null;
+    // Geçiş bitince (240 ms) yön varsayılana döner; geçiş sırasında yeniden çizimde yön değişmez
     if (t.length > 20) t.splice(0, t.length - 20);
+    const reset = setTimeout(() => (tabMotion = "open"), 400);
+    return () => clearTimeout(reset);
   }, [current]);
   const goBack = useCallback(() => {
+    tabMotion = "back";
     const t = trail.current;
     const hiddenTab = current && (!visible.includes(current.name as TabName) || !viaBar.current.has(current.key));
     if (hiddenTab) {
@@ -194,6 +217,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
             const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
             if (!focused && !e.defaultPrevented) {
               barPressed.current = route.key;
+              tabMotion = "bar";
               navigateToTab(route.key);
             }
           };
@@ -265,6 +289,9 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
 }
 
 export default function TabsLayout() {
+  // Odaktaki sekme adresten okunur: kütüphanenin isFocused() bilgisi geçiş anında henüz eski sekmeyi gösterir
+  const segments = useSegments() as string[];
+  const focusedTab = segments[0] === "(tabs)" ? (segments[1] ?? "index") : null;
   const { role, can, isManager, isTeacher, me } = useAuth();
   // Platform yöneticisi iki adımlı doğrulamayı açana kadar kurulum ekranına yönlendirilir (sunucu da platform uçlarını kapatır)
   const mfaPending = Boolean(me?.user.mfaRequired && !me.user.mfaEnabled);
@@ -507,13 +534,14 @@ export default function TabsLayout() {
         backBehavior="firstRoute"
         safeAreaInsets={{ bottom: 0 }}
         tabBar={(props) => <FloatingTabBar {...props} bottom={barBottom} scan={scan} visible={visible} />}
-        screenOptions={{
+        screenOptions={({ route }) => ({
           headerShown: false,
           sceneStyle: { backgroundColor: colors.bg },
-          // Sekme değişince yeni sayfa seçilen sekmenin yönünden hafifçe kayarak gelir
+          // Sekme değişince yeni sayfa hafifçe kayarak gelir; yön tabMotion'a göre (yukarıdaki açıklama)
           animation: 'shift',
+          sceneStyleInterpolator: shiftBy(route.name === focusedTab),
           transitionSpec: { animation: 'timing', config: { duration: 240 } },
-        }}
+        })}
       >
         {order.map((n) => screens[n])}
       </Tabs>

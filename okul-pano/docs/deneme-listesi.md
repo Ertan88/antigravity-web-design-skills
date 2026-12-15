@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (Menü sayfalarının açılış yönü; mobil 1.54.42)
+- [ ] Menü'den açılan bütün sayfalar (Gözlem, Onaylar, Duyurular, Nöbetlerim, Zil saatleri, Kadro…) aynı yönde açılıyor:
+      yeni sayfa sağdan geliyor, Menü sola çekiliyor. Geri basınca tersi oluyor (Menü soldan geri geliyor).
+- [ ] Ana sayfadaki kutulardan açılan sayfalar da sağdan geliyor; alt menüdeki düğmelerle geçişte sayfa alt menüdeki
+      sıraya göre kayıyor.
+- [ ] İzin bildir ve Yeni duyuru pencereleri alttan açılıyor (Android'de de).
+
 ## 15 Aralık 2026 (dönem göstergesi grup adları; mobil 1.54.41)
 - [ ] Dönem göstergesinde kartlar "Çok olumlu / Olumlu / Desteklenmeli" yazıyor; öğrenci satırındaki rozet, alttaki
       açıklama, web paneldeki rapor ve indirilen Excel'deki sütun da aynı adları kullanıyor. Açık ve koyu temada okunuyor.

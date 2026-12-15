@@ -137,12 +137,12 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       {status !== 'loading' && fontsReady && (
         // Web sürümü (/app) bilgisayarda da açılır: ekranlar telefon genişliğinde ortada kalır, yayılmaz
         <View style={Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: WEB_MAX_WIDTH, alignSelf: 'center' } : { flex: 1 }}>
-          <Stack key={theme.key} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+          <Stack key={theme.key} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="login" />
             <Stack.Screen name="sifre-belirle" options={{ gestureEnabled: false }} />
-            <Stack.Screen name="duyuru-yeni" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="izin" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="duyuru-yeni" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="izin" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           </Stack>
         </View>
       )}
