@@ -3,6 +3,10 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (giriş sayfası A: geniş sol alan)
+- [ ] Geniş ekranda (1280 px ve üstü) giriş sayfasının sol alanı sayfanın yaklaşık %60'ı; pano ve telefon görseli
+      eskisinden büyük, sağdaki giriş formu rahat okunuyor. Açık ve koyu temada denenir.
+
 ## 15 Aralık 2026 (iPhone karekod, tahta bağlama yetkisi, dosya adı, kat planı alan adı; mobil 1.54.35)
 - [ ] iPhone'da (Safari ve Chrome) telefonun web sürümünde "Okut" ile tahtanın karekodu okunuyor ve tahta açılıyor.
 - [ ] iPhone kamerasıyla tahtanın karekodu okutulunca sayfa doğrudan web sürümünü açıyor. Giriş yapılmamışsa girişten

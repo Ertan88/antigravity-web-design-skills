@@ -94,7 +94,7 @@ export function Login() {
   };
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
+    <div className="grid min-h-dvh lg:grid-cols-2 xl:grid-cols-[3fr_2fr]">
       {/* Sol taraf iki temada da proje rengindedir (petrol); yazılar beyaz, vurgu logo sarısı */}
       <div className="relative hidden flex-col justify-between gap-8 overflow-hidden bg-petrol p-12 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh">
         <div aria-hidden="true" className="pointer-events-none absolute top-[15%] -right-48 size-[520px] rounded-full bg-[radial-gradient(#1a8a94,transparent_70%)] opacity-70" />
