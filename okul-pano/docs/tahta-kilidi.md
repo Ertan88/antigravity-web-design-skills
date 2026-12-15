@@ -502,3 +502,14 @@ ve kilit kendiliğinden başlar. Okul müdürüne "Paketiniz" bildirimi gider.
 - GRUB ekranında klavye İngilizce (US) düzendedir: Türkçe harfler yazılamaz, Türkçe klavyedeki "i" tuşu başka harf
   verir. Bu yüzden şifrede yalnızca İngilizce harfler (i ve I hariç) ve rakamlar kabul edilir (8–32 karakter).
   Kullanıcı adı `okul`.
+
+## Pardus güncellemesi göstergesi (0.28.1)
+
+- Kilit ekranının sol altında, kartların altındaki boşlukta tek hap: kurulum sürerken "Pardus güncelleniyor · %40",
+  yeniden başlatma gerekiyorsa "Yeniden başlatma bekliyor · ilk uygun teneffüste". Hiçbir kartı kaplamaz.
+- Yüzde apt çıktısından sayılır: her paket indirilir (Get:), açılır (Unpacking) ve kurulur (Setting up). Yüzde
+  yalnızca bellekte tutulur; hizmet yeniden başlarsa hap kalkar.
+- Yeniden başlatma bekleyen tahta açılınca sağ altta bir kez "Pardus güncellemesi kuruldu" kartı çıkar. "Sonra" ya da
+  30 saniye kartı kapatır (bir daha çıkmaz). "Şimdi yeniden başlat" yanlışlıkla basılmasın diye 2 saniye basılı
+  tutulur (düğme dolar, erken bırakılırsa bir şey olmaz). Hizmet yalnızca tahta açıkken, yeniden başlatma bekliyorsa
+  ve sınav ya da acil durum yokken kabul eder.

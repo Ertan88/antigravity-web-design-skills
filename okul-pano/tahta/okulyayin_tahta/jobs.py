@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 
 # Program kimliği → Pardus / Debian paket adları (ilki bulunamazsa sıradaki denenir)
@@ -448,16 +449,50 @@ def pending_os_updates():
     return len(re.findall(r"^Inst (\S+)", r.stdout, re.M))
 
 
+OWN_UNIT = ["systemd-run", "--unit=okulyayin-pardus-guncelleme", "--wait", "--collect", "--pipe", "--quiet",
+            "--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LC_ALL=C"]
+
+
 def _in_own_unit(args, timeout):
     """Uzun kurulum ayrı bir systemd biriminde çalışır: tahta programı kendini güncelleyip yeniden başlarsa kurulum
     yarıda kesilmez (paket sistemi bozulmaz). systemd-run yoksa doğrudan çalışır."""
     if shutil.which("systemd-run"):
-        args = ["systemd-run", "--unit=okulyayin-pardus-guncelleme", "--wait", "--collect", "--pipe", "--quiet",
-                "--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LC_ALL=C"] + args
+        args = OWN_UNIT + args
     return _run(args, timeout)
 
 
-def os_upgrade():
+def upgrade_progress(line, n, done):
+    """apt çıktısındaki bir satırdan ilerleme: her paket indirilir (Get:), açılır (Unpacking) ve kurulur (Setting up).
+    done: o ana kadar sayılan adım; dönen: (yeni adım sayısı, yüzde 0-99)"""
+    if n <= 0:
+        return done, 0
+    if line.startswith("Get:") or line.startswith("Unpacking ") or line.startswith("Setting up "):
+        done += 1
+    return done, min(99, int(done * 100 / (3 * n)))
+
+
+def _stream(args, timeout, on_line):
+    """Komutu çalıştırır, her satırı on_line'a verir; çıktının tamamı stdout'ta döner (subprocess.run gibi)"""
+    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, env=APT_ENV)
+    timer = threading.Timer(timeout, p.kill)
+    timer.start()
+    out = []
+    try:
+        for line in p.stdout:
+            out.append(line)
+            try:
+                on_line(line)
+            except Exception:
+                pass
+        p.wait()
+    finally:
+        timer.cancel()
+    if p.returncode == -9:
+        raise subprocess.TimeoutExpired(args, timeout)
+    return subprocess.CompletedProcess(args, p.returncode, "".join(out))
+
+
+def os_upgrade(progress=None):
     """Pardus güncellemelerini kurar. Hiçbir paket kaldırılmaz (apt-get upgrade --with-new-pkgs); yapılandırma
     dosyalarında okulun değişikliği korunur. Dönen: {"count": kurulan paket sayısı, "reboot": yeniden başlatma gerekir mi}"""
     if not shutil.which("apt-get"):
@@ -480,8 +515,23 @@ def os_upgrade():
     pkgs = re.findall(r"^Inst (\S+)", sim.stdout, re.M)
     if not pkgs:
         return {"count": 0, "reboot": False}
+    state = {"done": 0, "pct": -1}
+
+    def on_line(line):
+        state["done"], pct = upgrade_progress(line, len(pkgs), state["done"])
+        if progress and pct >= state["pct"] + 5:
+            state["pct"] = pct
+            progress(pct)
+
     try:
-        r = _in_own_unit(["apt-get"] + UPGRADE_ARGS, 3 * 3600)
+        if progress:
+            progress(0)
+            args = ["apt-get"] + UPGRADE_ARGS
+            if shutil.which("systemd-run"):
+                args = OWN_UNIT + args
+            r = _stream(args, 3 * 3600, on_line)
+        else:
+            r = _in_own_unit(["apt-get"] + UPGRADE_ARGS, 3 * 3600)
     except subprocess.TimeoutExpired:
         raise JobError("Güncelleme çok uzun sürdü.")
     if r.returncode != 0:

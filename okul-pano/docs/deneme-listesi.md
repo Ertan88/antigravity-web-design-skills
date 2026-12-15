@@ -3,6 +3,15 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (Pardus güncellemesi göstergesi; tahta 0.28.1)
+- [ ] Pardus güncellemesi kurulurken kilit ekranının sol altında "Pardus güncelleniyor · %…" hapı var; yüzde artıyor,
+      kartların üstüne binmiyor (teneffüste pano bilgileri açıkken de).
+- [ ] Yeniden başlatma gereken güncellemeden sonra hap "Yeniden başlatma bekliyor · ilk uygun teneffüste" oluyor;
+      tahta uygun teneffüste kendisi yeniden başlıyor.
+- [ ] Bu sırada tahta açılınca sağ altta "Pardus güncellemesi kuruldu" kartı bir kez çıkıyor; "Sonra" ile kapanıyor
+      ve yeniden açılınca çıkmıyor. 30 saniye dokunulmazsa kendisi kapanıyor.
+- [ ] "Şimdi yeniden başlat" kısa dokunuşta hiçbir şey yapmıyor; 2 saniye basılı tutulunca tahta yeniden başlıyor.
+
 ## 15 Aralık 2026 (açılış menüsü şifresi isteğe bağlı; tahta 0.28.0, mobil 1.54.38)
 - [ ] Panelde Akıllı tahtalar › Ayarlar › Kurulum'da "Açılış menüsü şifresi" kartı var; "Kullanma" ve "Şifre koy"
       seçilebiliyor. Açık ve koyu temada okunuyor.

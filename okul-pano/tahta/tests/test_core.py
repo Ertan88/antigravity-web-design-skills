@@ -803,3 +803,22 @@ class GrubTest(unittest.TestCase):
             grub.apply(grub.pbkdf2("deneme123"), self.p, broken)
         self.assertFalse(os.path.exists(self.p.pass_script))
         self.assertIsNone(grub.managed_hash(self.p))
+
+
+class OsUpdateIndicatorTest(unittest.TestCase):
+    """Pardus güncellemesi göstergesi: kilit ekranında hap, ilerleme yüzdesi"""
+
+    def test_chip(self):
+        self.assertIsNone(planner.os_update_chip({}))
+        self.assertEqual(planner.os_update_chip({"running": True, "progress": 40}), {"state": "running", "progress": 40})
+        self.assertEqual(planner.os_update_chip({"running": True}), {"state": "running", "progress": None})
+        self.assertEqual(planner.os_update_chip({"reboot": True, "noticed": True}), {"state": "reboot"})
+
+    def test_progress_counts_download_unpack_setup(self):
+        lines = ["Get:1 http://depo a 1.0", "Get:2 http://depo b 2.0", "Unpacking a (1.0) ...", "Reading x", "Unpacking b (2.0) ...", "Setting up a (1.0) ...", "Setting up b (2.0) ..."]
+        done, pcts = 0, []
+        for ln in lines:
+            done, p = jobs.upgrade_progress(ln, 2, done)
+            pcts.append(p)
+        self.assertEqual(pcts, [16, 33, 50, 50, 66, 83, 99])
+        self.assertEqual(jobs.upgrade_progress("Get:1 x", 0, 0), (0, 0))

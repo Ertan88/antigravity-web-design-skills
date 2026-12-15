@@ -166,6 +166,9 @@ class Agent:
         # Toplu kurulum: panelden yeni iş gelince uyanır
         self.jobs_wake = threading.Event()
         self.os_update = load_json(OS_UPDATE_PATH, {}) or {}
+        # Kurulum sürerken hizmet yeniden başladıysa yarıda kalan "güncelleniyor" göstergesi silinir
+        self.os_update.pop("running", None)
+        self.os_update.pop("progress", None)
         self.qr = None
         self.stop = False
 
@@ -1132,7 +1135,8 @@ class Agent:
                     result = {"ok": True, "detail": r}
                     self.report_job(job, result)
                     if r.get("reboot"):
-                        self.save_os_update(reboot=True)
+                        # Tahta açılınca bir kez "Pardus güncellemesi kuruldu" bildirimi
+                        self.save_os_update(reboot=True, noticed=False)
                     continue
                 else:
                     jobs.run(job.get("kind"), job.get("params"))
@@ -1191,7 +1195,21 @@ class Agent:
                 return None
         log("Pardus güncellemesi başlıyor")
         started = time.time()
-        r = jobs.os_upgrade()
+        # Kilit ekranında "Pardus güncelleniyor · %40" hapı (yüzde yalnızca bellekte; diske yazılmaz)
+        with self.lock:
+            self.os_update["running"] = True
+            self.os_update["progress"] = 0
+
+        def progress(pct):
+            with self.lock:
+                self.os_update["progress"] = pct
+
+        try:
+            r = jobs.os_upgrade(progress)
+        finally:
+            with self.lock:
+                self.os_update.pop("running", None)
+                self.os_update.pop("progress", None)
         r["minutes"] = max(1, round((time.time() - started) / 60))
         self.save_os_update(due={}, pending=0, checkedAt=lifecycle.stamp())
         log("Pardus güncellemesi bitti:", r)
@@ -1208,11 +1226,34 @@ class Agent:
         if not planner.os_reboot_allowed(st, self.is_open(), busy):
             return
         log("Pardus güncellemesinden sonra yeniden başlatılıyor")
+        self.os_reboot()
+
+    def os_reboot(self):
         self.save_os_update(reboot=False)
         if os.environ.get("OYT_NO_POWEROFF"):
             return
         self.own_stop = "reboot-update"
         subprocess.run(["systemctl", "reboot"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def os_lock_view(self):
+        """Kilit ekranının sol altındaki hap: güncelleme sürüyor (yüzdeyle) ya da yeniden başlatma bekliyor"""
+        with self.lock:
+            return planner.os_update_chip(self.os_update)
+
+    def os_notice_ack(self):
+        """Açık tahtadaki "Pardus güncellemesi kuruldu" bildirimi kapandı ("Sonra" ya da süre doldu)"""
+        self.save_os_update(noticed=True)
+        return {"ok": True}
+
+    def os_reboot_now(self):
+        """Açık tahtada öğretmen "Şimdi yeniden başlat"ı basılı tuttu. Yalnızca yeniden başlatma bekliyorsa ve tahta
+        açıksa (kilit ekranından ya da başka bir yerden istenemez); sınav ve acil durumda yapılmaz."""
+        plan = self.plan or {}
+        if not self.os_update.get("reboot") or not self.is_open() or self.in_exam() or plan.get("emergency"):
+            return {"error": "Şu an yeniden başlatılamaz."}
+        log("Pardus güncellemesinden sonra öğretmen yeniden başlattı")
+        threading.Thread(target=self.os_reboot, daemon=True).start()
+        return {"ok": True}
 
     def os_count_loop(self):
         """Bekleyen Pardus güncellemesi sayısı: günde bir, kilitli ve ders dışındayken (panelde tahta kartında hap)"""
@@ -1693,6 +1734,9 @@ class Agent:
                 "outbox": {"since": self.opened_at or now, "can": bool(self.opened_known and self.online and sent), "state": self.outbox_state} if open_ else None,
                 # Gürültü uyarısı: kilitliyken teneffüste, öğle arasında ve boş derste (hassasiyet ya da None)
                 "noise": planner.noise_watch(plan, now, offset_min) if not open_ and plan else None,
+                # Pardus güncellemesi: kilitliyken sol altta hap; açıkken bir kez "kuruldu" bildirimi
+                "osUpdate": self.os_lock_view() if not open_ else None,
+                "osNotice": bool(open_ and self.os_update.get("reboot") and not self.os_update.get("noticed")),
                 "version": VERSION,
             }
 
@@ -1751,6 +1795,10 @@ class Handler(socketserver.StreamRequestHandler):
                 out = agent.extend_now()
             elif op == "prep-done":
                 out = agent.prep_done()
+            elif op == "os-notice-ack":
+                out = agent.os_notice_ack()
+            elif op == "os-reboot-now":
+                out = agent.os_reboot_now()
             elif op == "call-ack":
                 out = agent.ack_call(str(msg.get("id", ""))[:40])
             elif op == "desktop":

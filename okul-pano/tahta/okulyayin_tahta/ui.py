@@ -979,6 +979,8 @@ class LockWindow(Gtk.Window):
                 text(cr, "{} dosya geldi".format(waiting), fx + 76 * s, fy + 12 * s, 22 * s, color=GREEN, max_w=fw - 90 * s)
                 text(cr, "Tahta açılınca sağ altta açılır", fx + 76 * s, fy + 42 * s, 16 * s, alpha=0.75, weight=Pango.Weight.NORMAL, max_w=fw - 90 * s)
         # Alttaki sabit açıklama yok: ekranın tamamı bilgiye ayrılır
+        # Pardus güncellemesi: sol altta, kartların altındaki boşlukta tek hap (hiçbir kartı kaplamaz)
+        draw_os_chip(cr, pad, h - 52 * s, s, st.get("osUpdate"))
 
     def draw_pano_left(self, cr, w, h, s, v, offline=False):
         """Tasarım C: üstte durum şeridi (küçük halka, kilit hapı, sıradaki ders), ortada duyuru (görselli), altta
@@ -1171,6 +1173,56 @@ def paint_background(cr, w, h, bg):
 
 
 _qr_cache = {}
+
+
+OS_RUN = ((0.12, 0.23, 0.54), (0.86, 0.92, 1.0))
+OS_REBOOT = ((0.47, 0.21, 0.06), (1.0, 0.95, 0.78))
+
+
+def os_chip_text(u):
+    """Hap yazısı: Pardus güncelleniyor (yüzdeyle) ya da yeniden başlatma bekliyor"""
+    if not u:
+        return None
+    if u.get("state") == "running":
+        p = u.get("progress")
+        return "Pardus güncelleniyor" + (" · %{}".format(p) if isinstance(p, int) else "")
+    if u.get("state") == "reboot":
+        return "Yeniden başlatma bekliyor · ilk uygun teneffüste"
+    return None
+
+
+def draw_os_chip(cr, x, y, s, u):
+    label = os_chip_text(u)
+    if not label:
+        return
+    bg, fg = OS_RUN if u.get("state") == "running" else OS_REBOOT
+    tw, _ = text(cr, label, -10000, -10000, 18 * s, weight=Pango.Weight.SEMIBOLD)
+    cr.new_path()
+    hh = 36 * s
+    rrect(cr, x, y, tw + 62 * s, hh, hh / 2)
+    cr.set_source_rgb(*bg)
+    cr.fill()
+    cx, cy, r = x + 24 * s, y + hh / 2, 8 * s
+    cr.set_source_rgb(*fg)
+    cr.set_line_width(2.2 * s)
+    cr.new_path()
+    if u.get("state") == "running":
+        # Dönen ok
+        cr.arc(cx, cy, r, 0.3, 2 * math.pi - 0.6)
+        cr.stroke()
+        ax, ay = cx + r * math.cos(-0.6), cy + r * math.sin(-0.6)
+        cr.move_to(ax - 4 * s, ay - 3 * s)
+        cr.line_to(ax + 1 * s, ay + 1 * s)
+        cr.line_to(ax + 4 * s, ay - 5 * s)
+        cr.stroke()
+    else:
+        # Güç simgesi
+        cr.arc(cx, cy + 1 * s, r, -math.pi / 2 + 0.7, 3 * math.pi / 2 - 0.7)
+        cr.stroke()
+        cr.move_to(cx, cy - r - 1 * s)
+        cr.line_to(cx, cy + 1 * s)
+        cr.stroke()
+    text(cr, label, x + 44 * s, y + 7 * s, 18 * s, color=fg, weight=Pango.Weight.SEMIBOLD)
 
 
 def draw_clip(cr, x, y, size, color):
@@ -1658,6 +1710,106 @@ class CallToast(FileToast):
                 self.app.call_seen(self.call)
                 return True
         return False
+
+
+HOLD_SEC = 2.0
+OS_NOTICE_SEC = 30
+
+
+class OsToast(FileToast):
+    """Pardus güncellemesi kuruldu (tasarım B): tahta açılınca bir kez sağ altta. "Şimdi yeniden başlat" yanlışlıkla
+    basılmasın diye 2 saniye basılı tutulur (dolan çubuk gösterilir); "Sonra" ya da 30 saniye kapatır."""
+
+    def __init__(self, app):
+        super().__init__(app)
+        bw, bh = int(680 * self.s), int(270 * self.s)
+        self.set_default_size(bw, bh)
+        self.held_at = None
+        self.done = False
+        self.shown_at = time.monotonic()
+        self.area.add_events(Gdk.EventMask.BUTTON_RELEASE_MASK)
+        self.area.connect("button-release-event", lambda w, e: self.release())
+        self.area.connect("touch-event", lambda w, e: self.release() if e.type in (Gdk.EventType.TOUCH_END, Gdk.EventType.TOUCH_CANCEL) else None)
+        self.area.connect("leave-notify-event", lambda w, e: self.release())
+        GLib.timeout_add(40, self.anim)
+
+    def keep_above_buttons(self):
+        stack_above(self, (self.app.toast, self.app.prep_toast, self.app.call_toast, self.app.open_card))
+
+    def hold_frac(self):
+        return min(1.0, (time.monotonic() - self.held_at) / HOLD_SEC) if self.held_at else 0.0
+
+    def anim(self):
+        if self.done or not self.get_mapped() and self.app.os_toast is not self:
+            return False
+        if self.held_at:
+            if self.hold_frac() >= 1.0:
+                self.done = True
+                self.app.os_reboot_now()
+                return False
+            self.area.queue_draw()
+        elif time.monotonic() - self.shown_at > OS_NOTICE_SEC:
+            self.done = True
+            self.app.os_notice_close()
+            return False
+        return True
+
+    def on_draw(self, widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        s = self.s
+        self.hits = []
+        cr.set_source_rgb(0.12, 0.16, 0.22)
+        cr.paint()
+        text(cr, "Pardus güncellemesi kuruldu", 32 * s, 26 * s, 26 * s)
+        text(cr, "Tahta ilk uygun teneffüste kendiliğinden yeniden başlayacak.", 32 * s, 66 * s, 20 * s, alpha=0.85, weight=Pango.Weight.NORMAL, max_w=w - 64 * s, lines=2)
+        bh_ = 84 * s
+        y = h - 28 * s - bh_
+        later_w = 170 * s
+        bw = w - 64 * s - later_w - 16 * s
+        x = 32 * s
+        # Basılı tutulan düğme: beyaz zemin, basılı tutuldukça soldan dolan kırmızı
+        rrect(cr, x, y, bw, bh_, 16 * s)
+        cr.set_source_rgb(1, 1, 1)
+        cr.fill()
+        f = self.hold_frac()
+        if f > 0:
+            cr.save()
+            rrect(cr, x, y, bw, bh_, 16 * s)
+            cr.clip()
+            cr.rectangle(x, y, bw * f, bh_)
+            cr.set_source_rgba(RED[0], RED[1], RED[2], 0.35)
+            cr.fill()
+            cr.restore()
+        label = "Basılı tutun…" if self.held_at else "Şimdi yeniden başlat"
+        text(cr, label, x + bw / 2, y + 12 * s, 24 * s, align="center", color=(0.07, 0.09, 0.12))
+        text(cr, "Açık dosyalar kapanır · 2 sn basılı tutun", x + bw / 2, y + 50 * s, 15 * s, align="center", color=(0.3, 0.33, 0.38), weight=Pango.Weight.NORMAL)
+        self.hits.append(((x, y, bw, bh_), "reboot"))
+        lx = x + bw + 16 * s
+        rrect(cr, lx, y, later_w, bh_, 16 * s)
+        cr.set_source_rgba(1, 1, 1, 0.35)
+        cr.set_line_width(2 * s)
+        cr.stroke()
+        text(cr, "Sonra", lx + later_w / 2, y + 26 * s, 24 * s, align="center")
+        self.hits.append(((lx, y, later_w, bh_), "later"))
+
+    def press(self, x, y):
+        for (hx, hy, hw, hh), kind in self.hits:
+            if hx <= x <= hx + hw and hy <= y <= hy + hh:
+                if kind == "reboot":
+                    self.held_at = time.monotonic()
+                    self.area.queue_draw()
+                else:
+                    self.done = True
+                    self.app.os_notice_close()
+                return True
+        return False
+
+    def release(self):
+        # Süre dolmadan bırakılırsa hiçbir şey olmaz
+        if self.held_at and not self.done:
+            self.held_at = None
+            self.shown_at = time.monotonic()
+            self.area.queue_draw()
 
 
 class PrepToast(FileToast):
@@ -2482,6 +2634,7 @@ class App:
         self.notice = None
         self.toast = None
         self.call_toast = None
+        self.os_toast = None
         self.prep_toast = None
         self.files = []
         # Karekodun 30 sn'lik adımı: adım değişince yeni karekod beklemeden hemen istenir
@@ -2745,6 +2898,16 @@ class App:
             self.call_toast.call = call
             self.call_toast.keep_above_buttons()
             self.call_toast.area.queue_draw()
+        # Pardus güncellemesi kuruldu: tahta açılınca bir kez, sağ altta
+        os_notice = bool(self.state.get("osNotice")) and not locked
+        if os_notice and self.os_toast is None:
+            self.os_toast = OsToast(self)
+            self.os_toast.show_all()
+        elif not os_notice and self.os_toast is not None:
+            self.os_toast.destroy()
+            self.os_toast = None
+        elif self.os_toast is not None:
+            self.os_toast.keep_above_buttons()
         # Tahta açıkken sağ altta "Tahta açık" kartı
         if not locked and self.open_card is None:
             self.open_card = OpenCard(self)
@@ -2952,6 +3115,17 @@ class App:
             self.prep_toast.destroy()
             self.prep_toast = None
         self.tick()
+
+    def os_notice_close(self):
+        self.client.call({"op": "os-notice-ack"})
+        if self.os_toast is not None:
+            self.os_toast.destroy()
+            self.os_toast = None
+
+    def os_reboot_now(self):
+        r = self.client.call({"op": "os-reboot-now"}) or {}
+        if r.get("error"):
+            self.os_notice_close()
 
     def call_seen(self, call):
         if call and call.get("id"):

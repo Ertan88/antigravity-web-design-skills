@@ -423,6 +423,17 @@ def os_update_allowed(st, is_open, busy):
     return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= UPDATE_BREAK_MIN_SEC
 
 
+def os_update_chip(u):
+    """Kilit ekranındaki Pardus güncellemesi hapı: {"state": "running", "progress": yüzde} ya da {"state": "reboot"}"""
+    u = u or {}
+    if u.get("running"):
+        p = u.get("progress")
+        return {"state": "running", "progress": int(p) if isinstance(p, (int, float)) else None}
+    if u.get("reboot"):
+        return {"state": "reboot"}
+    return None
+
+
 def os_reboot_allowed(st, is_open, busy):
     """Güncellemeden sonra kendiliğinden yeniden başlatma: kilitli, sınav ve acil durum yok, ders dışında"""
     if busy or is_open:
