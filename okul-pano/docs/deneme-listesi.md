@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (Alt menü geçişi 1.54.43'teki efektli hâline döndü; mobil 1.54.48)
+
+- [ ] Alt menüde sekmeler arasında uzun süre dolaşınca sayfalar siyah olmaz, içerik görünür.
+- [ ] Alt menü geçişi 1.54.43'teki gibi hafif kayarak (sağdan) olur.
+- [ ] Alt menüye ve Okut düğmesine basınca hafif titreşim sürer.
+- [ ] Menü'den açılan Gözlem, Duyurular ve Onaylar sağdan gelir, Geri ile Menü'ye döner.
+
 ## 15 Aralık 2026 (Alt menü geçişinde çökme ve siyah ekran; mobil 1.54.47)
 
 - [ ] Alt menüde sekmeler arasında hızlıca ve art arda geçince uygulama çökmez, siyah ekran olmaz.

@@ -86,11 +86,11 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 /*
  * Sekme geçişinin yönü. Kütüphanenin "shift" geçişi yönü sekme sırasından seçer: Menü en sonda olduğu için Menü'den
  * açılan sekme (Gözlem, Onaylar…) soldan geliyordu, öteki sayfalar (Zil saatleri, Kadro…) sağdan. Artık:
- * - alt menüdeki düğmeyle açılan sekme kaymadan, anında görünür;
- * - öteki yollarla açılan sekme (Menü'den, ana sayfadan, bir bağlantıdan) sayfalar gibi sağdan gelir, eskisi sola gider;
+ * - açılan sekme (Menü'den, ana sayfadan, bir bağlantıdan ya da alt menüdeki düğmeyle) sayfalar gibi sağdan gelir,
+ *   eskisi sola gider;
  * - geri dönüşte tersi (soldan gelir, eskisi sağa gider).
  */
-let tabMotion: "open" | "back" | "bar" = "open";
+let tabMotion: "open" | "back" = "open";
 type ShiftArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
 const shiftBy = (focused: boolean) => ({ current }: ShiftArgs) => {
   const opacity = current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
@@ -209,7 +209,6 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
             if (!focused && !e.defaultPrevented) {
               // Hafif "tık" titreşimi (web'de yok sayılır)
               if (Platform.OS !== "web") void Haptics.selectionAsync().catch(() => {});
-              tabMotion = "bar";
               setBarTab(route.name);
               navigateToTab(route.key);
             }
@@ -528,17 +527,13 @@ export default function TabsLayout() {
       <TabBarInset.Provider value={barInset}>
       <Tabs
         backBehavior="firstRoute"
-        // Sekmeler yerel ekran katmanına (react-native-screens) ayrılmaz, düz görünüm olarak kalır: etkin olmayan sekme
-        // yeni sekmeyle aynı çizimde gizlenir. Yerel katmanda Android eski sekmeyi bir kare gösteriyordu (arkada iz).
-        detachInactiveScreens={false}
         safeAreaInsets={{ bottom: 0 }}
         tabBar={(props) => <FloatingTabBar {...props} bottom={barBottom} scan={scan} visible={visible} />}
         screenOptions={({ route }) => ({
           headerShown: false,
           sceneStyle: { backgroundColor: colors.bg },
-          // Sekme değişince yeni sayfa hafifçe kayarak gelir (alt menüden açılınca anında); yön tabMotion'a göre
-          // Alt menüden geçişte efekt yok ("none"): eski sekme aynı çizimde display:none olur (detachInactiveScreens)
-          animation: tabMotion === "bar" ? 'none' : 'shift',
+          // Sekme değişince yeni sayfa hafifçe kayarak gelir; yön tabMotion'a göre (yukarıdaki açıklama)
+          animation: 'shift',
           sceneStyleInterpolator: shiftBy(route.name === focusedTab),
           transitionSpec: { animation: 'timing', config: { duration: 240 } },
         })}
