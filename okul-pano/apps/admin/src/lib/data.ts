@@ -173,6 +173,9 @@ export interface School {
   onboarding: 'pending' | 'sample' | 'empty' | null;
   /** Platform desteğinin okul verilerine erişebileceği son an (KVKK; okul yöneticisi verir) */
   supportAccessUntil: string | null;
+  /** Okul adına onaylanan Veri İşleme Sözleşmesi sürümü (güncel değilse müdüre onay şeridi çıkar) */
+  dpaVersion?: number | null;
+  dpaAcceptedAt?: string | null;
   hasSampleData: boolean;
 }
 

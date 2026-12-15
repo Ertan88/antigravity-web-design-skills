@@ -122,7 +122,8 @@ export function schoolGuard(permission?: Permission) {
       if (!school.isActive) throw forbidden('Okul hesabı askıya alınmış ya da onay bekliyor. Lütfen destek ile iletişime geçin.');
       // Deneme süresi dolan okulda panel salt okunur: görüntüleme ve dışa aktarma serbest, değişiklik yapılamaz
       // (destek erişimi verilebilir: okul yardım isteyebilsin)
-      if (req.method !== 'GET' && trialStatus(school)?.expired && !req.url.split('?')[0]!.endsWith('/support-access')) {
+      // (destek erişimi verilebilir: okul yardım isteyebilsin; Veri İşleme Sözleşmesi de onaylanabilir)
+      if (req.method !== 'GET' && trialStatus(school)?.expired && !/\/(support-access|dpa)$/.test(req.url.split('?')[0]!)) {
         throw forbidden('Deneme süreniz doldu; panel salt okunur. Aboneliği başlatmak için bizimle iletişime geçin.');
       }
     }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { FAQ } from '../../src/faq.ts';
+import { faqFor } from '@okulpano/shared/faq';
+import { useAuth } from '../../src/auth.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
 import { Card, Icon, Screen } from '../../src/ui.tsx';
@@ -8,6 +9,9 @@ import { Card, Icon, Screen } from '../../src/ui.tsx';
 /** Yardım ve destek › Sık sorulan sorular: soruya dokununca cevabı açılır */
 export default function Sss() {
   const [open, setOpen] = useState<number | null>(null);
+  const { role } = useAuth();
+  // Tek kaynak (ortak paket); okul adına sözleşme sorusu yalnızca idarede
+  const FAQ = faqFor('app', { manager: role === 'owner' || role === 'admin' });
   return (
     <Screen back title="Sık sorulan sorular">
       <Card style={{ paddingVertical: 4, gap: 0 }}>

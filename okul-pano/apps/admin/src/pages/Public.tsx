@@ -1,4 +1,4 @@
-import { SCHOOL_TYPE_OPTIONS, errorText } from '@okulpano/shared';
+import { DPA_PATH, SCHOOL_TYPE_OPTIONS, errorText } from '@okulpano/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, MailCheck } from '../components/icons.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -82,6 +82,7 @@ export function Signup() {
   const config = useSignupConfig();
   const [form, setForm] = useState({ institutionCode: '', schoolName: '', schoolType: '', city: '', district: '', ownerName: '', email: '', phone: '', password: '' });
   const [kvkk, setKvkk] = useState(false);
+  const [dpa, setDpa] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [requestedPlan, setRequestedPlan] = useState<'' | 'basic' | 'pro'>('');
   const [website, setWebsite] = useState('');
@@ -95,7 +96,7 @@ export function Signup() {
     setBusy(true);
     setError(null);
     try {
-      setSent(await api<{ emailed: boolean }>('/api/signup', { method: 'POST', body: { ...form, kvkk, marketing, website, requestedPlan: requestedPlan || null } }));
+      setSent(await api<{ emailed: boolean }>('/api/signup', { method: 'POST', body: { ...form, kvkk, dpa, marketing, website, requestedPlan: requestedPlan || null } }));
     } catch (err) {
       setError(errorText(err, 'Kayıt yapılamadı.'));
     } finally {
@@ -218,11 +219,21 @@ export function Signup() {
           <label className="flex items-start gap-2.5">
             <input type="checkbox" required className="mt-0.5 size-4 accent-brand-600" checked={kvkk} onChange={(e) => setKvkk(e.target.checked)} />
             <span className="text-slate-600">
-              Kayıt için verdiğim ad, e-posta ve telefon bilgilerinin hesabın açılması, deneme süresi ve abonelik iletişimi için işlenmesine ilişkin{' '}
+              Kayıt için verdiğim ad, e-posta ve telefon bilgilerinin hesabın açılması ve deneme süresi iletişimi için işlenmesine ilişkin{' '}
               <a href="/kvkk" target="_blank" rel="noopener" className="font-semibold text-brand-700 underline">
                 aydınlatma metnini
               </a>{' '}
               okudum. <span className="text-slate-400">(zorunlu)</span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2.5">
+            <input type="checkbox" required className="mt-0.5 size-4 accent-brand-600" checked={dpa} onChange={(e) => setDpa(e.target.checked)} />
+            <span className="text-slate-600">
+              Okulun sisteme gireceği öğretmen ve öğrenci verilerinin işlenmesine ilişkin{' '}
+              <a href={DPA_PATH} target="_blank" rel="noopener" className="font-semibold text-brand-700 underline">
+                Veri İşleme Sözleşmesini
+              </a>{' '}
+              okudum, okul adına kabul ediyorum. <span className="text-slate-400">(zorunlu)</span>
             </span>
           </label>
           <label className="flex items-start gap-2.5">

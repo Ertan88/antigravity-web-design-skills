@@ -1,4 +1,4 @@
-import { acceptInviteSchema, dueTrialReminder, PERMISSIONS, schoolFullName, signupSchema, slugify, tokenSchema, trialStatus, type Permission } from '@okulpano/shared';
+import { acceptInviteSchema, DPA_VERSION, dueTrialReminder, PERMISSIONS, schoolFullName, signupSchema, slugify, tokenSchema, trialStatus, type Permission } from '@okulpano/shared';
 import { and, desc, eq, gt, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AppDeps } from '../context.ts';
@@ -98,6 +98,9 @@ async function openSchool(deps: AppDeps, signup: typeof signups.$inferSelect, ac
         city: signup.city,
         plan: 'trial',
         requestedPlan: signup.requestedPlan,
+        // Kayıtta okul adına onaylanan Veri İşleme Sözleşmesi (onaylayan aşağıda müdür hesabı açılınca yazılır)
+        dpaVersion: signup.dpaVersion,
+        dpaAcceptedAt: signup.dpaVersion ? signup.createdAt : null,
         maxScreens: env.TRIAL_SCREENS,
         trialEndsAt: new Date(Date.now() + env.TRIAL_DAYS * 86400_000),
         isActive: active,
@@ -112,6 +115,7 @@ async function openSchool(deps: AppDeps, signup: typeof signups.$inferSelect, ac
       .values({ email: signup.email, fullName: signup.ownerName, passwordHash: signup.passwordHash })
       .returning();
     await tx.insert(memberships).values({ userId: owner!.id, schoolId: school!.id, role: 'owner' });
+    if (signup.dpaVersion) await tx.update(schools).set({ dpaAcceptedBy: owner!.id }).where(eq(schools.id, school!.id));
     await tx.update(signups).set({ verifiedAt: new Date(), schoolId: school!.id }).where(eq(signups.id, signup.id));
     return school!;
   });
@@ -161,6 +165,7 @@ export async function signupRoutes(app: FastifyInstance) {
       passwordHash: await hashPassword(body.password),
       marketingConsent: body.marketing,
       requestedPlan: body.requestedPlan ?? null,
+      dpaVersion: DPA_VERSION,
       tokenHash: sha256(token),
       expiresAt: new Date(Date.now() + SIGNUP_TTL_MS),
       ip: req.ip,

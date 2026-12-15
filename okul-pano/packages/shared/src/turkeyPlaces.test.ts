@@ -22,7 +22,7 @@ describe('il ve ilçe listesi', () => {
   });
 
   it('kayıt formu kurum kodunu ve listedeki ili ve ilçeyi ister', () => {
-    const base = { institutionCode: '123456', schoolName: 'Deneme Okulu', city: 'Ankara', district: 'Çankaya', schoolType: 'Ortaokulu', ownerName: 'Ayşe YILMAZ', email: 'a@b.test', phone: '05321112233', password: 'GuvenliSifre9', kvkk: true };
+    const base = { institutionCode: '123456', schoolName: 'Deneme Okulu', city: 'Ankara', district: 'Çankaya', schoolType: 'Ortaokulu', ownerName: 'Ayşe YILMAZ', email: 'a@b.test', phone: '05321112233', password: 'GuvenliSifre9', kvkk: true, dpa: true };
     expect(signupSchema.safeParse(base).success).toBe(true);
     expect(signupSchema.safeParse({ ...base, institutionCode: '1234567' }).success).toBe(false);
     expect(signupSchema.safeParse({ ...base, district: 'Develi' }).success).toBe(false);

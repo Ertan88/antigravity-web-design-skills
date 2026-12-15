@@ -181,6 +181,10 @@ export const schools = pgTable('schools', {
   featureOverrides: jsonb('feature_overrides').$type<FeatureOverrides>().notNull().default({}),
   /** Kayıtta okulun ilgilendiği paket (yalnızca istek; deneme sonrası paketi platform yöneticisi atar) */
   requestedPlan: text('requested_plan').$type<'basic' | 'pro'>(),
+  /** Veri İşleme Sözleşmesi: okul adına onaylanan sürüm, saat ve onaylayan (müdür) */
+  dpaVersion: integer('dpa_version'),
+  dpaAcceptedAt: timestamp('dpa_accepted_at', { withTimezone: true }),
+  dpaAcceptedBy: uuid('dpa_accepted_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
   /** Etkin acil durum (deprem, yangın…): doluysa bütün panolar tam ekran uyarı gösterir */
   emergency: jsonb('emergency').$type<{ type: EmergencyType; message: string | null; sound: boolean; startedAt: string; startedBy: string | null }>(),
   isActive: isActive(),
@@ -1579,6 +1583,8 @@ export const signups = pgTable(
     passwordHash: text('password_hash').notNull(),
     marketingConsent: boolean('marketing_consent').notNull().default(false),
     requestedPlan: text('requested_plan').$type<'basic' | 'pro'>(),
+    /** Kayıtta onaylanan Veri İşleme Sözleşmesi sürümü */
+    dpaVersion: integer('dpa_version'),
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),

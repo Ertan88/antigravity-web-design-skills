@@ -22,6 +22,8 @@ export interface SchoolInfo {
   supportAccessUntil?: string | null;
   /** Paketteki özellikler (plan + platformun okula özel istisnaları) */
   features?: Record<Feature, boolean>;
+  /** Okul adına onaylanan Veri İşleme Sözleşmesi sürümü (güncel değilse müdüre onay şeridi çıkar) */
+  dpaVersion?: number | null;
   settings: { internshipEnabled?: boolean; requireApproval?: boolean; schoolType?: string; lunchThresholdMin?: number; specialDays?: unknown; slideDurationSec?: number; slideMaxDurationSec?: number; boardVolumeMax?: number; boardNoise?: boolean };
 }
 

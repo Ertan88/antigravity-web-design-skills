@@ -17,6 +17,7 @@ import { EmergencyBanner, EmergencyButton } from './Emergency.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { WelcomeDialog } from './Onboarding.tsx';
 import { TrialBanner } from './TrialBanner.tsx';
+import { DpaBanner } from './DpaBanner.tsx';
 import { NotificationBell } from './Notifications.tsx';
 import { Select, Spinner } from './ui.tsx';
 
@@ -398,6 +399,7 @@ export function Layout() {
       <div className="sticky top-0 z-20">
         <EmergencyBanner />
         <TrialBanner />
+        <DpaBanner />
         <TopBar onMenu={() => setOpen(true)} />
       </div>
 

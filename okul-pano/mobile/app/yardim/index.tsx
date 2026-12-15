@@ -37,7 +37,7 @@ export default function Yardim() {
       <View style={{ gap: 6 }}>
         <SectionTitle>Yardım</SectionTitle>
         <Card style={{ paddingVertical: 4, gap: 0 }}>
-          <ListRow tile={{ icon: 'help-circle-outline', tone: 'sky' }} title="Sık sorulan sorular" subtitle="Bildirimler, izin, alarm, tahta, şifre" onPress={() => router.push('/yardim/sss')} last={role === 'platform' && !host} />
+          <ListRow tile={{ icon: 'help-circle-outline', tone: 'sky' }} title="Sık sorulan sorular" subtitle="Bildirimler, izin, alarm, tahta, paketler" onPress={() => router.push('/yardim/sss')} last={role === 'platform' && !host} />
           {role !== 'platform' && (
             <ListRow
               tile={{ icon: 'mail-outline', tone: 'lilac' }}

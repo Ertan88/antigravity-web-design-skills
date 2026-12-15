@@ -251,6 +251,11 @@ ul.check li::before { content: '✓'; position: absolute; left: 0; color: var(--
 .legal p + p { margin-top: 10px; }
 .legal ul { margin: 8px 0 0 22px; }
 .legal .meta { margin-top: 10px; }
+.legal .small { font-size: 13.5px; color: #6b6560; }
+.legal-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14.5px; line-height: 1.5; }
+.legal-table th, .legal-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #e7e2dc; color: #33302d; }
+.legal-table th { font-weight: 700; background: #f6f3ef; }
+@media (max-width: 640px) { .legal-table, .legal-table tbody, .legal-table tr, .legal-table td { display: block; width: 100%; } .legal-table thead { display: none; } .legal-table tr { padding: 8px 0; border-bottom: 1px solid #e7e2dc; } .legal-table td { border: 0; padding: 2px 0; } .legal-table td:first-child { font-weight: 700; } }
 .draft { margin-top: 18px; background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 14px; padding: 12px 16px; font-size: 14px; font-weight: 700; }
 
 /* Telefon (dar ekran): okunmayan masaüstü görüntüleri yerine telefon görüntüsü, kaydırmalı kartlar, açılır SSS,

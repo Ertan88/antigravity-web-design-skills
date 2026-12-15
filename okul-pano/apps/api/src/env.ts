@@ -32,13 +32,10 @@ const schema = z.object({
    */
   SITE_HOME: z.enum(['on', 'off']).default('off'),
   /**
-   * Satıcı ve iletişim bilgileri: tanıtım sitesinin alt bilgisinde, iletişim sayfasında ve yasal metinlerde yazar.
+   * Hizmeti sunanın adı (veri sorumlusu) ve iletişim bilgileri: alt bilgide, iletişim sayfasında ve yasal metinlerde yazar.
    * Boş bırakılan bilgi sayfada sarı yer tutucu olarak görünür (site o hâliyle satışa açılmamalıdır).
    */
   SELLER_NAME: z.string().optional().transform((v) => v?.trim() || undefined),
-  SELLER_ADDRESS: z.string().optional().transform((v) => v?.trim() || undefined),
-  SELLER_TAX_OFFICE: z.string().optional().transform((v) => v?.trim() || undefined),
-  SELLER_TAX_NO: z.string().optional().transform((v) => v?.trim() || undefined),
   /**
    * Akıllı tahta programının güncelleme adresi: sonuna "<kanal>/tahta.json" eklenir (kararlı: okul-pano-tahta, deneme:
    * okul-pano-tahta-beta). Paket ve imzası aynı yerdedir; tahta imzayı kendi genel anahtarıyla denetler.

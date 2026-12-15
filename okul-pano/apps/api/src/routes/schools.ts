@@ -1,4 +1,4 @@
-import { adminUpdateSchoolSchema, FEATURE_KEYS, FEATURES, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
+import { adminUpdateSchoolSchema, DPA_VERSION, FEATURE_KEYS, FEATURES, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
 import { schoolOwners, transferOwnership } from '../lib/ownership.ts';
 import { and, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -42,6 +42,9 @@ export function publicSchool(s: typeof schools.$inferSelect, withSecrets = false
     trialEndsAt: s.trialEndsAt,
     onboarding: s.onboarding,
     supportAccessUntil: s.supportAccessUntil,
+    /** Okul adına onaylanan Veri İşleme Sözleşmesi sürümü (güncel değilse müdüre onay şeridi çıkar) */
+    dpaVersion: s.dpaVersion,
+    dpaAcceptedAt: s.dpaAcceptedAt,
     hasSampleData: Boolean(s.sampleData && Object.values(s.sampleData).some((ids) => ids.length)),
   };
 }
@@ -135,6 +138,22 @@ export async function schoolRoutes(app: FastifyInstance) {
     }
     if (updated!.institutionCode && updated!.institutionCode !== req.ctx.school.institutionCode) await warnDuplicateInstitution(app.deps, updated!).catch(() => false);
     bus.contentChanged(req.ctx.schoolId);
+    return publicSchool(updated!, secrets(req));
+  });
+
+  /**
+   * KVKK: Veri İşleme Sözleşmesi okul adına yalnızca okul müdürü tarafından onaylanır (destek erişimiyle onaylanamaz).
+   * Güncel sürüm, saat ve onaylayan kaydedilir; etkinlik geçmişine düşer.
+   */
+  app.post('/api/schools/:schoolId/dpa', { preHandler: [app.authenticate, schoolGuard()] }, async (req) => {
+    if (req.ctx.isSupport || req.ctx.role !== 'owner') throw forbidden('Veri İşleme Sözleşmesini yalnızca okul müdürü onaylayabilir.');
+    parse(z.object({ version: z.literal(DPA_VERSION, { error: 'Sözleşmenin güncel sürümünü onaylayın.' }) }), req.body);
+    const [updated] = await db
+      .update(schools)
+      .set({ dpaVersion: DPA_VERSION, dpaAcceptedAt: new Date(), dpaAcceptedBy: req.ctx.userId })
+      .where(eq(schools.id, req.ctx.schoolId))
+      .returning();
+    await audit(req, 'update', 'Veri İşleme Sözleşmesi', req.ctx.schoolId, `Sürüm ${DPA_VERSION} okul adına onaylandı`);
     return publicSchool(updated!, secrets(req));
   });
 

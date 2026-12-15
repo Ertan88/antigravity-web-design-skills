@@ -3,6 +3,22 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (yasal metinler, Veri İşleme Sözleşmesi, SSS; 1.54.32)
+- [ ] Render › Environment'a `SELLER_NAME` ve `CONTACT_EMAIL` girildi; /kvkk, /gizlilik, /kullanim-kosullari ve
+      /veri-isleme-sozlesmesi sayfalarında ad ve e-posta görünüyor, sarı yer tutucu kalmadı.
+- [ ] /mesafeli-satis ve /on-bilgilendirme açılmıyor; alt bilgide bu bağlantılar yok, "Veri İşleme Sözleşmesi" var.
+- [ ] Hizmet sağlayıcılar tablosu masaüstünde tablo, telefonda alt alta okunuyor.
+- [ ] Kayıt formunda "Veri İşleme Sözleşmesini okudum, okul adına kabul ediyorum" kutusu zorunlu; bağlantısı yeni
+      sekmede sözleşmeyi açıyor. Kayıtla açılan okulda onay şeridi çıkmıyor.
+- [ ] Platformun açtığı (ya da bu güncellemeden önce açılmış) okulda müdürün panelinde üstte sarı şerit: "Veri İşleme
+      Sözleşmesi onayınızı bekliyor." "Oku" sözleşmeyi açıyor, "Onayla" şeridi kaldırıyor. Açık ve koyu temada.
+- [ ] Aynı şerit müdürün telefonunda ana sayfada görünüyor; "Onayla" sonrası kayboluyor. Müdür yardımcısında, öğretmende
+      ve destek erişimiyle girende şerit yok.
+- [ ] Deneme süresi dolmuş okulda da müdür sözleşmeyi onaylayabiliyor.
+- [ ] Onay, okulun Etkinlik geçmişinde "Veri İşleme Sözleşmesi · Sürüm 1 okul adına onaylandı" olarak görünüyor.
+- [ ] Telefonda Yardım › Sık sorulan sorular: "Bazı menüler neden kilitli görünüyor?" ve "Hesabım nasıl silinir?"
+      var; sözleşme sorusu yalnızca müdür ve müdür yardımcısında görünüyor.
+
 ## 14 Aralık 2026 (paketler: Temel / Profesyonel; tahta 0.27.0, 1.54.31)
 - [ ] Denemedeki okulda bütün menü öğeleri açık; Genel Ayarlar › Okul yedeği "Profesyonel pakette" kilitli.
 - [ ] Platform › Abonelikler › okul › Paket "Temel" yapılınca okul müdürüne "Paketiniz: Temel" bildirimi geliyor;

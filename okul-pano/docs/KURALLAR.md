@@ -351,6 +351,13 @@ Zayıf TV işlemcilerinde edinilen dersler:
   - mobilde ekran `withFeature(...)` ile sarılır, menü satırına `feature` verilir.
   Paket düşünce kayıtlar silinmez (saklama süreleri işlemeye devam eder), yalnızca sayfalar kilitlenir. Tahta kilidi
   düşünce tahtalar kilitlemeyi bırakır (`lockOff`), paket dönünce kilit kendiliğinden başlar.
+- **Yasal metinler ve SSS:** Yasal sayfalar `apps/api/src/site/pages.ts` içindedir (KVKK, Gizlilik, Kullanım
+  Koşulları, Veri İşleme Sözleşmesi). Hizmeti sunanın adı ve e-postası Render'daki `SELLER_NAME` ve `CONTACT_EMAIL`
+  değerlerinden gelir; kişisel bilgi koda ya da depoya yazılmaz. Şu an satış yoktur; mesafeli satış ve ön
+  bilgilendirme sayfaları satış başlayınca satıcı bilgileriyle birlikte geri eklenir. Yeni bir hizmet sağlayıcı
+  (alt işleyen) eklenince `processors()` listesi güncellenir ve `DPA_VERSION` artırılır; okul müdürlerine onay
+  şeridi kendiliğinden çıkar. Sık sorulan sorular tek kaynaktadır (`packages/shared/src/faq.ts`); site ve mobil
+  oradan okur. Metinler hukukçu kontrolünden geçene kadar "taslak" bandı kalır.
 
 ---
 

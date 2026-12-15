@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { signupSchema } from '@okulpano/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { notifications, schools, signups, trialMarks } from '../src/db/schema.ts';
 import { runTrialMarkRetention } from '../src/lib/trialGuard.ts';
@@ -24,6 +25,7 @@ const form = (over: Record<string, unknown> = {}) => ({
   phone: `05321${nextPhone++}`,
   password: 'GuvenliSifre9',
   kvkk: true,
+  dpa: true,
   ...over,
 });
 
@@ -77,6 +79,15 @@ describe('web kaydı', () => {
     // Kayıttaki il ve ilçe resmî belgelerdeki yer olarak ayarlara geçer
     expect(school.settings).toMatchObject({ province: 'Kayseri', district: 'Melikgazi', schoolType: 'Ortaokulu' });
     expect(Date.parse(school.trialEndsAt) - Date.now()).toBeGreaterThan(29 * 86400_000);
+    // Veri İşleme Sözleşmesi kayıtta okul adına onaylandı
+    expect(school.dpaVersion).toBe(1);
+    expect(school.dpaAcceptedAt).toBeTruthy();
+  });
+
+  it('Veri İşleme Sözleşmesi onaylanmadan kayıt yapılamaz', () => {
+    // Kayıt ucunun istek sınırını harcamamak için doğrudan şemayla denetlenir
+    expect(signupSchema.safeParse(form({ dpa: false })).success).toBe(false);
+    expect(signupSchema.safeParse(form()).success).toBe(true);
   });
 
   it('kayıtlı e-posta, eksik onay ve bot tuzağı', async () => {

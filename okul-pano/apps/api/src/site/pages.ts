@@ -1,17 +1,17 @@
+import { DPA_DATE, DPA_PATH, DPA_VERSION, faqFor } from '@okulpano/shared';
 import type { Env } from '../env.ts';
 
 /*
  * Tanıtım sitesi (kök adres): sunucuda düz HTML olarak üretilir; derleme adımı ve satır içi betik yoktur.
- * Satıcı ve iletişim bilgileri ortam değişkenlerinden gelir; boşsa sayfada sarı yer tutucu görünür.
+ * Hizmeti sunanın adı ve iletişim bilgileri ortam değişkenlerinden gelir; boşsa sayfada sarı yer tutucu görünür.
  */
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-/** Fiyatlar (KDV dahil, eğitim yılı başına). Tek yerde tutulur. */
-export const PRICES = {
-  board: { amount: '1.990 ₺', screens: 2 },
-  school: { amount: '4.490 ₺', screens: 3, extraScreen: '490 ₺' },
-  founding: { schools: 50, percent: 40 },
+/** Paketlerin içeriği (`packages/shared/src/features.ts` ile aynı ayrım). Fiyat satış başlayınca eklenir. */
+const PLAN_ITEMS = {
+  basic: ['Koridor panosu: zil, şu an derste, nöbetçiler', 'Duyuru, kayan yazı, sınav sayacı', 'Ders programı, nöbet, izin ve görevlendirme', 'Sınav ve çalışma takvimi, okul sorunları', 'Mobil uygulama (bütün öğretmenler)'],
+  pro: ['Temel paketteki her şey', 'Akıllı tahta kilidi (Pardus)', 'Öğrenci takibi: gözlem, ayın öğrencisi, rehberlik', 'İşletmelerde mesleki eğitim', 'Okul yedeği'],
 };
 
 const MARK = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="15" fill="#0E5E66"/><rect x="9" y="16" width="46" height="30" rx="7" fill="none" stroke="#fff" stroke-width="3.5"/><rect x="15" y="22" width="7" height="18" rx="2" fill="#fff"/><rect x="25" y="22" width="24" height="18" rx="2.5" fill="#fff"/><path d="M34 26.5 L41.5 31 L34 35.5 Z" fill="#0E5E66"/><circle cx="52" cy="15" r="5.5" fill="#F5B83D" stroke="#0E5E66" stroke-width="3"/><rect x="25" y="50" width="14" height="3.5" rx="1.75" fill="#fff"/></svg>`;
@@ -22,10 +22,8 @@ const brand = (href = '/') => `<a class="brand" href="${href}" aria-label="Okul 
 const val = (v: string | undefined, placeholder: string) => (v ? esc(v) : `<span class="ph">${esc(placeholder)}</span>`);
 
 export interface SiteInfo {
+  /** Veri sorumlusu (hizmeti sunan kişi): yalnızca ad; adres ve vergi bilgisi satış başlayınca eklenir */
   sellerName?: string;
-  sellerAddress?: string;
-  sellerTaxOffice?: string;
-  sellerTaxNo?: string;
   email?: string;
   phone?: string;
   publicUrl: string;
@@ -36,9 +34,6 @@ export interface SiteInfo {
 
 export const siteInfo = (env: Env): SiteInfo => ({
   sellerName: env.SELLER_NAME,
-  sellerAddress: env.SELLER_ADDRESS,
-  sellerTaxOffice: env.SELLER_TAX_OFFICE,
-  sellerTaxNo: env.SELLER_TAX_NO,
   email: env.CONTACT_EMAIL,
   phone: env.CONTACT_PHONE,
   publicUrl: env.PUBLIC_URL.replace(/\/$/, ''),
@@ -99,7 +94,7 @@ function layout(i: SiteInfo, o: PageOpts): string {
     <div class="grow"></div>
     <nav class="nav-links" id="menu" aria-label="Ana menü">
       ${link(`${home}#ozellikler`, 'Özellikler')}
-      ${link(`${home}#fiyatlar`, 'Fiyatlar')}
+      ${link(`${home}#fiyatlar`, 'Paketler')}
       ${link(`${home}#sss`, 'SSS')}
       ${link('/iletisim', 'İletişim', o.nav === 'contact')}
     </nav>
@@ -120,16 +115,15 @@ ${footer(i)}
 }
 
 function footer(i: SiteInfo): string {
-  const tax = i.sellerTaxOffice || i.sellerTaxNo ? `${esc(i.sellerTaxOffice ?? '')} ${esc(i.sellerTaxNo ?? '')}`.trim() : '<span class="ph">Vergi dairesi / VKN</span>';
   return `<footer class="foot">
   <div class="wrap">
     <div class="foot-grid">
       <div>${brand('/')}<p>Okullar için dijital pano ve okul yönetimi.</p></div>
-      <div><h4>Ürün</h4><ul><li><a href="/#ozellikler">Özellikler</a></li><li><a href="/#fiyatlar">Fiyatlar</a></li><li><a href="/#sss">SSS</a></li><li><a href="/admin/">Giriş yap</a></li></ul></div>
-      <div><h4>Yasal</h4><ul><li><a href="/kvkk">KVKK Aydınlatma Metni</a></li><li><a href="/gizlilik">Gizlilik ve Çerezler</a></li><li><a href="/kullanim-kosullari">Kullanım Koşulları</a></li><li><a href="/mesafeli-satis">Mesafeli Satış Sözleşmesi</a></li><li><a href="/on-bilgilendirme">Ön Bilgilendirme Formu</a></li></ul></div>
+      <div><h4>Ürün</h4><ul><li><a href="/#ozellikler">Özellikler</a></li><li><a href="/#fiyatlar">Paketler</a></li><li><a href="/#sss">SSS</a></li><li><a href="/admin/">Giriş yap</a></li></ul></div>
+      <div><h4>Yasal</h4><ul><li><a href="/kvkk">KVKK Aydınlatma Metni</a></li><li><a href="/gizlilik">Gizlilik ve Çerezler</a></li><li><a href="/kullanim-kosullari">Kullanım Koşulları</a></li><li><a href="${DPA_PATH}">Veri İşleme Sözleşmesi</a></li></ul></div>
       <div><h4>İletişim</h4><ul><li><a href="/iletisim">İletişim formu</a></li><li>${i.email ? `<a href="mailto:${esc(i.email)}">${esc(i.email)}</a>` : '<span><span class="ph">E-posta</span></span>'}</li><li>${i.phone ? `<a href="${telHref(i.phone)}">${esc(i.phone)}</a>` : '<span><span class="ph">Telefon</span></span>'}</li></ul></div>
     </div>
-    <div class="foot-legal"><span>© ${new Date().getFullYear()} Okul Yayın</span><span>·</span><span>Satıcı: ${val(i.sellerName, 'Ad Soyad')}</span><span>·</span><span>${val(i.sellerAddress, 'Adres')}</span><span>·</span><span>${tax}</span></div>
+    <div class="foot-legal"><span>© ${new Date().getFullYear()} Okul Yayın</span><span>·</span><span>Hizmeti sunan: ${val(i.sellerName, 'Ad Soyad')}</span></div>
   </div>
 </footer>`;
 }
@@ -150,18 +144,10 @@ const img = (name: string, w: number, h: number, alt: string, cls = 'shot', lazy
 
 /** Sık sorulan sorular (masaüstü ve telefon tasarımında aynı) */
 function faqList(i: SiteInfo): [string, string][] {
-  return [
-    ['Hangi TV gerekir?', 'İnternete bağlanan her TV ya da bilgisayar yeterlidir. Android TV kutularında kendi uygulamamız açılışta kendiliğinden başlar.'],
-    ['İnternet kesilirse ne olur?', 'Pano son aldığı bilgiyle çalışmaya devam eder; zil ve saat aksamaz. Bağlantı gelince kendini günceller.'],
-    ['Kurulum ne kadar sürer?', 'Kayıt ve TV eşleştirme yaklaşık 10 dakika sürer. Öğretmen ve nöbet listeleri Excel ile birkaç dakikada yüklenir.'],
-    ['Fatura kesiliyor mu?', 'Evet, her ödeme için fatura kesilir. Ödeme havale ya da EFT ile yapılır.'],
-    ['Deneme bitince ne olur?', 'Ödeme yapmazsanız hesap askıya alınır. Verilerinizi istediğiniz zaman dışa aktarabilir ya da sildirebilirsiniz.'],
-    ['Verilerimiz güvende mi?', `Okulun verisi yalnızca okulun yetkililerine görünür. Veriler ${esc(i.dataRegion)} konumundaki sunucularda saklanır. Ayrıntılar KVKK aydınlatma metnindedir.`],
-  ];
+  return faqFor('site', { trialDays: i.trialDays, region: i.dataRegion }).map((f) => [esc(f.q), esc(f.a)]);
 }
 
 function homeBody(i: SiteInfo): string {
-  const P = PRICES;
   const check = (items: string[]) => `<ul class="check">${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
   // Telefonda masaüstü ekran görüntüleri okunmaz: phone: 'hide' görseli gizler, ya da yerine telefon görüntüsü konur
   const feat = (kicker: string, title: string, items: string[], media: string, rev = false, phone: 'keep' | 'hide' | string = 'keep') =>
@@ -248,14 +234,14 @@ function homeBody(i: SiteInfo): string {
 
   const priceCard = (o: { name: string; tag?: string; amount: string; unit: string; desc: string; items: string[]; best?: boolean; href: string; cta: string }) =>
     `<div class="card price${o.best ? ' best' : ''}"><div class="head"><div class="name">${o.name}</div>${o.tag ? `<span class="tag">${o.tag}</span>` : ''}</div><div class="amount">${o.amount}</div><div class="unit">${o.unit}</div><p class="desc">${o.desc}</p>${check(o.items)}<div class="spacer"></div><a class="btn ${o.best ? 'btn-brand' : 'btn-line'} btn-block" href="${o.href}">${o.cta}</a></div>`;
+  // Satış henüz yok: paketlerin içeriği yazılır, fiyat yerine teklif istenir
   const pricing = `<section class="sec" id="fiyatlar"><div class="wrap">
-  <div class="center"><div class="kick">Fiyatlar</div><h2 style="margin-top:8px">Okul başına, eğitim yılı boyunca</h2><p class="lead" style="margin-top:10px">Fiyatlara KDV dahildir. Yıl ortasında başlayan okul kalan aylar kadar öder.</p></div>
+  <div class="center"><div class="kick">Paketler</div><h2 style="margin-top:8px">Temel ve Profesyonel</h2><p class="lead" style="margin-top:10px">Denemede okul yedeği dışındaki bütün özellikler açıktır. Fiyat için bizimle iletişime geçin.</p></div>
   <div class="grid3 swipe prices">
-    ${priceCard({ name: 'Pano', amount: P.board.amount, unit: `yıllık · ${P.board.screens} pano`, desc: 'Yalnızca koridor panosu isteyen okullar için.', items: ['Zil, şu an derste, nöbetçiler', 'Duyuru ve kayan yazı', 'Sınav sayacı, özel gün temaları', 'Mobil uzaktan kumanda'], href: trialHref(i), cta: trialText(i, true) })}
-    ${priceCard({ name: 'Okul', tag: 'En kapsamlı', amount: P.school.amount, unit: `yıllık · ${P.school.screens} pano dahil`, desc: 'Panonun yanında okul yönetiminin tamamı.', items: ['Pano paketindeki her şey', 'İzin ve ders görevlendirme', 'Nöbet çizelgesi, zil düzenleri', 'Mobil uygulama (bütün öğretmenler)', 'Mesleki eğitim, sınav takvimi', `Ek pano: yıllık ${P.school.extraScreen}`], best: true, href: trialHref(i), cta: trialText(i, true) })}
-    ${priceCard({ name: 'Kurum', amount: 'Teklif', unit: 'birden çok okul', desc: 'Kampüs, kolej ve okul grupları için.', items: ['Okul paketindeki her şey', 'Okullar arası tek giriş', 'Toplu kurulum ve eğitim', 'Fatura tek yerden'], href: '/iletisim?konu=quote', cta: 'Teklif iste' })}
+    ${priceCard({ name: 'Temel', amount: 'Teklif', unit: 'okul başına', desc: 'Pano ve okulun günlük işleri.', items: PLAN_ITEMS.basic, href: trialHref(i), cta: trialText(i, true) })}
+    ${priceCard({ name: 'Profesyonel', tag: 'En kapsamlı', amount: 'Teklif', unit: 'okul başına', desc: 'Temel paketin yanında akıllı tahta ve öğrenci takibi.', items: PLAN_ITEMS.pro, best: true, href: trialHref(i), cta: trialText(i, true) })}
+    ${priceCard({ name: 'Kurum', amount: 'Teklif', unit: 'birden çok okul', desc: 'Kampüs, kolej ve okul grupları için.', items: ['Profesyonel paketteki her şey', 'Okullar arası tek giriş', 'Toplu kurulum ve eğitim'], href: '/iletisim?konu=quote', cta: 'Teklif iste' })}
   </div>
-  <div class="card note"><div class="ico" aria-hidden="true">🎓</div><div><b>Kurucu okul indirimi</b><p class="sub" style="font-size:14px;font-weight:600">İlk ${P.founding.schools} okul, ilk yıl %${P.founding.percent} indirimle başlar. Görüş ve önerileriyle ürünü birlikte geliştiririz.</p></div></div>
 </div></section>`;
 
   const faqs = faqList(i);
@@ -277,7 +263,6 @@ function homeBody(i: SiteInfo): string {
  * değişmez. Kısa başlık, tek büyük düğme, yapışkan sekmeler, telefon ekran görüntüleri yana kaydırılır.
  */
 function phoneBody(i: SiteInfo): string {
-  const P = PRICES;
   const shots: [string, string, string][] = [
     ['mobil-merkez', 'Okul cebinizde', 'O anki ders, izinliler, nöbet ve panolar tek ekranda.'],
     ['mobil-gorevlendirme', 'Ders görevlendirme', 'İzinli öğretmenin dersine boş öğretmen önerilir.'],
@@ -303,7 +288,7 @@ function phoneBody(i: SiteInfo): string {
   <a class="btn btn-brand btn-block m-cta" href="${trialHref(i)}">${trialText(i, true)}</a>
   <p class="small">Kurulum 10 dakika · Kredi kartı gerekmez</p>
 </div></section>
-<nav class="m-tabs" aria-label="Bölümler"><div class="wrap"><a href="#m-ozellikler">Neler yapar</a><a href="#m-fiyatlar">Fiyatlar</a><a href="#m-sss">SSS</a><a href="#m-iletisim">İletişim</a></div></nav>
+<nav class="m-tabs" aria-label="Bölümler"><div class="wrap"><a href="#m-ozellikler">Neler yapar</a><a href="#m-fiyatlar">Paketler</a><a href="#m-sss">SSS</a><a href="#m-iletisim">İletişim</a></div></nav>
 <section class="m-sec" id="m-ozellikler"><div class="wrap">
   <h2>Neler yapar</h2>
   <div class="m-shots">${shots
@@ -314,13 +299,12 @@ function phoneBody(i: SiteInfo): string {
   <p class="small m-note">Görüntülerdeki okul, öğretmen ve öğrenci bilgileri örnektir.</p>
 </div></section>
 <section class="m-sec white" id="m-fiyatlar"><div class="wrap">
-  <h2>Fiyatlar</h2><p class="sub">Okul başına, eğitim yılı boyunca. KDV dahil.</p>
+  <h2>Paketler</h2><p class="sub">Denemede bütün özellikler açıktır. Fiyat için bizimle iletişime geçin.</p>
   <div class="m-prices swipe prices">
-    ${plan('Pano', P.board.amount, `yıllık · ${P.board.screens} pano`, ['Zil, şu an derste, nöbetçiler', 'Duyuru ve kayan yazı', 'Mobil uzaktan kumanda'])}
-    ${plan('Okul', P.school.amount, `yıllık · ${P.school.screens} pano dahil`, ['Pano paketindeki her şey', 'İzin ve ders görevlendirme', 'Nöbet, zil, mesleki eğitim', 'Mobil uygulama (bütün öğretmenler)', `Ek pano: yıllık ${P.school.extraScreen}`], true)}
-    ${plan('Kurum', 'Teklif', 'birden çok okul', ['Okul paketindeki her şey', 'Okullar arası tek giriş', 'Toplu kurulum ve eğitim'], false, '/iletisim?konu=quote', 'Teklif iste')}
+    ${plan('Temel', 'Teklif', 'okul başına', PLAN_ITEMS.basic)}
+    ${plan('Profesyonel', 'Teklif', 'okul başına', PLAN_ITEMS.pro, true)}
+    ${plan('Kurum', 'Teklif', 'birden çok okul', ['Profesyonel paketteki her şey', 'Okullar arası tek giriş', 'Toplu kurulum ve eğitim'], false, '/iletisim?konu=quote', 'Teklif iste')}
   </div>
-  <p class="small m-note">İlk ${P.founding.schools} okula ilk yıl %${P.founding.percent} kurucu okul indirimi.</p>
 </div></section>
 <section class="m-sec faq" id="m-sss"><div class="wrap">
   <h2>Sık sorulan sorular</h2>
@@ -393,14 +377,30 @@ export function contactPage(i: SiteInfo): string {
 
 const DRAFT = '<div class="draft">Bu metin taslaktır. Yayına almadan önce satıcı bilgileri doldurulmalı ve bir hukukçuya kontrol ettirilmelidir.</div>';
 
-function seller(i: SiteInfo): string {
+/** Veri sorumlusu (hizmeti sunan kişi). Satış başlayınca adres ve vergi bilgileri eklenir. */
+function controller(i: SiteInfo): string {
   return `<ul>
 <li>Ad soyad: ${val(i.sellerName, 'Ad Soyad')}</li>
-<li>Adres: ${val(i.sellerAddress, 'Adres')}</li>
-<li>Vergi dairesi ve numarası: ${val(i.sellerTaxOffice, 'Vergi dairesi')} ${val(i.sellerTaxNo, 'VKN / TCKN')}</li>
 <li>E-posta: ${val(i.email, 'E-posta')}</li>
-<li>Telefon: ${val(i.phone, 'Telefon')}</li>
 </ul>`;
+}
+
+/**
+ * Alt işleyenler (hizmet sağlayıcılar). Okul Yayın'ın kendi kurulumuna göredir; ürünü kendi sunucusuna kuran
+ * müşteri bu listeyi kendi sağlayıcılarına göre değiştirir.
+ */
+function processors(i: SiteInfo): string {
+  const rows: [string, string, string][] = [
+    ['Render Services, Inc. (ABD)', 'Uygulama sunucusu', `Sunucu ${esc(i.dataRegion)} konumunda çalışır`],
+    ['Supabase, Inc. (ABD)', 'Veritabanı ve dosya saklama', `Veriler ${esc(i.dataRegion)} konumunda saklanır`],
+    ['Sendinblue SAS · Brevo (Fransa)', 'E-posta gönderimi', 'Alıcının e-posta adresi ve e-postanın içeriği'],
+    ['650 Industries, Inc. · Expo (ABD)', 'Telefon bildirimlerinin iletilmesi', 'Cihazın bildirim anahtarı, bildirimin başlığı ve kısa metni'],
+    ['Google LLC · Firebase Cloud Messaging (ABD)', 'Android telefonlara bildirim', 'Cihazın bildirim anahtarı, bildirimin başlığı ve kısa metni'],
+  ];
+  return `<table class="legal-table"><thead><tr><th>Sağlayıcı</th><th>İş</th><th>Veri ve konum</th></tr></thead><tbody>${rows
+    .map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`)
+    .join('')}</tbody></table>
+<p>Bildirim metinlerinde kişi adı yer almaz (ör. “Yeni izin bildirimi onay bekliyor”). Ayrıntı uygulamanın içinde görünür.</p>`;
 }
 
 function legal(i: SiteInfo, path: string, title: string, description: string, content: string): string {
@@ -413,37 +413,36 @@ export const legalPages: Record<string, (i: SiteInfo) => string> = {
       i,
       '/kvkk',
       'KVKK Aydınlatma Metni',
-      'Okul Yayın tanıtım sitesi, iletişim formu, kayıt ve abonelik süreçlerinde işlenen kişisel veriler hakkında aydınlatma metni.',
-      `<p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında Okul Yayın’ın satıcısı olarak tarafımızca işlenen kişisel veriler hakkında sizi bilgilendirmek için hazırlanmıştır.</p>
-<h2>Veri sorumlusu</h2>${seller(i)}
+      'Okul Yayın tanıtım sitesi, iletişim formu ve okul kaydı süreçlerinde işlenen kişisel veriler hakkında aydınlatma metni.',
+      `<p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında Okul Yayın hizmetini sunan kişi olarak tarafımızca işlenen kişisel veriler hakkında sizi bilgilendirmek için hazırlanmıştır.</p>
+<h2>Veri sorumlusu</h2>${controller(i)}
 <h2>Kapsam</h2>
-<p>Bu metin; tanıtım sitesini ziyaret edenlerin, iletişim formunu dolduranların, kayıt olan okul yöneticilerinin ve abonelik süreçlerindeki kişilerin verilerini kapsar.</p>
-<p>Okulların sisteme girdiği öğretmen, öğrenci ve personel verilerinde veri sorumlusu ilgili okuldur; Okul Yayın bu verileri okul adına işleyen “veri işleyen” konumundadır. Bu veriler için her okulun kendi aydınlatma metni geçerlidir (panelde Ayarlar bölümünde şablonu bulunur).</p>
+<p>Bu metin; tanıtım sitesini ziyaret edenlerin, iletişim formunu dolduranların ve okul adına kayıt olan yöneticilerin verilerini kapsar.</p>
+<p>Okulların sisteme girdiği öğretmen, öğrenci ve personel verilerinde veri sorumlusu ilgili okuldur (bağlı olduğu kurum adına okul müdürlüğü). Okul Yayın bu verileri okul adına ve okulun talimatıyla işleyen “veri işleyen” konumundadır; bu ilişki <a href="${DPA_PATH}">Veri İşleme Sözleşmesi</a> ile kurulur. Bu veriler için okulun kendi aydınlatma metni geçerlidir (panelde Genel Ayarlar › Okul bölümünde şablonu bulunur).</p>
 <h2>İşlenen veriler</h2>
 <ul>
 <li>İletişim formu: ad soyad, görev, okul ya da kurum adı, il ve ilçe, e-posta, isteğe bağlı telefon, uygun zaman ve mesaj</li>
-<li>Kayıt ve abonelik: okul bilgileri, yetkili kişinin adı, e-posta adresi, telefon numarası, fatura bilgileri</li>
+<li>Okul kaydı: okul bilgileri, yetkili kişinin adı, e-posta adresi ve telefon numarası, onaylanan sözleşmelerin sürümü ve saati</li>
 <li>Güvenlik kayıtları: giriş denemeleri ve IP adresi (kötüye kullanımı önlemek için)</li>
 <li>Deneme süresi kaydı: kurum kodu, yetkili telefon numarası ve pano TV’sinin cihaz kimliği. Bunların kendisi değil, geri çevrilemeyen özetleri saklanır; özetten numara ya da kimlik elde edilemez.</li>
 </ul>
 <h2>Amaçlar ve hukuki sebepler</h2>
 <ul>
-<li>Talebinize yanıt vermek, tanıtım ve teklif sunmak: sözleşmenin kurulmasıyla doğrudan ilgili olması (KVKK m. 5/2-c)</li>
-<li>Hesabın açılması, deneme süresi ve aboneliğin yürütülmesi: sözleşmenin ifası (m. 5/2-c)</li>
-<li>Fatura ve muhasebe kayıtları: hukuki yükümlülük (m. 5/2-ç)</li>
+<li>Talebinize yanıt vermek ve tanıtım sunmak: sözleşmenin kurulmasıyla doğrudan ilgili olması (KVKK m. 5/2-c)</li>
+<li>Okul hesabının açılması ve deneme süresinin yürütülmesi: sözleşmenin ifası (m. 5/2-c)</li>
 <li>Bilgi güvenliği: meşru menfaat (m. 5/2-f)</li>
 <li>Ücretsiz deneme süresinin kötüye kullanımını önlemek (aynı okulun, kişinin ya da TV’nin tekrar tekrar deneme açmasının fark edilmesi): meşru menfaat (m. 5/2-f). Bu durumda kayıt engellenmez, onaya alınır.</li>
-<li>Kampanya ve yenilik e-postaları: yalnızca açık rızanız varsa (m. 5/1); rızanızı her e-postadaki bağlantıyla geri alabilirsiniz</li>
+<li>Yenilik e-postaları: yalnızca açık rızanız varsa (m. 5/1); rızanızı her e-postadaki bağlantıyla geri alabilirsiniz</li>
 </ul>
 <h2>Saklama süreleri</h2>
 <ul>
 <li>İletişim talepleri: yanıtlananlar 1 yıl, yanıtlanmayanlar 2 yıl sonra kendiliğinden silinir</li>
-<li>Doğrulanmamış kayıt başvuruları: 48 saatlik süre dolunca geçersiz olur</li>
+<li>Doğrulanmamış kayıt başvuruları: 48 saatlik süre dolunca geçersiz olur, 30 gün sonra silinir</li>
 <li>Deneme süresi kaydı (özetler): okul hesabı silinse de 2 yıl saklanır, sonra kendiliğinden silinir</li>
-<li>Fatura kayıtları: vergi mevzuatının öngördüğü süre boyunca</li>
 </ul>
-<h2>Aktarım</h2>
-<p>Veriler ${esc(i.dataRegion)} konumundaki sunucularda saklanır. E-posta gönderimi için e-posta hizmet sağlayıcısından yararlanılır. Yurt dışına aktarım söz konusuysa KVKK m. 9’daki şartlara uyulur. Veriler reklam amacıyla üçüncü kişilerle paylaşılmaz ve satılmaz.</p>
+<h2>Aktarım ve hizmet sağlayıcılar</h2>
+<p>Veriler aşağıdaki hizmet sağlayıcılar aracılığıyla işlenir. Sağlayıcıların bir kısmı yurt dışında yerleşiktir ve veriler Türkiye dışındaki sunucularda saklanır; bu aktarım KVKK m. 9’a uygun olarak, Kurul’un ilan ettiği standart sözleşmeler imzalanıp Kurul’a bildirilerek yapılır. Veriler reklam amacıyla üçüncü kişilerle paylaşılmaz ve satılmaz.</p>
+${processors(i)}
 <h2>Haklarınız</h2>
 <p>KVKK m. 11 uyarınca verilerinizin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltilmesini ya da silinmesini isteme, itiraz etme ve zararın giderilmesini isteme haklarına sahipsiniz. Başvurularınızı ${val(i.email, 'iletişim e-postası')} adresine iletebilirsiniz; en geç 30 gün içinde yanıtlanır.</p>`,
     ),
@@ -451,15 +450,37 @@ export const legalPages: Record<string, (i: SiteInfo) => string> = {
     legal(
       i,
       '/gizlilik',
-      'Gizlilik ve Çerezler',
-      'Okul Yayın tanıtım sitesinde çerez ve ölçüm kullanımı.',
-      `<h2>Çerezler</h2>
-<p>Bu tanıtım sitesi reklam ya da ziyaretçi takibi amacıyla çerez kullanmaz ve üçüncü taraf ölçüm aracı içermez.</p>
-<p>Yönetim paneli ve mobil uygulamanın web sürümü, oturumunuzu açık tutmak için tarayıcınızın yerel deposunu kullanır. Bu bilgi yalnızca giriş için gereklidir; başka amaçla kullanılmaz.</p>
+      'Gizlilik Politikası',
+      'Okul Yayın web sitesi, yönetim paneli, mobil uygulama, pano ve akıllı tahta programında hangi verilerin nerede ve ne kadar süre tutulduğu.',
+      `<p>Bu sayfa Okul Yayın’ın web sitesi, yönetim paneli, mobil uygulaması (Android ve web sürümü), koridor panosu ve akıllı tahta programı için geçerlidir. Okulun sisteme girdiği veriler okulun sorumluluğundadır; Okul Yayın bu verileri okul adına işler (<a href="${DPA_PATH}">Veri İşleme Sözleşmesi</a>).</p>
+<h2>Kimin verisini kim görür</h2>
+<ul>
+<li>Okulun verisini yalnızca o okulun yetkili kullanıcıları görür; her kullanıcı görevine göre verilen yetkiler kadarını görür.</li>
+<li>Okul Yayın ekibi, okul müdürü süreli destek erişimi vermedikçe okulun verilerini göremez. Destek erişimiyle yapılan işlemler okulun etkinlik geçmişine düşer.</li>
+<li>Koridor panosunda ve akıllı tahtanın kilit ekranında kişisel veri gösterilmez (devamsızlık, telefon, not, gözlem yoktur).</li>
+</ul>
+<h2>Mobil uygulama</h2>
+<ul>
+<li>Hesap bilgileri: ad soyad, e-posta, okuldaki rol ve yetkiler.</li>
+<li>Bildirim anahtarı: telefona bildirim göndermek için; hesaptan çıkış yapınca silinir.</li>
+<li>Kamera: yalnızca karekod okutma ve fotoğraf çekme anında, sizin başlatmanızla kullanılır; görüntü kaydedilmez, yalnızca çektiğiniz fotoğraf yüklenir.</li>
+<li>Alarmlar ve bazı ayarlar yalnızca telefonda saklanır, sunucuya gönderilmez.</li>
+<li>Uygulamada reklam, reklam kimliği ve üçüncü taraf ölçüm aracı yoktur. Konum bilgisi alınmaz.</li>
+</ul>
+<h2>Akıllı tahta programı</h2>
+<p>Tahta programı tahtanın kim tarafından, ne zaman ve hangi yolla (karekod, kod, uzaktan) açıldığını, kilitlendiğini ve arıza denetimlerinin sonucunu okulun kaydına yazar. Bu kayıtları yalnızca okul yönetimi görür; 30 gün sonra kendiliğinden silinir.</p>
+<h2>Pano</h2>
+<p>Pano TV’si okulun yayınladığı içeriği gösterir. TV’nin cihaz kimliğinin yalnızca geri çevrilemeyen özeti, deneme süresinin kötüye kullanımını önlemek için saklanır.</p>
+<h2>Çocukların verisi</h2>
+<p>Öğrenci verilerini yalnızca okul girer; öğrenciler uygulamayı kullanmaz. Gözlem ve rehberlik kayıtları yalnızca yetkili öğretmen ve idareye görünür, okulun ayarladığı süre sonunda silinir. Rehberlik notlarına sağlık bilgisi gibi özel nitelikli veri yazılmaması önerilir; yazılırsa sorumluluk okuldadır.</p>
+<h2>Çerezler ve tarayıcı deposu</h2>
+<p>Web sitesi reklam ya da ziyaretçi takibi amacıyla çerez kullanmaz ve üçüncü taraf ölçüm aracı içermez. Yönetim paneli ve uygulamanın web sürümü oturumunuzu açık tutmak için tarayıcının yerel deposunu kullanır; bu bilgi yalnızca giriş için gereklidir.</p>
 <h2>Sunucu kayıtları</h2>
 <p>Güvenlik ve hata ayıklama için sunucu, isteklerin zamanını ve IP adresini kısa süre tutar. Bu kayıtlar kötüye kullanımı (ör. art arda hatalı giriş) önlemek dışında kullanılmaz.</p>
-<h2>İletişim</h2>
-<p>Sorularınız için: ${val(i.email, 'iletişim e-postası')}. Kişisel verilerle ilgili ayrıntılar <a href="/kvkk">KVKK Aydınlatma Metni</a>’ndedir.</p>`,
+<h2>Verilerin saklandığı yer ve hizmet sağlayıcılar</h2>
+${processors(i)}
+<h2>Hesabın ve verilerin silinmesi</h2>
+<p>Kullanıcı hesabını okulun yönetimi kaldırır. Okul hesabı kapatılınca okulun verileri önce dışa aktarılabilir, sonra kalıcı olarak silinir. Silme ve diğer talepleriniz için: ${val(i.email, 'iletişim e-postası')}. Kişisel verilerle ilgili haklarınız <a href="/kvkk">KVKK Aydınlatma Metni</a>’ndedir.</p>`,
     ),
   '/kullanim-kosullari': (i) =>
     legal(
@@ -467,47 +488,74 @@ export const legalPages: Record<string, (i: SiteInfo) => string> = {
       '/kullanim-kosullari',
       'Kullanım Koşulları',
       'Okul Yayın hizmetinin kullanım koşulları.',
-      `<h2>Taraflar ve hizmet</h2>
-<p>Okul Yayın; okullar için dijital pano, yönetim paneli ve mobil uygulamadan oluşan, internet üzerinden sunulan bir yazılım hizmetidir. Hizmet, aşağıda bilgileri yer alan satıcı tarafından sunulur:</p>${seller(i)}
+      `<h2>Hizmet</h2>
+<p>Okul Yayın; okullar için dijital pano, yönetim paneli, mobil uygulama ve akıllı tahta programından oluşan, internet üzerinden sunulan bir yazılım hizmetidir. Hizmeti sunan:</p>${controller(i)}
 <h2>Hesap ve yetkiler</h2>
 <ul>
-<li>Okul hesabını açan kişi, okul adına hareket etmeye yetkili olduğunu kabul eder.</li>
-<li>Okul, sisteme girdiği verilerin doğruluğundan ve bu verilerin işlenmesi için gerekli hukuki dayanağın varlığından sorumludur.</li>
+<li>Okul hesabını açan kişi, okul adına hareket etmeye yetkili olduğunu kabul eder ve <a href="${DPA_PATH}">Veri İşleme Sözleşmesi</a>ni okul adına onaylar.</li>
+<li>Okul, sisteme girdiği verilerin doğruluğundan ve bu verilerin işlenmesi için gerekli hukuki dayanağın (ör. aydınlatma) varlığından sorumludur.</li>
 <li>Şifrelerin gizliliği kullanıcıların sorumluluğundadır.</li>
 </ul>
-<h2>Deneme ve abonelik</h2>
-<p>Yeni okullar ${i.trialDays} günlük ücretsiz deneme süresiyle başlar. Deneme sonunda ödeme yapılmazsa hesap askıya alınır. Abonelik eğitim yılı esasına göredir; fiyatlar sitede yazdığı gibidir.</p>
+<h2>Deneme ve paketler</h2>
+<ul>
+<li>Yeni okullar ${i.trialDays} günlük ücretsiz deneme süresiyle başlar. Denemede okul yedeği dışındaki bütün özellikler açıktır.</li>
+<li>Deneme bitince panel salt okunur olur, panolarda “abonelik sona erdi” ekranı çıkar. Veriler silinmez.</li>
+<li>Hizmet Temel ve Profesyonel paket olarak sunulur. Pakette olmayan bölümler kilitli görünür; paket değişince daha önce girilen kayıtlar silinmez, yalnızca erişim kapanır ve okulun belirlediği saklama süreleri işlemeye devam eder. Akıllı tahta kilidi pakette yoksa tahtalar kilitlenmez.</li>
+<li>Şu an ücretli satış yapılmamaktadır. Satış başladığında koşullar ve fiyatlar bu sayfada ve sözleşmelerde ayrıca yayınlanır.</li>
+</ul>
 <h2>Kabul edilemez kullanım</h2>
 <p>Hizmet; hukuka aykırı içerik yayınlamak, başkalarının haklarını ihlal etmek ya da sisteme zarar vermek için kullanılamaz. Bu durumda hesap askıya alınabilir.</p>
 <h2>Hizmetin sürekliliği</h2>
-<p>Hizmetin kesintisiz çalışması için makul çaba gösterilir. Bakım ve beklenmeyen arızalar sırasında pano son aldığı bilgiyle çalışmaya devam eder.</p>
+<p>Hizmetin kesintisiz çalışması için makul çaba gösterilir. Bakım ve beklenmeyen arızalar sırasında pano son aldığı bilgiyle çalışmaya devam eder; akıllı tahta internetsizken tek kullanımlık kodla açılır.</p>
 <h2>Sona erme ve verilerin iadesi</h2>
-<p>Okul, aboneliği istediği zaman sonlandırabilir. Okul verileri panelden dışa aktarılabilir; hesabın silinmesi istendiğinde veriler kalıcı olarak silinir.</p>`,
+<p>Okul, hizmeti istediği zaman bırakabilir. Okul verileri panelden dışa aktarılabilir; hesabın silinmesi istendiğinde veriler kalıcı olarak silinir.</p>`,
     ),
-  '/mesafeli-satis': (i) =>
+  [DPA_PATH]: (i) =>
     legal(
       i,
-      '/mesafeli-satis',
-      'Mesafeli Satış Sözleşmesi',
-      'Okul Yayın aboneliği için mesafeli satış sözleşmesi taslağı.',
-      `<h2>1. Taraflar</h2><p><b>Satıcı</b></p>${seller(i)}<p><b>Alıcı:</b> Sipariş sırasında bilgileri alınan okul, kurum ya da kişi.</p>
-<h2>2. Konu</h2><p>Bu sözleşmenin konusu, alıcının elektronik ortamda sipariş verdiği Okul Yayın yazılım hizmeti aboneliğinin satışı ve ifasına ilişkin hak ve yükümlülüklerdir.</p>
-<h2>3. Hizmet bilgileri</h2><ul><li>Hizmet: Okul Yayın aboneliği (seçilen paket: Pano, Okul ya da Kurum)</li><li>Süre: Bir eğitim yılı; yıl ortasında başlayan abonelikte kalan aylar</li><li>Fiyat: Sitede yazan, KDV dahil tutar; ödeme havale ya da EFT ile yapılır</li></ul>
-<h2>4. İfa</h2><p>Hizmet, ödemenin alınmasından sonra en geç 1 iş günü içinde alıcının hesabında kullanıma açılır.</p>
-<h2>5. Cayma hakkı</h2><p>Alıcı tüketiciyse, 6502 sayılı Kanun ve Mesafeli Sözleşmeler Yönetmeliği uyarınca 14 gün içinde cayma hakkına sahiptir. Elektronik ortamda anında ifa edilen hizmetlerde, alıcının onayıyla ifaya başlanmışsa cayma hakkı kullanılamaz (Yönetmelik m. 15). Cayma bildirimi ${val(i.email, 'iletişim e-postası')} adresine yapılır.</p>
-<h2>6. Uyuşmazlık</h2><p>Uyuşmazlıklarda, tüketici işlemlerinde Ticaret Bakanlığınca ilan edilen parasal sınırlar içinde tüketici hakem heyetleri, aşan durumlarda tüketici mahkemeleri yetkilidir.</p>`,
-    ),
-  '/on-bilgilendirme': (i) =>
-    legal(
-      i,
-      '/on-bilgilendirme',
-      'Ön Bilgilendirme Formu',
-      'Okul Yayın aboneliği için ön bilgilendirme formu taslağı.',
-      `<h2>Satıcı bilgileri</h2>${seller(i)}
-<h2>Hizmetin temel nitelikleri</h2><p>Okullar için dijital pano, yönetim paneli ve mobil uygulamadan oluşan, internet üzerinden sunulan yazılım hizmeti. Paketlerin içeriği <a href="/#fiyatlar">Fiyatlar</a> bölümünde yazılıdır.</p>
-<h2>Fiyat ve ödeme</h2><p>Fiyatlar KDV dahildir. Ödeme havale ya da EFT ile yapılır; her ödeme için fatura kesilir.</p>
-<h2>İfa</h2><p>Hizmet, ödemenin alınmasından sonra en geç 1 iş günü içinde kullanıma açılır.</p>
-<h2>Cayma hakkı</h2><p>Alıcı tüketiciyse 14 gün içinde cayma hakkına sahiptir. Alıcının onayıyla ifasına başlanan elektronik hizmetlerde cayma hakkı kullanılamaz.</p>
-<h2>Şikâyet ve başvuru</h2><p>Şikâyetlerinizi ${val(i.email, 'iletişim e-postası')} adresine iletebilirsiniz.</p>`,
+      DPA_PATH,
+      'Veri İşleme Sözleşmesi',
+      'Okul (veri sorumlusu) ile Okul Yayın (veri işleyen) arasındaki veri işleme sözleşmesi.',
+      `<p class="small">Sürüm ${DPA_VERSION} · ${DPA_DATE}</p>
+<p>Bu sözleşme, Okul Yayın hizmetini kullanan okul ile hizmeti sunan arasında, okulun sisteme girdiği kişisel verilerin işlenmesine ilişkin hak ve yükümlülükleri 6698 sayılı KVKK m. 12/2 uyarınca belirler. Okul müdürü sözleşmeyi kayıtta ya da panelde okul adına onaylar; onayın sürümü, saati ve onaylayan kaydedilir.</p>
+<h2>1. Taraflar</h2>
+<ul>
+<li><b>Veri sorumlusu:</b> Hizmeti kullanan okul (bağlı olduğu kurum adına okul müdürlüğü).</li>
+<li><b>Veri işleyen:</b> Okul Yayın hizmetini sunan kişi.</li>
+</ul>
+${controller(i)}
+<h2>2. Konu ve süre</h2>
+<p>Veri işleyen, okulun verilerini yalnızca hizmeti sunmak için (pano, duyuru, ders programı, nöbet, izin, görevlendirme, öğrenci takibi, mesleki eğitim, akıllı tahta ve bildirimler) ve okulun talimatıyla işler. Sözleşme, okul hesabı açık kaldığı sürece geçerlidir.</p>
+<h2>3. İşlenen veriler ve kişiler</h2>
+<ul>
+<li>Öğretmen ve personel: ad soyad, branş, görev, iletişim bilgileri, ders programı, nöbet, izin ve görevlendirme kayıtları, kullanıcı hesabı bilgileri.</li>
+<li>Öğrenci: ad soyad, sınıf, numara; okul kullanıyorsa doğum günü, gözlem ve rehberlik kayıtları, ayın öğrencisi seçimleri, işletmelerde mesleki eğitim ve devam kayıtları.</li>
+<li>Akıllı tahta ve pano: tahtayı kimin, ne zaman açtığı (30 gün saklanır); cihazların durum kayıtları.</li>
+</ul>
+<p>Okul, rehberlik ve gözlem notlarına sağlık bilgisi gibi özel nitelikli kişisel veri yazmamaya özen gösterir. Bu tür veri girilirse KVKK m. 6 kapsamındaki yükümlülükler okula aittir.</p>
+<h2>4. Veri işleyenin yükümlülükleri</h2>
+<ul>
+<li>Verileri yalnızca okulun talimatıyla ve bu sözleşmedeki amaçlar için işler; başka amaçla kullanmaz, satmaz, reklam için paylaşmaz.</li>
+<li>Okulun verilerine okul müdürü süreli destek erişimi vermedikçe erişmez. Destek erişimiyle yapılan işlemler okulun etkinlik geçmişine yazılır.</li>
+<li>Gerekli teknik ve idari önlemleri alır: bağlantılar yalnızca HTTPS ile kurulur, şifreler özetlenerek saklanır, telefon numarası ve doğum yılı gibi alanlar şifreli tutulur, her kullanıcı yalnızca yetkisi kadarını görür, okullar birbirinin verisini göremez.</li>
+<li>Verilerin yetkisiz kişilerce ele geçirildiğini öğrenirse okula gecikmeden ve en geç 48 saat içinde bildirir; okulun Kurul’a ve ilgili kişilere bildirim yapabilmesi için gereken bilgiyi verir.</li>
+<li>İlgili kişilerin KVKK m. 11 başvurularında okula yardımcı olur; kendisine doğrudan gelen başvuruyu okula iletir.</li>
+</ul>
+<h2>5. Alt işleyenler ve yurt dışına aktarım</h2>
+<p>Okul, aşağıdaki hizmet sağlayıcıların kullanılmasına onay verir. Veri işleyen bu listeyi değiştirirse sözleşmenin yeni sürümünü yayınlar ve okuldan yeniden onay ister. Yurt dışındaki sağlayıcılara aktarım KVKK m. 9’a uygun olarak standart sözleşmelerle yapılır.</p>
+${processors(i)}
+<h2>6. Saklama, iade ve silme</h2>
+<ul>
+<li>Okul, öğrenci takibi kayıtlarının saklama süresini panelde belirler; süre dolan kayıtlar kendiliğinden silinir.</li>
+<li>Paket değişince veriler silinmez; yalnızca pakette olmayan bölümlere erişim kapanır.</li>
+<li>Okul dilediği zaman verilerini panelden dışa aktarabilir. Okul hesabının kapatılması istendiğinde veriler kalıcı olarak silinir; yedeklerdeki kopyalar yedekleme döngüsü içinde silinir.</li>
+</ul>
+<h2>7. Okulun yükümlülükleri</h2>
+<ul>
+<li>Verileri hukuka uygun olarak toplar; öğretmen, personel ve velileri aydınlatır (panelde şablonu bulunan aydınlatma metniyle).</li>
+<li>Kullanıcılara yetkiyi görevine göre verir ve ayrılan kullanıcıların hesabını kapatır.</li>
+</ul>
+<h2>8. Değişiklik</h2>
+<p>Sözleşme değişince sürümü artar. Onayı eski sürümde kalan okulun müdürüne panelde ve telefonda onay şeridi çıkar.</p>`,
     ),
 };

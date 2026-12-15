@@ -50,14 +50,21 @@ describe('tanıtım sitesi', () => {
     expect(r.headers['content-security-policy']).toContain("script-src 'self'");
     expect(r.body).toContain('Sabah ilk iş');
     expect(r.body).toContain('Deneme Satıcı');
-    expect(r.body).toContain('<span class="ph">Adres</span>');
+    // Satış yok: fiyat yerine teklif, satış sözleşmesi bağlantısı yok
+    expect(r.body).toContain('Profesyonel');
+    expect(r.body).not.toContain('mesafeli-satis');
     expect(r.body).not.toMatch(/<script>(?!<\/script>)/);
   });
 
   it('iletişim ve yasal sayfalar açılır; stil dosyası sunulur', async () => {
-    for (const url of ['/iletisim', '/kvkk', '/gizlilik', '/kullanim-kosullari', '/mesafeli-satis', '/on-bilgilendirme']) {
+    for (const url of ['/iletisim', '/kvkk', '/gizlilik', '/kullanim-kosullari', '/veri-isleme-sozlesmesi']) {
       expect((await t.app.inject({ method: 'GET', url })).statusCode, url).toBe(200);
     }
+    // Satış başlayana kadar satış sözleşmeleri yayında değil
+    for (const url of ['/mesafeli-satis', '/on-bilgilendirme']) expect((await t.app.inject({ method: 'GET', url })).statusCode, url).toBe(404);
+    const dpa = await t.app.inject({ method: 'GET', url: '/veri-isleme-sozlesmesi' });
+    expect(dpa.body).toContain('Sürüm 1');
+    expect(dpa.body).toContain('Render Services');
     const css = await t.app.inject({ method: 'GET', url: '/site/site.css' });
     expect(css.statusCode).toBe(200);
   });

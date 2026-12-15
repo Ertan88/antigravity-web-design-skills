@@ -422,6 +422,8 @@ export const signupSchema = z
       .pipe(z.string().regex(/^\+?\d{10,13}$/, 'Geçerli bir telefon numarası girin')),
     password: newPassword,
     kvkk: z.literal(true, { error: 'Aydınlatma metnini onaylayın' }),
+    /** Veri İşleme Sözleşmesi okul adına kabul edilir (sürümü sunucu yazar) */
+    dpa: z.literal(true, { error: 'Veri İşleme Sözleşmesini onaylayın' }),
     marketing: z.boolean().default(false),
     /** İlgilenilen paket (yalnızca istek; denemede bütün özellikler açık) */
     requestedPlan: z.enum(['basic', 'pro']).nullable().optional(),
