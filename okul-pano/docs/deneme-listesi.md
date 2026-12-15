@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (giriş sayfası boyutu, tahta 0.27.2 karekod çubuğu)
+- [ ] Geniş ve yüksek ekranda (ör. 1920×1080 tam ekran) giriş sayfasının solundaki pano, telefon, başlık ve özellikler
+      daha büyük. Alçak ekranda (ör. 1366×768, 1280×800) sol taraf aşağı taşmıyor, alttaki © yazısı görünüyor.
+- [ ] Tahta 0.27.2: karekodun altındaki çubuk sona gelince takılmıyor; karekod ve sayı çubuk başa dönerken değişiyor.
+
 ## 15 Aralık 2026 (görev dağılımı tek yerde; tahta 0.27.1, mobil 1.54.34)
 - [ ] Panel › Kişiler ve Yetkiler › "Görev dağılımı" sekmesinde üç bölüm var: 1. Yetkiler, 2. Bildirim ve onay,
       3. Sorumlular (okul sorunları, akıllı tahta, mesleki eğitim açıksa mesleki eğitim).

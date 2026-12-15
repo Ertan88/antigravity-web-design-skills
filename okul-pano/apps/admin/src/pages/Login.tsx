@@ -24,8 +24,9 @@ const FEATURES = [
 
 function Showcase() {
   return (
-    // Ölçüler tasarımdaki 522×380 kutuya göre oransal: sol yarı daraldıkça bütün sahne birlikte küçülür
-    <div className="relative aspect-[522/380] w-full max-w-[522px]">
+    // Ölçüler tasarımdaki 522×380 kutuya göre oransal. Sahne kutusuna (genişlik ve kalan yükseklik) sığan en büyük boyutta
+    // çizilir: geniş ve yüksek ekranda büyür, alçak ekranda sayfa aşağı taşmaz
+    <div className="relative aspect-[522/380] w-[min(100cqw,calc(100cqh*522/380))]">
       <div className="absolute top-0 left-0 w-[82.4%] rounded-xl bg-device-bezel p-[1.35%] shadow-2xl shadow-black/40">
         <img src={panoImg} alt="Örnek okul panosu" loading="lazy" decoding="async" width={960} height={540} className="block aspect-video w-full rounded-[5px]" />
       </div>
@@ -34,13 +35,13 @@ function Showcase() {
         <img src={phoneLight} alt="Öğretmen uygulamasında Bugün ekranı (örnek)" loading="lazy" decoding="async" width={330} height={672} className="block aspect-[412/839] w-full rounded-[19px] dark:hidden" />
         <img src={phoneDark} alt="Öğretmen uygulamasında Bugün ekranı (örnek)" loading="lazy" decoding="async" width={330} height={672} className="hidden aspect-[412/839] w-full rounded-[19px] dark:block" />
       </div>
-      <div className="absolute top-[76.8%] left-[3.8%] flex w-[44%] items-center gap-2.5 rounded-2xl bg-white/10 p-3 ring-1 ring-white/16 ring-inset">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fixed-lilac text-fixed-lilac-ink">
-          <Presentation className="size-5" />
+      <div className="absolute top-[76.8%] left-[3.8%] flex w-[44%] items-center gap-2.5 rounded-2xl bg-white/10 p-3 ring-1 2xl:gap-3 2xl:p-4 ring-white/16 ring-inset">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fixed-lilac text-fixed-lilac-ink 2xl:size-12">
+          <Presentation className="size-5 2xl:size-6" />
         </span>
         <div className="min-w-0">
-          <div className="text-sm font-extrabold">Akıllı tahta</div>
-          <div className="text-xs text-white/70">Karekodla açılır</div>
+          <div className="text-sm font-extrabold 2xl:text-base">Akıllı tahta</div>
+          <div className="text-xs text-white/70 2xl:text-sm">Karekodla açılır</div>
         </div>
       </div>
     </div>
@@ -95,29 +96,30 @@ export function Login() {
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
       {/* Sol taraf iki temada da proje rengindedir (petrol); yazılar beyaz, vurgu logo sarısı */}
-      <div className="relative hidden flex-col justify-between gap-8 overflow-hidden bg-petrol p-12 text-white lg:flex">
+      <div className="relative hidden flex-col justify-between gap-8 overflow-hidden bg-petrol p-12 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh">
         <div aria-hidden="true" className="pointer-events-none absolute top-[15%] -right-48 size-[520px] rounded-full bg-[radial-gradient(#1a8a94,transparent_70%)] opacity-70" />
         <div className="relative flex items-center gap-2.5">
           <BrandMark className="size-10" />
           <BrandName className="text-xl font-extrabold tracking-tight" accent="text-logo-gold" />
         </div>
-        <div className="relative">
-          <h2 className="max-w-lg text-[44px] leading-[1.05] font-extrabold tracking-[-0.04em]">
+        <div className="relative flex min-h-0 flex-1 flex-col justify-center">
+          <h2 className="max-w-lg shrink-0 text-[44px] leading-[1.05] font-extrabold tracking-[-0.04em] xl:text-[50px] 2xl:max-w-2xl 2xl:text-[58px]">
             Okulunuzun her anı,
             <span className="block text-logo-gold">tek ekranda.</span>
           </h2>
-          <div className="mt-8">
+          {/* Sahne kutusu: kalan yüksekliği alır (en çok 522 / 600 / 720 px genişliğe denk) */}
+          <div className="mt-8 h-[380px] max-h-[380px] min-h-40 shrink [container-type:size] xl:h-[437px] xl:max-h-[437px] 2xl:h-[525px] 2xl:max-h-[525px]">
             <Showcase />
           </div>
-          <div className="mt-4 grid max-w-[522px] grid-cols-2 gap-x-5 gap-y-3">
+          <div className="mt-4 grid max-w-[522px] shrink-0 grid-cols-2 xl:max-w-[600px] 2xl:max-w-[720px] gap-x-5 gap-y-3 2xl:mt-6 2xl:gap-y-4">
             {FEATURES.map((f) => (
               <div key={f.title} className="flex items-center gap-2.5">
-                <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${f.cls}`}>
-                  <f.icon className="size-[18px]" />
+                <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl 2xl:size-11 ${f.cls}`}>
+                  <f.icon className="size-[18px] 2xl:size-[22px]" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-extrabold">{f.title}</div>
-                  <div className="text-xs text-white/70">{f.text}</div>
+                  <div className="text-sm font-extrabold 2xl:text-base">{f.title}</div>
+                  <div className="text-xs text-white/70 2xl:text-sm">{f.text}</div>
                 </div>
               </div>
             ))}

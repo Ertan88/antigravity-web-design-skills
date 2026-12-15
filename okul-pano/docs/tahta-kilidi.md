@@ -209,6 +209,8 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
 - 0.27.1: Sayının ayrı süresi (30 saniyelik halka) kalktı. Karekod ve sayı aynı 30 saniyelik adımdan birlikte üretilir,
   adım başında ikisi aynı anda değişir; alttaki çubuk ikisinin yenilenmesini gösterir. Sayı açıldıktan sonra tahta
   açılana kadar ekranda kalır. Karekodun bitişi adımın sonundan 10 saniye sonradır (okutma payı).
+- 0.27.2: Karekodun altındaki çubuk doğrudan saatin 30 saniyelik adımına bağlıdır; sona gelince beklemeden baştan
+  başlar. Adım değişince kilit ekranı yeni karekodu ve sayıyı saniyelik yoklamayı beklemeden hemen alır.
 - Telefonda karekod ekranındaki "Sayıyı yaz" ile yazılır (`POST /boards/scan-code`). Sunucu sayının okuldaki hangi
   tahtaya uyduğunu bulur (bir önceki adım da kabul edilir); birden çok tahtaya uyarsa yeni sayı istenir. Sayı bir kez
   kullanılır, dakikada en çok 10 deneme yapılır. Açma kuralı karekodla aynıdır, kayıtlarda karekodla açma görünür.

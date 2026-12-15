@@ -28,7 +28,7 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
-from . import VERSION, audioenv, outbox, planner, qrcodegen, sessions  # noqa: E402
+from . import VERSION, audioenv, crypto, outbox, planner, qrcodegen, sessions  # noqa: E402
 
 audioenv.session_audio_env()
 
@@ -905,9 +905,11 @@ class LockWindow(Gtk.Window):
         cr.fill()
 
         def bar_part(c, _v):
-            lf = max(0.0, self.app.qr_deadline - time.monotonic()) if self.app.qr_deadline else float((self.app.state or {}).get("qrLeft") or 0)
+            # Çubuk doğrudan saatin 30 sn'lik adımına bağlıdır (hizmet de karekodu ve sayıyı aynı adımdan üretir, aynı
+            # bilgisayarın saatiyle): hizmetin yanıtını beklemez, sona gelince takılmadan baştan başlar
+            lf = crypto.STEP - (time.time() % crypto.STEP)
             # Karekod ve sayı her 30 sn'lik adımın başında birlikte yenilenir: çubuk 30 sn'de boşalır, yenileriyle dolar
-            rrect(c, bx, by, max(8 * s, bw * min(1.0, lf / 30.0)), 8 * s, 4 * s)
+            rrect(c, bx, by, max(8 * s, bw * min(1.0, lf / crypto.STEP)), 8 * s, 4 * s)
             c.set_source_rgb(*GREEN)
             c.fill()
 
@@ -2482,8 +2484,8 @@ class App:
         self.call_toast = None
         self.prep_toast = None
         self.files = []
-        self.qr_deadline = 0.0
-        self.qr_text = None
+        # Karekodun 30 sn'lik adımı: adım değişince yeni karekod beklemeden hemen istenir
+        self.qr_step = crypto.scan_step()
         self.was_locked = True
         self.last_view = None
         self.last_logo = None
@@ -2639,12 +2641,6 @@ class App:
         if self.opening_until:
             # Geçiş sürerken pencereler açık ve dokunma kapalı kalır
             locked = True
-        # Yenilenme sonu yalnızca karekod değişince kurulur; arada çubuk kendi saatiyle akar. (Her saniye hizmetin
-        # bildirdiği kalan süreye göre düzeltilirse hizmetin gecikmeli yanıtı çubuğu geri, sonra ileri zıplatır.)
-        if self.state.get("qr") != self.qr_text:
-            self.qr_text = self.state.get("qr")
-            # qrLeft tam saniyeye aşağı yuvarlanır; yarım saniye eklenerek ortalanır
-            self.qr_deadline = time.monotonic() + float(self.state.get("qrLeft") or 0) + 0.5
         for w in self.windows:
             if locked and not w.get_visible():
                 w.show_all()
@@ -2853,6 +2849,11 @@ class App:
                     if w.get_visible() and w.primary:
                         w.area.queue_draw()
                 return True
+        # Adım değişti: yeni karekod ve sayı saniyelik yoklamayı beklemeden hemen alınır (çubuk sona gelince ikisi de değişir)
+        step = crypto.scan_step()
+        if step != self.qr_step:
+            self.qr_step = step
+            self.tick()
         # Karekod çubuğu saniyede dört kez yeterli: sık tam çizim kayan yazıyı takılatır
         self.smooth_n = getattr(self, "smooth_n", 0) + 1
         if self.smooth_n % 5:
