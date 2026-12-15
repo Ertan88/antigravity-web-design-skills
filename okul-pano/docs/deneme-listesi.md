@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 15 Aralık 2026 (giriş sayfası B düzeni, net görseller)
+- [ ] Geniş ekranda (1680 px ve üstü, ör. 1920×1080) giriş sayfasının solunda özellikler sahnenin sağında dikey liste;
+      pano ve telefon sol alanı dolduruyor, sağda boşluk kalmıyor. Daha dar ekranda özellikler altta iki sütun.
+- [ ] Pano ve telefon görsellerindeki yazılar eskisinden net (bulanık değil).
+
 ## 15 Aralık 2026 (giriş sayfası boyutu, tahta 0.27.2 karekod çubuğu)
 - [ ] Geniş ve yüksek ekranda (ör. 1920×1080 tam ekran) giriş sayfasının solundaki pano, telefon, başlık ve özellikler
       daha büyük. Alçak ekranda (ör. 1366×768, 1280×800) sol taraf aşağı taşmıyor, alttaki © yazısı görünüyor.

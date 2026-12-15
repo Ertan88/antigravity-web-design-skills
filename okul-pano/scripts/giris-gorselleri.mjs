@@ -91,10 +91,10 @@ async function json(path, init = {}) {
   await browser.close();
 
   const webp = (src, dst, width) =>
-    execFileSync('convert', [join(tmp, src), '-resize', `${width}x`, '-quality', '82', '-define', 'webp:method=6', join(OUT, dst)]);
-  webp('pano.png', 'pano.webp', 960);
-  webp('telefon-light.png', 'telefon-acik.webp', 330);
-  webp('telefon-dark.png', 'telefon-koyu.webp', 330);
+    execFileSync('convert', [join(tmp, src), '-resize', `${width}x`, '-quality', '86', '-define', 'webp:method=6', join(OUT, dst)]);
+  webp('pano.png', 'pano.webp', 1600);
+  webp('telefon-light.png', 'telefon-acik.webp', 660);
+  webp('telefon-dark.png', 'telefon-koyu.webp', 660);
   console.log(`Görseller yazıldı: ${OUT}`);
 })().catch((e) => {
   console.error(e.message);

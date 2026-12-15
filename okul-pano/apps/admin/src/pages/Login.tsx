@@ -28,12 +28,12 @@ function Showcase() {
     // çizilir: geniş ve yüksek ekranda büyür, alçak ekranda sayfa aşağı taşmaz
     <div className="relative aspect-[522/380] w-[min(100cqw,calc(100cqh*522/380))]">
       <div className="absolute top-0 left-0 w-[82.4%] rounded-xl bg-device-bezel p-[1.35%] shadow-2xl shadow-black/40">
-        <img src={panoImg} alt="Örnek okul panosu" loading="lazy" decoding="async" width={960} height={540} className="block aspect-video w-full rounded-[5px]" />
+        <img src={panoImg} alt="Örnek okul panosu" loading="lazy" decoding="async" width={1600} height={900} className="block aspect-video w-full rounded-[5px]" />
       </div>
       <div className="absolute top-[67%] left-[31.6%] h-[2.4%] w-[19%] rounded-b-md bg-device-bezel" aria-hidden="true" />
       <div className="absolute top-[10.5%] left-[71.3%] w-[28.7%] rounded-[24px] bg-device-bezel p-[1.15%] shadow-2xl shadow-black/45">
-        <img src={phoneLight} alt="Öğretmen uygulamasında Bugün ekranı (örnek)" loading="lazy" decoding="async" width={330} height={672} className="block aspect-[412/839] w-full rounded-[19px] dark:hidden" />
-        <img src={phoneDark} alt="Öğretmen uygulamasında Bugün ekranı (örnek)" loading="lazy" decoding="async" width={330} height={672} className="hidden aspect-[412/839] w-full rounded-[19px] dark:block" />
+        <img src={phoneLight} alt="Öğretmen uygulamasında Bugün ekranı (örnek)" loading="lazy" decoding="async" width={660} height={1344} className="block aspect-[412/839] w-full rounded-[19px] dark:hidden" />
+        <img src={phoneDark} alt="Öğretmen uygulamasında Bugün ekranı (örnek)" loading="lazy" decoding="async" width={660} height={1344} className="hidden aspect-[412/839] w-full rounded-[19px] dark:block" />
       </div>
       <div className="absolute top-[76.8%] left-[3.8%] flex w-[44%] items-center gap-2.5 rounded-2xl bg-white/10 p-3 ring-1 2xl:gap-3 2xl:p-4 ring-white/16 ring-inset">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fixed-lilac text-fixed-lilac-ink 2xl:size-12">
@@ -107,22 +107,25 @@ export function Login() {
             Okulunuzun her anı,
             <span className="block text-logo-gold">tek ekranda.</span>
           </h2>
-          {/* Sahne kutusu: kalan yüksekliği alır (en çok 522 / 600 / 720 px genişliğe denk) */}
-          <div className="mt-8 h-[380px] max-h-[380px] min-h-40 shrink [container-type:size] xl:h-[437px] xl:max-h-[437px] 2xl:h-[525px] 2xl:max-h-[525px]">
-            <Showcase />
-          </div>
-          <div className="mt-4 grid max-w-[522px] shrink-0 grid-cols-2 xl:max-w-[600px] 2xl:max-w-[720px] gap-x-5 gap-y-3 2xl:mt-6 2xl:gap-y-4">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="flex items-center gap-2.5">
-                <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl 2xl:size-11 ${f.cls}`}>
-                  <f.icon className="size-[18px] 2xl:size-[22px]" />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-sm font-extrabold 2xl:text-base">{f.title}</div>
-                  <div className="text-xs text-white/70 2xl:text-sm">{f.text}</div>
+          {/* Geniş ekranda (B) sahne solda kalan alanı doldurur, özellikler sağda dikey liste olur; daha dar ekranda
+              sahne genişliği korunsun diye özellikler altta iki sütundur */}
+          <div className="mt-8 flex min-h-0 flex-1 flex-col gap-4 min-[1680px]:max-h-[640px] min-[1680px]:flex-row min-[1680px]:items-center min-[1680px]:gap-8">
+            <div className="flex max-h-[400px] min-h-40 w-full flex-1 items-center [container-type:size] xl:max-h-[440px] min-[1680px]:h-full min-[1680px]:max-h-none min-[1680px]:min-w-0">
+              <Showcase />
+            </div>
+            <div className="grid max-w-[600px] shrink-0 grid-cols-2 gap-x-5 gap-y-3 min-[1680px]:flex min-[1680px]:w-[210px] min-[1680px]:flex-col min-[1680px]:gap-6">
+              {FEATURES.map((f) => (
+                <div key={f.title} className="flex items-center gap-2.5 min-[1680px]:gap-3">
+                  <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl min-[1680px]:size-11 ${f.cls}`}>
+                    <f.icon className="size-[18px] min-[1680px]:size-[22px]" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-extrabold min-[1680px]:text-base">{f.title}</div>
+                    <div className="text-xs text-white/70 min-[1680px]:text-sm">{f.text}</div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
         <div className="relative text-xs font-medium text-white/60">© {new Date().getFullYear()} Okulyayın</div>
