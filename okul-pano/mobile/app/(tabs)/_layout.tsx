@@ -93,7 +93,12 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 let tabMotion: "open" | "back" = "open";
 type ShiftArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
 const shiftBy = (focused: boolean) => ({ current }: ShiftArgs) => {
-  const opacity = current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] });
+  // Karışma yok: gelen sayfa (üstte) ilk kareden tam görünür; giden sayfa altta kalır ve ilk yarıda kaybolur. Eskiden
+  // ikisi birlikte yarı saydamdı, eski sayfanın yazıları yeninin arkasından görünüyordu (koyu temada belirgin iz).
+  // Her iki durumda da opacity hareketli değerdir (biçim değişmez; sabit değere geçiş telefonda çökme yapıyordu).
+  const opacity = current.progress.interpolate(
+    focused ? { inputRange: [-1, 0, 1], outputRange: [1, 1, 1] } : { inputRange: [-1, -0.5, 0, 0.5, 1], outputRange: [0, 0, 1, 0, 0] },
+  );
   // Gelen sayfa (odakta) açılışta sağdan, geri dönüşte soldan; giden sayfa ters yöne
   const side = (tabMotion === "open" ? 50 : -50) * (focused ? 1 : -1);
   return { sceneStyle: { opacity, transform: [{ translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [side, 0, side] }) }] } };
