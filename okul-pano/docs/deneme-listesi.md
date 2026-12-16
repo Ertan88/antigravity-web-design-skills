@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Klavye ve güç düğmesi kartı)
+
+- [ ] Panelde Akıllı tahtalar ayarlarında kartın adı "Klavye ve güç düğmesi"; açıklama ön panel tuşları için kesin söz vermiyor, açık ve koyu temada okunuyor
+- [ ] Anahtar kapatılınca kilitli tahtada klavye çalışıyor ve güç düğmesi tahtayı kapatıyor; açılınca ikisi de yeniden engelleniyor
+
 ## 16 Aralık 2026 (Kaçan ders içeriği, kilitlenmedi bildirimi, dosya gönderme, güvenlik satırı, güç düğmesi; tahta 0.29.0; mobil 1.54.54)
 
 - [ ] Telefonda "Derslerimi hazırla" ile eklenen dosya ve bağlantı, tahta açıldığında Gelen kutusuna geliyor; bağlantı kopsa bile en geç bir dakika içinde geliyor ve aynı içerik iki kez çıkmıyor

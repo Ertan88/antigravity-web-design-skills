@@ -196,7 +196,7 @@ export const schoolSettingsSchema = z.object({
   boardVolumeMax: z.number().int().min(10).max(100).default(100),
   /** Akıllı tahta: USB bellek. locked: kilitliyken engellenir; always: her zaman (yalnızca idare açınca kullanılır); off */
   boardUsb: z.enum(['locked', 'always', 'off']).default('locked'),
-  /** Akıllı tahta: ön panel tuşları (ses, parlaklık, kaynak), uyku düğmesi ve klavye kilitliyken kapatılır; güç düğmesi ve dokunmatik her zaman çalışır */
+  /** Akıllı tahta: kilitliyken klavye ve uyku düğmesi kapatılır, okul saatlerinde güç düğmesine kısa basma engellenir; ön panel tuşları (ses, parlaklık, kaynak) yalnızca Pardus'a ulaşıyorsa kapatılır; dokunmatik her zaman çalışır */
   boardPanelKeysLock: z.boolean().default(true),
   /** Akıllı tahta: gürültü uyarısı (kilitliyken teneffüs, öğle arası, boş ders); tahtanın ayarından tek tek kapatılabilir */
   boardNoise: z.boolean().default(false),

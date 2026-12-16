@@ -646,14 +646,14 @@ export function PanelKeysCard() {
   const { busy, save } = useSaveSettings();
   return (
     <Card className="p-5">
-      <h2 className="text-base font-bold">Tuşlar ve klavye</h2>
+      <h2 className="text-base font-bold">Klavye ve güç düğmesi</h2>
       <div className="mt-3">
         <Toggle
           checked={school.data?.settings.boardPanelKeysLock ?? true}
           disabled={busy || !school.data}
           onChange={(v) => void save({ boardPanelKeysLock: v })}
-          label="Kilitliyken tuşları ve klavyeyi kapat"
-          description="Tahta kilitliyken ön paneldeki ses, parlaklık ve kaynak tuşları, uyku düğmesi ve klavye çalışmaz; tahta açılınca yeniden çalışır. Güç düğmesi ve dokunmatik ekran her zaman çalışır (internetsiz kod dokunarak girilir). Sınav sayacı açıkken kapatılmaz. Bazı tahtalarda panel tuşları tahtanın kendi devresine bağlıdır ve yazılımla kapatılamaz; arıza testinde görünür."
+          label="Kilitliyken klavyeyi ve güç düğmesini kapat"
+          description="Tahta kilitliyken klavye ve uyku düğmesi çalışmaz; tahta açılınca yeniden çalışır. Okul saatlerinde (ders, teneffüs, öğle arası) güç düğmesine kısa basınca tahta kapanmaz; 4 saniye basılı tutulursa kapanır (tahta programı 0.29.0 ve sonrası). Ses, parlaklık ve kaynak tuşları yalnızca bazı tahtalarda kapatılabilir; arıza testindeki ön panel tuşları satırında görünür. Dokunmatik ekran her zaman çalışır. Sınav sayacı açıkken kapatılmaz."
         />
       </div>
     </Card>
