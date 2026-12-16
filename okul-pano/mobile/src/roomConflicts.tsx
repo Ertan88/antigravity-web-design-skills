@@ -115,12 +115,3 @@ export function RoomConflictsSheet({ boardId, name, open, onClose }: { boardId: 
   );
 }
 
-/** Tahta kartındaki rozet: seçilmemiş çakışma sayısı */
-export function ConflictPill({ count }: { count: number }) {
-  if (!count) return null;
-  return (
-    <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 4, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1, backgroundColor: colors.goldSoft }}>
-      <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.gold }}>⚠ {count} çakışma</Text>
-    </View>
-  );
-}

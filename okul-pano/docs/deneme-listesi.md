@@ -3,6 +3,21 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Tahta kartı D + renkli şerit, İşlemler bölümü; mobil 1.54.58)
+
+- [ ] Panel › Akıllı tahtalar: kartta türü yazan üst başlık ("SINIF", "LABORATUVAR / ORTAK DERSLİK") yok; büyük ad, altında "Tahta adı: …" ve durum var.
+- [ ] Kartın üstündeki şerit: kilitli gri, açık yeşil, sınav ve kurulum bekleyen sarı, kilitlenmedi ya da kilit ekranı çalışmıyor kırmızı; çevrimdışı kart kesik çizgili.
+- [ ] Bilgi satırları her kartta aynı sırada: Program, Pardus, Kurulum; çakışma ve arıza yalnızca varsa. "Pardus: 143" yerine "143 paket bekliyor" yazıyor.
+- [ ] Bağlı olmayan tahtada Pardus "Bilinmiyor", program eskiyse "Açılınca güncellenir" (kırmızı) yazıyor.
+- [ ] Satırın üzerine gelince açıklama çıkıyor (ör. "Pardus (işletim sistemi): 143 güncelleme paketi bekliyor…").
+- [ ] Çakışma satırına tıklanınca çakışan saatler penceresi açılıyor.
+- [ ] Açık tahtada açan kişi ve saat yeşil kutuda; kartta yalnızca Kilitle / Uzaktan aç düğmesi var, "⋯" menüsü yok.
+- [ ] Karta tıklanınca açılan pencerede "İşlemler" bölümü: Kilitle/Uzaktan aç, Tahtayı kapat (yalnızca bağlı tahtada), Şimdi güncelle, Anahtarı yenile, Kaldırma kodu, Programı tahtadan kaldır (kırmızı). Her biri eski onay penceresiyle çalışıyor.
+- [ ] Panelde sınıf tahtası eklerken (eşleştirme kodu + sınıf) "Eşleştir" düğmesi atölye adı istemeden etkin; kurulumu bekleyen sınıf tahtası kaydedilebiliyor.
+- [ ] Telefon › Tahtalar: satırın solunda renkli şerit; tür başlığı yok; "Tahta adı: … · Kilitli"; açıksa "Ayşe YILMAZ açtı"; altında "Program güncel", "Pardus 143 paket", "Kurulum tamam" ve gerekince çakışma ve arıza.
+- [ ] Telefon › tahta ekranı: başlığın altında tür yazmıyor; tahta adı ve kat ya da alan yazıyor.
+- [ ] İki temada (açık, koyu) kart, şerit, satır renkleri ve İşlemler bölümü okunaklı.
+
 ## 16 Aralık 2026 (Tahta adı ve kartı, güncelleme hapları, gönderim mesajları; mobil 1.54.57)
 
 - [ ] Panelde tahta formu sırası: Tahta nerede?, Tahta adı, Sınıf (ya da atölye/laboratuvar adı), Kat (ya da Alan)

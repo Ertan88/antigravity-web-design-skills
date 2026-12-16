@@ -5,8 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { sharedRoomLabels } from '@okulpano/shared/schoolName';
-import { useSchoolInfo } from '../../src/data.ts';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
@@ -58,8 +56,6 @@ export default function TahtaKontrol() {
   const b = q.data?.find((x) => x.id === id);
   // "+2 dk uzat" yalnızca kilitlenmeye 1 dakika kala açılır
   const canExtend = useExtendOpen(b?.unlocked?.until);
-  const info = useSchoolInfo();
-  const room = sharedRoomLabels(info.data?.name ?? '', info.data?.settings?.schoolType);
   useEffect(() => {
     if (b?.unlocked) rememberBoard({ id: b.id, name: b.name });
   }, [b]);
@@ -125,9 +121,9 @@ export default function TahtaKontrol() {
   const examLeft = b.exam ? Math.max(0, Math.floor((Date.parse(b.exam.until) - now) / 1000)) : 0;
   const d = new Date(now);
   const nowMin = d.getHours() * 60 + d.getMinutes();
-  // Başlıkta sınıf ya da atölye/laboratuvar adı; altında türü, tahta adı (krokideki kod) ve kat
+  // Başlıkta sınıf ya da atölye/laboratuvar adı; altında tahta adı (krokideki kod) ve kat ya da alan
   const heading = b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name;
-  const sub = [b.kind === 'workshop' ? room.one : 'Sınıf', b.placeName?.trim() ? `Tahta adı: ${b.placeName.trim()}` : null, b.kind === 'workshop' ? b.zone : b.floor].filter(Boolean).join(' · ');
+  const sub = [b.placeName?.trim() ? `Tahta adı: ${b.placeName.trim()}` : null, b.kind === 'workshop' ? b.zone : b.floor].filter(Boolean).join(' · ');
 
   return (
     <Screen back title={heading} subtitle={sub || undefined} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>

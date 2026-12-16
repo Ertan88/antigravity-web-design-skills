@@ -5,12 +5,11 @@ import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, 
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { AlertTriangle, Check, Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Monitor, Paperclip, Plus, Power, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
-import { Popover } from '../components/pickers.tsx';
+import { AlertTriangle, Check, Copy, KeyRound, ListChecks, Lock, LockOpen, Megaphone, Monitor, Paperclip, Plus, Power, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Alert, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
+import { Alert, Button, Card, DELETE_TONE, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useList, useSchool, useSchoolPath, type ClassGroup, type School } from '../lib/data.ts';
@@ -210,47 +209,10 @@ function boardTitle(b: Pick<Board, 'kind' | 'name' | 'className'>): string {
   return b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name;
 }
 
-/**
- * Kartta sürüm hapı: kapalı ve eski sürümdeki tahta kırmızı, açık ve eski sürümdeki turuncu, son sürümdeki yeşil (cam
- * görünümü, iki temada). Güncelleme sürerken mavi hap ilerlemeyle dolar; kurulumda çizgili görünür.
- */
-function versionPill(b: Board): { label: string; tone: 'red' | 'amber' | 'green' | 'blue'; fill?: number | 'stripe' } | null {
-  if (!b.paired) return null;
-  const p = updateProgress(b);
-  if (p?.state === 'installing') return { label: 'Kuruluyor…', tone: 'blue', fill: 'stripe' };
-  if (p) return { label: p.pct === null ? 'Güncelleniyor' : `Güncelleniyor · %${p.pct}`, tone: 'blue', fill: p.pct ?? 0 };
-  if (!b.agentVersion || !b.latestVersion) return null;
-  const old = versionLess(b.agentVersion, b.latestVersion);
-  if (!old) return { label: `Güncel ${b.agentVersion}`, tone: 'green' };
-  if (!b.online) return { label: 'Açılınca güncellenecek', tone: 'red' };
-  return { label: 'Güncelleme bekliyor', tone: 'amber' };
-}
-
-/**
- * Bekleyen Pardus güncellemeleri (tahta günde bir sayar). Tasarım B: tahta programı hapı tahta simgesiyle, Pardus hapı
- * dişli simgesiyle ve "Pardus:" önekiyle ayrılır; üzerine gelince tam açıklama çıkar.
- */
-function osUpdatePill(b: Board): { label: string; title: string } | null {
-  const u = b.health?.osUpdates as { pending?: number; reboot?: boolean } | undefined;
-  if (!b.paired || !u) return null;
-  if (u.reboot) return { label: 'Pardus: yeniden başlatılacak', title: 'Pardus (işletim sistemi): güncellemeler kuruldu, tahta yeniden başlatılınca tamamlanır.' };
-  return u.pending ? { label: `Pardus: ${u.pending}`, title: `Pardus (işletim sistemi): ${u.pending} güncelleme bekliyor. Toplu işler sayfasından kurulur.` } : null;
-}
-
-/** Tahta programı hapının üzerine gelince çıkan açıklama */
+/** Program satırının üzerine gelince çıkan açıklama */
 function versionTitle(b: Board, label: string): string {
   return `Tahta programı (Okul Yayın): ${label.charAt(0).toLocaleLowerCase('tr') + label.slice(1)}${b.agentVersion ? `. Tahtadaki sürüm ${b.agentVersion}` : ''}${b.latestVersion && b.latestVersion !== b.agentVersion ? `, son sürüm ${b.latestVersion}` : ''}.`;
 }
-
-const GLASS = 'inline-flex max-w-full items-center rounded-2xl leading-tight bg-linear-to-b px-2.5 py-0.5 text-2xs font-extrabold ring-1 backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_3px_rgb(0_0_0/0.4)]';
-const GLASS_TONE = {
-  red: 'from-red-500/25 to-red-500/10 text-red-700 ring-red-500/35',
-  amber: 'from-amber-500/25 to-amber-500/10 text-amber-800 ring-amber-500/40',
-  green: 'from-emerald-500/25 to-emerald-500/10 text-emerald-700 ring-emerald-500/35',
-  blue: 'from-sky-500/20 to-sky-500/10 text-sky-800 ring-sky-500/40',
-};
-/** Kurulum aşaması: hapın içinde çizgili dolgu */
-const STRIPE = { backgroundImage: 'repeating-linear-gradient(45deg, rgb(14 165 233 / 0.35) 0 8px, rgb(14 165 233 / 0.15) 8px 16px)' };
 
 /** Çevrimdışı (tasarım 2A): kesik çizgili ve soluk; kilitli kart dolu ve yeşil noktalı, biçimden de ayrılır */
 const OFFLINE_CLS = {
@@ -276,6 +238,80 @@ function status(b: Board): { label: string; cls: string; dot?: boolean } {
     return { label: o.at ? `${o.label} · ${sameDay(o.at) ? hhmm(o.at) : timeAgo(o.at)}` : o.label, cls: OFFLINE_CLS[o.tone] };
   }
   return { label: 'Kilitli', cls: LOCKED_CLS, dot: true };
+}
+
+/**
+ * Kartın görünüşü (tasarım D + E şeridi): kart nötr zeminde, durum üstteki renkli şeritten ve durum yazısının renginden
+ * okunur. Kilitli gri, açık yeşil, sınav ve kurulum sarı, sorun kırmızı; çevrimdışı kart kesik çizgili.
+ */
+function cardLook(b: Board): { stripe: string; text: string; offline: boolean; border?: string } {
+  if (b.removeRequested) return { stripe: 'bg-rose-500', text: 'text-rose-700', offline: false };
+  if (b.needsSetup) return { stripe: 'bg-amber-400', text: 'text-amber-800', offline: false };
+  if (!b.paired) return { stripe: 'bg-slate-300', text: 'text-slate-600', offline: false };
+  if (b.condition === 'ui' || b.condition === 'unlocked') return { stripe: 'bg-red-500', text: 'text-red-700', offline: false };
+  if (b.exam) return { stripe: 'bg-amber-400', text: 'text-amber-800', offline: false };
+  if (b.unlocked) return { stripe: 'bg-emerald-500', text: 'text-emerald-700', offline: false };
+  if (!b.online) {
+    const t = boardOfflineState(b).tone;
+    if (t === 'red') return { stripe: 'bg-red-500', text: 'text-red-700', offline: true, border: 'border-red-400' };
+    if (t === 'amber') return { stripe: 'bg-amber-400', text: 'text-amber-800', offline: true, border: 'border-amber-400' };
+    return { stripe: 'bg-[repeating-linear-gradient(90deg,var(--color-slate-400)_0_8px,transparent_8px_14px)]', text: 'text-slate-500', offline: true, border: 'border-slate-300 dark:border-white/20' };
+  }
+  return { stripe: 'bg-slate-400', text: 'text-ink', offline: false };
+}
+
+type RowTone = 'ok' | 'warn' | 'bad' | 'info' | 'muted';
+const ROW_TONE: Record<RowTone, string> = { ok: 'text-emerald-700', warn: 'text-amber-800', bad: 'text-red-700', info: 'text-sky-700', muted: 'text-slate-500' };
+
+/** Kartın bilgi satırları (tasarım D): Program, Pardus, Kurulum her kartta aynı yerde; Arıza yalnızca varsa */
+function cardRows(b: Board): { key: string; icon: ReactNode; label: string; value: string; tone: RowTone; title: string }[] {
+  if (!b.paired) return [];
+  const rows: { key: string; icon: ReactNode; label: string; value: string; tone: RowTone; title: string }[] = [];
+  // Tahta programı (Okul Yayın)
+  const p = updateProgress(b);
+  const u = b.health?.update as { state?: string } | undefined;
+  let prog: { value: string; tone: RowTone };
+  if (p?.state === 'installing') prog = { value: 'Kuruluyor…', tone: 'info' };
+  else if (p) prog = { value: p.pct === null ? 'Güncelleniyor' : `Güncelleniyor · %${p.pct}`, tone: 'info' };
+  else if (!b.agentVersion) prog = { value: 'Bilinmiyor', tone: 'muted' };
+  else if (!b.latestVersion || !versionLess(b.agentVersion, b.latestVersion)) prog = { value: `Güncel · ${b.agentVersion}`, tone: 'ok' };
+  else if (!b.online) prog = { value: 'Açılınca güncellenir', tone: 'bad' };
+  else if (u?.state === 'failed') prog = { value: `Güncellenemedi · ${b.agentVersion}`, tone: 'bad' };
+  else prog = { value: `Bekliyor · ${b.agentVersion}`, tone: 'warn' };
+  const why = updateText(b);
+  rows.push({ key: 'program', icon: <Monitor className="size-3.5" />, label: 'Program', ...prog, title: `${versionTitle(b, prog.value)}${why && prog.tone === 'warn' ? ` Durum: ${why.replace(/^sürüm [^·]+· /, '')}.` : ''}` });
+  // Pardus (işletim sistemi): tahta günde bir sayar; bağlı olmayan tahtanın eski sayısı gösterilmez
+  const os = b.health?.osUpdates as { pending?: number; reboot?: boolean } | undefined;
+  let pardus: { value: string; tone: RowTone; title: string };
+  if (!b.online || !os) pardus = { value: 'Bilinmiyor', tone: 'muted', title: b.online ? 'Pardus (işletim sistemi): tahta güncelleme sayısını henüz bildirmedi.' : 'Pardus (işletim sistemi): tahta bağlı değil, güncelleme durumu bilinmiyor.' };
+  else if (os.reboot) pardus = { value: 'Yeniden başlatılacak', tone: 'warn', title: 'Pardus (işletim sistemi): güncellemeler kuruldu, tahta yeniden başlatılınca tamamlanır.' };
+  else if (os.pending) pardus = { value: `${os.pending} paket bekliyor`, tone: 'warn', title: `Pardus (işletim sistemi): ${os.pending} güncelleme paketi bekliyor. Toplu işler sayfasından kurulur.` };
+  else pardus = { value: 'Güncel', tone: 'ok', title: 'Pardus (işletim sistemi): bekleyen güncelleme yok.' };
+  rows.push({ key: 'pardus', icon: <Settings className="size-3.5" />, label: 'Pardus', ...pardus });
+  // Kurulum (telefondaki kontrol listesi)
+  const gap = setupGap(b);
+  const miss = b.setup?.items ? Object.entries(b.setup.items).filter(([k, v]) => SETUP_LABELS[k] && (v === 'todo' || v === 'later' || v === 'bad')).length : 0;
+  if (b.needsSetup) rows.push({ key: 'setup', icon: <ListChecks className="size-3.5" />, label: 'Kurulum', value: 'Bekliyor', tone: 'warn', title: 'Tahtanın yeri ve kuralları henüz girilmedi.' });
+  else if (gap) rows.push({ key: 'setup', icon: <ListChecks className="size-3.5" />, label: 'Kurulum', value: miss ? `${miss} eksik` : 'Eksik', tone: 'warn', title: gap });
+  else rows.push({ key: 'setup', icon: <ListChecks className="size-3.5" />, label: 'Kurulum', value: 'Tamam', tone: 'ok', title: 'Kurulum tamamlandı.' });
+  if (b.openFaults?.length) {
+    const f = b.openFaults.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ');
+    rows.push({ key: 'fault', icon: <AlertTriangle className="size-3.5" />, label: 'Arıza', value: f, tone: 'bad', title: `Açık arıza: ${f}` });
+  }
+  return rows;
+}
+
+/** Bilgi satırı: solda simge ve başlık, sağda renkli değer */
+function CardRow({ icon, label, value, tone, title }: { icon: ReactNode; label: string; value: string; tone: RowTone; title: string }) {
+  return (
+    <span className="flex items-center gap-2 border-b border-slate-200 py-1.5 text-xs dark:border-white/10" title={title}>
+      <span className="flex w-20 shrink-0 items-center gap-1.5 font-semibold text-slate-500 [&>svg]:shrink-0">
+        {icon}
+        {label}
+      </span>
+      <span className={clsx('min-w-0 flex-1 truncate text-right font-extrabold', ROW_TONE[tone])}>{value}</span>
+    </span>
+  );
 }
 
 /** Tahta penceresinde (tasarım A) "Değiştir" ile açılan parça; eklerken bütün alanlar birlikte */
@@ -556,7 +592,7 @@ function SecurityLine({ board, open, onOpen, onChanged }: { board: Board; open: 
 }
 
 /** Tahta penceresi (tasarım A): durum, eksikler, özet satırları, son açılışlar ve cihaz */
-function BoardDetail({ board, form, setForm, part, onPart, classes, options, conflicts, onConflicts, log, logAll, onLogAll, onChanged }: { board: Board; form: FormValue; setForm: (v: Partial<FormValue>) => void; part: FormPart | null; onPart: (p: FormPart | null) => void; classes: ClassGroup[]; options: BoardOptions | undefined; conflicts?: { open: number; total: number }; onConflicts: () => void; log: boolean; logAll: boolean; onLogAll: () => void; onChanged: () => Promise<unknown> }) {
+function BoardDetail({ board, form, setForm, part, onPart, classes, options, conflicts, onConflicts, log, logAll, onLogAll, onChanged, actions }: { actions?: ReactNode; board: Board; form: FormValue; setForm: (v: Partial<FormValue>) => void; part: FormPart | null; onPart: (p: FormPart | null) => void; classes: ClassGroup[]; options: BoardOptions | undefined; conflicts?: { open: number; total: number }; onConflicts: () => void; log: boolean; logAll: boolean; onLogAll: () => void; onChanged: () => Promise<unknown> }) {
   const room = useRoomLabels();
   const settings = useSchool().data?.settings;
   const st = status(board);
@@ -589,6 +625,7 @@ function BoardDetail({ board, form, setForm, part, onPart, classes, options, con
         <span className="text-sm text-slate-500">{[board.unlocked?.by ? `${board.unlocked.by} açtı` : '', board.lastSeenAt && !board.online ? `son görülme ${timeAgo(board.lastSeenAt)}` : ''].filter(Boolean).join(' · ')}</span>
       </div>
       <SetupGaps board={board} gaps={boardGaps(form, options, conflicts)} onPart={(p) => onPart(p)} onConflicts={onConflicts} onChanged={onChanged} />
+      {actions}
       <div>
         <SummaryLine label="Adı ve yeri" value={<>{title || <span className="text-slate-400">{workshop ? 'Adı yazılmadı' : 'Sınıf seçilmedi'}</span>}<span className="block text-xs font-normal text-slate-500">{where || '—'}</span></>} action={part === 'where' ? 'Kapat' : 'Değiştir'} onAction={() => toggle('where')}>
           {part === 'where' && edit('where')}
@@ -1346,100 +1383,73 @@ export function BoardsPage() {
   const openFaultCount = all.reduce((n, b) => n + (b.openFaults?.length ?? 0), 0);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('sekme') === 'arizalar' ? 'faults' : 'boards'));
   const [view, setView] = useState<'boxes' | 'plan'>('boxes');
-  // Kart (tasarım A): üstüne tıklamak ayarları açar; sık işlem kartta (Kilitle / Uzaktan aç), seyrek olanlar "⋯" menüsünde
+  // Kart (tasarım D + E şeridi): üstüne tıklamak tahtanın penceresini açar; kartta yalnızca Kilitle / Uzaktan aç,
+  // seyrek işlemler pencerenin "İşlemler" bölümünde
   const box = (b: Board) => {
     const st = status(b);
+    const look = cardLook(b);
+    const op = openerLines(b);
     const canAct = b.paired && !b.needsSetup;
+    const sub = [b.unlocked ? null : op.sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ');
     return (
-      <div key={b.id} className={clsx('flex w-full flex-col rounded-2xl text-left transition', st.cls)}>
-        <button type="button" onClick={() => openEdit(b)} className="min-w-0 rounded-t-2xl p-4 pb-2 text-left hover:brightness-95">
-          {/* Üstte sınıf ya da atölye/laboratuvar adı, altında tahta adı (krokideki kod; yazılmadıysa satır yok) */}
-          <div className="truncate text-2xs font-extrabold uppercase tracking-wide opacity-60">{b.kind === 'workshop' ? room.one : 'Sınıf'}</div>
-          <div className="truncate text-base leading-tight font-extrabold">{boardTitle(b)}</div>
+      <div
+        key={b.id}
+        className={clsx(
+          'flex w-full flex-col overflow-hidden rounded-2xl text-left transition',
+          look.offline ? clsx('border-[1.5px] border-dashed bg-transparent', look.border) : 'bg-elevated shadow-sm ring-1 ring-slate-200 dark:ring-white/12',
+        )}
+      >
+        <div aria-hidden className={clsx('h-1.5 shrink-0', look.stripe)} />
+        <button type="button" onClick={() => openEdit(b)} className="block w-full min-w-0 px-4 pt-3 pb-2 text-left hover:bg-slate-50 dark:hover:bg-white/5">
+          {/* Büyük yazan ad: sınıf ya da atölye/laboratuvar adı; altında tahta adı (krokideki kod; yazılmadıysa satır yok) */}
+          <div className="truncate text-base leading-tight font-extrabold text-ink">{boardTitle(b)}</div>
           {b.placeName?.trim() && (
-            <div className="truncate text-xs opacity-80">
-              Tahta adı: <b className="font-extrabold">{b.placeName.trim()}</b>
+            <div className="truncate text-xs text-slate-500">
+              Tahta adı: <b className="font-extrabold text-slate-700">{b.placeName.trim()}</b>
             </div>
           )}
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs font-bold">
-            {/* Çevrimiçi ve kilitli: yeşil nokta (çevrimdışı kartta yok) */}
-            {st.dot && <span className="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />}
-            {!b.online && b.paired && !b.needsSetup && <WifiOff className="size-3.5 shrink-0" aria-hidden />}
-            <span className="truncate">{st.label}</span>
+          <div className={clsx('mt-1 line-clamp-2 text-xs font-extrabold', look.text)} title={sub ? `${st.label} · ${sub}` : st.label}>
+            {/* Çevrimiçi ve kilitli: yeşil nokta; açık: yeşil nokta; çevrimdışı: bağlantı yok simgesi */}
+            {(st.dot || (b.unlocked && b.online)) && <span className="mr-1.5 inline-block size-2 rounded-full bg-emerald-500 align-middle" aria-hidden />}
+            {!b.online && b.paired && !b.needsSetup && <WifiOff className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />}
+            {st.label}
+            {sub && <span className="font-semibold text-slate-500"> · {sub}</span>}
           </div>
-          {openerLines(b).main && <div className="mt-1 truncate text-xs font-extrabold">{openerLines(b).main}</div>}
-          <div className={clsx('truncate text-2xs opacity-70', openerLines(b).main ? 'mt-0.5' : 'mt-1')}>{[openerLines(b).sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
-          {(versionPill(b) || osUpdatePill(b)) && (
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {versionPill(b) && (
-                <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone], 'gap-1', versionPill(b)!.fill !== undefined && 'relative overflow-hidden')} title={versionTitle(b, versionPill(b)!.label)}>
-                  {versionPill(b)!.fill !== undefined && (
-                    <span
-                      aria-hidden
-                      className={clsx('absolute inset-y-0 left-0 transition-[width] duration-700', versionPill(b)!.fill !== 'stripe' && 'bg-sky-500/30')}
-                      style={versionPill(b)!.fill === 'stripe' ? { ...STRIPE, width: '100%' } : { width: `${versionPill(b)!.fill as number}%` }}
-                    />
-                  )}
-                  <Monitor className="relative size-3 shrink-0" aria-hidden />
-                  <span className="relative truncate">{versionPill(b)!.label}</span>
-                </span>
-              )}
-              {osUpdatePill(b) && (
-                <span className={clsx(GLASS, GLASS_TONE.amber, 'gap-1')} title={osUpdatePill(b)!.title}>
-                  <Settings className="size-3 shrink-0" aria-hidden />
-                  <span className="truncate">{osUpdatePill(b)!.label}</span>
-                </span>
-              )}
+          {b.unlocked && op.main && (
+            <div className="mt-2 rounded-xl bg-emerald-50 px-2.5 py-1.5 text-xs font-extrabold text-emerald-800 ring-1 ring-emerald-200">
+              <div className="truncate">{op.main}</div>
+              {op.sub && <div className="truncate font-semibold opacity-80">{op.sub}</div>}
             </div>
           )}
-          {/* Çevrimiçi ve eski sürümdeki tahtada hapın altında sürüm ve bekleme nedeni */}
-          {(!versionPill(b) || versionPill(b)!.tone === 'amber') && updateText(b) && <div className={clsx('truncate text-2xs opacity-70', versionPill(b) && 'mt-1')}>{updateText(b)}</div>}
-          {setupGap(b) && (
-            <div className="mt-1.5 inline-flex max-w-full rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-extrabold text-amber-800" title={setupGap(b)!}>
-              <span className="truncate">Kurulum eksik</span>
-            </div>
-          )}
-          {Boolean(b.openFaults?.length) && (
-            <div className="mt-1.5 inline-flex max-w-full rounded-full bg-red-100 px-2 py-0.5 text-2xs font-extrabold text-red-700">
-              <span className="truncate">Arıza: {b.openFaults!.map((k) => BOARD_FAULT_LABELS[k] ?? k).join(', ')}</span>
-            </div>
+          {cardRows(b).length > 0 && (
+            <span className="mt-2 grid border-t border-slate-200 dark:border-white/10">
+              {cardRows(b).map((r) => (
+                <CardRow key={r.key} icon={r.icon} label={r.label} value={r.value} tone={r.tone} title={r.title} />
+              ))}
+            </span>
           )}
         </button>
         {Boolean(b.roomConflicts?.open) && (
-          <div className="px-4 pb-1">
-            <button
-              type="button"
-              onClick={() => setConflictsOf(b)}
-              title="Aynı saatte iki sınıfın dersi var: hangisinin bu atölyede olduğunu seçin"
-              className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-extrabold text-amber-800 ring-1 ring-amber-300 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-200 dark:ring-amber-500/40"
-            >
-              <AlertTriangle className="size-3" /> {b.roomConflicts!.open} çakışma
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setConflictsOf(b)}
+            title="Aynı saatte iki sınıfın dersi var: hangisinin bu atölyede olduğunu seçin"
+            className="mx-4 -mt-2 block text-left hover:bg-amber-50 dark:hover:bg-white/5"
+          >
+            <CardRow icon={<AlertTriangle className="size-3.5" />} label="Çakışma" value={`${b.roomConflicts!.open} saat · seçin`} tone="warn" title="Aynı saatte iki sınıfın dersi var: hangisinin bu atölyede olduğunu seçin" />
+          </button>
         )}
-        {canAct && (
-          <div className="mt-auto flex items-center gap-1.5 px-4 pb-3">
+        {canAct && (b.unlocked || manager) && (
+          <div className="mt-auto flex items-center gap-1.5 px-4 pt-1 pb-3">
             {b.unlocked ? (
               <button type="button" onClick={() => void act(b, 'lock')} disabled={Boolean(pending)} className={cardBtn}>
                 <Lock className="size-3.5" /> {pending === `${b.id}:lock` ? 'Kilitleniyor…' : 'Kilitle'}
               </button>
             ) : (
-              manager && (
-                <button type="button" onClick={() => void act(b, 'unlock')} disabled={Boolean(pending)} className={cardBtn}>
-                  <LockOpen className="size-3.5" /> {pending === `${b.id}:unlock` ? 'Açılıyor…' : 'Uzaktan aç'}
-                </button>
-              )
+              <button type="button" onClick={() => void act(b, 'unlock')} disabled={Boolean(pending)} className={cardBtn}>
+                <LockOpen className="size-3.5" /> {pending === `${b.id}:unlock` ? 'Açılıyor…' : 'Uzaktan aç'}
+              </button>
             )}
-            <BoardMenu
-              board={b}
-              isAdmin={manager}
-              onSettings={() => openEdit(b)}
-              onUpdate={() => void update(b)}
-              onReset={() => void act(b, 'reset')}
-              onRemoveCode={() => void getRemoveCode(b)}
-              onUninstall={() => void uninstall(b)}
-              onShutdown={() => void shutdown(b)}
-            />
           </div>
         )}
       </div>
@@ -1723,7 +1733,7 @@ export function BoardsPage() {
                     <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">
                       {g.title.toLocaleUpperCase('tr-TR')} · {g.rows.length} TAHTA
                     </h2>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
                       {g.rows.map(box)}
                     </div>
                   </Card>
@@ -1917,7 +1927,7 @@ export function BoardsPage() {
             >
               {editing && !dirty ? 'Kapat' : 'Vazgeç'}
             </Button>
-            {(!editing || dirty) && <Button loading={busy} disabled={!form.name.trim() || (!editing && form.code.trim().length !== 6)} onClick={() => void save()}>
+            {(!editing || dirty) && <Button loading={busy} disabled={(form.kind === 'workshop' && !form.name.trim()) || (!editing && form.code.trim().length !== 6)} onClick={() => void save()}>
               {editing ? 'Kaydet' : 'Eşleştir'}
             </Button>}
           </>
@@ -1944,6 +1954,22 @@ export function BoardsPage() {
               logAll={logAll}
               onLogAll={() => setLogAll(!logAll)}
               onChanged={refresh}
+              actions={
+                live.paired && !live.needsSetup ? (
+                  <BoardActions
+                    board={live}
+                    manager={manager}
+                    pending={pending}
+                    onLock={() => void act(live, 'lock')}
+                    onUnlock={() => void act(live, 'unlock')}
+                    onShutdown={() => void shutdown(live)}
+                    onUpdate={() => void update(live)}
+                    onReset={() => void act(live, 'reset')}
+                    onRemoveCode={() => void getRemoveCode(live)}
+                    onUninstall={() => void uninstall(live)}
+                  />
+                ) : undefined
+              }
             />
           )}
           {!editing && <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} options={options.data} />}
@@ -1955,64 +1981,48 @@ export function BoardsPage() {
 }
 
 const cardBtn =
-  'inline-flex h-8 items-center gap-1.5 rounded-full bg-white/85 px-3 text-xs font-extrabold text-slate-800 ring-1 ring-black/10 transition hover:bg-white disabled:opacity-60 dark:bg-white/10 dark:ring-white/15 dark:hover:bg-white/15';
+  'inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-xs font-extrabold text-ink ring-1 ring-slate-300 transition hover:bg-slate-50 disabled:opacity-60 dark:ring-white/20 dark:hover:bg-white/10';
 
-/** Tahta kartındaki "⋯" menüsü: seyrek ve riskli işlemler (riskliler kırmızı, en altta) */
-function BoardMenu({
-  board,
-  isAdmin,
-  onSettings,
-  onUpdate,
-  onReset,
-  onRemoveCode,
-  onUninstall,
-  onShutdown,
-}: {
-  board: Board;
-  isAdmin: boolean;
-  onShutdown: () => void;
-  onSettings: () => void;
-  onUpdate: () => void;
-  onReset: () => void;
-  onRemoveCode: () => void;
-  onUninstall: () => void;
-}) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const item = (label: string, icon: React.ReactNode, onClick: () => void, danger = false) => (
+/**
+ * Tahta penceresindeki "İşlemler" bölümü ("⋯" menüsünün yerine): sık işlem üstte, bakım ortada, geri dönüşü olmayan
+ * işler en altta ve kırmızı. Onay kuralları işlemlerin kendisinde aynen kalır.
+ */
+function BoardActions({ board, manager, pending, onLock, onUnlock, onShutdown, onUpdate, onReset, onRemoveCode, onUninstall }: { board: Board; manager: boolean; pending: string | null; onLock: () => void; onUnlock: () => void; onShutdown: () => void; onUpdate: () => void; onReset: () => void; onRemoveCode: () => void; onUninstall: () => void }) {
+  const item = (label: string, icon: ReactNode, onClick: () => void, hint?: string, tone?: 'delete') => (
     <button
       type="button"
-      role="menuitem"
-      onClick={() => {
-        setOpen(false);
-        onClick();
-      }}
+      onClick={onClick}
+      disabled={Boolean(pending)}
       className={clsx(
-        'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold',
-        danger ? 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/10' : 'text-ink hover:bg-slate-100 dark:hover:bg-white/10',
+        'flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-extrabold transition disabled:opacity-60 [&>svg]:size-4 [&>svg]:shrink-0',
+        tone === 'delete' ? DELETE_TONE : 'bg-surface text-ink ring-1 ring-slate-200 hover:bg-slate-50 dark:ring-white/15 dark:hover:bg-white/10',
       )}
     >
       {icon}
-      {label}
+      <span className="min-w-0">
+        {label}
+        {hint && <span className="block text-xs font-semibold opacity-70">{hint}</span>}
+      </span>
     </button>
   );
+  const group = (title: string, children: ReactNode) => (
+    <div>
+      <div className="mb-1.5 text-xs font-extrabold text-slate-500">{title}</div>
+      <div className="grid gap-2 sm:grid-cols-2">{children}</div>
+    </div>
+  );
+  const first = board.unlocked
+    ? item(pending === `${board.id}:lock` ? 'Kilitleniyor…' : 'Kilitle', <Lock />, onLock)
+    : manager
+      ? item(pending === `${board.id}:unlock` ? 'Açılıyor…' : 'Uzaktan aç', <LockOpen />, onUnlock)
+      : null;
+  const off = manager && board.online ? item('Tahtayı kapat', <Power />, onShutdown) : null;
   return (
-    <>
-      <button ref={ref} type="button" aria-label={`${board.name}: diğer işlemler`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={clsx(cardBtn, 'px-2')}>
-        <Dots className="size-4" />
-      </button>
-      <Popover anchor={ref.current} open={open} onClose={() => setOpen(false)} width={250}>
-        <div role="menu" className="grid gap-0.5">
-          {item('Şimdi güncelle', <RefreshCw className="size-4" />, onUpdate)}
-          {item('Anahtarı yenile', <KeyRound className="size-4" />, onReset)}
-          {item('Ayarlar', <Settings className="size-4" />, onSettings)}
-          {isAdmin && board.online && item('Tahtayı kapat', <Power className="size-4" />, onShutdown)}
-          {isAdmin && item('İnternet yoksa: kaldırma kodu', <KeyRound className="size-4" />, onRemoveCode)}
-          {isAdmin && <div className="my-1 border-t border-slate-100 dark:border-white/10" />}
-          {isAdmin && item('Programı tahtadan kaldır', <Trash2 className="size-4" />, onUninstall, true)}
-        </div>
-      </Popover>
-    </>
+    <div className="space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200 dark:bg-white/5 dark:ring-white/10">
+      {(first || off) && group('İşlemler', <>{first}{off}</>)}
+      {group('Bakım', <>{item('Şimdi güncelle', <RefreshCw />, onUpdate, 'Tahta programını')}{item('Anahtarı yenile', <KeyRound />, onReset, 'Bağlantı yeniden kurulur')}</>)}
+      {manager && group('Programı kaldırma', <>{item('Kaldırma kodu', <KeyRound />, onRemoveCode, 'Tahta internete bağlı değilse')}{item('Programı tahtadan kaldır', <Trash2 />, onUninstall, undefined, 'delete')}</>)}
+    </div>
   );
 }
 

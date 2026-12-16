@@ -592,18 +592,26 @@ süresi bitince doğru şekilde kilitleniyordu.
 - **Görünen ad** (`boards.name`): sınıf tahtasında sunucu sınıfın adını yazar (ana programın öneki yazılmaz; formdan
   gelen ad yok sayılır). Atölyede atölye/laboratuvar adıdır ve zorunludur. Bildirimler, kayıtlar ve onay pencereleri
   bu adı kullanır; böylece tahta adı boş olsa da hiçbir yerde ad boş kalmaz.
-- **Kart (panel ve telefon):** üstte küçük harfle tür ("SINIF" ya da atölye/laboratuvar), altında büyük sınıf ya da
-  atölye adı, onun altında "Tahta adı: A-Kat1-03" (yazılmadıysa satır yok).
-- **Güncelleme hapları (tasarım B):** tahta programı hapı tahta simgesiyle ("Güncel 0.30.0", "Güncelleme bekliyor"),
-  Pardus hapı dişli simgesiyle ve "Pardus:" önekiyle ("Pardus: 143", "Pardus: yeniden başlatılacak"). Üzerine gelince
-  tam açıklama çıkar.
+- **Kart (tasarım D + E şeridi, panel ve telefon):** türü yazan üst başlık yoktur. Büyük sınıf ya da atölye adı, altında
+  "Tahta adı: A-Kat1-03" (yazılmadıysa yok), sonra durum ("Kilitli · bugün açılmadı"). Açık tahtada açan kişi ve saat
+  yeşil kutuda yazar. Kartın üstünde (telefonda solunda) renkli şerit durumu gösterir: kilitli gri, açık yeşil, sınav ve
+  kurulum sarı, sorun kırmızı; çevrimdışı kart kesik çizgilidir.
+- **Bilgi satırları:** her kartta aynı sırada **Program** (tahta programı: "Güncel · 0.30.0", "Bekliyor · 0.29.2",
+  "Açılınca güncellenir", güncellenirken yüzde), **Pardus** (işletim sistemi: "143 paket bekliyor", "Yeniden
+  başlatılacak", "Güncel"; tahta bağlı değilse eski sayı gösterilmez, "Bilinmiyor" yazar), **Kurulum** ("Tamam", "3
+  eksik", "Bekliyor"); gerekince **Çakışma** (tıklanınca seçim penceresi açılır) ve **Arıza**. Yeşil sorun yok, sarı
+  bekleyen iş, kırmızı müdahale gerekir. Panelde satırın üzerine gelince tam açıklama çıkar; telefonda aynı bilgiler
+  satırın altında simgeli kısa yazılardır ("Program güncel", "Pardus 143 paket", "Kurulum tamam").
+- **İşlemler:** kartta yalnızca Kilitle / Uzaktan aç durur; "⋯" menüsü yoktur. Öteki işlemler tahtanın penceresindeki
+  "İşlemler" bölümündedir: İşlemler (Kilitle ya da Uzaktan aç, Tahtayı kapat), Bakım (Şimdi güncelle, Anahtarı
+  yenile), Programı kaldırma (Kaldırma kodu, Programı tahtadan kaldır; kırmızı). Onay kuralları değişmedi.
 - **Geçiş (0096):** sınıf tahtalarının görünen adı bir kez sınıfın adından yazıldı ("10-B tahtası" → "10-B"); tahta
   adı (eski "Yer adı") ve atölye adları olduğu gibi kaldı.
 
 ## Uzaktan kapatma (0.30.0)
 
 - **Kim kapatır:** İdare ve tahta sorumluları her tahtayı; öğretmen yalnızca kendi açtığı tahtayı, ders sürerken
-  (tahta açıkken). Telefonda tahta ekranındaki "Tahtayı kapat", panelde tahta kartının menüsündeki "Tahtayı kapat".
+  (tahta açıkken). Telefonda tahta ekranındaki "Tahtayı kapat", panelde tahtanın penceresindeki "İşlemler" bölümünde "Tahtayı kapat".
   Onay penceresi: "X kapatılsın mı? Yeniden açmak için tahtadaki güç düğmesine basılır."
 - **Toplu kapatma:** Yalnızca idare ve tahta sorumluları; seçili kat ya da alan (kilitlemeyle aynı kapsam). En ağır
   koruma (KURALLAR 3.5): önce kapanacak tahta sayısı yazılır, sonra basılı tutulur. Sayı önce sunucudan alınır;

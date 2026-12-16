@@ -1,4 +1,4 @@
-import { boardOfflineState, boardShutdownAllText, boardShutdownSkipped, errorText, zoneKey, zoneNames, type BoardShutdownAllPreview, type BoardShutdownAllResult } from '@okulpano/shared';
+import { BOARD_FAULT_LABELS, boardOfflineState, boardShutdownAllText, formalName, type BoardFaultKind, boardShutdownSkipped, errorText, zoneKey, zoneNames, type BoardShutdownAllPreview, type BoardShutdownAllResult } from '@okulpano/shared';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -14,9 +14,8 @@ import { FilePanel } from '../../src/boardFiles.tsx';
 import { SendPanel } from '../../src/boardLink.tsx';
 import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { PlanPanel, type PlanRow } from '../../src/boardPlan.tsx';
-import { ExamPanel, isTrouble, NoticePanel, UnlockCard, updateProgress, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
+import { ExamPanel, isTrouble, NoticePanel, UnlockCard, updateProgress, useBoards, versionBehind, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
-import { ConflictPill } from '../../src/roomConflicts.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles, font } from '../../src/theme.ts';
 import { Banner, Button, Card, Chip, confirm, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, T } from '../../src/ui.tsx';
@@ -55,24 +54,44 @@ const WORKSHOP = '__atolye__';
 /** Atölye alanı süzgeci: önek + alan adı */
 const ZONE = '__alan__';
 
-/** Güncelleme sürerken ilerleme hapı (tasarım 2A): iniyorsa yüzde kadar dolar, kurulurken tam dolu ve soluk */
-function UpdatePill({ b }: { b: BoardRow }) {
+type Fact = { icon: string; text: string; color: string };
+
+/**
+ * Satırın bilgi şeridi (tasarım D): tahta programı, Pardus, kurulum; gerekince çakışma ve arıza. Her satırda aynı
+ * sırada durur; yeşil sorun yok, turuncu bekleyen iş, kırmızı müdahale gerekir.
+ */
+function factsOf(b: BoardRow): Fact[] {
+  if (!b.paired) return [];
+  const f: Fact[] = [];
   const p = updateProgress(b);
-  if (!p) return null;
-  const label = p.state === 'installing' ? 'Kuruluyor…' : p.pct === null ? 'Güncelleniyor' : `Güncelleniyor · %${p.pct}`;
-  return (
-    <View
-      accessibilityLabel={`Tahta programı: ${label.toLocaleLowerCase('tr')}`}
-      style={{ alignSelf: 'flex-start', marginTop: 5, borderRadius: 99, overflow: 'hidden', backgroundColor: colors.infoSoft, borderWidth: 1, borderColor: colors.info }}
-    >
-      <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${p.state === 'installing' ? 100 : (p.pct ?? 0)}%`, backgroundColor: colors.info, opacity: p.state === 'installing' ? 0.18 : 0.25 }} />
-      {/* Tasarım B: tahta programı hapı tahta simgesiyle (Pardus güncellemelerinden ayrılsın) */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 2 }}>
-        <Icon name="desktop-outline" size={11} color={colors.info} />
-        <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.info }}>{label}</Text>
-      </View>
-    </View>
-  );
+  if (p) f.push({ icon: 'desktop-outline', text: p.state === 'installing' ? 'Program kuruluyor…' : p.pct === null ? 'Program güncelleniyor' : `Program güncelleniyor · %${p.pct}`, color: colors.info });
+  else if (b.agentVersion && versionBehind(b)) f.push({ icon: 'desktop-outline', text: b.online ? 'Program bekliyor' : 'Program açılınca güncellenir', color: b.online ? colors.warning : colors.danger });
+  else if (b.agentVersion) f.push({ icon: 'desktop-outline', text: 'Program güncel', color: colors.success });
+  // Pardus (işletim sistemi): bağlı olmayan tahtanın eski sayısı gösterilmez
+  const os = b.health?.osUpdates as { pending?: number; reboot?: boolean } | undefined;
+  if (!b.online || !os) f.push({ icon: 'settings-outline', text: 'Pardus bilinmiyor', color: colors.faint });
+  else if (os.reboot) f.push({ icon: 'settings-outline', text: 'Pardus yeniden başlatılacak', color: colors.warning });
+  else if (os.pending) f.push({ icon: 'settings-outline', text: `Pardus ${os.pending} paket`, color: colors.warning });
+  else f.push({ icon: 'settings-outline', text: 'Pardus güncel', color: colors.success });
+  const items = b.setup && 'items' in b.setup ? b.setup : null;
+  const miss = items && !items.legacy ? Object.values(items.items).filter((v) => v === 'todo' || v === 'later' || v === 'bad').length : 0;
+  if (!b.needsSetup) f.push(miss ? { icon: 'checkbox-outline', text: `Kurulum ${miss} eksik`, color: colors.warning } : { icon: 'checkbox-outline', text: 'Kurulum tamam', color: colors.success });
+  if (b.roomConflicts?.open) f.push({ icon: 'warning-outline', text: `${b.roomConflicts.open} çakışma`, color: colors.warning });
+  if (b.openFaults?.length) f.push({ icon: 'alert-circle-outline', text: `Arıza: ${b.openFaults.map((k) => BOARD_FAULT_LABELS[k as BoardFaultKind] ?? k).join(', ')}`, color: colors.danger });
+  return f;
+}
+
+/** Satırın solundaki renkli şerit (tasarım E): kilitli gri, açık yeşil, sınav ve kurulum sarı, sorun kırmızı */
+function stripeOf(b: BoardRow): string {
+  if (b.removeRequested || b.condition === 'ui' || b.condition === 'unlocked') return colors.danger;
+  if (b.needsSetup || b.exam) return colors.gold;
+  if (b.unlocked) return colors.success;
+  if (!b.online) {
+    const t = boardOfflineState(b).tone;
+    return t === 'red' ? colors.danger : t === 'amber' ? colors.warning : 'transparent';
+  }
+  // Kilitli: iki temada da seçilen orta gri
+  return '#a8a29e';
 }
 
 /** Bento özetinin küçük kutusu (tasarım A): açık ve sorunlu tahta sayısı */
@@ -89,42 +108,55 @@ function Mini({ n, label, bg, fg }: { n: number; label: string; bg: string; fg: 
 const rank = (b: BoardRow) => (b.unlocked && !b.exam ? 0 : b.exam ? 1 : b.online ? 2 : 3);
 
 /**
- * Tahta satırı (tasarım 3A): durum noktası, ad (iki satıra kadar), yer adı ve kısa durum. Kendi dersinin kilitli
- * tahtasında "Aç" düğmesi (parmak izi); öteki satırlar tahtanın ekranına gider.
+ * Tahta satırı (tasarım D + E şeridi): solda durum şeridi, ad (iki satıra kadar), tahta adı ve durum, açıksa açan,
+ * altında bilgi şeridi. Kendi dersinin kilitli tahtasında "Aç" düğmesi (parmak izi); öteki satırlar tahtanın ekranına gider.
  */
-function BoardLine({ b, mine, first, kindLabel, onOpen, opening, onPress }: { b: BoardRow; mine: boolean; first: boolean; kindLabel: string; onOpen?: () => void; opening?: boolean; onPress: () => void }) {
+function BoardLine({ b, mine, first, onOpen, opening, onPress }: { b: BoardRow; mine: boolean; first: boolean; onOpen?: () => void; opening?: boolean; onPress: () => void }) {
   const t = toneOf(b);
-  // Üstte sınıf ya da atölye/laboratuvar adı, altında tahta adı (krokideki kod; yazılmadıysa satır yok)
+  // Büyük yazan ad: sınıf ya da atölye/laboratuvar adı; altında tahta adı (krokideki kod; yazılmadıysa yok)
   const name = b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name;
   const code = b.placeName?.trim() || null;
   const state = mine && t.kind === 'locked' ? 'Dersiniz · kilitli' : t.label;
-  const meta = [state, b.unlocked?.by && !b.exam ? b.unlocked.by : null].filter(Boolean).join(' · ');
+  const opener = b.unlocked && !b.exam ? (b.unlocked.by ? `${formalName(b.unlocked.by)} açtı` : null) : null;
   const offline = t.kind === 'offline';
+  const facts = factsOf(b);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${kindLabel} ${name}${code ? `, tahta adı ${code}` : ''}, ${meta}`}
+      accessibilityLabel={`${name}${code ? `, tahta adı ${code}` : ''}, ${state}${opener ? `, ${opener}` : ''}${facts.length ? `. ${facts.map((x) => x.text).join(', ')}` : ''}`}
       onPress={onPress}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 14, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
     >
+      <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: stripeOf(b) }} />
       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: offline ? 'transparent' : mine && t.kind === 'locked' ? colors.primary : t.kind === 'locked' ? colors.faint : t.dot, borderWidth: offline ? 1.5 : 0, borderStyle: 'dashed', borderColor: t.dot }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: font.xs, fontWeight: '800', letterSpacing: 0.6, color: colors.faint }} numberOfLines={1}>
-          {kindLabel.toLocaleUpperCase('tr')}
-        </Text>
         <Text style={{ fontSize: font.base, fontWeight: '800', color: offline ? colors.muted : colors.ink }} numberOfLines={2}>
           {name}
         </Text>
-        {code && (
-          <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.muted, marginTop: 1 }} numberOfLines={1}>
-            Tahta adı: <Text style={{ fontWeight: '800', color: offline ? colors.muted : colors.ink }}>{code}</Text>
+        <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.muted, marginTop: 1 }} numberOfLines={2}>
+          {code && (
+            <>
+              Tahta adı: <Text style={{ fontWeight: '800', color: offline ? colors.muted : colors.ink }}>{code}</Text>
+              {' · '}
+            </>
+          )}
+          <Text style={{ color: t.kind ? colors.muted : t.fg }}>{state}</Text>
+        </Text>
+        {opener && (
+          <Text style={{ fontSize: font.sm, fontWeight: '800', color: colors.success, marginTop: 1 }} numberOfLines={1}>
+            {opener}
           </Text>
         )}
-        <Text style={{ fontSize: font.sm, fontWeight: '600', color: t.kind ? colors.faint : t.fg, marginTop: 1 }} numberOfLines={2}>
-          {meta}
-        </Text>
-        <UpdatePill b={b} />
-        <ConflictPill count={b.roomConflicts?.open ?? 0} />
+        {facts.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2, marginTop: 5 }}>
+            {facts.map((x) => (
+              <View key={x.icon + x.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                <Icon name={x.icon as 'desktop-outline'} size={12} color={x.color} />
+                <Text style={{ fontSize: font.xs, fontWeight: '800', color: x.color }}>{x.text}</Text>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
       {onOpen ? (
         <Button size="sm" icon="finger-print" loading={opening} onPress={onOpen}>
@@ -439,7 +471,6 @@ function TahtaListesi() {
                     key={b.id}
                     b={b}
                     first={i === 0}
-                    kindLabel={b.kind === 'workshop' ? room.one : 'Sınıf'}
                     mine={b.id === myBoard}
                     onOpen={bio.lesson?.id === b.id ? () => void bio.unlock() : undefined}
                     opening={bio.busy}
