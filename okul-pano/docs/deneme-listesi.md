@@ -3,6 +3,15 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Blok ders tek kart; mobil 1.54.51)
+
+- [ ] Web › Zil Saatleri › düzeni düzenle: bir teneffüste "Blok yap" deyince iki ders mor tek kartta "3–4. Ders · Blok 10:10–11:30" olarak birleşiyor, sonraki dersler teneffüs kadar öne kayıyor
+- [ ] Blok kartında "Ayır" deyince araya düzenin teneffüs süresi geri geliyor, sonraki dersler kayıyor; üç derslik blokta iki teneffüs ekleniyor
+- [ ] Telefon › Zil Saatleri › düzeni düzenle: teneffüs satırında "Blok yap" var (öğle arasında yok); blok kartında ders saatleri alt alta ("3. ders 10:10–10:50", "4. ders 10:50–11:30")
+- [ ] Telefon: blok kartında "Ayır" bloğu çözüyor; kaydedince web ile aynı görünüyor
+- [ ] Bugün görünümünde blok içindeki şu anki ders mavi satırla öne çıkıyor
+- [ ] Açık ve koyu temada mor kart ve düğmeler okunuyor
+
 ## 16 Aralık 2026 (Sekme geçişinde kayma kaldırıldı; mobil 1.54.50)
 
 - [ ] Alt menüde sekmeler arasında geçerken sayfa yana kaymaz, yeni sayfa hemen görünür.

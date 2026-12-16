@@ -129,11 +129,36 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
     const gap = gapAfter(i) ?? 0;
     commit(lessons.map((p, j) => (j > i ? { ...p, start: addMinutes(p.start, -gap), end: addMinutes(p.end, -gap) } : p)).map((p, j) => (j === i + 1 ? { ...p, block: true } : p)));
   };
-  /** Bloğu çözer: araya teneffüs (düzenin teneffüs süresi) konur, sonraki dersler kayar */
-  const makeBreak = (i: number) => {
+  /** Bloğu çözer: blok içindeki derslerin arasına teneffüs (düzenin teneffüs süresi) konur, sonraki dersler kayar */
+  const splitBlock = (first: number, last: number) => {
     const brk = gen.breakMin || defaultGen.breakMin;
-    commit(lessons.map((p, j) => (j > i ? { ...p, start: addMinutes(p.start, brk), end: addMinutes(p.end, brk) } : p)).map((p, j) => (j === i + 1 ? { ...p, block: false } : p)));
+    commit(
+      lessons.map((p, j) => {
+        const push = brk * Math.max(0, Math.min(j, last) - first);
+        return j > first ? { ...p, start: addMinutes(p.start, push), end: addMinutes(p.end, push), ...(j <= last ? { block: false } : {}) } : p;
+      }),
+    );
   };
+  /** Ardışık blok dersler tek grup (tek kart) olarak çizilir */
+  const groups: { first: number; last: number }[] = [];
+  lessons.forEach((p, i) => {
+    const g = groups[groups.length - 1];
+    if (g && p.block && i > 0) g.last = i;
+    else groups.push({ first: i, last: i });
+  });
+  const lessonRow = (p: Period, i: number) => (
+    <div key={`${i}-${p.start}`} className="flex items-center gap-2">
+      <span className="w-[5.5rem] shrink-0 rounded-lg bg-slate-100 py-1.5 text-center text-sm font-bold text-ink">{i + 1}. Ders</span>
+      <TimeBox value={p.start} onChange={(t) => updatePeriod(i, { start: t })} label={`${i + 1}. ders başlangıç`} className="w-[4.6rem] rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-center text-sm font-bold text-ink tabular-nums" />
+      <span className="text-slate-400">–</span>
+      <TimeBox value={p.end} onChange={(t) => updatePeriod(i, { end: t })} label={`${i + 1}. ders bitiş`} className="w-[4.6rem] rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-center text-sm font-bold text-ink tabular-nums" />
+      <span className="w-12 text-xs font-semibold text-slate-400 tabular-nums">{len(p)} dk</span>
+      <span className="flex-1" />
+      <IconButton label={`${i + 1}. dersi sil`} tone="delete" onClick={() => removeAt(i)}>
+        <Trash2 className="size-4" />
+      </IconButton>
+    </div>
+  );
   const nextNew = newAfter(lessons.length - 1);
 
   return (
@@ -196,37 +221,39 @@ function Editor({ form, classes, lunchThresholdMin }: { form: ReturnType<typeof 
           </div>
         )}
         <div className="space-y-1">
-          {lessons.map((p, i) => {
+          {groups.map(({ first, last }) => {
+            const i = last;
             const gap = gapAfter(i);
-            const block = Boolean(lessons[i + 1]?.block);
-            const lunch = !block && lessons[i + 1]?.no === lunchNo;
+            const lunch = lessons[i + 1]?.no === lunchNo;
+            const rows = lessons.slice(first, last + 1).map((p, k) => lessonRow(p, first + k));
             return (
-              <div key={`${i}-${p.start}`}>
-                <div className="flex items-center gap-2">
-                  <span className="w-[5.5rem] shrink-0 rounded-lg bg-slate-100 py-1.5 text-center text-sm font-bold text-ink">{i + 1}. Ders</span>
-                  <TimeBox value={p.start} onChange={(t) => updatePeriod(i, { start: t })} label={`${i + 1}. ders başlangıç`} className="w-[4.6rem] rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-center text-sm font-bold text-ink tabular-nums" />
-                  <span className="text-slate-400">–</span>
-                  <TimeBox value={p.end} onChange={(t) => updatePeriod(i, { end: t })} label={`${i + 1}. ders bitiş`} className="w-[4.6rem] rounded-lg border border-slate-200 bg-surface px-2 py-1.5 text-center text-sm font-bold text-ink tabular-nums" />
-                  <span className="w-12 text-xs font-semibold text-slate-400 tabular-nums">{len(p)} dk</span>
-                  <span className="flex-1" />
-                  <IconButton label={`${i + 1}. dersi sil`} tone="delete" onClick={() => removeAt(i)}>
-                    <Trash2 className="size-4" />
-                  </IconButton>
-                </div>
-                {gap !== null && block && (
-                  <div className="my-1 ml-[6rem] flex items-center gap-2 rounded-xl bg-tile-lilac py-1 pr-1.5 pl-3 text-xs font-semibold text-tile-lilac-ink">
-                    <Link2 className="size-3.5" />
-                    <span>Blok · teneffüs yok, tahta kilitlenmez</span>
-                    <button
-                      type="button"
-                      onClick={() => makeBreak(i)}
-                      className="ml-auto rounded-lg bg-surface/80 px-2 py-0.5 text-2xs font-bold ring-1 ring-black/5 hover:bg-surface"
-                    >
-                      Teneffüs yap
-                    </button>
+              <div key={`${first}-${lessons[first]!.start}`}>
+                {first === last ? (
+                  rows
+                ) : (
+                  <div className="space-y-1 rounded-xl border-[1.5px] border-tile-lilac-ink/25 bg-tile-lilac/40 p-2 dark:border-tile-lilac-ink/40">
+                    <div className="flex items-center gap-2 pb-1 pl-1 text-sm font-bold text-tile-lilac-ink">
+                      <Link2 className="size-4" />
+                      <span>
+                        {first + 1}–{last + 1}. Ders
+                      </span>
+                      <span className="rounded-full bg-tile-lilac px-2 py-0.5 text-2xs font-bold">
+                        Blok · {lessons[first]!.start}–{lessons[last]!.end}
+                      </span>
+                      <span className="hidden text-2xs font-semibold opacity-80 sm:inline">Teneffüs yok, tahta kilitlenmez</span>
+                      <button
+                        type="button"
+                        onClick={() => splitBlock(first, last)}
+                        title="Derslerin arasına teneffüs konur; sonraki dersler kayar"
+                        className="ml-auto rounded-lg bg-surface/80 px-2 py-0.5 text-2xs font-bold ring-1 ring-black/5 hover:bg-surface"
+                      >
+                        Ayır
+                      </button>
+                    </div>
+                    {rows}
                   </div>
                 )}
-                {gap !== null && !block && (
+                {gap !== null && (
                   <div
                     className={clsx(
                       'my-1 ml-[6rem] flex items-center gap-2 rounded-xl py-1 pr-1.5 pl-3 text-xs font-semibold',

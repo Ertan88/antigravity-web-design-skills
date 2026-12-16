@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Sheet, SheetScroll } from './sheet.tsx';
 import { TimeField } from './timePick.tsx';
 import { centeredText, Text } from './text.tsx';
-import { colors, font } from './theme.ts';
+import { colors, font, tiles } from './theme.ts';
 import { Button, Chip, Field, Icon, T } from './ui.tsx';
 
 /** Zil düzeni (web ile aynı kayıt) */
@@ -96,7 +96,29 @@ export function Stepper({ label, value, onChange, step = 5, min = 0, max = 600, 
 }
 
 /** Ders ve aralar: ders satırı, altında ara (teneffüs / öğle arası). Satıra dokunulursa onPeriod. */
-export function PeriodList({ periods, lunchThresholdMin, onPeriod, gapControls, nowNo, pastNos, note, elevated }: {
+/** Blok yap: `afterNo` dersinden sonraki ara kalkar, sonraki dersler o kadar öne kayar (ders numaraları aynı kalır) */
+export function blockAfter(periods: readonly Period[], afterNo: number): Period[] {
+  const ps = sortPeriods(periods);
+  const i = ps.findIndex((p) => p.no === afterNo);
+  const next = ps[i + 1];
+  if (i < 0 || !next) return ps;
+  return shiftPeriods(ps, next.no, -gapMin(ps[i]!, next)).map((p) => (p.no === next.no ? { ...p, block: true } : p));
+}
+
+/** Bloğu ayırır: bloktaki derslerin arasına `breakMin` dakikalık teneffüs konur, sonraki dersler kayar */
+export function splitBlock(periods: readonly Period[], firstNo: number, lastNo: number, breakMin: number): Period[] {
+  const ps = sortPeriods(periods);
+  const f = ps.findIndex((p) => p.no === firstNo);
+  const l = ps.findIndex((p) => p.no === lastNo);
+  if (f < 0 || l <= f) return ps;
+  return ps.map((p, j) => {
+    if (j <= f) return p;
+    const push = breakMin * (Math.min(j, l) - f);
+    return { ...p, start: fmt(toMin(p.start) + push), end: fmt(toMin(p.end) + push), ...(j <= l ? { block: false } : {}) };
+  });
+}
+
+export function PeriodList({ periods, lunchThresholdMin, onPeriod, gapControls, nowNo, pastNos, note, elevated, onBlock, onSplit }: {
   periods: readonly Period[];
   lunchThresholdMin: number;
   onPeriod?: (p: Period) => void;
@@ -107,47 +129,99 @@ export function PeriodList({ periods, lunchThresholdMin, onPeriod, gapControls, 
   note?: (p: Period) => string | null;
   /** Üst katmanın (alt sayfa) içinde: satırlar kart zemini ve ince çerçeveyle ayrışır (iki tema) */
   elevated?: boolean;
+  /** Teneffüs satırında "Blok yap" (öğle arasında yok) */
+  onBlock?: (afterNo: number) => void;
+  /** Blok kartında "Ayır" */
+  onSplit?: (firstNo: number, lastNo: number) => void;
 }) {
   const ps = sortPeriods(periods);
+  // Ardışık blok dersler tek kart olarak çizilir
+  const groups: Period[][] = [];
+  ps.forEach((p, i) => {
+    const g = groups[groups.length - 1];
+    if (g && p.block && i > 0) g.push(p);
+    else groups.push([p]);
+  });
+  const lilac = tiles.lilac;
   return (
     <View style={{ gap: 5 }}>
-      {ps.map((p, i) => {
-        const next = ps[i + 1];
-        const gap = next ? gapMin(p, next) : 0;
+      {groups.map((g) => {
+        const first = g[0]!;
+        const last = g[g.length - 1]!;
+        const next = ps[ps.indexOf(last) + 1];
+        const gap = next ? gapMin(last, next) : 0;
         const lunch = gap >= lunchThresholdMin;
-        const now = nowNo === p.no;
-        const past = pastNos?.has(p.no);
         return (
-          <View key={p.no} style={{ gap: 5 }}>
-            <Pressable
-              disabled={!onPeriod}
-              accessibilityRole={onPeriod ? 'button' : undefined}
-              accessibilityLabel={`${p.no}. ders ${p.start}–${p.end}`}
-              onPress={() => onPeriod?.(p)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 9, opacity: past ? 0.5 : 1 }}
-            >
-              <View style={{ width: 46 }}>
-                <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{p.start}</Text>
-                <Text style={{ fontSize: 10.5, fontWeight: '600', color: colors.faint }}>{p.end}</Text>
+          <View key={first.no} style={{ gap: 5 }}>
+            {g.length === 1 ? (
+              <LessonRow p={first} now={nowNo === first.no} past={Boolean(pastNos?.has(first.no))} onPeriod={onPeriod} note={note} elevated={elevated} />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9, opacity: g.every((p) => pastNos?.has(p.no)) ? 0.5 : 1 }}>
+                <View style={{ width: 46, paddingTop: 8 }}>
+                  <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{first.start}</Text>
+                  <Text style={{ fontSize: 10.5, fontWeight: '600', color: colors.faint }}>{last.end}</Text>
+                </View>
+                <View style={{ flex: 1, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, gap: 4, backgroundColor: lilac.bg, borderWidth: 1, borderColor: lilac.sub }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Icon name="link" size={15} color={lilac.fg} />
+                    <Text style={{ flex: 1, fontSize: font.md, fontWeight: '800', color: lilac.fg }}>
+                      {first.no}–{last.no}. Ders · Blok
+                    </Text>
+                    {onSplit && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${first.no}–${last.no}. ders bloğunu ayır`}
+                        hitSlop={8}
+                        onPress={() => onSplit(first.no, last.no)}
+                        style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: lilac.chip, borderWidth: 1, borderColor: lilac.sub }}
+                      >
+                        <Text style={{ fontSize: font.xs, fontWeight: '800', color: lilac.fg }}>Ayır</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  {g.map((p) => {
+                    const now = nowNo === p.no;
+                    return (
+                      <Pressable
+                        key={p.no}
+                        disabled={!onPeriod}
+                        accessibilityRole={onPeriod ? 'button' : undefined}
+                        accessibilityLabel={`${p.no}. ders ${p.start}–${p.end}`}
+                        onPress={() => onPeriod?.(p)}
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: now ? colors.primary : lilac.chip, opacity: pastNos?.has(p.no) ? 0.6 : 1 }}
+                      >
+                        <Text style={{ fontSize: font.sm, fontWeight: '700', color: now ? colors.onPrimary : lilac.fg }}>{p.no}. ders</Text>
+                        <Text style={{ fontSize: font.sm, fontWeight: '700', color: now ? colors.onPrimary : lilac.fg, fontVariant: ['tabular-nums'] }}>
+                          {p.start}–{p.end}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, backgroundColor: now ? colors.primary : elevated ? colors.card : colors.primarySoft, borderWidth: elevated && !now ? 1 : 0, borderColor: colors.borderStrong }}>
-                <Text style={{ fontSize: font.md, fontWeight: '700', color: now ? colors.onPrimary : colors.ink }}>{p.no}. Ders</Text>
-                <Text style={{ fontSize: font.xs, fontWeight: '600', color: now ? colors.onPrimary : colors.subtle }}>{note?.(p) ?? `${toMin(p.end) - toMin(p.start)} dk`}</Text>
-              </View>
-            </Pressable>
+            )}
             {next && (
               <View style={{ marginLeft: 55, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2, backgroundColor: lunch ? colors.goldSoft : colors.successSoft }}>
                 {gapControls && (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`${p.no}. dersten sonraki arayı 5 dakika kısalt`} disabled={gap < 5} hitSlop={8} onPress={() => gapControls(p.no, -5)}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${last.no}. dersten sonraki arayı 5 dakika kısalt`} disabled={gap < 5} hitSlop={8} onPress={() => gapControls(last.no, -5)}>
                     <Text style={{ fontSize: font.sm, fontWeight: '800', color: lunch ? colors.gold : colors.success, opacity: gap < 5 ? 0.4 : 1 }}>−5</Text>
                   </Pressable>
                 )}
-                <Text style={{ fontSize: font.xs, fontWeight: '700', color: lunch ? colors.gold : colors.success }}>
-                  {next.block && gap === 0 ? 'Blok · teneffüs yok' : `${lunch ? 'Öğle arası' : 'Teneffüs'} · ${gap} dk`}
-                </Text>
+                <Text style={{ fontSize: font.xs, fontWeight: '700', color: lunch ? colors.gold : colors.success }}>{`${lunch ? 'Öğle arası' : 'Teneffüs'} · ${gap} dk`}</Text>
                 {gapControls && (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`${p.no}. dersten sonraki arayı 5 dakika uzat`} hitSlop={8} onPress={() => gapControls(p.no, 5)}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${last.no}. dersten sonraki arayı 5 dakika uzat`} hitSlop={8} onPress={() => gapControls(last.no, 5)}>
                     <Text style={{ fontSize: font.sm, fontWeight: '800', color: lunch ? colors.gold : colors.success }}>+5</Text>
+                  </Pressable>
+                )}
+                {onBlock && !lunch && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${last.no}. ve ${next.no}. dersi blok yap`}
+                    hitSlop={8}
+                    onPress={() => onBlock(last.no)}
+                    style={{ marginLeft: 2, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong }}
+                  >
+                    <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.ink }}>Blok yap</Text>
                   </Pressable>
                 )}
               </View>
@@ -156,6 +230,27 @@ export function PeriodList({ periods, lunchThresholdMin, onPeriod, gapControls, 
         );
       })}
     </View>
+  );
+}
+
+function LessonRow({ p, now, past, onPeriod, note, elevated }: { p: Period; now: boolean; past: boolean; onPeriod?: (p: Period) => void; note?: (p: Period) => string | null; elevated?: boolean }) {
+  return (
+    <Pressable
+      disabled={!onPeriod}
+      accessibilityRole={onPeriod ? 'button' : undefined}
+      accessibilityLabel={`${p.no}. ders ${p.start}–${p.end}`}
+      onPress={() => onPeriod?.(p)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 9, opacity: past ? 0.5 : 1 }}
+    >
+      <View style={{ width: 46 }}>
+        <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{p.start}</Text>
+        <Text style={{ fontSize: 10.5, fontWeight: '600', color: colors.faint }}>{p.end}</Text>
+      </View>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, backgroundColor: now ? colors.primary : elevated ? colors.card : colors.primarySoft, borderWidth: elevated && !now ? 1 : 0, borderColor: colors.borderStrong }}>
+        <Text style={{ fontSize: font.md, fontWeight: '700', color: now ? colors.onPrimary : colors.ink }}>{p.no}. Ders</Text>
+        <Text style={{ fontSize: font.xs, fontWeight: '600', color: now ? colors.onPrimary : colors.subtle }}>{note?.(p) ?? `${toMin(p.end) - toMin(p.start)} dk`}</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -311,7 +406,15 @@ export function ScheduleEditorSheet({ open, title, initial, classes, shift, dual
             <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Saatler</Text>
             <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{ps.length ? `${ps[0]!.start}–${ps.at(-1)!.end}` : '—'}</Text>
           </View>
-          <PeriodList elevated periods={ps} lunchThresholdMin={lunchThresholdMin} onPeriod={setEditing} note={(p) => (p.no === ps[0]?.no ? 'dokun: düzelt' : null)} />
+          <PeriodList
+            elevated
+            periods={ps}
+            lunchThresholdMin={lunchThresholdMin}
+            onPeriod={setEditing}
+            note={(p) => (p.no === ps[0]?.no ? 'dokun: düzelt' : null)}
+            onBlock={(no) => setV((x) => ({ ...x, periods: blockAfter(x.periods, no) }))}
+            onSplit={(f, l) => setV((x) => ({ ...x, periods: splitBlock(x.periods, f, l, rule.breakMin || DEFAULT_RULE.breakMin) }))}
+          />
           <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>Nerede çalsın</Text>
           <View style={{ gap: 6 }}>
             {(
