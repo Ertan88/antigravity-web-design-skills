@@ -238,7 +238,7 @@ export default function DersHazirla() {
         <Card style={{ gap: 8, backgroundColor: colors.primarySoft, borderColor: colors.primarySoft }}>
           {sentNote && (
             <T size={font.md} weight="700" color={colors.ink}>
-              Tahta bu derste açık olduğu için içerik tahtaya gönderildi.
+              Tahta bu derste açık. İçerik tahtaya gönderildi; tahta alınca Gelen kutusunda görünür.
             </T>
           )}
           {twins.length > 0 && (

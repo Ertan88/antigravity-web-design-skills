@@ -208,7 +208,7 @@ describe('akıllı tahta', () => {
 
   it('dersi olmayan öğretmen: varsayılanda karekodla açar, uzaktan açamaz; "yalnızca dersin öğretmeni" seçilince açamaz', async () => {
     expect((await as('Cem', 'POST', path('boards/scan'), LESSON, { text: qrText(LESSON) })).json()).toMatchObject({ ok: true, as: 'teacher' });
-    expect((await as('Cem', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: false, phase: 'lesson' });
+    expect((await as('Cem', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json()).toMatchObject({ ok: false, phase: 'lesson' });
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardOpeners: 'lesson' } }), 200);
     const no = await as('Cem', 'POST', path('boards/scan'), LESSON, { text: qrText(LESSON) });
     expectStatus(no, 200);
@@ -216,18 +216,59 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { boardOpeners: 'all' } }), 200);
   });
 
+  it('bağlı olmayan tahta uzaktan açılmaz, "açık" kaydedilmez; internetsiz kod ayrıca istenir', async () => {
+    expectStatus(await as('owner', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+    const r = (await as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json();
+    expect(r).toMatchObject({ ok: false, offline: true, canCode: true });
+    expect(r.offlineCode).toBeUndefined();
+    const card = (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === boardId);
+    expect(card.unlocked).toBeNull();
+    const [row] = await t.app.deps.db.select({ until: boards.unlockedUntil }).from(boards).where(eq(boards.id, boardId));
+    expect(row!.until).toBeNull();
+    const c = (await as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json();
+    expect(c).toMatchObject({ ok: true, online: false, confirmed: false });
+    expect(c.offlineCode).toBeTruthy();
+    expectStatus(await as('owner', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+  });
+
+  it('bağlı tahtada "açıldı" yalnızca tahta açıldığını bildirince; bildirmezse confirmed: false', async () => {
+    const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
+    const prev = process.env.BOARD_ACK_MS;
+    process.env.BOARD_ACK_MS = '3000';
+    const status = (locked: boolean) => t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}` }, payload: { version: '0.29.0', locked } });
+    try {
+      expectStatus(await status(true), 200);
+      const pending = as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON);
+      await new Promise((r) => setTimeout(r, 300));
+      expectStatus(await status(false), 200);
+      expect((await pending).json()).toMatchObject({ ok: true, online: true, confirmed: true });
+      // Kilitle: tahta kilitlendiğini bildirir
+      const lock = as('owner', 'POST', path(`boards/${boardId}/lock`), LESSON);
+      await new Promise((r) => setTimeout(r, 300));
+      expectStatus(await status(true), 200);
+      expect((await lock).json()).toMatchObject({ delivered: true, confirmed: true });
+      // Tahta yanıt vermezse: komut gitti, doğrulanmadı
+      process.env.BOARD_ACK_MS = '50';
+      expect((await as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, online: true, confirmed: false });
+      expectStatus(await as('owner', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+    } finally {
+      process.env.BOARD_ACK_MS = prev;
+      online.mockRestore();
+    }
+  });
+
   it('nöbetçi ve idare uzaktan açar', async () => {
-    expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'duty' });
-    expect((await as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'admin' });
+    expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json()).toMatchObject({ ok: true, as: 'duty' });
+    expect((await as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json()).toMatchObject({ ok: true, as: 'admin' });
   });
 
   it('teneffüste öğretmen, nöbetçi ve idare açar; sıradaki ders bitince kilitlenir', async () => {
-    const r = await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), BREAK);
+    const r = await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), BREAK, { code: true });
     expectStatus(r, 200);
     expect(r.json()).toMatchObject({ ok: true, lessonEnd: null });
     expect(r.json().until).toBe(new Date('2026-12-02T11:10:00+03:00').toISOString());
-    expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), BREAK)).json().ok).toBe(true);
-    const adm = await as('owner', 'POST', path(`boards/${boardId}/unlock`), BREAK);
+    expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), BREAK, { code: true })).json().ok).toBe(true);
+    const adm = await as('owner', 'POST', path(`boards/${boardId}/unlock`), BREAK, { code: true });
     expect(adm.json()).toMatchObject({ ok: true, as: 'admin' });
     expect(adm.json().until).toBe(new Date('2026-12-02T11:10:00+03:00').toISOString());
     expect(adm.json().offlineCode).toBe(offlineCode(boardSecret, 'admin', Date.parse(BREAK)));
@@ -235,7 +276,7 @@ describe('akıllı tahta', () => {
   });
 
   it('uzat: 2 dakika, dersin bitişinden en çok 10 dakika sonrasına kadar; kilitle: öğretmen ve nöbetçi', async () => {
-    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true }), 200);
     // Kilitlenmeye 1 dakikadan çok varken uzatılamaz
     expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), LESSON), 400);
     const e1 = await as('Ayşe', 'POST', path(`boards/${boardId}/extend`), '2026-12-02T10:09:30+03:00');
@@ -270,7 +311,7 @@ describe('akıllı tahta', () => {
 
   it('tahtadan +2 dk ve şimdi kilitle; dersler bitince öğretmen karekodla açar', async () => {
     const board = (m: 'GET' | 'POST', url: string, now: string) => t.app.inject({ method: m, url, headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': now }, ...(m === 'POST' ? { payload: {} } : {}) });
-    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true }), 200);
     expect((await board('POST', '/api/board/extend', LESSON)).json()).toMatchObject({ ok: false });
     const ext = (await board('POST', '/api/board/extend', '2026-12-02T10:09:20+03:00')).json();
     expect(ext.ok).toBe(true);
@@ -342,7 +383,7 @@ describe('akıllı tahta', () => {
   });
 
   it('kullanım raporu: ders dakikası ve açık dakika sayılır, açılma sayısı artar; ses sınırı ve kat yeri kaydedilir', async () => {
-    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true }), 200);
     expect(await runBoardUsage(t.app.deps, new Date(LESSON))).toBe(1);
     expect(await runBoardUsage(t.app.deps, new Date(LESSON))).toBe(0);
     expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
@@ -499,7 +540,7 @@ describe('akıllı tahta', () => {
     const sent = vi.spyOn(boardHub, 'send');
     try {
       // Dersin öğretmeni açar, idare çağırır
-      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true });
+      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json()).toMatchObject({ ok: true });
       const r = (await send('owner', { kind: 'student', classGroupId: classId, schoolNo: '1234', place: 'müdür yardımcısı odasına' })).json();
       expect(r.delivered).toBe(true);
       const msg = sent.mock.calls.find(([id, m]) => id === boardId && m.type === 'call')![1] as { id: string; text: string };
@@ -545,12 +586,12 @@ describe('akıllı tahta', () => {
     expect(full.json().message).toContain('en çok 10');
     const sent = vi.spyOn(boardHub, 'send');
     try {
-      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'lesson' });
+      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json()).toMatchObject({ ok: true, as: 'lesson' });
       const prep = sent.mock.calls.filter(([id, msg]) => id === boardId && msg.type === 'prep');
       expect(prep).toHaveLength(1);
       expect(prep[0]![1]).toMatchObject({ folder: 'Matematik', files: [{ name: 'Üslü sayılar.pdf' }], links: [{ url: 'https://geogebra.org/m/abc' }] });
       sent.mockClear();
-      expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+      expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true }), 200);
       expect(sent.mock.calls.some(([, msg]) => msg.type === 'prep')).toBe(false);
       // Ders sırasında eklenen içerik: tahta açıkken hemen gider
       expect((await as('Ayşe', 'POST', path('boards/preps/link'), LESSON, { ...target, url: 'eba.gov.tr/ders' })).json()).toMatchObject({ sent: true });
@@ -753,7 +794,7 @@ describe('akıllı tahta', () => {
     expect(list.every((x) => 'latestVersion' in x)).toBe(true);
     // 1. derste (sonraki sınamalar 2. derste açılır)
     const FIRST = '2026-12-02T08:45:00+03:00';
-    expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/unlock`), FIRST), 200);
+    expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/unlock`), FIRST, { code: true }), 200);
     expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/lock`), FIRST), 200);
     expect((await as('Cem', 'GET', path('boards/report'), LESSON)).statusCode).toBe(200);
     expectStatus(await patch('Cem', { settings: { boardUsb: 'always', boardVolumeMax: 60 } }), 200);
@@ -774,7 +815,7 @@ describe('akıllı tahta', () => {
       return t.app.inject({ method: 'POST', url: '/api/board/outbox', headers: { ...m.headers, authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON }, payload: m.payload });
     };
     expect((await send('Ders notu.pdf')).statusCode).toBe(409);
-    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true }), 200);
     expectStatus(await send('Ders notu.pdf'), 200);
     expect((await send('zararli.sh')).statusCode).toBe(400);
     const mine = (await as('Ayşe', 'GET', path('boards/outbox'), LESSON)).json();
@@ -1060,7 +1101,7 @@ describe('akıllı tahta', () => {
     expectStatus(await send('Cem', 'eba.gov.tr'), 403);
     expectStatus(await send('Ayşe', 'javascript:alert(1)'), 400);
     expect((await send('Ayşe', 'eba.gov.tr')).statusCode).toBe(409);
-    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON), 200);
+    expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true }), 200);
     expect((await send('Ayşe', 'eba.gov.tr')).json().message).toMatch(/internete bağlı değil/);
     const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
     const sent = vi.spyOn(boardHub, 'send');
@@ -1199,7 +1240,7 @@ describe('akıllı tahta', () => {
   });
 
   it('bağlantısı olmayan tahtada karekodla açılış panelde "internetsiz kodla" görünür', async () => {
-    const res = (await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json();
+    const res = (await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json();
     expect(res).toMatchObject({ ok: true, online: false });
     expect(res.offlineCode).toBeTruthy();
     const card = (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === boardId);
@@ -1244,7 +1285,7 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.put(path(`boards/${roomId}/room-slots`), { weekday: 3, periods: [3], classGroupId: null }), 200);
     expect((await card()).roomConflicts).toEqual({ open: 1, total: 1 });
     // Seçim yokken tahtayı açan öğretmenin dersi yazılır (11-B'nin öğretmeni açtı)
-    expect((await as('Ayşe', 'POST', path(`boards/${roomId}/unlock`), at)).json()).toMatchObject({ ok: true });
+    expect((await as('Ayşe', 'POST', path(`boards/${roomId}/unlock`), at, { code: true })).json()).toMatchObject({ ok: true });
     expect(await lessons()).toEqual(['3|11-B|1', '4|10-A|1']);
     expect((await as('owner', 'DELETE', path(`boards/${roomId}`), at)).statusCode).toBeLessThan(300);
   });

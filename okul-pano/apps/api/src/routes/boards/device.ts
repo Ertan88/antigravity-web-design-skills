@@ -181,6 +181,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const prev = (board.health ?? {}) as Record<string, unknown>;
     // Kilit durumu ve kilit ekranı sağlığı: sunucu beklenenle karşılaştırır (liste ve idare bildirimi)
     const health: Record<string, unknown> = body.health ? { ...body.health, os: body.os ?? null, locked: body.locked ?? null, until: body.until ?? null, at: now.toISOString() } : { ...prev };
+    if (typeof body.locked === 'boolean') boardHub.report(board.id, body.locked);
     const cond = boardCondition({ online: true, health, unlockedUntil: board.unlockedUntil, examActive: Boolean(activeExam(board, now)) }, now, false);
     // "Kilit ekranı çalışmıyor" yalnızca art arda iki bildirimde (en az bir dakika) sürerse sorun sayılır: kilit ekranı
     // kısa süre yeniden başlarken ya da tahta yeni açılırken bildirim gitmez

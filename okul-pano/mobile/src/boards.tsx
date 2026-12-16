@@ -127,8 +127,25 @@ export interface BoardExam {
 export type ScanResult = UnlockResult | { setup: true; boardId: string; board: string };
 
 export type UnlockResult =
-  | { ok: true; boardId: string; board: string; as: 'lesson' | 'cover' | 'duty' | 'admin' | 'shared' | 'teacher'; until: string; lessonEnd: string | null; online: boolean; offlineCode: string | null }
-  | { ok: false; boardId: string; board: string; phase: string; reason: string; nextOpen: string | null; online: boolean };
+  | { ok: true; boardId: string; board: string; as: 'lesson' | 'cover' | 'duty' | 'admin' | 'shared' | 'teacher'; until: string; lessonEnd: string | null; online: boolean; confirmed?: boolean; ui?: boolean; offlineCode: string | null }
+  | { ok: false; boardId: string; board: string; phase: string; reason: string; nextOpen: string | null; online: boolean; offline?: boolean; canCode?: boolean };
+
+/**
+ * Açma sonucunun başlığı: yalnızca gerçekte olanı söyler (KURALLAR 3.8). "Açıldı" yalnızca tahta açıldığını
+ * bildirdiyse; internetsiz kodda kod yazılınca açılır; komut gidip tahta yanıt vermediyse bu yazılır.
+ */
+export function unlockState(r: Extract<UnlockResult, { ok: true }>): { title: string; note: string | null; done: boolean } {
+  if (r.offlineCode) return { title: `${r.board}: kodu tahtaya yazın`, note: null, done: false };
+  if (r.confirmed === false) return { title: `${r.board} yanıt vermedi`, note: r.ui ? 'Açma komutu gitti ama tahtanın kilit ekranı yanıt vermiyor. Tahtaya bakın; açılmadıysa idareye bildirin.' : 'Açma komutu gitti ama tahta açıldığını bildirmedi. Tahtaya bakın; açılmadıysa karekodu yeniden okutun.', done: false };
+  return { title: `${r.board} açıldı`, note: null, done: true };
+}
+
+/** Kilitleme sonucu: tahta bağlı değilse bağlanınca, yanıt vermediyse bu yazılır */
+export function lockNote(r: { delivered?: boolean; confirmed?: boolean }): string | null {
+  if (r.delivered === false) return 'Tahta şu an bağlı değil; bağlanınca kilitlenir.';
+  if (r.confirmed === false) return 'Kilitleme komutu gitti ama tahta kilitlendiğini bildirmedi. Tahtaya bakın.';
+  return null;
+}
 
 /** Tahtadan öğretmenin telefonuna gelen dosyalar (24 saat) */
 export interface OutboxFile {
@@ -355,10 +372,12 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
     setBusy(op);
     setError(null);
     try {
-      const r = await api<{ until?: string }>(`${path}/${op}`, { method: 'POST', body: {} });
+      const r = await api<{ until?: string; delivered?: boolean; confirmed?: boolean }>(`${path}/${op}`, { method: 'POST', body: {} });
       await qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
       if (op === 'lock') {
         rememberBoard(null);
+        const note = lockNote(r);
+        if (note) return setError(note);
         onDone();
       }
       else if (r.until) setUntil(r.until);
@@ -387,11 +406,17 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
   return (
     <Card style={{ gap: 12, paddingVertical: 20 }}>
       <View style={{ alignItems: 'center', gap: 6 }}>
-        <Text style={{ fontSize: 40 }}>🔓</Text>
-        <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{result.board} açıldı</Text>
-        <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
-          {until ? `${hhmm(until)}'e kadar açık; zil çalınca kendiliğinden kilitlenir.` : ''}
-        </T>
+        <Text style={{ fontSize: 40 }}>{unlockState(result).done ? '🔓' : '⏳'}</Text>
+        <Text style={{ fontSize: font.xl, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>{unlockState(result).title}</Text>
+        {unlockState(result).note ? (
+          <T size={font.md} color={colors.warning} style={{ textAlign: 'center' }}>
+            {unlockState(result).note}
+          </T>
+        ) : (
+          <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
+            {until ? `${hhmm(until)}'e kadar ${unlockState(result).done ? 'açık' : 'açık kalır'}; zil çalınca kendiliğinden kilitlenir.` : ''}
+          </T>
+        )}
         <T size={font.sm} color={colors.faint} style={{ textAlign: 'center' }}>
           {WHY[result.as]}
         </T>

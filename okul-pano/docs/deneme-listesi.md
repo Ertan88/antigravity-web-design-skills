@@ -3,6 +3,18 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (İşlem sonucu yalnızca gerçekte olanı söyler; mobil 1.54.55)
+
+- [ ] Panelde kapalı ya da internetsiz tahtada "Uzaktan aç": "Tahta kapalı ya da internete bağlı değil; uzaktan açılamaz" yazıyor, tahta listede "açık" görünmüyor
+- [ ] Aynı bildirimde "İnternetsiz kodu göster": pencerede kod çıkıyor; tahtada yazılınca tahta açılıyor; açık ve koyu temada okunuyor
+- [ ] Bağlı tahtada "Uzaktan aç": düğme "Açılıyor…" oluyor, tahta açılınca "Tahta açıldı" yazıyor; tahta yanıt vermezse "Açma komutu gitti ama tahta açıldığını bildirmedi"
+- [ ] "Kilitle": bağlı tahtada "Tahta kilitlendi"; bağlı olmayanda "Tahta şu an bağlı değil; bağlanınca kilitlenir"
+- [ ] "Hepsini kilitle": bağlı olanlar ve bağlı olmayanlar ayrı sayılıyor
+- [ ] Telefonda tahta ekranında "Uzaktan aç": kapalı tahtada "açılmadı" kartı ve "İnternetsiz kodu göster" düğmesi; kod çıkıyor
+- [ ] Telefonda karekodla açınca tahta yanıt vermezse "yanıt vermedi" yazıyor, "açıldı" yazmıyor
+- [ ] Kurulumdaki aç-kilitle denemesi (telefon ve panel) yalnızca tahta açıldığını ve kilitlendiğini bildirince tamam oluyor
+- [ ] "Derslerimi hazırla"da açık tahtaya içerik eklenince "İçerik tahtaya gönderildi; tahta alınca Gelen kutusunda görünür" yazıyor
+
 ## 16 Aralık 2026 (Klavye ve güç düğmesi kartı)
 
 - [ ] Panelde Akıllı tahtalar ayarlarında kartın adı "Klavye ve güç düğmesi"; açıklama ön panel tuşları için kesin söz vermiyor, açık ve koyu temada okunuyor

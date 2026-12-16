@@ -160,6 +160,30 @@ class BoardHub {
   isOnline(boardId: string) {
     return this.online.has(boardId);
   }
+  /** Tahtanın durum bildirimi: kilitli mi açık mı (uzaktan açma ve kilitlemenin doğrulaması) */
+  report(boardId: string, locked: boolean) {
+    this.emitter.emit(`state:${boardId}`, locked);
+  }
+  /**
+   * Komutun tahtada gerçekten uygulandığını bekler: tahta kilit durumu değişince en geç 5 saniyede durum bildirir.
+   * Süre içinde beklenen durum gelmezse false (komut gitti ama tahta doğrulamadı).
+   */
+  confirm(boardId: string, locked: boolean, ms = Number(process.env.BOARD_ACK_MS ?? 10_000)) {
+    return new Promise<boolean>((resolve) => {
+      const key = `state:${boardId}`;
+      const on = (v: boolean) => {
+        if (v !== locked) return;
+        clearTimeout(timer);
+        this.emitter.off(key, on);
+        resolve(true);
+      };
+      const timer = setTimeout(() => {
+        this.emitter.off(key, on);
+        resolve(false);
+      }, ms);
+      this.emitter.on(key, on);
+    });
+  }
 }
 
 export const boardHub = new BoardHub();

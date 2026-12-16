@@ -1,5 +1,5 @@
 import { errorText } from '@okulpano/shared';
-import { CheckCircle2, XCircle } from './icons.tsx';
+import { AlertTriangle, CheckCircle2, XCircle } from './icons.tsx';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 /** Bildirimdeki eylem (ör. "Geri al"): tıklanınca çalışır, bildirim kapanır */
@@ -10,7 +10,8 @@ export interface ToastAction {
 
 interface ToastItem {
   id: number;
-  kind: 'success' | 'error';
+  /** warning: işlem yapılmadı ya da doğrulanmadı (ör. tahta yanıt vermedi); yanlışlıkla başarı denmez */
+  kind: 'success' | 'error' | 'warning';
   message: string;
   action?: ToastAction;
 }
@@ -18,6 +19,7 @@ interface ToastItem {
 interface ToastApi {
   success: (message: string, action?: ToastAction) => void;
   error: (message: string) => void;
+  warning: (message: string, action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -31,13 +33,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const id = Date.now() + Math.random();
       setItems((list) => [...list.slice(-3), { id, kind, message, action }]);
       // Eylemli bildirim (geri al) okunup tıklanabilsin diye daha uzun kalır
-      setTimeout(() => close(id), kind === 'error' || action ? 6000 : 3000);
+      setTimeout(() => close(id), kind !== 'success' || action ? 6000 : 3000);
     },
     [close],
   );
 
   const api = useMemo<ToastApi>(
-    () => ({ success: (m, action) => push('success', m, action), error: (m) => push('error', errorText(m)) }),
+    () => ({ success: (m, action) => push('success', m, action), error: (m) => push('error', errorText(m)), warning: (m, action) => push('warning', m, action) }),
     [push],
   );
 
@@ -52,6 +54,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             {t.kind === 'success' ? (
               <CheckCircle2 className="size-5 shrink-0 text-emerald-400" />
+            ) : t.kind === 'warning' ? (
+              <AlertTriangle className="size-5 shrink-0 text-amber-400" />
             ) : (
               <XCircle className="size-5 shrink-0 text-red-400" />
             )}

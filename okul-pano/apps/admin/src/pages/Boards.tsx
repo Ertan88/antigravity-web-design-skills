@@ -67,6 +67,39 @@ interface Board {
 
 const SETUP_LABELS: Record<string, string> = { vt: 'konsola geçiş kilidi', grub: 'açılış menüsü şifresi', bios: 'BIOS şifresi', source: 'kaynak kilidi', admin: 'yönetici (etapadmin) şifresi', unlock: 'aç-kilitle denemesi', sound: 'ses denemesi' };
 
+/** Uzaktan açma ve kilitleme yanıtı (sunucu: confirmed tahta kendisi bildirdi, delivered komut tahtaya gitti) */
+interface RemoteResult {
+  ok?: boolean;
+  reason?: string;
+  offline?: boolean;
+  canCode?: boolean;
+  online?: boolean;
+  confirmed?: boolean;
+  delivered?: boolean;
+  ui?: boolean;
+  offlineCode?: string | null;
+}
+
+/**
+ * Sonuç yalnızca gerçekte olanı söyler (KURALLAR 3.8): "açıldı" ve "kilitlendi" yalnızca tahta kendisi bildirince;
+ * komut gidip tahta yanıt vermediyse ya da tahta bağlı değilse bu yazılır. null: yapıldı.
+ */
+function remoteProblem(op: 'unlock' | 'lock', r: RemoteResult): string | null {
+  if (op === 'lock') {
+    if (r.delivered === false) return 'Tahta şu an bağlı değil; bağlanınca kilitlenir.';
+    return r.confirmed === false ? 'Kilitleme komutu gitti ama tahta kilitlendiğini bildirmedi. Tahtaya bakın.' : null;
+  }
+  if (r.ok === false) return r.reason ?? 'Açılmadı';
+  if (r.confirmed) return null;
+  return r.ui ? 'Açma komutu gitti ama tahtanın kilit ekranı yanıt vermiyor. Tahtaya bakın.' : 'Açma komutu gitti ama tahta açıldığını bildirmedi. Tahtaya bakın.';
+}
+
+/** Aç-kilitle denemesinin yazısı: "açıldı" yalnızca tahta açık olduğunu kendisi bildirdiyse */
+function openText(b: Board): string {
+  if (!b.unlocked) return 'Tahta uzaktan açılır, sonra kilitlenir.';
+  return (b.health as { locked?: boolean } | undefined)?.locked === false ? 'Tahta açıldı. Şimdi kilitleyin.' : 'Açma komutu gitti; tahta henüz açıldığını bildirmedi.';
+}
+
 /** "Kurulum eksik": telefondaki kurulum bitmedi ya da sonraya bırakılan adım var (eski tahtalar sayılmaz) */
 function setupGap(b: Board): string | null {
   const s = b.setup;
@@ -332,7 +365,7 @@ function SetupGaps({ board, gaps, onPart, onConflicts, onChanged }: { board: Boa
               <span className="font-bold">{SETUP_LABELS[k]!.charAt(0).toLocaleUpperCase('tr') + SETUP_LABELS[k]!.slice(1)}</span>
               {items[k] === 'later' && <span className="text-amber-800/80"> · sonraya bırakıldı</span>}
               {hint[k] && <span className="block text-xs text-amber-800/90">{hint[k]}</span>}
-              {k === 'unlock' && <span className="block text-xs text-amber-800/90">{board.unlocked ? 'Tahta açıldı. Şimdi kilitleyin.' : 'Tahta uzaktan açılır, sonra kilitlenir.'}</span>}
+              {k === 'unlock' && <span className="block text-xs text-amber-800/90">{openText(board)}</span>}
               {k === 'sound' && <span className="block text-xs text-amber-800/90">{soundSent ? 'Tahta üç kez uyarı sesi çaldı mı? Tahtanın yanındaki kişiye sorun.' : 'Tahta üç kez uyarı sesi çalar; tahtanın yanında biri olmalı.'}</span>}
             </span>
             {(k === 'bios' || k === 'source' || k === 'admin') && (
@@ -349,11 +382,11 @@ function SetupGaps({ board, gaps, onPart, onConflicts, onChanged }: { board: Boa
             )}
             {k === 'unlock' &&
               (board.unlocked ? (
-                <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void run('unlock', async () => { await api(`${path}/${board.id}/lock`, { method: 'POST', body: {} }); await api(`${path}/${board.id}/setup`, { method: 'PUT', body: { item: 'unlock', value: 'ok' } }); })}>
+                <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void run('unlock', async () => { const p = remoteProblem('lock', await api<RemoteResult>(`${path}/${board.id}/lock`, { method: 'POST', body: {} })); if (p) throw new Error(p); await api(`${path}/${board.id}/setup`, { method: 'PUT', body: { item: 'unlock', value: 'ok' } }); })}>
                   Kilitle ve tamamla
                 </button>
               ) : (
-                <button type="button" className={main} disabled={Boolean(busy) || !board.online} onClick={() => void run('unlock', () => api(`${path}/${board.id}/unlock`, { method: 'POST', body: {} }))}>
+                <button type="button" className={main} disabled={Boolean(busy) || !board.online} onClick={() => void run('unlock', async () => { const p = remoteProblem('unlock', await api<RemoteResult>(`${path}/${board.id}/unlock`, { method: 'POST', body: {} })); if (p) throw new Error(p); })}>
                   Dene
                 </button>
               ))}
@@ -448,7 +481,7 @@ function SecurityLine({ board, open, onOpen, onChanged }: { board: Board; open: 
     bios: 'Tahtada elle yapılır.',
     source: 'Tahtanın kendi menüsünden yapılır.',
     admin: 'Tahtada elle değiştirilir.',
-    unlock: board.unlocked ? 'Tahta açıldı. Şimdi kilitleyin.' : 'Tahta uzaktan açılır, sonra kilitlenir.',
+    unlock: openText(board),
     sound: soundSent ? 'Tahta üç kez uyarı sesi çaldı mı? Tahtanın yanındaki kişiye sorun.' : 'Tahta üç kez uyarı sesi çalar; tahtanın yanında biri olmalı.',
   };
   return (
@@ -477,11 +510,11 @@ function SecurityLine({ board, open, onOpen, onChanged }: { board: Board; open: 
                     ))}
                   {k === 'unlock' &&
                     (board.unlocked ? (
-                      <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void run('unlock', async () => { await api(`${path}/${board.id}/lock`, { method: 'POST', body: {} }); await api(`${path}/${board.id}/setup`, { method: 'PUT', body: { item: 'unlock', value: 'ok' } }); })}>
+                      <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void run('unlock', async () => { const p = remoteProblem('lock', await api<RemoteResult>(`${path}/${board.id}/lock`, { method: 'POST', body: {} })); if (p) throw new Error(p); await api(`${path}/${board.id}/setup`, { method: 'PUT', body: { item: 'unlock', value: 'ok' } }); })}>
                         Kilitle ve tamamla
                       </button>
                     ) : (
-                      <button type="button" className={items[k] === 'ok' ? second : main} disabled={Boolean(busy) || !board.online} onClick={() => void run('unlock', () => api(`${path}/${board.id}/unlock`, { method: 'POST', body: {} }))}>
+                      <button type="button" className={items[k] === 'ok' ? second : main} disabled={Boolean(busy) || !board.online} onClick={() => void run('unlock', async () => { const p = remoteProblem('unlock', await api<RemoteResult>(`${path}/${board.id}/unlock`, { method: 'POST', body: {} })); if (p) throw new Error(p); })}>
                         {items[k] === 'ok' ? 'Yeniden dene' : 'Dene'}
                       </button>
                     ))}
@@ -1362,13 +1395,13 @@ export function BoardsPage() {
         {canAct && (
           <div className="mt-auto flex items-center gap-1.5 px-4 pb-3">
             {b.unlocked ? (
-              <button type="button" onClick={() => void act(b, 'lock')} className={cardBtn}>
-                <Lock className="size-3.5" /> Kilitle
+              <button type="button" onClick={() => void act(b, 'lock')} disabled={Boolean(pending)} className={cardBtn}>
+                <Lock className="size-3.5" /> {pending === `${b.id}:lock` ? 'Kilitleniyor…' : 'Kilitle'}
               </button>
             ) : (
               manager && (
-                <button type="button" onClick={() => void act(b, 'unlock')} className={cardBtn}>
-                  <LockOpen className="size-3.5" /> Uzaktan aç
+                <button type="button" onClick={() => void act(b, 'unlock')} disabled={Boolean(pending)} className={cardBtn}>
+                  <LockOpen className="size-3.5" /> {pending === `${b.id}:unlock` ? 'Açılıyor…' : 'Uzaktan aç'}
                 </button>
               )
             )}
@@ -1416,8 +1449,13 @@ export function BoardsPage() {
     const n = floor ? (groups.find((x) => x.key === floor)?.rows.length ?? 0) : all.length;
     if (!(await confirm({ title: `${target} bütün tahtalar kilitlensin mi?`, message: `${n} tahta hemen kilitlenir; açık derslerde öğretmen karekodu yeniden okutarak açar.`, tone: 'danger', confirmLabel: 'Kilitle', icon: Lock, hold: true, holdLabel: 'Kilitlemek için basılı tutun' }))) return;
     try {
-      const r = await api<{ count: number }>(`${path}/lock-all`, { method: 'POST', body: floor === WORKSHOP ? { kind: 'workshop', zone: '' } : zoneOf !== null ? { kind: 'workshop', zone: zoneOf } : { floor: floor || null } });
-      toast.success(`${r.count} tahta kilitlendi`);
+      const r = await api<{ count: number; online?: number }>(`${path}/lock-all`, { method: 'POST', body: floor === WORKSHOP ? { kind: 'workshop', zone: '' } : zoneOf !== null ? { kind: 'workshop', zone: zoneOf } : { floor: floor || null } });
+      // Toplu kilitlemede tahtaların doğrulaması beklenmez: bağlı olanlara komut gider, kapalılar bağlanınca kilitlenir
+      const on = r.online ?? r.count;
+      const off = r.count - on;
+      const sent = on ? `${on} tahtaya kilitleme komutu gitti.` : '';
+      if (off) toast.warning(`${sent}${sent ? ' ' : ''}${off} tahta bağlı değil; bağlanınca kilitlenir.`);
+      else toast.success(`${sent} Durumları birkaç saniye içinde listede görünür.`);
       await refresh();
     } catch (e) {
       toast.error(errorText(e, 'Kilitlenemedi'));
@@ -1443,16 +1481,39 @@ export function BoardsPage() {
     }
   };
 
+  // Açma ve kilitlemede tahtanın kendi doğrulaması beklenir (en çok 10 sn): düğme o sırada "Açılıyor…" olur
+  const [pending, setPending] = useState<string | null>(null);
+  const [offCode, setOffCode] = useState<{ name: string; code: string } | null>(null);
+  const showCode = async (b: Board) => {
+    try {
+      const r = await api<RemoteResult>(`${path}/${b.id}/unlock`, { method: 'POST', body: { code: true } });
+      if (r.offlineCode) setOffCode({ name: b.name, code: r.offlineCode });
+      else if (r.ok === false) toast.error(r.reason ?? 'Kod verilemedi');
+      else toast.warning('Tahta şu an bağlı görünüyor; yeniden "Uzaktan aç"ı deneyin.');
+      await refresh();
+    } catch (e) {
+      toast.error(errorText(e, 'Kod verilemedi'));
+    }
+  };
   const act = async (b: Board, op: 'unlock' | 'lock' | 'reset') => {
     if (op === 'reset' && !(await confirm({ title: `"${b.name}" anahtarı yenilensin mi?`, message: 'Tahta bağlantısı kopar; tahtada yeni eşleştirme kodu çıkar ve yeniden eklenmesi gerekir.', tone: 'warning', confirmLabel: 'Anahtarı yenile', icon: KeyRound }))) return;
+    setPending(`${b.id}:${op}`);
     try {
-      const r = await api<{ ok: boolean; reason?: string }>(`${path}/${b.id}/${op}`, { method: 'POST', body: {} });
-      if (op === 'unlock' && !r.ok) toast.error(r.reason ?? 'Açılmadı');
-      else toast.success(op === 'unlock' ? 'Tahta açıldı' : op === 'lock' ? 'Tahta kilitlendi' : 'Anahtar yenilendi');
+      const r = await api<RemoteResult>(`${path}/${b.id}/${op}`, { method: 'POST', body: {} });
+      if (op === 'reset') toast.success('Anahtar yenilendi');
+      else {
+        const problem = remoteProblem(op, r);
+        if (!problem) toast.success(op === 'unlock' ? 'Tahta açıldı' : 'Tahta kilitlendi');
+        else if (op === 'unlock' && r.offline && r.canCode) toast.warning(problem, { label: 'İnternetsiz kodu göster', onClick: () => void showCode(b) });
+        else if (op === 'unlock' && r.ok === false && !r.offline) toast.error(problem);
+        else toast.warning(problem);
+      }
       await refresh();
       setEditing(null);
     } catch (e) {
       toast.error(errorText(e, 'Olmadı'));
+    } finally {
+      setPending(null);
     }
   };
 
@@ -1738,6 +1799,12 @@ export function BoardsPage() {
         </p>
       </Modal>
 
+      <Modal open={Boolean(offCode)} onClose={() => setOffCode(null)} title={offCode ? `${offCode.name}: internetsiz kod` : 'İnternetsiz kod'} footer={<Button onClick={() => setOffCode(null)}>Tamam</Button>}>
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
+          <b className="mr-2 font-mono text-lg tracking-[0.3em]">{offCode?.code}</b>Tahtanın yanındaki kişi kilit ekranında "İnternet yoksa: kod gir"e dokunup bu kodu yazar; tahta açılır. Kod 30 saniye geçerlidir.
+        </p>
+      </Modal>
+
       <RoomConflictsModal board={conflictsOf} onClose={() => setConflictsOf(null)} />
 
       <Modal
@@ -1806,7 +1873,7 @@ export function BoardsPage() {
 }
 
 const cardBtn =
-  'inline-flex h-8 items-center gap-1.5 rounded-full bg-white/85 px-3 text-xs font-extrabold text-slate-800 ring-1 ring-black/10 transition hover:bg-white dark:bg-white/10 dark:ring-white/15 dark:hover:bg-white/15';
+  'inline-flex h-8 items-center gap-1.5 rounded-full bg-white/85 px-3 text-xs font-extrabold text-slate-800 ring-1 ring-black/10 transition hover:bg-white disabled:opacity-60 dark:bg-white/10 dark:ring-white/15 dark:hover:bg-white/15';
 
 /** Tahta kartındaki "⋯" menüsü: seyrek ve riskli işlemler (riskliler kırmızı, en altta) */
 function BoardMenu({

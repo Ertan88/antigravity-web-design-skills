@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
-import { useBoards, versionBehind, type BoardRow, type BoardSetupItem } from '../../src/boards.tsx';
+import { lockNote, unlockState, useBoards, versionBehind, type BoardRow, type BoardSetupItem, type UnlockResult } from '../../src/boards.tsx';
 import { useSchoolInfo } from '../../src/data.ts';
 import { classLabel } from '../../src/day.ts';
 import { Text } from '../../src/text.tsx';
@@ -180,6 +180,24 @@ export default function TahtaKurulum() {
       setBusy(null);
     }
   };
+  // Deneme yalnızca tahta açıldığını ve kilitlendiğini kendisi bildirirse tamam sayılır (KURALLAR 3.8)
+  const [opened, setOpened] = useState(false);
+  const tryUnlock = () =>
+    call('unlock', async () => {
+      const r = await api<UnlockResult>(`${base}/${id}/unlock`, { method: 'POST', body: {} });
+      if (!r.ok) throw new Error(r.reason);
+      const st = unlockState({ ...r, board: b!.name });
+      if (!st.done) throw new Error(st.note ?? st.title);
+      setOpened(true);
+    });
+  const tryLock = () =>
+    call('lock', async () => {
+      const r = await api<{ delivered?: boolean; confirmed?: boolean }>(`${base}/${id}/lock`, { method: 'POST', body: {} });
+      const n = lockNote(r);
+      if (n) throw new Error(n);
+      await api(`${base}/${id}/setup`, { method: 'PUT', body: { item: 'unlock', value: 'ok' } });
+      setOpened(false);
+    });
   const mark = (item: string, value: Mark) => call(`mark-${item}`, () => api(`${base}/${id}/setup`, { method: 'PUT', body: { item, value } }));
   const rules = (patch: Partial<Pick<BoardRow, 'breakExempt' | 'volumeMax' | 'noiseOff'>>) => call('rules', () => api(`${base}/${id}`, { method: 'PUT', body: { name: b!.name, ...patch } }));
 
@@ -284,7 +302,7 @@ export default function TahtaKurulum() {
           <>
             <View style={{ gap: 8 }}>
               <T size={font.md} weight="700">
-                {it.unlock === 'ok' ? '✓ Aç ve kilitle denendi' : b.unlocked ? 'Tahta açıldı. Şimdi kilitleyin.' : '1. Tahtayı telefondan açın'}
+                {it.unlock === 'ok' ? '✓ Aç ve kilitle denendi' : opened ? 'Tahta açıldı. Şimdi kilitleyin.' : b.unlocked ? 'Şimdi tahtayı kilitleyin.' : '1. Tahtayı telefondan açın'}
               </T>
               {it.unlock !== 'ok' &&
                 (b.unlocked ? (
@@ -293,17 +311,12 @@ export default function TahtaKurulum() {
                     icon="lock-closed-outline"
                     loading={busy === 'lock'}
                     disabled={Boolean(busy)}
-                    onPress={() =>
-                      void call('lock', async () => {
-                        await api(`${base}/${id}/lock`, { method: 'POST', body: {} });
-                        await api(`${base}/${id}/setup`, { method: 'PUT', body: { item: 'unlock', value: 'ok' } });
-                      })
-                    }
+                    onPress={() => void tryLock()}
                   >
                     Kilitle
                   </Button>
                 ) : (
-                  <Button variant="secondary" icon="lock-open-outline" loading={busy === 'unlock'} disabled={Boolean(busy)} onPress={() => void call('unlock', () => api(`${base}/${id}/unlock`, { method: 'POST', body: {} }))}>
+                  <Button variant="secondary" icon="lock-open-outline" loading={busy === 'unlock'} disabled={Boolean(busy)} onPress={() => void tryUnlock()}>
                     Aç
                   </Button>
                 ))}

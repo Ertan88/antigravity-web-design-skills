@@ -65,6 +65,11 @@ Böyle bir durum varsa kullanıcı **onaylanmaz**. Yanlış açıkça söylenir;
 - **Her işte kurallar taranır:** Bir şey yaparken önce bu belge ve `KURALLAR.md` gözden geçirilir.
 - **Yeni işlev eklemeden önce sorulur:** İstenmeyen bir işlev kendiliğinden eklenmez; tasarım gerekenler görsel
   örneklerle, işlev seçenekleri seçilebilir seçenekler hâlinde sunulur.
+- **İşlem sonucu yalnızca gerçekte olanı söyler:** "Açıldı", "kilitlendi", "gönderildi" gibi sonuçlar yalnızca gerçekten
+  olduysa yazılır. Uzaktaki cihaza (tahta, pano, bildirim) giden işlemde sonuç üç durumdan biridir: yapıldı (cihaz kendisi
+  bildirdi), bekliyor (komut gitti ya da cihaz bağlanınca yapılacak), yapılamadı (neden ve ne yapılacağı). Cihaza
+  ulaşmayan işlem "yapıldı" diye kaydedilmez ve gösterilmez; toplu işlemde bağlı olmayanlar ayrı sayılır. Her yeni
+  işlevde bu durumlar için yazı hazırlanır ve mantık çelişkisi (ör. kapalı tahtaya "açıldı") aranır: `KURALLAR.md` 3.8.
 - **Okul adı her yerde türüyle yazılır** (menü, hesap listesi, başlık, bildirim, e-posta, platform listeleri, API
   yanıtı): `schoolFullName(ad, schoolType)`, dar yerde `shortSchoolName`. Yalnızca `name` tek başına gösterilmez.
 

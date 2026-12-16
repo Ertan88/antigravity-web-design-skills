@@ -263,6 +263,33 @@ Silme, değiştirme ve geri dönüşü olmayan işlemler tek tıkla, fark edilme
 - **Panel küçük yazı boyutu:** `text-3xs` (10 px), `text-2xs` (11 px), `text-xs-plus` (13 px). `text-[11px]` gibi
   yazımları ESLint engeller.
 
+### 3.8 İşlem sonucu yalnızca gerçekte olanı söyler
+
+Bir işlemin sonucu (bildirim kutusu, kart, düğme yazısı, sayı) gerçekte olandan fazlasını söylemez. Özellikle uzaktaki bir
+cihaza (akıllı tahta, pano, telefon bildirimi) giden işlemlerde sonuç üç durumdan biridir:
+
+| Durum | Ne zaman | Örnek |
+|---|---|---|
+| **Yapıldı** (yeşil) | Cihaz işlemi yaptığını kendisi bildirdi | "Tahta açıldı" |
+| **Bekliyor** (sarı) | Komut gitti ama cihaz doğrulamadı ya da cihaz bağlanınca yapılacak | "Tahta bağlı değil; bağlanınca kilitlenir" |
+| **Yapılamadı** (kırmızı ya da sarı) | Neden ve ne yapılacağı yazılır | "Tahta kapalı ya da internete bağlı değil; uzaktan açılamaz" |
+
+- **Sunucu** yanıtta ayrımı açıkça verir (`delivered`: komut cihaza gitti, `confirmed`: cihaz kendisi bildirdi,
+  `offline`). İstemci bu alanlara bakmadan "yapıldı" yazmaz; yalnızca `ok: true`ya bakılmaz.
+- **Durum kaydı:** Cihaza ulaşmayan bir işlem veritabanına "yapıldı" diye yazılmaz (ör. bağlı olmayan tahta uzaktan
+  "açık" kaydedilmez). İnternetsiz kod gibi cihazın sonradan uygulayacağı yollar ayrıca ve açıkça istenir.
+- **Ekrandaki durum** sunucunun kendi kaydından değil, cihazın son bildirdiğinden gösterilir. İkisi çelişirse
+  ("açık" kaydı var ama tahta açıldığını bildirmedi) bu yazılır.
+- **Doğrulama beklenirken** düğme "Açılıyor…", "Kilitleniyor…" olur ve ikinci kez basılmaz. Akıllı tahta kilit durumu
+  değişince en geç 5 saniyede bildirir; sunucu en çok 10 saniye bekler, sonra "komut gitti ama tahta yanıt vermedi" yazılır.
+- **Toplu işlemlerde** sayılar ayrılır: "8 tahtaya kilitleme komutu gitti. 4 tahta bağlı değil; bağlanınca kilitlenir."
+  Bağlı olmayanlar "kilitlendi" sayısına katılmaz.
+- **"Gönderildi"** gönderenin yaptığını söyler, alıcının aldığını söylemez. Gerekirse ikisi ayrı yazılır: "İçerik
+  tahtaya gönderildi; tahta alınca Gelen kutusunda görünür."
+- **Deneme ve kurulum adımları** (aç-kilitle denemesi gibi) yalnızca cihazın doğrulamasıyla "tamam" sayılır.
+- Yeni bir uzaktan işlem eklenirken ya da var olan değiştirilirken bu tablo üzerinden geçilir: üç durumun her biri için
+  yazı hazırlanır, testte bağlı olmayan cihaz ve yanıt vermeyen cihaz da denenir.
+
 ## 4. Mobil uygulama (Android)
 
 ### 4.1 İzinler ve Google Play politikaları

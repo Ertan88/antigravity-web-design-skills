@@ -13,7 +13,7 @@ import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { BoardRecent } from '../../src/boardRecent.tsx';
 import { BoardTile, TILE_BG } from '../../src/boardTiles.tsx';
 import { BigCard } from '../../src/lesson.tsx';
-import { setupMissing, setupOf, useBoards, useExtendOpen, useOutbox, type UnlockResult } from '../../src/boards.tsx';
+import { lockNote, setupMissing, setupOf, unlockState, useBoards, useExtendOpen, useOutbox, type UnlockResult } from '../../src/boards.tsx';
 import { rememberBoard, takeLastResult } from '../../src/lastBoard.ts';
 import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
@@ -49,7 +49,8 @@ export default function TahtaKontrol() {
   const qc = useQueryClient();
   const base = useSchoolPath('boards');
   const now = useNow();
-  const [result] = useState<UnlockResult | null>(() => (id ? takeLastResult(id) : null));
+  const [result, setResult] = useState<UnlockResult | null>(() => (id ? takeLastResult(id) : null));
+  const [note, setNote] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,14 +64,20 @@ export default function TahtaKontrol() {
   }, [b]);
 
   const refresh = () => qc.invalidateQueries({ queryKey: [school?.id, 'boards'] });
-  const run = async (op: 'extend' | 'lock' | 'unlock') => {
+  // Sonuç yalnızca gerçekte olanı söyler: açma sonucu kartta, kilitleme tahta doğrulamadıysa not olarak
+  const run = async (op: 'extend' | 'lock' | 'unlock' | 'code') => {
     if (!b) return;
     setBusy(op);
     setError(null);
+    setNote(null);
     try {
-      const r = await api<{ ok?: boolean; reason?: string }>(`${base}/${b.id}/${op}`, { method: 'POST', body: {} });
-      if (op === 'unlock' && r.ok === false) setError(r.reason ?? 'Açılmadı');
-      if (op === 'lock') rememberBoard(null);
+      const r = await api<UnlockResult & { delivered?: boolean; confirmed?: boolean }>(`${base}/${b.id}/${op === 'code' ? 'unlock' : op}`, { method: 'POST', body: op === 'code' ? { code: true } : {} });
+      if (op === 'unlock' || op === 'code') setResult({ ...r, boardId: b.id, board: b.name });
+      if (op === 'lock') {
+        rememberBoard(null);
+        setResult(null);
+        setNote(lockNote(r));
+      }
       await refresh();
     } catch (e) {
       setError(errorText(e, 'Olmadı'));
@@ -163,6 +170,21 @@ export default function TahtaKontrol() {
           <T size={font.md} color={colors.muted}>
             {result.reason}
           </T>
+          {result.offline && result.canCode && (
+            <Button variant="secondary" icon="keypad-outline" loading={busy === 'code'} disabled={Boolean(busy)} onPress={() => void run('code')} style={{ marginTop: 6 }}>
+              İnternetsiz kodu göster
+            </Button>
+          )}
+        </Card>
+      )}
+      {result?.ok && !result.offlineCode && unlockState(result).note && (
+        <Card tone="warning" style={{ gap: 4 }}>
+          <T size={font.md} weight="800">
+            {unlockState(result).title}
+          </T>
+          <T size={font.md} color={colors.muted}>
+            {unlockState(result).note}
+          </T>
         </Card>
       )}
       {result?.ok && result.offlineCode && (
@@ -217,6 +239,11 @@ export default function TahtaKontrol() {
       {error && (
         <T size={font.md} color={colors.danger}>
           {error}
+        </T>
+      )}
+      {note && (
+        <T size={font.md} color={colors.warning}>
+          {note}
         </T>
       )}
       {(outbox.data?.length ?? 0) > 0 && (

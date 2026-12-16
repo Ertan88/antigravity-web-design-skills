@@ -210,7 +210,7 @@ export function FaultList({ onChanged }: { onChanged: () => void }) {
     setBusy(`r:${f.id}`);
     try {
       await api(`${path}/${f.boardId}/restart`, { method: 'POST', body: {} });
-      toast.success(`${f.boardName} yeniden başlatılıyor.`);
+      toast.success(`${f.boardName}: yeniden başlatma komutu gitti. Tahta bir iki dakika içinde yeniden açılır.`);
     } catch (e) {
       toast.error(errorText(e, 'Yeniden başlatılamadı'));
     } finally {

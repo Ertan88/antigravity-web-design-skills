@@ -33,7 +33,7 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, secretOf, nowFor, lockedNow, base, member, manage, boardAdmin, actorOf, loadBoard, purge, sendPreps } = ctx;
 
   /** Açma: kural (ders / görevlendirme / nöbet / idare); tahtaya canlı komut */
-  async function unlock(req: FastifyRequest, b: Board, how: 'scan' | 'remote' | 'bio') {
+  async function unlock(req: FastifyRequest, b: Board, how: 'scan' | 'remote' | 'bio', wantCode = false) {
     const school = req.ctx.school as typeof schools.$inferSelect;
     const now = nowFor(req);
     const day = await boardDay(db, school, b, now);
@@ -53,6 +53,16 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     const fresh = Boolean(b.lastSeenAt && now.getTime() - b.lastSeenAt.getTime() < 90_000);
     const online = boardHub.isOnline(b.id) && fresh;
     if (!access.allowed) return { ok: false as const, board: b.name, phase: access.phase, reason: access.reason, nextOpen: access.nextOpen, online };
+    // Sonuç yalnızca gerçekte olanı söyler: komut ulaşmayacaksa tahta "açık" kaydedilmez. Uzaktan açmada (panel, telefon)
+    // internetsiz kod ayrıca istenir; karekod ve parmak izinde kişi tahtanın yanındadır, kod hemen verilir.
+    const secret = secretOf(b);
+    if (!online && (!secret || (how === 'remote' && !wantCode))) {
+      return { ok: false as const, offline: true as const, board: b.name, phase: access.phase, reason: secret ? 'Tahta kapalı ya da internete bağlı değil; uzaktan açılamaz.' : 'Tahta kapalı ya da internete bağlı değil; açılamaz.', nextOpen: null, online, canCode: Boolean(secret) };
+    }
+    // Tahta zaten açık ve açık olduğunu bildirmişse (süre yenileme) yeni durum bildirimi gelmez; doğrulama beklenmez
+    const h = (b.health ?? {}) as Record<string, unknown>;
+    const alreadyOpen = Boolean(b.unlockedUntil && b.unlockedUntil > now && h.locked === false);
+    const ack = online && !alreadyOpen ? boardHub.confirm(b.id, false) : null;
     const until = todayAt(now, school.timezone, access.until);
     // Blokta açılış süresi bloğun sonuna uzadıysa "+2 dk uzat" da bloğun sonuna göre hesaplanır
     const periodEnd = periodNow(day)?.end ?? null;
@@ -79,9 +89,10 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     if (ownLesson && p && req.ctx.teacherId) await sendPreps(b, req.ctx.userId, req.ctx.teacherId, day, p.no);
     await purge();
     // Tahta çevrimdışıysa: internetsiz kod (yetki az önce denetlendi)
-    const secret = secretOf(b);
     const code = !online && secret ? offlineCode(secret, access.as === 'admin' && access.phase !== 'lesson' ? 'admin' : 'lesson', now.getTime()) : null;
-    return { ok: true as const, board: b.name, as: access.as, until: until.toISOString(), lessonEnd, online, offlineCode: code };
+    // confirmed: tahta açıldığını kendisi bildirdi; ui: kilit ekranı yanıt vermiyor (komut gitti ama ekran bilinmiyor)
+    const confirmed = alreadyOpen || (ack ? await ack : false);
+    return { ok: true as const, board: b.name, as: access.as, until: until.toISOString(), lessonEnd, online, confirmed, ui: h.uiAlive === false, offlineCode: code };
   }
 
   app.post(`${base}/scan`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -141,10 +152,10 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.post(`${base}/:id/unlock`, member, async (req, reply) => {
     const b = await loadBoard(req);
-    const { bio, passkey } = parse(z.object({ bio: z.boolean().optional(), passkey: z.record(z.string(), z.unknown()).optional() }), req.body ?? {});
+    const { bio, passkey, code } = parse(z.object({ bio: z.boolean().optional(), passkey: z.record(z.string(), z.unknown()).optional(), code: z.boolean().optional() }), req.body ?? {});
     // Telefonun web sürümünde Face ID / parmak izi: cihazın imzası sunucuda doğrulanır, sonra parmak iziyle açma kuralı
     if (passkey) await verifyPasskey(db, relyingParty(app.deps.env.PUBLIC_URL, req), req.ctx.userId, passkey as unknown as AuthenticationResponseJSON);
-    const r = await unlock(req, b, bio || passkey ? 'bio' : 'remote');
+    const r = await unlock(req, b, bio || passkey ? 'bio' : 'remote', Boolean(code));
     return reply.send({ ...r, boardId: b.id });
   });
 
@@ -212,10 +223,17 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post(`${base}/:id/lock`, member, async (req) => {
     const b = await loadBoard(req);
     if (!(await canLock(req, b))) throw forbidden('Bu tahtayı kilitleme yetkiniz yok.');
+    const online = boardHub.isOnline(b.id);
+    const h = (b.health ?? {}) as Record<string, unknown>;
+    // Tahta zaten kilitli olduğunu bildirmişse yeni bildirim gelmez; doğrulama beklenmez
+    const already = h.locked === true && !(b.unlockedUntil && b.unlockedUntil > nowFor(req));
+    const ack = online && !already ? boardHub.confirm(b.id, true) : null;
     await db.update(boards).set(lockedNow(b)).where(eq(boards.id, b.id));
     boardHub.send(b.id, { type: 'lock', reason: 'manual' });
     await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock' });
-    return { ok: true, delivered: boardHub.isOnline(b.id) };
+    // delivered: tahta bağlı, komut gitti; confirmed: tahta kilitlendiğini bildirdi. Bağlı değilse bağlanınca kilitlenir.
+    const confirmed = online && (already || (ack ? await ack : false));
+    return { ok: true, delivered: online, confirmed };
   });
 
   /** Kat planı (krokiden): okulun alanları; tahtaların yeri tahta listesinde (plan) */
@@ -350,7 +368,8 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
       boardHub.send(b.id, { type: 'lock', reason: 'manual' });
       await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'lock', note: 'toplu' });
     }
-    return { ok: true, count: target.length };
+    // Toplu kilitlemede doğrulama beklenmez: bağlı tahtalara komut gider, kapalı olanlar bağlanınca kilitlenir
+    return { ok: true, count: target.length, online: target.filter((b) => boardHub.isOnline(b.id)).length };
   });
 
   /** +2 dk: açık tahtada, açabilen kişi; kilitlenmeye 1 dk kala açılır, dersin bitişinden en çok 10 dk sonrasına kadar */
