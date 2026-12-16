@@ -18,14 +18,14 @@ import {
   timetableEntries,
   users,
 } from '../../db/schema.ts';
-import { boardDay, boardHub, periodNow } from '../../lib/boards.ts';
+import { boardDay, boardHub, periodNow, roomConflicts } from '../../lib/boards.ts';
 import { badRequest, forbidden, notFound, parse } from '../../lib/errors.ts';
 import { tell } from '../../lib/push.ts';
 import { CALL_SEEN_MS } from './common.ts';
 import type { Ctx } from './context.ts';
 
 export function callsRoutes(app: FastifyInstance, ctx: Ctx) {
-  const { db, nowFor, base, member, isAdmin, loadBoard, purge, toPublic } = ctx;
+  const { db, nowFor, base, member, isAdmin, loadBoard, purge, toPublic, roomTimetable } = ctx;
 
   /** Okulun seçtiği tahta sorumluları (hâlâ üyeyse) ve idare */
   async function faultPeople(req: FastifyRequest) {
@@ -278,6 +278,50 @@ export function callsRoutes(app: FastifyInstance, ctx: Ctx) {
     await audit(req, 'update', 'Akıllı tahta atölye ayarı', b.id, b.name);
     boardHub.send(b.id, { type: 'plan' });
     return (await toPublic([updated!], req))[0];
+  });
+
+  /** Atölye çakışmaları: aynı saatte birden çok sınıfın seçili dersi olan saatler ve seçilen sınıf */
+  app.get(`${base}/:id/room-conflicts`, member, async (req) => {
+    const b = await loadBoard(req);
+    if (b.kind !== 'workshop') return { conflicts: [] };
+    const { lessons, names } = await roomTimetable(req.ctx.schoolId);
+    const conflicts = roomConflicts(lessons, b, names);
+    const staffIds = [...new Set(conflicts.flatMap((c) => c.options.flatMap((o) => o.teacherIds)))];
+    const staff = staffIds.length ? await db.select({ id: teachers.id, fullName: teachers.fullName }).from(teachers).where(inArray(teachers.id, staffIds)) : [];
+    const who = new Map(staff.map((x) => [x.id, x.fullName]));
+    const main = mainClassProgram([...names.values()]);
+    return {
+      conflicts: conflicts.map((c) => ({
+        weekday: c.weekday,
+        periods: c.periods,
+        chosen: c.chosen,
+        options: c.options.map((o) => ({ classGroupId: o.classGroupId, className: classDisplayName(o.className, main), subject: o.subject, teachers: o.teacherIds.map((t) => who.get(t) ?? '').filter(Boolean) })),
+      })),
+    };
+  });
+
+  /** Çakışan saatte atölyedeki sınıfı seçer (null: seçimi kaldırır); idare ve meslek öğretmenleri */
+  app.put(`${base}/:id/room-slots`, member, async (req) => {
+    const b = await loadBoard(req);
+    if (!(req.ctx.boardManager || (await isVocationalTeacher(req)))) throw forbidden('Atölye ayarını idare ve meslek öğretmenleri değiştirir.');
+    if (b.kind !== 'workshop') throw badRequest('Bu bir sınıf tahtası; atölye ayarı yok.');
+    const body = parse(
+      z.object({ weekday: z.number().int().min(1).max(7), periods: z.array(z.number().int().min(0).max(30)).min(1).max(20), classGroupId: z.uuid().nullable() }),
+      req.body,
+    );
+    if (body.classGroupId && !(b.roomClassIds ?? []).includes(body.classGroupId)) throw badRequest('Bu sınıf atölyeyi kullanan sınıflardan değil.');
+    const slots = { ...(b.roomSlots ?? {}) };
+    for (const p of body.periods) {
+      const key = `${body.weekday}-${p}`;
+      if (body.classGroupId) slots[key] = body.classGroupId;
+      else delete slots[key];
+    }
+    // Artık atölyenin sınıfı olmayan seçimler atılır
+    for (const [k, v] of Object.entries(slots)) if (!(b.roomClassIds ?? []).includes(v)) delete slots[k];
+    await db.update(boards).set({ roomSlots: slots }).where(eq(boards.id, b.id));
+    await audit(req, 'update', 'Akıllı tahta atölye çakışması', b.id, b.name);
+    boardHub.send(b.id, { type: 'plan' });
+    return { ok: true };
   });
 
   /* ---------- Kurulum anahtarı (toplu kurulum) ---------- */

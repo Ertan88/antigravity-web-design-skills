@@ -18,6 +18,7 @@ import { rememberBoard, takeLastResult } from '../../src/lastBoard.ts';
 import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
 import { Button, Card, ErrorNote, Loading, Screen, T } from '../../src/ui.tsx';
+import { RoomConflictsSheet } from '../../src/roomConflicts.tsx';
 
 /*
  * Tahta kontrolü (tasarım A): üstte canlı durum kartı (açık / kilitli / sınav), altta büyük düğmeler (sınav sayacı,
@@ -49,6 +50,7 @@ export default function TahtaKontrol() {
   const base = useSchoolPath('boards');
   const now = useNow();
   const [result] = useState<UnlockResult | null>(() => (id ? takeLastResult(id) : null));
+  const [conflicts, setConflicts] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const b = q.data?.find((x) => x.id === id);
@@ -130,6 +132,21 @@ export default function TahtaKontrol() {
           </Button>
         </Card>
       )}
+      {/* Atölye çakışması (tasarım B): aynı saatte birden çok sınıfın dersi var, hangisinin burada olduğu seçilmedi */}
+      {manager && b.kind === 'workshop' && Boolean(b.roomConflicts?.open) && (
+        <Card tone="warning" style={{ gap: 8 }}>
+          <T size={font.md} weight="800">
+            {b.roomConflicts!.open} çakışan saat seçilmedi
+          </T>
+          <T size={font.md} color={colors.muted}>
+            Aynı saatte birden çok sınıfın atölye dersi var. Bu atölyedeki sınıfı seçin.
+          </T>
+          <Button variant="secondary" icon="alert-triangle" onPress={() => setConflicts(true)}>
+            Çakışan saatler
+          </Button>
+        </Card>
+      )}
+      {b.kind === 'workshop' && <RoomConflictsSheet boardId={b.id} name={b.name} open={conflicts} onClose={() => setConflicts(false)} />}
       {!manager && b.setup && !b.setup.done && !setupOf(b) && (
         <Card tone="warning">
           <T size={font.md} color={colors.muted}>

@@ -1219,6 +1219,8 @@ export const boards = pgTable(
     /** Atölye: bu atölyeyi kullanan sınıflar ve atölyede yapılan dersler (o saatteki ders bunlardan bulunur) */
     roomClassIds: jsonb('room_class_ids').$type<string[]>(),
     roomSubjects: jsonb('room_subjects').$type<string[]>(),
+    /** Atölye: aynı saatte birden çok sınıfın dersi varsa o saatte bu atölyedeki sınıf ("haftanın günü-ders no" → sınıf) */
+    roomSlots: jsonb('room_slots').$type<Record<string, string>>(),
     /** Kurulum anahtarıyla kendiliğinden bağlandı; sınıfı ve katı henüz seçilmedi */
     needsSetup: boolean('needs_setup').notNull().default(false),
     /** İlk kurulum kontrol listesi (adımlar, "Sonra" denenler, bitiş) */

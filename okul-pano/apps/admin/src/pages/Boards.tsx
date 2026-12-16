@@ -1,13 +1,13 @@
 import { BoardJobs } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
 import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, LockPanoCard, FaultList, GrubCard, NoiseCard, PanelKeysCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
-import { BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
+import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useRef, useState } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
+import { AlertTriangle, Check, Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
 import { Popover } from '../components/pickers.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
@@ -58,6 +58,7 @@ interface Board {
   kind: 'class' | 'workshop';
   roomClassIds: string[];
   roomSubjects: string[];
+  roomConflicts?: { open: number; total: number };
   needsSetup: boolean;
   removeRequested: boolean;
   /** İlk kurulum kontrol listesi (telefonda yapılır); yalnızca yönetene ayrıntılı gelir */
@@ -309,7 +310,100 @@ function ZoneField({ value, zones, onChange }: { value: string; zones: string[];
   );
 }
 
-function BoardForm({ value, onChange, classes, options }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined }) {
+type RoomConflict = { weekday: number; periods: number[]; chosen: string | null; options: { classGroupId: string; className: string; subject: string; teachers: string[] }[] };
+
+/** Atölye çakışmaları (tasarım B): aynı saatte birden çok sınıfın atölye dersi varsa hangisinin burada olduğu bir kez seçilir */
+function RoomConflictsModal({ board, onClose }: { board: Board | null; onClose: () => void }) {
+  const path = useSchoolPath('boards');
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: [schoolId, 'boards', 'room-conflicts', board?.id], queryFn: () => api<{ conflicts: RoomConflict[] }>(`${path}/${board!.id}/room-conflicts`), enabled: Boolean(board) });
+  const [busy, setBusy] = useState<string | null>(null);
+  const list = q.data?.conflicts ?? [];
+  const open = list.filter((c) => !c.chosen).length;
+  const pick = async (c: RoomConflict, classGroupId: string) => {
+    const key = `${c.weekday}-${c.periods[0]}`;
+    setBusy(key);
+    try {
+      await api(`${path}/${board!.id}/room-slots`, { method: 'PUT', body: { weekday: c.weekday, periods: c.periods, classGroupId: c.chosen === classGroupId ? null : classGroupId } });
+      await Promise.all([qc.invalidateQueries({ queryKey: [schoolId, 'boards', 'room-conflicts', board!.id] }), qc.invalidateQueries({ queryKey: [schoolId, 'boards'] })]);
+    } catch (e) {
+      toast.error(errorText(e, 'Kaydedilemedi'));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Modal
+      open={Boolean(board)}
+      onClose={onClose}
+      title="Çakışan saatler"
+      description={board ? `${board.name}: aynı saatte birden çok sınıfın atölye dersi var. Bu atölyedeki sınıfı seçin.` : undefined}
+      footer={
+        <>
+          <span className="text-xs font-semibold text-slate-500">{list.length ? (open ? `${open} / ${list.length} seçilmedi` : 'Hepsi seçildi') : ''}</span>
+          <div className="flex-1" />
+          <Button onClick={onClose}>Tamam</Button>
+        </>
+      }
+    >
+      {q.isLoading ? (
+        <Spinner />
+      ) : !list.length ? (
+        <p className="text-sm text-slate-500">Bu atölyede çakışan saat yok.</p>
+      ) : (
+        <div className="space-y-2">
+          {list.map((c) => {
+            const key = `${c.weekday}-${c.periods[0]}`;
+            const when = c.periods.length > 1 ? `${c.periods[0]}–${c.periods.at(-1)}. ders` : `${c.periods[0]}. ders`;
+            return (
+              <div key={key} className={clsx('rounded-xl p-2.5 ring-1', c.chosen ? 'ring-emerald-200 dark:ring-emerald-500/30' : 'bg-amber-50 ring-amber-300 dark:bg-amber-500/10 dark:ring-amber-500/40')}>
+                <div className="mb-1.5 flex items-center justify-between text-sm font-extrabold text-ink">
+                  <span>
+                    {WEEKDAY_NAMES[c.weekday]} · {when}
+                  </span>
+                  {c.chosen ? (
+                    <span className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300">
+                      <Check className="size-3.5" /> {c.options.find((o) => o.classGroupId === c.chosen)?.className}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-amber-700 dark:text-amber-300">Seçilmedi</span>
+                  )}
+                </div>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {c.options.map((o) => {
+                    const on = c.chosen === o.classGroupId;
+                    return (
+                      <button
+                        key={o.classGroupId}
+                        type="button"
+                        disabled={busy === key}
+                        aria-pressed={on}
+                        onClick={() => void pick(c, o.classGroupId)}
+                        className={clsx(
+                          'rounded-lg border px-2.5 py-2 text-left text-xs leading-snug transition disabled:opacity-60',
+                          on ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600 dark:bg-brand-500/15' : 'border-slate-200 bg-surface hover:border-slate-400',
+                        )}
+                      >
+                        <b className="block text-sm text-ink">{classLabel(o.className)}</b>
+                        <span className="text-slate-600">{o.subject}</span>
+                        {o.teachers.length > 0 && <span className="block text-slate-500">{o.teachers.map((t) => formalName(t)).join(', ')}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          <p className="pt-1 text-xs text-slate-500">Seçilmeyen saatte tahta, açan öğretmenin dersini gösterir; kilitliyken iki sınıfı da yazar. Seçili sınıfa yeniden tıklamak seçimi kaldırır.</p>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function BoardForm({ value, onChange, classes, options, conflicts, onConflicts }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined; conflicts?: { open: number; total: number }; onConflicts?: () => void }) {
   const room = useRoomLabels();
   const settings = useSchool().data?.settings;
   const schoolVolume = settings?.boardVolumeMax ?? 100;
@@ -393,6 +487,20 @@ function BoardForm({ value, onChange, classes, options }: { value: FormValue; on
               ))}
             </div>
           </div>
+          {onConflicts && Boolean(conflicts?.total) && (
+            <button
+              type="button"
+              onClick={onConflicts}
+              className={clsx(
+                'flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold ring-1',
+                conflicts!.open ? 'bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-500/40' : 'bg-slate-50 text-slate-700 ring-slate-200',
+              )}
+            >
+              {conflicts!.open ? <AlertTriangle className="size-4 shrink-0" /> : <Check className="size-4 shrink-0 text-emerald-600" />}
+              <span className="flex-1">Çakışan saatler</span>
+              <span className="text-xs font-extrabold">{conflicts!.open ? `${conflicts!.open} seçilmedi` : `${conflicts!.total} saat seçildi`}</span>
+            </button>
+          )}
           <ZoneField value={value.zone} zones={options?.zones ?? []} onChange={(zone) => onChange({ ...value, zone })} />
         </>
       )}
@@ -795,6 +903,7 @@ export function BoardsPage() {
   const [floor, setFloor] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Board | null>(null);
+  const [conflictsOf, setConflictsOf] = useState<Board | null>(null);
   const empty: FormValue & { code: string } = { code: '', name: '', placeName: '', kind: 'class', classGroupId: '', roomClassIds: [], roomSubjects: [], floor: '', zone: '', breakExempt: false, channel: 'stable', volumeMax: null, noiseOff: false, panoOff: false };
   const [form, setForm] = useState<FormValue & { code: string }>(empty);
   const options = useQuery({ queryKey: [schoolId, 'boards', 'options'], queryFn: () => api<BoardOptions>(`${path}/options`) });
@@ -879,6 +988,18 @@ export function BoardsPage() {
             </div>
           )}
         </button>
+        {Boolean(b.roomConflicts?.open) && (
+          <div className="px-4 pb-1">
+            <button
+              type="button"
+              onClick={() => setConflictsOf(b)}
+              title="Aynı saatte iki sınıfın dersi var: hangisinin bu atölyede olduğunu seçin"
+              className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-extrabold text-amber-800 ring-1 ring-amber-300 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-200 dark:ring-amber-500/40"
+            >
+              <AlertTriangle className="size-3" /> {b.roomConflicts!.open} çakışma
+            </button>
+          </div>
+        )}
         {canAct && (
           <div className="mt-auto flex items-center gap-1.5 px-4 pb-3">
             {b.unlocked ? (
@@ -1247,6 +1368,8 @@ export function BoardsPage() {
         </p>
       </Modal>
 
+      <RoomConflictsModal board={conflictsOf} onClose={() => setConflictsOf(null)} />
+
       <Modal
         open={adding || Boolean(editing)}
         onClose={() => {
@@ -1282,7 +1405,7 @@ export function BoardsPage() {
             </Field>
           )}
           {editing && manager && <BoardRecent boardId={editing.id} />}
-          <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} options={options.data} />
+          <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} options={options.data} conflicts={editing?.kind === 'workshop' ? (boards.data?.find((x) => x.id === editing.id) ?? editing).roomConflicts : undefined} onConflicts={editing ? () => setConflictsOf(editing) : undefined} />
           {editing?.health && (
             <p className="text-xs text-slate-500">
               {[editing.health.diskFreeGb != null ? `boş disk ${String(editing.health.diskFreeGb)} GB` : null, editing.health.clockOffsetSec != null ? `saat farkı ${String(editing.health.clockOffsetSec)} sn` : null, editing.health.uiAlive === false ? 'kilit ekranı yanıt vermiyor' : null]

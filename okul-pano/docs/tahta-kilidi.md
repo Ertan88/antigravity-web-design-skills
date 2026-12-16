@@ -53,6 +53,14 @@ Kural `packages/shared/src/boardAccess.ts` içindedir ve test edilir. Sırası:
 4. Ders programı yüklenmemiş sınıfta yalnızca nöbetçi ve idare açar.
 5. Ortak derslik (laboratuvar, atölye, kütüphane) tahtası: o saatte o derslikte dersi olan öğretmen ders programında
    derslik bilgisi olmadığı için bilinmez; ortak derslikte ders saatinde **bütün öğretmenler** açabilir.
+6. **Atölye çakışması:** Atölyeyi kullanan sınıflardan ikisinin aynı saatte seçili atölye dersi varsa hangisinin
+   atölyede olduğu programdan bilinemez. Sunucu haftalık programdan bu saatleri bulur; panelde tahta kartında
+   "N çakışma" rozeti ve atölye ayarında "Çakışan saatler" düğmesi çıkar (telefonda tahta ekranında ve atölye
+   adımında). Seçilen sınıf `boards.room_slots` alanında ("gün-ders" → sınıf) tutulur; seçilen sınıf artık
+   çakışmada değilse seçim sayılmaz. Seçilmemiş saatte: tahta açıksa açan öğretmenin dersi, kilitliyse bütün adaylar
+   ("9-B veya 11-B") yazılır ve adayların öğretmenleri ders kuralıyla açabilir. "Tahtam" önerisinde çakışması
+   seçilmemiş atölye, başka tahta bulunmazsa önerilir. Art arda saatler yalnızca sınıflar, dersler ve öğretmenler
+   aynıysa (blok ders) tek satırdır. Zil, atölyede o gün dersi olan ilk sınıfın zilidir.
 
 ### Sınav sayacı
 

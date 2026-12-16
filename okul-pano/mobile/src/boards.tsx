@@ -48,6 +48,8 @@ export interface BoardRow {
   classGroupId: string | null;
   roomClassIds: string[];
   roomSubjects: string[];
+  /** Atölye çakışmaları: seçilmemiş ve toplam satır sayısı */
+  roomConflicts?: { open: number; total: number };
   needsSetup: boolean;
   removeRequested: boolean;
   paired: boolean;

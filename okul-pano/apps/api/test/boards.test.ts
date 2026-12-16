@@ -1190,4 +1190,40 @@ describe('akıllı tahta', () => {
     const r = await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}` } });
     expectStatus(r, 401);
   });
+
+  it('atölye çakışması: iki sınıfın aynı saatte atölye dersi varsa ikisi yazılır; seçilen sınıf tahtada görünür', async () => {
+    const other = (await owner.post(path('classes'), { name: '11-B' })).json().id;
+    expectStatus(await owner.put(path('timetable/cell'), { weekday: 3, periodNo: 3, classGroupId: other, teacherId: T.Ayşe, subject: 'Fizik' }), 200);
+    const p = await t.app.inject({ method: 'POST', url: '/api/board/pairings' });
+    const { id, code, pollSecret } = p.json();
+    const pair = await owner.post(path('boards/pair'), { code, name: 'Fizik Laboratuvarı', kind: 'workshop', roomClassIds: [classId, other], roomSubjects: ['Fizik'] });
+    expectStatus(pair, 201);
+    const roomId = pair.json().id;
+    const got = (await t.app.inject({ method: 'GET', url: `/api/board/pairings/${id}`, headers: { 'x-poll-secret': pollSecret } })).json();
+    const at = '2026-12-02T10:45:00+03:00';
+    const lessons = async () =>
+      ((await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${got.token}`, 'x-test-now': at } })).json().lessons as { no: number; className?: string; teachers: string[] }[]).map(
+        (l) => `${l.no}|${l.className}|${l.teachers.length}`,
+      );
+    const card = async () => (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === roomId);
+    // Seçilmeden: 3. derste iki sınıf ve iki öğretmen; 4. derste yalnızca 10-A
+    expect(await lessons()).toEqual(['3|10-A veya 11-B|2', '4|10-A|1']);
+    expect((await card()).roomConflicts).toEqual({ open: 1, total: 1 });
+    const c = (await owner.get(path(`boards/${roomId}/room-conflicts`))).json().conflicts;
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ weekday: 3, periods: [3], chosen: null });
+    expect(c[0].options.map((o: { className: string }) => o.className)).toEqual(['10-A', '11-B']);
+    // Atölyenin sınıfı olmayan sınıf seçilemez
+    expectStatus(await owner.put(path(`boards/${roomId}/room-slots`), { weekday: 3, periods: [3], classGroupId: '00000000-0000-4000-8000-000000000000' }), 400);
+    expectStatus(await owner.put(path(`boards/${roomId}/room-slots`), { weekday: 3, periods: [3], classGroupId: other }), 200);
+    expect(await lessons()).toEqual(['3|11-B|1', '4|10-A|1']);
+    expect((await card()).roomConflicts).toEqual({ open: 0, total: 1 });
+    // Seçim kaldırılınca yeniden belirsiz
+    expectStatus(await owner.put(path(`boards/${roomId}/room-slots`), { weekday: 3, periods: [3], classGroupId: null }), 200);
+    expect((await card()).roomConflicts).toEqual({ open: 1, total: 1 });
+    // Seçim yokken tahtayı açan öğretmenin dersi yazılır (11-B'nin öğretmeni açtı)
+    expect((await as('Ayşe', 'POST', path(`boards/${roomId}/unlock`), at)).json()).toMatchObject({ ok: true });
+    expect(await lessons()).toEqual(['3|11-B|1', '4|10-A|1']);
+    expect((await as('owner', 'DELETE', path(`boards/${roomId}`), at)).statusCode).toBeLessThan(300);
+  });
 });

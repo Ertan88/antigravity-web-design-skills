@@ -4,8 +4,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { BoardStop } from '@okulpano/shared';
 import { schoolGuard, UUID_RE } from '../../context.ts';
-import { boardDebs, boardJobResults, boardJobs, lessonPreps, boardEvents, boardFaults, boardFileTargets, boards, schools, users } from '../../db/schema.ts';
-import { accessFor, activeExam, boardCondition, inSchoolHours, boardDay, boardHub, classNames, todayAt, type Board, type BoardDay } from '../../lib/boards.ts';
+import { boardDebs, boardJobResults, boardJobs, lessonPreps, boardEvents, boardFaults, boardFileTargets, boards, classGroups, schools, timetableEntries, users } from '../../db/schema.ts';
+import { accessFor, activeExam, boardCondition, inSchoolHours, boardDay, boardHub, classNames, lessonFor, roomConflicts, todayAt, type Board, type BoardDay } from '../../lib/boards.ts';
 import { setupView } from '../../lib/boardSetup.ts';
 import { decryptSecret, sha256 } from '../../lib/crypto.ts';
 import { forbidden, notFound, unauthorized } from '../../lib/errors.ts';
@@ -71,6 +71,18 @@ export function makeCtx(app: FastifyInstance) {
     await db.delete(boardFaults).where(lt(boardFaults.resolvedAt, new Date(Date.now() - 365 * 86400_000)));
   };
 
+  /** Okulun haftalık ders programı ve sınıf adları (atölye çakışmaları için) */
+  async function roomTimetable(schoolId: string) {
+    const [lessons, cls] = await Promise.all([
+      db
+        .select({ weekday: timetableEntries.weekday, periodNo: timetableEntries.periodNo, classGroupId: timetableEntries.classGroupId, teacherId: timetableEntries.teacherId, subject: timetableEntries.subject })
+        .from(timetableEntries)
+        .where(eq(timetableEntries.schoolId, schoolId)),
+      db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, schoolId)),
+    ]);
+    return { lessons, names: new Map(cls.map((c) => [c.id, c.name])) };
+  }
+
   async function toPublic(rows: Board[], req: FastifyRequest) {
     const names = await classNames(db, rows.map((r) => r.classGroupId).filter((x): x is string => Boolean(x)));
     const now = nowFor(req);
@@ -113,9 +125,21 @@ export function makeCtx(app: FastifyInstance) {
         opens.set(e.boardId, { by: e.by ?? null, at: e.at, how });
       }
     }
+    // Atölye çakışmaları: aynı saatte birden çok sınıfın dersi olup hangisinin atölyede olduğu seçilmemiş satırlar
+    const rooms = rows.filter((b) => b.kind === 'workshop' && (b.roomClassIds ?? []).length);
+    const conflictCount = new Map<string, { open: number; total: number }>();
+    if (rooms.length) {
+      const { lessons, names } = await roomTimetable(req.ctx.schoolId);
+      for (const b of rooms) {
+        const c = roomConflicts(lessons, b, names);
+        conflictCount.set(b.id, { open: c.filter((x) => !x.chosen).length, total: c.length });
+      }
+    }
     return rows.map((b) => ({
       id: b.id,
       name: b.name,
+      /** Atölye çakışmaları: seçilmemiş ve toplam satır sayısı */
+      roomConflicts: conflictCount.get(b.id) ?? { open: 0, total: 0 },
       classGroupId: b.classGroupId,
       className: b.classGroupId ? (names.get(b.classGroupId) ?? null) : null,
       floor: b.floor,
@@ -204,9 +228,12 @@ export function makeCtx(app: FastifyInstance) {
    * adıyla açılan klasöre kaydedilir. Gönderilen içerik sayısı döner.
    */
   async function sendPreps(b: Board, userId: string, teacherId: string, day: BoardDay, periodNo: number) {
-    const cur = day.lessons.get(periodNo);
+    const cur = lessonFor(day.lessons.get(periodNo), teacherId);
     if (!cur?.classGroupId || !cur.teacherIds.includes(teacherId)) return 0;
-    const periods = [...day.lessons].filter(([, l]) => l.classGroupId === cur.classGroupId && l.subject === cur.subject && l.teacherIds.includes(teacherId)).map(([n]) => n);
+    const periods = [...day.lessons]
+      .map(([n, l]) => [n, lessonFor(l, teacherId)] as const)
+      .filter(([, l]) => Boolean(l && l.classGroupId === cur.classGroupId && l.subject === cur.subject && l.teacherIds.includes(teacherId)))
+      .map(([n]) => n);
     const rows = await db
       .select()
       .from(lessonPreps)
@@ -220,7 +247,7 @@ export function makeCtx(app: FastifyInstance) {
     return rows.length;
   }
 
-  return { db, env, voiceClips, manifestUrl, secretOf, nowFor, lockedNow, resolveBoard, base, member, boardManagerGuard, manage, boardAdmin, isAdmin, actorOf, loadBoard, purge, toPublic, jobKey, forgetSecret, forgetDeb, canStartExam, placeOf, sendPreps };
+  return { db, env, voiceClips, manifestUrl, secretOf, nowFor, lockedNow, resolveBoard, base, member, boardManagerGuard, manage, boardAdmin, isAdmin, actorOf, loadBoard, purge, toPublic, roomTimetable, jobKey, forgetSecret, forgetDeb, canStartExam, placeOf, sendPreps };
 }
 
 export type Ctx = ReturnType<typeof makeCtx>;

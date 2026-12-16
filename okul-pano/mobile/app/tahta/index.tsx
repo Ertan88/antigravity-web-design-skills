@@ -16,6 +16,7 @@ import { BoardAdmin } from '../../src/boardAdmin.tsx';
 import { PlanPanel, type PlanRow } from '../../src/boardPlan.tsx';
 import { ExamPanel, isTrouble, NoticePanel, UnlockCard, updateProgress, useBoards, type BoardRow, type UnlockResult } from '../../src/boards.tsx';
 import { Sheet } from '../../src/sheet.tsx';
+import { ConflictPill } from '../../src/roomConflicts.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles, font } from '../../src/theme.ts';
 import { Banner, Button, Chip, confirm, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, T } from '../../src/ui.tsx';
@@ -116,6 +117,7 @@ function BoardBox({ b, mine, width, onPress }: { b: BoardRow; mine: boolean; wid
         </Text>
       ) : null}
       <UpdatePill b={b} />
+      <ConflictPill count={b.roomConflicts?.open ?? 0} />
     </Pressable>
   );
 }

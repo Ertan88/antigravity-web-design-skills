@@ -176,16 +176,25 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     const cands = rows
       .filter((b) => b.tokenHash && !b.needsSetup && (b.kind === 'workshop' ? (b.roomClassIds ?? []).some((c) => ids.has(c)) : b.classGroupId && ids.has(b.classGroupId)))
       .sort((a, b) => rank(a) - rank(b));
+    // Çakışması seçilmemiş atölye (o saatte başka sınıfın da dersi var) yalnızca başka tahta bulunmazsa önerilir
+    let unsure: { b: Board; a: { periodNo: number | null; until: string } } | null = null;
+    const found = async (b: Board, a: { periodNo: number | null; until: string }) => {
+      const names = await classNames(db, b.classGroupId ? [b.classGroupId] : []);
+      const open = Boolean(b.unlockedUntil && b.unlockedUntil > now);
+      return { board: { id: b.id, name: b.name, className: b.classGroupId ? (names.get(b.classGroupId) ?? null) : null, kind: b.kind, periodNo: a.periodNo, until: a.until, open } };
+    };
     for (const b of cands) {
       const day = await boardDay(db, school, b, now);
       const a = accessFor(day, b, { admin: false, teacherId: t }, false);
       if (a.allowed && (a.as === 'lesson' || a.as === 'cover')) {
-        const names = await classNames(db, b.classGroupId ? [b.classGroupId] : []);
-        const open = Boolean(b.unlockedUntil && b.unlockedUntil > now);
-        return { board: { id: b.id, name: b.name, className: b.classGroupId ? (names.get(b.classGroupId) ?? null) : null, kind: b.kind, periodNo: a.periodNo, until: a.until, open } };
+        if (a.as === 'lesson' && a.periodNo != null && day.lessons.get(a.periodNo)?.options) {
+          unsure ??= { b, a };
+          continue;
+        }
+        return found(b, a);
       }
     }
-    return { board: null };
+    return unsure ? found(unsure.b, unsure.a) : { board: null };
   });
 
   /** Kilitle: idare, bugünün nöbetçisi, o an açabilen kişi */

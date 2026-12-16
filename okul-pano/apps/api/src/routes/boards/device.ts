@@ -106,7 +106,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       board: { roomTitle: sharedRoomLabels(school.name, school.settings?.schoolType).here, id: board.id, name: board.name, className: board.classGroupId ? label(names.get(board.classGroupId)) : null, floor: board.floor, breakExempt: board.breakExempt, channel: board.channel, openers: school.settings?.boardOpeners ?? 'all', kind: board.kind, needsSetup: board.needsSetup },
       remove: Boolean(board.removeRequestedAt),
       periods: empty ? [] : day.periods,
-      lessons: empty ? [] : [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean), ...(l.className ? { className: label(l.className) } : {}) })),
+      lessons: empty ? [] : [...day.lessons.entries()].map(([no, l]) => ({ no, subject: l.subject, teachers: l.teacherIds.map((id) => day.staff.get(id) ?? '').filter(Boolean), ...(l.options ? { className: l.options.map((o) => label(o.className)).join(' veya ') } : l.className ? { className: label(l.className) } : {}) })),
       duty: day.duty,
       // Paket kilidi kapalıysa eski sürümler (lockOff'u bilmeyen) de kilitli kalmasın: plan her alındığında 6 saat açık
       lock: lockOff

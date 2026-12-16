@@ -9,6 +9,7 @@ import { useSchoolInfo } from '../../src/data.ts';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useBoards } from '../../src/boards.tsx';
+import { RoomConflictsSheet } from '../../src/roomConflicts.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, dark, font } from '../../src/theme.ts';
 import { Button, Card, Chip, ErrorNote, Field, Icon, Loading, Screen, Segmented, T, ToggleRow } from '../../src/ui.tsx';
@@ -123,6 +124,7 @@ export default function TahtaBagla() {
   const [roomClasses, setRoomClasses] = useState<string[]>([]);
   const [roomSubjects, setRoomSubjects] = useState<string[]>([]);
   const [zone, setZone] = useState('');
+  const [conflicts, setConflicts] = useState(false);
   const [newZone, setNewZone] = useState(false);
   const [breakExempt, setBreakExempt] = useState(false);
   const [volumeMax, setVolumeMax] = useState<number | null>(null);
@@ -273,6 +275,36 @@ export default function TahtaBagla() {
       <T size={font.sm} color={colors.muted}>
         O saatte bu derslerden biri varsa tahtada dersi ve öğretmeni yazar.
       </T>
+      {board?.kind === 'workshop' && Boolean(board.roomConflicts?.total) && (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setConflicts(true)}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderWidth: 1,
+              borderColor: board.roomConflicts!.open ? colors.warningBorder : colors.borderStrong,
+              backgroundColor: board.roomConflicts!.open ? colors.warningSoft : colors.card,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Icon name={board.roomConflicts!.open ? 'alert-triangle' : 'checkmark'} size={18} color={board.roomConflicts!.open ? colors.warning : colors.success} />
+            <Text style={{ flex: 1, fontSize: font.md, fontWeight: '800', color: colors.ink }}>Çakışan saatler</Text>
+            <Text style={{ fontSize: font.sm, fontWeight: '800', color: board.roomConflicts!.open ? colors.warning : colors.muted }}>
+              {board.roomConflicts!.open ? `${board.roomConflicts!.open} seçilmedi` : `${board.roomConflicts!.total} saat seçildi`}
+            </Text>
+          </Pressable>
+          <T size={font.sm} color={colors.muted}>
+            Kaydedilmiş sınıf ve derslere göre hesaplanır.
+          </T>
+          <RoomConflictsSheet boardId={board.id} name={board.name} open={conflicts} onClose={() => setConflicts(false)} />
+        </>
+      )}
     </>
   ) : (
     <T size={font.sm} color={colors.muted}>

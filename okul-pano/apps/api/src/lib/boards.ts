@@ -3,7 +3,7 @@ import { and, eq, inArray, lt } from 'drizzle-orm';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import type { DB } from '../db/client.ts';
-import { boardNonces, boards, classGroups, lessonCovers, schools } from '../db/schema.ts';
+import { boardNonces, boards, classGroups, lessonCovers, memberships, schools } from '../db/schema.ts';
 import { dutyDay } from './dayinfo.ts';
 import { loadExamContext } from './examSchedule.ts';
 import { base32Encode, currentStep, totpAt } from './totp.ts';
@@ -232,12 +232,80 @@ export function matchScanCode(list: { id: string; secret: string }[], code: stri
 
 const sameArea = (a: string, b: string) => normalizeName(a).replace(/\s+/g, '') === normalizeName(b).replace(/\s+/g, '');
 
+export interface BoardLesson {
+  teacherIds: string[];
+  subject: string;
+  className?: string;
+  classGroupId?: string;
+  /** Atölye: o saatte birden çok sınıf eşleşti ve hangisinin burada olduğu seçilmedi ("9-B veya 11-B" yazılır) */
+  options?: RoomOption[];
+}
+
+type TimetableRow = { weekday: number; periodNo: number; classGroupId: string; teacherId: string | null; subject: string };
+export type RoomOption = { classGroupId: string; className: string; subject: string; teacherIds: string[] };
+
+/** Atölye adayları: "gün-ders" → o saatte atölyenin sınıflarından seçili dersi olanlar (sınıf başına bir satır) */
+export function roomCandidates(rows: readonly TimetableRow[], board: Pick<Board, 'roomClassIds' | 'roomSubjects'>, names: Map<string, string>, weekday?: number) {
+  const roomClasses = board.roomClassIds ?? [];
+  const subjects = (board.roomSubjects ?? []).map((x) => normalizeName(x));
+  const out = new Map<string, Map<string, RoomOption>>();
+  for (const l of rows) {
+    if ((weekday !== undefined && l.weekday !== weekday) || !roomClasses.includes(l.classGroupId)) continue;
+    if (subjects.length && !subjects.includes(normalizeName(l.subject))) continue;
+    const key = `${l.weekday}-${l.periodNo}`;
+    const per = out.get(key) ?? new Map<string, RoomOption>();
+    const cur = per.get(l.classGroupId) ?? { classGroupId: l.classGroupId, className: names.get(l.classGroupId) ?? '', subject: l.subject, teacherIds: [] };
+    if (l.teacherId && !cur.teacherIds.includes(l.teacherId)) cur.teacherIds.push(l.teacherId);
+    per.set(l.classGroupId, cur);
+    out.set(key, per);
+  }
+  return out;
+}
+
+export interface RoomConflict {
+  weekday: number;
+  /** Aynı sınıfların arka arkaya çakıştığı dersler tek satırdır (ör. 3–4. ders) */
+  periods: number[];
+  options: RoomOption[];
+  /** Seçilen sınıf; seçilmediyse ya da seçilen sınıf artık çakışmada yoksa null */
+  chosen: string | null;
+}
+
+/** Atölyenin haftalık çakışmaları: aynı saatte birden çok sınıfın seçili dersi olan saatler */
+export function roomConflicts(rows: readonly TimetableRow[], board: Pick<Board, 'roomClassIds' | 'roomSubjects' | 'roomSlots'>, names: Map<string, string>): RoomConflict[] {
+  const slots = board.roomSlots ?? {};
+  const multi = [...roomCandidates(rows, board, names).entries()]
+    .filter(([, per]) => per.size > 1)
+    .map(([key, per]) => {
+      const [w, p] = key.split('-').map(Number) as [number, number];
+      const options = [...per.values()].sort((a, b) => a.className.localeCompare(b.className, 'tr', { numeric: true }));
+      const pick = slots[key];
+      return { weekday: w, periodNo: p, options, chosen: pick && per.has(pick) ? pick : null };
+    })
+    .sort((a, b) => a.weekday - b.weekday || a.periodNo - b.periodNo);
+  const out: RoomConflict[] = [];
+  // Art arda saatler yalnızca sınıfları, dersleri ve öğretmenleri aynıysa (ör. blok ders) tek satırdır
+  const sig = (o: RoomOption[]) => o.map((x) => `${x.classGroupId}|${normalizeName(x.subject)}|${[...x.teacherIds].sort().join(',')}`).join(';');
+  for (const m of multi) {
+    const last = out[out.length - 1];
+    if (last && last.weekday === m.weekday && last.periods.at(-1) === m.periodNo - 1 && sig(last.options) === sig(m.options) && last.chosen === m.chosen) last.periods.push(m.periodNo);
+    else out.push({ weekday: m.weekday, periods: [m.periodNo], options: m.options, chosen: m.chosen });
+  }
+  return out;
+}
+
+/** Öğretmenin o saatteki atölye dersi: çakışmada adaylardan onunki, değilse dersin kendisi */
+export function lessonFor(l: BoardLesson | undefined, teacherId: string): BoardLesson | undefined {
+  const o = l?.options?.find((x) => x.teacherIds.includes(teacherId));
+  return o ? { teacherIds: o.teacherIds, subject: o.subject, className: o.className, classGroupId: o.classGroupId } : l;
+}
+
 export interface BoardDay {
   date: string;
   secondsOfDay: number;
   periods: Period[];
   /** Tahtanın sınıfının o günkü dersleri: ders saati numarası → öğretmenler ve ders */
-  lessons: Map<number, { teacherIds: string[]; subject: string; className?: string; classGroupId?: string }>;
+  lessons: Map<number, BoardLesson>;
   covers: Map<number, string[]>;
   /** Bugün tahtanın katında nöbetçi olanlar (kat seçilmemişse bütün nöbetçiler) */
   dutyTeacherIds: string[];
@@ -257,27 +325,41 @@ export async function boardDay(db: DB, school: School, board: Board, now = new D
   const ctx = await loadExamContext(db, school, date, date);
   const workshop = board.kind === 'workshop';
   const roomClasses = workshop ? (board.roomClassIds ?? []) : [];
-  const zilClass = workshop ? (roomClasses[0] ?? null) : board.classGroupId;
+  const names = new Map(ctx.classes.map((c) => [c.id, c.name]));
+  const cands = workshop && roomClasses.length ? roomCandidates(ctx.lessons, board, names, z.weekday) : new Map<string, Map<string, RoomOption>>();
+  const lessons = new Map<number, BoardLesson>();
+  if (cands.size) {
+    // Atölye: o saatte atölyeyi kullanan sınıfların seçili dersleri. Birden çok sınıf eşleşirse: panelde seçilen sınıf; yoksa
+    // tahtayı açan öğretmenin dersi; o da yoksa bütün adaylar ("9-B veya 11-B"; adayların öğretmenleri açabilir)
+    const slots = board.roomSlots ?? {};
+    let openerTeacher: string | null = null;
+    if (board.unlockedBy && board.unlockedUntil && board.unlockedUntil > now) {
+      const [m] = await db
+        .select({ teacherId: memberships.teacherId })
+        .from(memberships)
+        .where(and(eq(memberships.userId, board.unlockedBy), eq(memberships.schoolId, school.id)));
+      openerTeacher = m?.teacherId ?? null;
+    }
+    for (const [key, per] of cands) {
+      const no = Number(key.split('-')[1]);
+      const opts = [...per.values()].sort((x, y) => x.className.localeCompare(y.className, 'tr', { numeric: true }));
+      const pick = (per.size === 1 ? opts[0] : per.get(slots[key] ?? '')) ?? (openerTeacher ? opts.find((o) => o.teacherIds.includes(openerTeacher)) : undefined);
+      if (pick) lessons.set(no, { teacherIds: pick.teacherIds, subject: pick.subject, className: pick.className, classGroupId: pick.classGroupId });
+      else
+        lessons.set(no, {
+          teacherIds: [...new Set(opts.flatMap((o) => o.teacherIds))],
+          subject: [...new Set(opts.map((o) => o.subject))].join(' / '),
+          options: opts,
+        });
+    }
+  }
+  // Zil: atölyede bugün dersi olan ilk sınıfın zili (yoksa listedeki ilk sınıf)
+  const firstToday = [...lessons.entries()].sort((x, y) => x[0] - y[0]).find(([, l]) => l.classGroupId)?.[1].classGroupId;
+  const zilClass = workshop ? (firstToday ?? roomClasses[0] ?? null) : board.classGroupId;
   const cls = zilClass ? ctx.classes.find((c) => c.id === zilClass) : undefined;
   const bell = classBell(dayBells(date, ctx.cal), zilClass, cls?.shift ?? null);
   const periods = bell?.periods ?? [];
-  const lessons = new Map<number, { teacherIds: string[]; subject: string; className?: string; classGroupId?: string }>();
-  if (workshop && roomClasses.length) {
-    // Atölye: o saatte atölyeyi kullanan sınıflardan birinin atölye dersi; iki sınıf birden eşleşirse belirsiz (yazılmaz)
-    const subjects = (board.roomSubjects ?? []).map((x) => normalizeName(x));
-    const names = new Map(ctx.classes.map((c) => [c.id, c.name]));
-    const byPeriod = new Map<number, Map<string, { teacherIds: string[]; subject: string; className: string; classGroupId: string }>>();
-    for (const l of ctx.lessons) {
-      if (l.weekday !== z.weekday || !roomClasses.includes(l.classGroupId)) continue;
-      if (subjects.length && !subjects.includes(normalizeName(l.subject))) continue;
-      const per = byPeriod.get(l.periodNo) ?? new Map();
-      const cur = per.get(l.classGroupId) ?? { teacherIds: [], subject: l.subject, className: names.get(l.classGroupId) ?? '', classGroupId: l.classGroupId };
-      if (l.teacherId && !cur.teacherIds.includes(l.teacherId)) cur.teacherIds.push(l.teacherId);
-      per.set(l.classGroupId, cur);
-      byPeriod.set(l.periodNo, per);
-    }
-    for (const [no, per] of byPeriod) if (per.size === 1) lessons.set(no, [...per.values()][0]!);
-  } else if (board.classGroupId) {
+  if (!workshop && board.classGroupId) {
     for (const l of ctx.lessons) {
       if (l.classGroupId !== board.classGroupId || l.weekday !== z.weekday) continue;
       const cur = lessons.get(l.periodNo) ?? { teacherIds: [], subject: l.subject, classGroupId: l.classGroupId };

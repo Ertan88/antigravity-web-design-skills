@@ -3,6 +3,19 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Atölye tahtasında çakışan saatler; mobil 1.54.52)
+
+- [ ] Atölye tahtasına iki sınıf ve dersleri tanımlı; ikisinin aynı saatte atölye dersi var: panelde tahta kartında sarı "N çakışma" rozeti çıkıyor
+- [ ] Rozete tıklayınca "Çakışan saatler" penceresi açılıyor; her satırda gün, ders ve iki sınıf (ders, öğretmen) var; sınıf seçilince satır yeşil oluyor, rozetteki sayı azalıyor
+- [ ] Seçili sınıfa yeniden tıklayınca seçim kalkıyor
+- [ ] Tahtanın ayarında (form) "Çakışan saatler" düğmesi var ve aynı pencereyi açıyor; hepsi seçilince "N saat seçildi" yazıyor
+- [ ] Blok derste (aynı ders ve öğretmen, art arda) satır "3–4. ders" olarak tek; ders ya da öğretmen değişince ayrı satırlar
+- [ ] Seçilen saatte tahtada yalnızca seçilen sınıfın dersi ve öğretmeni yazıyor
+- [ ] Seçilmemiş saatte tahta kilitliyken "9-B veya 11-B" ve iki öğretmen yazıyor; iki öğretmen de karekodla açabiliyor
+- [ ] Seçilmemiş saatte öğretmen tahtayı açınca kendi dersi ve sınıfı yazıyor
+- [ ] Telefon: Akıllı tahtalar listesinde atölye kutusunda "⚠ N çakışma"; tahta ekranında uyarı kartı ve "Çakışan saatler" alt sayfası; atölye ayarının ders adımında "Çakışan saatler" satırı
+- [ ] Açık ve koyu temada pencere, alt sayfa ve rozet okunuyor
+
 ## 16 Aralık 2026 (Blok ders tek kart; mobil 1.54.51)
 
 - [ ] Web › Zil Saatleri › düzeni düzenle: bir teneffüste "Blok yap" deyince iki ders mor tek kartta "3–4. Ders · Blok 10:10–11:30" olarak birleşiyor, sonraki dersler teneffüs kadar öne kayıyor
