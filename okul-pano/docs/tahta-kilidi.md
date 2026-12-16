@@ -608,6 +608,10 @@ süresi bitince doğru şekilde kilitleniyordu.
 - **Sayfa düzeni (tasarım B1):** sağdaki "Hızlı işlemler" sütunu yoktur. Tahta ekle, Anons ve Dosya gönder sekmelerin
   altında, sola dayalı kendi satırındadır. Kilitle, kapat ve güncelle kat seçiminin altındaki çubuktadır; çubuk kapsamı
   yazar ("1. Kat · 5 tahta"). Kartlar sabit genişliktedir (15–17 rem), ekran genişledikçe satıra daha çok kart sığar.
+- **Alanın adını değiştirme (tasarım A):** tahta penceresinde "Hangi alanda?" altındaki seçili alanda kalem vardır
+  (idare ve tahta sorumluları). Ad değişince o alandaki bütün tahtalar ve kat planındaki aynı adlı alan birlikte yeni adı
+  alır. Yazılan ad başka bir alanda varsa iki alan birleşir (uyarı gösterilir); çizimi olmayan eski plan alanı silinir.
+  Kat adları burada değiştirilmez: kat listesi nöbet yerlerinden gelir ve o katın nöbetçisi tahtayı bu adla açar.
 - **Kat planında alan adı:** kendiliğinden dizilmiş plan ilk kez düzenlenip kaydedilirken alanın adı değiştiyse o
   alandaki tahtaların katı ya da atölye alanı da yeni adı alır ("Katı seçilmemiş" ve alansız atölyeler dahil). Böylece
   panel listesi, telefon ve kilit ekranı planla aynı adı gösterir.

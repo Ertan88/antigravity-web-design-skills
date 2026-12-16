@@ -336,6 +336,40 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     return { ok: true };
   });
 
+  /**
+   * Atölye alanının adını değiştirir: o alandaki bütün tahtalar ve kat planındaki aynı adlı alan birlikte yeni adı alır.
+   * Yeni ad başka bir alanda varsa iki alan birleşir (tahtalar o alana geçer, boş kalan eski alan silinir).
+   */
+  app.post(`${base}/zones/rename`, manage, async (req) => {
+    const body = parse(z.object({ from: z.string().trim().min(1).max(40), to: z.string().trim().min(1).max(40) }), req.body);
+    const to = body.to.replace(/\s+/g, ' ');
+    const school = req.ctx.schoolId;
+    const rows = await db.select({ id: boards.id, zone: boards.zone, plan: boards.plan }).from(boards).where(and(eq(boards.schoolId, school), eq(boards.kind, 'workshop')));
+    const hit = rows.filter((b) => b.zone && zoneKey(b.zone) === zoneKey(body.from));
+    if (!hit.length) throw badRequest('Bu adda bir alan bulunamadı.');
+    const areas = await db.select({ id: boardPlanAreas.id, name: boardPlanAreas.name, items: boardPlanAreas.items, imageUrl: boardPlanAreas.imageUrl }).from(boardPlanAreas).where(eq(boardPlanAreas.schoolId, school));
+    const fromAreas = areas.filter((a) => zoneKey(a.name) === zoneKey(body.from));
+    // Yalnızca büyük/küçük harf ya da boşluk değiştiyse birleşme yoktur, aynı alanın yazımı düzelir
+    const same = zoneKey(to) === zoneKey(body.from);
+    const target = same ? undefined : areas.find((a) => zoneKey(a.name) === zoneKey(to));
+    // Birleşmede var olan alanın yazımı korunur
+    const other = same ? undefined : rows.find((b) => b.zone && zoneKey(b.zone) === zoneKey(to))?.zone;
+    const name = target?.name ?? other ?? to;
+    await db.transaction(async (tx) => {
+      for (const b of hit) {
+        const moved = target && b.plan && fromAreas.some((a) => a.id === b.plan!.areaId) ? { ...b.plan, areaId: target.id } : b.plan;
+        await tx.update(boards).set({ zone: name, plan: moved }).where(eq(boards.id, b.id));
+      }
+      for (const a of fromAreas) {
+        // Birleşmede çizimi olmayan eski alan silinir; çizimi olan alan kaybolmasın diye kalır ve yeni adı alır
+        if (target && !a.items.length && !a.imageUrl) await tx.delete(boardPlanAreas).where(eq(boardPlanAreas.id, a.id));
+        else await tx.update(boardPlanAreas).set({ name }).where(eq(boardPlanAreas.id, a.id));
+      }
+    });
+    await audit(req, 'update', 'Tahta alanı', null, `${body.from} → ${name}`);
+    return { boards: hit.length, name, merged: Boolean(target || other) };
+  });
+
   /** Kullanım raporu: kişi bilgisi yok; tahta tahta ve gün × ders saati (idare) */
   const reportRange = (req: FastifyRequest) => {
     const q = parse(z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }), req.query ?? {});

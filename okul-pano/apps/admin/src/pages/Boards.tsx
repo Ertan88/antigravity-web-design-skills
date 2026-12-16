@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { AlertTriangle, Check, Copy, KeyRound, ListChecks, Lock, LockOpen, Megaphone, Monitor, Paperclip, Plus, Power, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
+import { AlertTriangle, Check, Copy, KeyRound, ListChecks, Lock, Pencil, LockOpen, Megaphone, Monitor, Paperclip, Plus, Power, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Button, Card, DELETE_TONE, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
@@ -118,6 +118,8 @@ interface BoardOptions {
   outdoorAreas: string[];
   subjects: string[];
   classSubjects?: Record<string, string[]>;
+  /** Tahta yönetimi (idare ve tahta sorumluları) */
+  canManage?: boolean;
 }
 
 type FormValue = { name: string; placeName: string; kind: 'class' | 'workshop'; classGroupId: string; roomClassIds: string[]; roomSubjects: string[]; floor: string; zone: string; breakExempt: boolean; channel: 'stable' | 'beta'; volumeMax: number | null; noiseOff: boolean; panoOff: boolean };
@@ -666,28 +668,42 @@ function useRoomLabels() {
  * Atölyenin alanı (ör. "Atölye binası"): daha önce girilen alanlar seçilir, yoksa "Yeni alan" yazılır. Kat planında bu
  * adla alan olur, Tahtalar listesinde tahta bu başlığın altında durur.
  */
-function ZoneField({ value, zones, onChange }: { value: string; zones: string[]; onChange: (v: string) => void }) {
+function ZoneField({ value, zones, onChange, canRename }: { value: string; zones: string[]; onChange: (v: string) => void; canRename?: boolean }) {
   const list = zones;
   const known = list.some((z) => zoneKey(z) === zoneKey(value));
   const [typing, setTyping] = useState(Boolean(value.trim()) && !known);
+  const [rename, setRename] = useState<string | null>(null);
   return (
     <div>
       <div className="mb-1.5 text-sm font-semibold text-slate-700">Hangi alanda?</div>
       <p className="mb-1.5 text-xs text-slate-500">Kat planında bu adla alan açılır; tahta listede bu başlığın altında durur.</p>
       <div className="flex flex-wrap gap-1.5">
-        {list.map((z) => (
-          <button
-            key={z}
-            type="button"
-            className={chip(!typing && zoneKey(z) === zoneKey(value))}
-            onClick={() => {
-              setTyping(false);
-              onChange(zoneKey(z) === zoneKey(value) && !typing ? '' : z);
-            }}
-          >
-            {z}
-          </button>
-        ))}
+        {list.map((z) => {
+          const on = !typing && zoneKey(z) === zoneKey(value);
+          const pick = (
+            <button
+              key={z}
+              type="button"
+              className={on && canRename ? 'font-bold' : chip(on)}
+              onClick={() => {
+                setTyping(false);
+                onChange(on ? '' : z);
+              }}
+            >
+              {z}
+            </button>
+          );
+          if (!on || !canRename) return pick;
+          // Seçili alanda kalem (tasarım A): alanın adı bütün tahtalarda ve kat planında birlikte değişir
+          return (
+            <span key={z} className={clsx(chip(true), 'gap-1.5 py-1 pr-1')}>
+              {pick}
+              <button type="button" aria-label="Alanın adını değiştir" title="Alanın adını değiştir" className="grid h-6 w-6 place-items-center rounded-full bg-white/20 hover:bg-white/35" onClick={() => setRename(z)}>
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          );
+        })}
         <button
           type="button"
           className={clsx(chip(typing), !typing && 'border-dashed')}
@@ -700,7 +716,68 @@ function ZoneField({ value, zones, onChange }: { value: string; zones: string[];
         </button>
       </div>
       {typing && <Input className="mt-2" aria-label="Yeni alanın adı" value={value} onChange={(e) => onChange(e.target.value)} placeholder="ör. Atölye binası" maxLength={40} autoFocus />}
+      <ZoneRenameModal from={rename} zones={list} onClose={() => setRename(null)} onDone={(name) => onChange(name)} />
     </div>
+  );
+}
+
+/** Alanın adını değiştirir: o alandaki bütün tahtalar ve kat planındaki alan birlikte; var olan adla iki alan birleşir */
+function ZoneRenameModal({ from, zones, onClose, onDone }: { from: string | null; zones: string[]; onClose: () => void; onDone: (name: string) => void }) {
+  const path = useSchoolPath('boards');
+  const { schoolId } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  if (from !== shown) {
+    setShown(from);
+    setName(from ?? '');
+    setError(null);
+  }
+  const to = name.trim().replace(/\s+/g, ' ');
+  const merge = from && zoneKey(to) !== zoneKey(from) ? zones.find((z) => zoneKey(z) === zoneKey(to)) : undefined;
+  const same = !to || to === from;
+  const save = async () => {
+    if (!from || same) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ boards: number; name: string; merged: boolean }>(`${path}/zones/rename`, { method: 'POST', body: { from, to } });
+      await qc.invalidateQueries({ queryKey: [schoolId, 'boards'] });
+      onDone(r.name);
+      toast.success(r.merged ? `${r.boards} tahta “${r.name}” alanına taşındı.` : `${r.boards} tahtanın alanı “${r.name}” oldu.`);
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open={Boolean(from)}
+      onClose={onClose}
+      title="Alanın adını değiştir"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <Button onClick={save} loading={busy} disabled={same}>
+            Kaydet
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3">
+        <Input aria-label="Alanın yeni adı" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus />
+        <p className="text-xs text-slate-500">Bu alandaki bütün tahtaların ve kat planındaki alanın adı değişir.</p>
+        {merge && <Alert>{`“${merge}” adında bir alan zaten var. Kaydedince iki alan birleşir.`}</Alert>}
+        {error && <Alert tone="red">{error}</Alert>}
+      </div>
+    </Modal>
   );
 }
 
@@ -893,7 +970,7 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
           ) : (
             nameField
           )}
-          {value.kind === 'class' ? floorField : <ZoneField value={value.zone} zones={options?.zones ?? []} onChange={(zone) => onChange({ ...value, zone })} />}
+          {value.kind === 'class' ? floorField : <ZoneField value={value.zone} zones={options?.zones ?? []} canRename={options?.canManage} onChange={(zone) => onChange({ ...value, zone })} />}
         </>
       )}
       {value.kind === 'workshop' && (

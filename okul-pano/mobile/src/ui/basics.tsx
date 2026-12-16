@@ -150,18 +150,30 @@ export function EditIconButton(props: { label: string; onPress: () => void; size
 }
 
 /** Seçilebilir küçük düğme (şablon, süre, görünüm seçimi) */
-export function Chip({ label, selected, onPress, icon }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName }) {
+export function Chip({ label, selected, onPress, icon, onEdit, editLabel }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName; onEdit?: () => void; editLabel?: string }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: Boolean(selected) }}
       onPress={onPress}
-      style={[styles.chip, selected && styles.chipSelected]}
+      style={[styles.chip, selected && styles.chipSelected, onEdit && { paddingRight: 6 }]}
     >
       {icon && <Icon name={icon} size={16} color={selected ? colors.onPrimary : colors.ink} />}
       <Text style={{ flexShrink: 1, fontSize: font.md, fontWeight: selected ? '700' : '600', color: selected ? colors.onPrimary : colors.ink }} numberOfLines={1}>
         {label}
       </Text>
+      {/* Çipin içinde kalem (ör. seçili alanın adını değiştirme) */}
+      {onEdit && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={editLabel ?? 'Düzenle'}
+          hitSlop={8}
+          onPress={onEdit}
+          style={({ pressed }) => ({ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? 'rgba(255,255,255,0.22)' : colors.card, opacity: pressed ? 0.7 : 1 })}
+        >
+          <Icon name="create-outline" size={15} color={selected ? colors.onPrimary : colors.ink} />
+        </Pressable>
+      )}
     </Pressable>
   );
 }

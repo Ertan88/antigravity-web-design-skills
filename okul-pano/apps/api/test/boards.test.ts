@@ -493,6 +493,15 @@ describe('akıllı tahta', () => {
     expect((await owner.get(path('boards'))).json()[0].zone).toBe('B Blok atölyeler');
     expectStatus(await owner.put(path('boards/plan'), { areas: withZone.map((a) => ({ ...planBody().areas[0], key: a.id, name: a.name })), boards: [{ id: boardId, area: withZone[1]!.id, x: 17, y: 22, vertical: false }] }), 200);
     expect((await owner.get(path('boards'))).json()[0].zone).toBe('Atölye binası');
+    // Alanın adı alandan değişir: tahtalar ve plandaki alan birlikte; var olan adla iki alan birleşir
+    expectStatus(await as('Ayşe', 'POST', path('boards/zones/rename'), LESSON, { from: 'Atölye binası', to: 'B Blok' }), 403);
+    expectStatus(await owner.post(path('boards/zones/rename'), { from: 'Yok', to: 'B Blok' }), 400);
+    expect((await owner.post(path('boards/zones/rename'), { from: 'atölye BİNASI', to: ' B  Blok ' })).json()).toEqual({ boards: 1, name: 'B Blok', merged: false });
+    expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ zone: 'B Blok', plan: { areaId: withZone[1]!.id } });
+    expect(((await owner.get(path('boards/plan'))).json() as { name: string }[]).map((a) => a.name)).toEqual(['Ana Bina · Zemin', 'B Blok']);
+    expect((await owner.post(path('boards/zones/rename'), { from: 'B Blok', to: 'ana bina · zemin' })).json()).toMatchObject({ name: 'Ana Bina · Zemin', merged: true });
+    expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ zone: 'Ana Bina · Zemin', plan: { areaId: withZone[0]!.id } });
+    expect(((await owner.get(path('boards/plan'))).json() as { name: string }[]).map((a) => a.name)).toEqual(['Ana Bina · Zemin']);
     // Sınıfa dönünce alan silinir; katının adında alan yoksa tahta plandan çıkar ("Yerleştirilmemiş")
     expectStatus(await owner.put(path(`boards/${boardId}`), { name: 'Başka ad', kind: 'class', classGroupId: classId }), 200);
     expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ name: '10-A', zone: null, plan: null });

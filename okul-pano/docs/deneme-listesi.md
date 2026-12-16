@@ -3,6 +3,16 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Alanın adını değiştirme; mobil 1.54.59)
+
+- [ ] Panel › Akıllı tahtalar › atölye tahtası › Adı ve yeri › Değiştir: seçili alanda kalem var; kaleme basınca "Alanın adını değiştir" penceresi açılıyor.
+- [ ] Ad değiştirilip kaydedilince o alandaki bütün tahtalar yeni başlığın altında; kat planındaki alanın adı da değişmiş; bildirimde tahta sayısı yazıyor.
+- [ ] Yalnızca harf düzeltmesi (ör. "Bilşim" → "Bilişim") aynı alanın adını düzeltiyor, birleşme uyarısı çıkmıyor.
+- [ ] Var olan başka bir alanın adı yazılınca "iki alan birleşir" uyarısı çıkıyor; kaydedince tahtalar o alana geçiyor, kat planında tek alan kalıyor.
+- [ ] Telefonda (uygulama ve /app) tahta düzenleme › Hangi alanda?: seçili alanda kalem var, aynı işlem çalışıyor ve sonuç yazısı görünüyor.
+- [ ] Öğretmen hesabında kalem görünmüyor.
+- [ ] Pencere ve kalem açık ve koyu temada okunaklı.
+
 ## 16 Aralık 2026 (Akıllı tahtalar sayfa düzeni B1, kat planında alan adı)
 
 - [ ] Panel › Akıllı tahtalar: sağdaki "Hızlı işlemler" sütunu yok; Tahta ekle, Anons, Dosya gönder sekmelerin altında solda.

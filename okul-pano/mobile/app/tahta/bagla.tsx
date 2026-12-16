@@ -10,6 +10,7 @@ import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { useBoards } from '../../src/boards.tsx';
 import { RoomConflictsSheet } from '../../src/roomConflicts.tsx';
+import { ZoneRenameSheet } from '../../src/zoneRename.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, dark, font } from '../../src/theme.ts';
 import { Button, Card, Chip, ErrorNote, Field, Icon, Loading, Screen, Segmented, T, ToggleRow } from '../../src/ui.tsx';
@@ -118,6 +119,8 @@ export default function TahtaBagla() {
   const [kind, setKind] = useState<'class' | 'workshop'>('class');
   const [classId, setClassId] = useState<string | null>(null);
   const [floor, setFloor] = useState<string | null>(null);
+  const [renameZone, setRenameZone] = useState<string | null>(null);
+  const [zoneNote, setZoneNote] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [placeName, setPlaceName] = useState('');
   const [roomClasses, setRoomClasses] = useState<string[]>([]);
@@ -439,6 +442,9 @@ export default function TahtaBagla() {
                     setNewZone(false);
                     setZone(on ? '' : z);
                   }}
+                  // Seçili alanda kalem (tasarım A): alanın adı bütün tahtalarda ve kat planında birlikte değişir
+                  onEdit={on && opts.data?.canManage ? () => setRenameZone(z) : undefined}
+                  editLabel="Alanın adını değiştir"
                 />
               );
             })}
@@ -452,6 +458,20 @@ export default function TahtaBagla() {
               }}
             />
           </View>
+          {zoneNote && (
+            <T size={font.sm} color={colors.success}>
+              {zoneNote}
+            </T>
+          )}
+          <ZoneRenameSheet
+            from={renameZone}
+            zones={zones}
+            onClose={() => setRenameZone(null)}
+            onDone={(n, note) => {
+              setZone(n);
+              setZoneNote(note);
+            }}
+          />
           {(newZone || Boolean(zone.trim() && !knownZone)) && <Field label="Alanın adı" value={zone} onChangeText={setZone} maxLength={40} placeholder="ör. Atölye binası" autoFocus={newZone && !zone} />}
           <T size={font.sm} color={colors.muted}>
             {`Kat planında bu adla bir bölüm kendiliğinden açılır; tahtalar listesinde de bu başlığın altında görünür. Seçilmezse “${room.one}” başlığında kalır.`}
