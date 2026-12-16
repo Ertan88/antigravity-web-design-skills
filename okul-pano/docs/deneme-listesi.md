@@ -10,6 +10,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Menü'den açılan Gözlem, Duyurular ve Onaylar da kaymadan açılır, Geri ile Menü'ye döner.
 - [ ] Menü'den açılan diğer sayfalar (Zil saatleri, Kadro…) eskisi gibi sağdan kayarak açılır.
 - [ ] Sekmeler arasında uzun süre dolaşınca sayfalar siyah olmaz, uygulama çökmez.
+- [ ] semver güvenlik güncellemesinden sonra panel, pano ve uygulama eskisi gibi açılır (yalnızca derleme aracı değişti).
 
 ## 16 Aralık 2026 (Sekme geçişinde iki sayfanın karışması; mobil 1.54.49)
 
