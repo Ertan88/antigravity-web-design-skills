@@ -1,5 +1,5 @@
 import { BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, PLAN_COLOR_KEYS, PLAN_DOOR_MIN, PLAN_ITEM_MAX, PLAN_ITEM_TYPES,
-  PLAN_ROOM_DOOR_SIDES, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
+  PLAN_ROOM_DOOR_SIDES, PLAN_AUTO_FLOOR, PLAN_AUTO_NONE, PLAN_AUTO_WORKSHOP, PLAN_AUTO_ZONE, type PlanColor, extendUntil, zonedParts, zoneKey } from '@okulpano/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -260,6 +260,8 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
             .max(PLAN_ITEM_MAX, `Bir alanda en çok ${PLAN_ITEM_MAX} öğe olabilir.`)
             .optional(),
           imageUrl: z.string().max(300).nullable().optional(),
+          /** Kendiliğinden dizilmiş alandan geldiyse ilk kimliği ve adı (ilk düzenlemede alan yeni kaydedilir) */
+          origin: z.object({ id: z.string().max(200), name: z.string().max(80) }).nullable().optional(),
         }),
       )
       .max(80),
@@ -300,6 +302,20 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
         } else {
           const [row] = await tx.insert(boardPlanAreas).values({ schoolId: school, ...values }).returning({ id: boardPlanAreas.id });
           idOf.set(a.key, row!.id);
+          // Kendiliğinden dizilmiş alan ilk kez kaydedilirken adı değiştiyse tahtalar da yeni adı alır (liste, telefon
+          // ve kilit ekranı planla aynı kalsın). Alansız atölyeler ve katı seçilmemiş sınıflar bu adı alan ya da kat yapar.
+          const o = a.origin;
+          if (o && o.name.trim() !== a.name) {
+            const id = o.id;
+            for (const b of mine) {
+              let hit = false;
+              if (id.startsWith(PLAN_AUTO_FLOOR)) hit = b.kind === 'class' && Boolean(b.floor) && zoneKey(b.floor!) === zoneKey(id.slice(PLAN_AUTO_FLOOR.length));
+              else if (id.startsWith(PLAN_AUTO_ZONE)) hit = b.kind === 'workshop' && Boolean(b.zone) && zoneKey(b.zone!) === zoneKey(id.slice(PLAN_AUTO_ZONE.length));
+              else if (id === PLAN_AUTO_WORKSHOP) hit = b.kind === 'workshop' && !b.zone?.trim();
+              else if (id === PLAN_AUTO_NONE) hit = b.kind === 'class' && !b.floor?.trim();
+              if (hit) await tx.update(boards).set(b.kind === 'workshop' ? { zone: a.name } : { floor: a.name }).where(eq(boards.id, b.id));
+            }
+          }
         }
       }
       const kept = [...idOf.values()];

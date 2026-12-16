@@ -170,6 +170,8 @@ function corridor(list: PlanBoardLike[]): { spots: BuiltArea['spots']; boxW: num
 export const PLAN_AUTO_WORKSHOP = 'auto:workshop';
 /** Alanı girilmiş atölyelerin kendiliğinden alanı: auto:zone:<alan adı> */
 export const PLAN_AUTO_ZONE = 'auto:zone:';
+/** Kendiliğinden dizilmiş kat alanının kimlik öneki (ardından kat adı) */
+export const PLAN_AUTO_FLOOR = 'auto:floor:';
 
 /** Alan adı karşılaştırması: büyük-küçük harf, Türkçe harf ve boşluk farkı yok sayılır */
 export const zoneKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr');
@@ -227,7 +229,7 @@ export function buildPlan(areas: PlanArea[], boards: PlanBoardLike[], labels: { 
   }
   const floors = [...new Set(boards.filter((b) => b.kind === 'class' && b.floor).map((b) => b.floor!))].sort((a, b) => a.localeCompare(b, 'tr', { numeric: true }));
   const out: BuiltArea[] = floors.map((f, i) => ({
-    id: `auto:floor:${f}`,
+    id: `${PLAN_AUTO_FLOOR}${f}`,
     name: f,
     building: null,
     color: 'indigo',

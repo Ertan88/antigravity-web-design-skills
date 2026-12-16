@@ -498,6 +498,20 @@ describe('akıllı tahta', () => {
     expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ name: '10-A', zone: null, plan: null });
     expectStatus(await owner.put(path('boards/plan'), { areas: [], boards: [] }), 200);
     expect((await owner.get(path('boards/plan'))).json()).toEqual([]);
+    // Kendiliğinden dizilmiş alan ilk kez kaydedilirken adı değiştiyse tahtanın katı da yeni adı alır (telefondaki liste)
+    const auto = (id: string, from: string, name: string) => ({ areas: [{ ...planBody().areas[0], key: 'yeni-a', name, origin: { id, name: from } }], boards: [] });
+    const floorBefore = (await owner.get(path('boards'))).json()[0].floor as string | null;
+    expectStatus(await owner.put(path(`boards/${boardId}`), { floor: null }), 200);
+    expectStatus(await owner.put(path('boards/plan'), auto('auto:none', 'Katı seçilmemiş', 'Katı seçilmemiş')), 200);
+    expect((await owner.get(path('boards'))).json()[0].floor).toBeNull();
+    expectStatus(await owner.put(path('boards/plan'), { areas: [], boards: [] }), 200);
+    expectStatus(await owner.put(path('boards/plan'), auto('auto:none', 'Katı seçilmemiş', 'Zemin kat')), 200);
+    expect((await owner.get(path('boards'))).json()[0].floor).toBe('Zemin kat');
+    expectStatus(await owner.put(path('boards/plan'), { areas: [], boards: [] }), 200);
+    expectStatus(await owner.put(path('boards/plan'), auto('auto:floor:zemin KAT', 'Zemin kat', 'Giriş katı')), 200);
+    expect((await owner.get(path('boards'))).json()[0].floor).toBe('Giriş katı');
+    expectStatus(await owner.put(path('boards/plan'), { areas: [], boards: [] }), 200);
+    expectStatus(await owner.put(path(`boards/${boardId}`), { floor: floorBefore }), 200);
     expect((await owner.get(path('boards'))).json()[0].plan).toBeNull();
     expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, placeName: null }), 200);
     // Gürültü uyarısı: varsayılan kapalı; okul açınca tahtaya gider, tahtanın ayarından kapatılır

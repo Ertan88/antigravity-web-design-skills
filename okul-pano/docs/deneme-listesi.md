@@ -3,6 +3,16 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Akıllı tahtalar sayfa düzeni B1, kat planında alan adı)
+
+- [ ] Panel › Akıllı tahtalar: sağdaki "Hızlı işlemler" sütunu yok; Tahta ekle, Anons, Dosya gönder sekmelerin altında solda.
+- [ ] Kat seçiminin altındaki çubuk kapsamı yazıyor ("Bütün okul · 5 tahta", "1. Kat · 3 tahta"); kat seçilince "Bunları kilitle", "Bunları kapat" oluyor.
+- [ ] Kartlar sabit genişlikte; geniş ekranda satıra 4–5 kart sığıyor, dar ekranda alt alta diziliyor.
+- [ ] Hiç tahta yokken yalnızca Tahta ekle düğmesi görünüyor.
+- [ ] Kat planı hiç düzenlenmemiş okulda "Planı düzenle" ile bir alanın (kat ya da atölye alanı) adı değiştirilip kaydedilince panel listesi ve telefondaki Tahtalar listesi yeni adı gösteriyor.
+- [ ] "Katı seçilmemiş" ya da alansız atölye grubu yeniden adlandırılınca o tahtalar bu adı kat ya da alan olarak alıyor; ad değiştirilmezse hiçbir şey değişmiyor.
+- [ ] İki temada (açık, koyu) işlem satırı ve toplu işlem çubuğu okunaklı.
+
 ## 16 Aralık 2026 (Tahta kartı D + renkli şerit, İşlemler bölümü; mobil 1.54.58)
 
 - [ ] Panel › Akıllı tahtalar: kartta türü yazan üst başlık ("SINIF", "LABORATUVAR / ORTAK DERSLİK") yok; büyük ad, altında "Tahta adı: …" ve durum var.

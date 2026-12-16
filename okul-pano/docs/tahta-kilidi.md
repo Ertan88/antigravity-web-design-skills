@@ -605,6 +605,12 @@ süresi bitince doğru şekilde kilitleniyordu.
 - **İşlemler:** kartta yalnızca Kilitle / Uzaktan aç durur; "⋯" menüsü yoktur. Öteki işlemler tahtanın penceresindeki
   "İşlemler" bölümündedir: İşlemler (Kilitle ya da Uzaktan aç, Tahtayı kapat), Bakım (Şimdi güncelle, Anahtarı
   yenile), Programı kaldırma (Kaldırma kodu, Programı tahtadan kaldır; kırmızı). Onay kuralları değişmedi.
+- **Sayfa düzeni (tasarım B1):** sağdaki "Hızlı işlemler" sütunu yoktur. Tahta ekle, Anons ve Dosya gönder sekmelerin
+  altında, sola dayalı kendi satırındadır. Kilitle, kapat ve güncelle kat seçiminin altındaki çubuktadır; çubuk kapsamı
+  yazar ("1. Kat · 5 tahta"). Kartlar sabit genişliktedir (15–17 rem), ekran genişledikçe satıra daha çok kart sığar.
+- **Kat planında alan adı:** kendiliğinden dizilmiş plan ilk kez düzenlenip kaydedilirken alanın adı değiştiyse o
+  alandaki tahtaların katı ya da atölye alanı da yeni adı alır ("Katı seçilmemiş" ve alansız atölyeler dahil). Böylece
+  panel listesi, telefon ve kilit ekranı planla aynı adı gösterir.
 - **Geçiş (0096):** sınıf tahtalarının görünen adı bir kez sınıfın adından yazıldı ("10-B tahtası" → "10-B"); tahta
   adı (eski "Yer adı") ve atölye adları olduğu gibi kaldı.
 

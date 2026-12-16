@@ -708,6 +708,8 @@ interface EditArea {
   items: PlanItem[];
   imageUrl: string | null;
   spots: Spot[];
+  /** Kendiliğinden dizilmiş alandan geldiyse ilk hâli: ad değişince sunucu tahtaların katına ya da alanına yazar */
+  origin?: { id: string; name: string };
 }
 
 let seq = 0;
@@ -740,6 +742,7 @@ function PlanEditor<B extends PlanBoard>({ boards, built, initial, onClose }: { 
         items: (a.items ?? []).map((it) => ({ ...it })),
         imageUrl: a.imageUrl,
         spots: a.spots.map((s) => ({ ...s })),
+        origin: a.auto ? { id: a.id, name: a.name } : undefined,
       })),
   );
   const [key, setKey] = useState<string | null>(() => startKey.current ?? areas[0]?.key ?? null);
@@ -998,7 +1001,7 @@ function PlanEditor<B extends PlanBoard>({ boards, built, initial, onClose }: { 
       await api(`${path}/plan`, {
         method: 'PUT',
         body: {
-          areas: areas.map((a) => ({ key: a.key, name: a.name.trim(), building: a.building.trim() || null, color: a.color, doors: a.doors, items: alignItems(a.items).map((it) => ({ ...it, name: it.name?.trim() || null })), imageUrl: a.imageUrl })),
+          areas: areas.map((a) => ({ key: a.key, name: a.name.trim(), building: a.building.trim() || null, color: a.color, doors: a.doors, items: alignItems(a.items).map((it) => ({ ...it, name: it.name?.trim() || null })), imageUrl: a.imageUrl, origin: a.origin ?? null })),
           boards: areas.flatMap((a) => a.spots.map((s) => ({ id: s.boardId, area: a.key, x: s.x, y: s.y, vertical: s.vertical }))),
         },
       });

@@ -1685,8 +1685,23 @@ export function BoardsPage() {
       {tab === 'jobs' && manager && <BoardJobs floors={floors} boards={all} installer={Boolean(school?.boardInstaller)} />}
 
       {tab === 'boards' && (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
-          <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-5">
+          {/* İşlemler (tasarım B1): Tahta ekle, Anons ve Dosya gönder sekmelerin altında, sola dayalı kendi satırında */}
+          <div className="flex flex-wrap gap-2">
+            <Button icon={<Plus className="size-4" />} onClick={startAdd}>
+              Tahta ekle
+            </Button>
+            {isAdmin && all.length > 0 && (
+              <>
+                <Button variant="secondary" icon={<Megaphone className="size-4" />} onClick={() => setNoticeOpen(true)}>
+                  Anons
+                </Button>
+                <Button variant="secondary" icon={<Paperclip className="size-4" />} onClick={() => setFileOpen(true)}>
+                  Dosya gönder
+                </Button>
+              </>
+            )}
+          </div>
             {boards.isLoading ? (
               <Spinner />
             ) : !all.length ? (
@@ -1715,6 +1730,25 @@ export function BoardsPage() {
                       ))}
                   </div>
                 )}
+                {/* Toplu işlemler seçili kat ya da alanın hemen altında, kapsamını yazarak */}
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-elevated px-3 py-2 dark:border-white/15">
+                  <span className="mr-auto text-sm font-bold">
+                    {floor ? (floor === WORKSHOP ? room.short : (groups.find((g) => g.key === floor)?.title ?? floor)) : 'Bütün okul'} · {floor ? shown.reduce((n, g) => n + g.rows.length, 0) : all.length} tahta
+                  </span>
+                  <Button size="sm" variant="delete" icon={<Lock className="size-4" />} onClick={() => void lockAll()}>
+                    {floor ? 'Bunları kilitle' : 'Hepsini kilitle'}
+                  </Button>
+                  {manager && (
+                    <Button size="sm" variant="delete" icon={<Power className="size-4" />} loading={shutting} disabled={shutting} onClick={() => void shutdownAll()}>
+                      {floor ? 'Bunları kapat' : 'Hepsini kapat'}
+                    </Button>
+                  )}
+                  {manager && (
+                    <Button size="sm" variant="secondary" icon={<RefreshCw className="size-4" />} onClick={() => void update(null)}>
+                      Hepsini güncelle
+                    </Button>
+                  )}
+                </div>
                 <Segmented
                   value={view}
                   onChange={(v) => {
@@ -1733,48 +1767,13 @@ export function BoardsPage() {
                     <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">
                       {g.title.toLocaleUpperCase('tr-TR')} · {g.rows.length} TAHTA
                     </h2>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,17rem))] gap-3">
                       {g.rows.map(box)}
                     </div>
                   </Card>
                 ))}
               </>
             )}
-          </div>
-
-          <Card className="h-fit p-4 lg:sticky lg:top-4">
-            <h2 className="mb-3 text-xs font-extrabold tracking-wide text-slate-500">HIZLI İŞLEMLER</h2>
-            <div className="grid gap-2">
-              {isAdmin && all.length > 0 && (
-                <>
-                  <Button variant="secondary" className="justify-start" icon={<Megaphone className="size-4" />} onClick={() => setNoticeOpen(true)}>
-                    Anons
-                  </Button>
-                  <Button variant="secondary" className="justify-start" icon={<Paperclip className="size-4" />} onClick={() => setFileOpen(true)}>
-                    Dosya gönder
-                  </Button>
-                </>
-              )}
-              {all.length > 0 && (
-                <Button variant="delete" className="justify-start" icon={<Lock className="size-4" />} onClick={() => void lockAll()}>
-                  {floor ? 'Bunları kilitle' : 'Hepsini kilitle'}
-                </Button>
-              )}
-              {manager && all.length > 0 && (
-                <Button variant="delete" className="justify-start" icon={<Power className="size-4" />} loading={shutting} disabled={shutting} onClick={() => void shutdownAll()}>
-                  {floor ? 'Bunları kapat' : 'Hepsini kapat'}
-                </Button>
-              )}
-              {manager && all.length > 0 && (
-                <Button variant="secondary" className="justify-start" icon={<RefreshCw className="size-4" />} onClick={() => void update(null)}>
-                  Hepsini güncelle
-                </Button>
-              )}
-              <Button className="justify-start" icon={<Plus className="size-4" />} onClick={startAdd}>
-                Tahta ekle
-              </Button>
-            </div>
-          </Card>
         </div>
       )}
 
