@@ -182,10 +182,14 @@ function ScanFrame() {
   );
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, backgroundColor: DIM }} />
-      <View style={{ position: 'absolute', top: top + size, left: 0, right: 0, bottom: 0, backgroundColor: DIM }} />
-      <View style={{ position: 'absolute', top, left: 0, width: left, height: size, backgroundColor: DIM }} />
-      <View style={{ position: 'absolute', top, right: 0, width: left, height: size, backgroundColor: DIM }} />
+      {/* Karartma tek parça: ortadaki açıklığın köşeleri de beyaz köşelerle aynı yuvarlaklıkta (kare kenar kalmaz) */}
+      <Svg width={width} height={height} style={{ position: 'absolute', top: 0, left: 0 }}>
+        <Path
+          d={`M0 0H${width}V${height}H0Z M${left + r} ${top} H${left + size - r} A${r} ${r} 0 0 1 ${left + size} ${top + r} V${top + size - r} A${r} ${r} 0 0 1 ${left + size - r} ${top + size} H${left + r} A${r} ${r} 0 0 1 ${left} ${top + size - r} V${top + r} A${r} ${r} 0 0 1 ${left + r} ${top} Z`}
+          fill={DIM}
+          fillRule="evenodd"
+        />
+      </Svg>
       <View style={{ position: 'absolute', top, left, width: size, height: size, borderRadius: r, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
         {corner(0)}
         {corner(90)}

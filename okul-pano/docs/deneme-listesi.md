@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Karekod ekranında yuvarlak açıklık; mobil 1.54.60)
+
+- [ ] Telefon › Tahtayı aç: ortadaki açıklığın köşeleri beyaz köşe çizgileriyle aynı yuvarlaklıkta; köşelerin dışında karartılmamış kare kenar kalmıyor.
+- [ ] Mavi çizgi açıklığın içinde aşağı yukarı gidiyor; karekod okutunca tahta açılıyor.
+
 ## 16 Aralık 2026 (Alanın adını değiştirme; mobil 1.54.59)
 
 - [ ] Panel › Akıllı tahtalar › atölye tahtası › Adı ve yeri › Değiştir: seçili alanda kalem var; kaleme basınca "Alanın adını değiştir" penceresi açılıyor.
