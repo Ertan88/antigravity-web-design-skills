@@ -65,7 +65,7 @@ Kilit yalnızca Pardus'u kilitler. Aşağıdakiler yapılmazsa öğrenci kilidi 
 | Açılış menüsü (GRUB) şifresi | Açılışta "tek kullanıcı" moduna girilip kilit kapatılmasın | Tahtada terminali açıp `sudo okulyayin-tahta-grub-sifre` yazın; şifreyi iki kez sorar (kullanıcı adı `okul`). Tahta yine şifresiz açılır; şifre yalnızca menüyü düzenlemek ve kurtarma kipi için sorulur. Kaldırmak için `sudo okulyayin-tahta-grub-sifre --kaldir`. Elle `set superusers` eklemeyin: Pardus'un açılış satırları da şifreye bağlanır ve tahta her açılışta şifre ister. |
 | Tahta kaynak kilidi | Öğrenci kumandayla ya da ön panelden tahtanın kendi Android'ine veya HDMI girişine geçip müzik açmasın | Tahta menüsünde (kumandadaki ayarlar) kaynak seçimini kilitleyin ya da tahta şifresi koyun; menü adı markaya göre değişir |
 | Ses tuşları | Donanım ses tuşları Pardus'tan bağımsızdır | Varsa tahta menüsünden ses üst sınırı ya da tuş kilidi |
-| Yönetici şifresi | Bilinen varsayılan şifreyle oturum açılmasın | `etapadmin` şifresini değiştirin; öğrencilerle paylaşmayın |
+| Yönetici (etapadmin) şifresi | Bilinen varsayılan şifreyle oturum açılmasın | `etapadmin` şifresini değiştirin; öğrencilerle paylaşmayın |
 
 Paket, konsola geçişi (Ctrl+Alt+F1…F6) ve Ctrl+Alt+Backspace'i kendisi kapatır
 (`/etc/X11/xorg.conf.d/90-okulyayin-tahta.conf`).

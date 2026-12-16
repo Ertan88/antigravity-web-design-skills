@@ -1455,6 +1455,8 @@ export const lessonPreps = pgTable(
     fileId: uuid('file_id').references(() => boardFiles.id, { onDelete: 'cascade' }),
     /** Tahtaya gönderildi (aynı derste ikinci açılışta yeniden çıkmaz) */
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    /** Gönderildiği tahta: canlı bağlantı kaçırırsa tahta dakikalık durum bildiriminde yeniden alır */
+    boardId: uuid('board_id').references(() => boards.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
   (t) => [index('lesson_preps_user_idx').on(t.userId, t.date, t.periodNo)],

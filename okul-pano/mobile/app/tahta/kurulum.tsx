@@ -210,8 +210,8 @@ export default function TahtaKurulum() {
   const schoolVolume = settings?.boardVolumeMax ?? 100;
   const volText = volume === null ? `okulun sınırı (${schoolVolume >= 100 ? 'sınır yok' : `%${schoolVolume}`})` : volume >= 100 ? 'ses sınırı yok' : `ses %${volume}`;
   const offset = typeof b.health?.clockOffsetSec === 'number' ? Math.abs(Math.round(b.health.clockOffsetSec as number)) : null;
-  const firstMissing = [it.bios === 'todo' && 'BIOS şifresi', it.source === 'todo' && 'kaynak kilidi', it.admin === 'todo' && 'yönetici şifresi', it.grub === 'bad' && 'açılış menüsü şifresi', it.vt === 'bad' && 'konsola geçiş kilidi'].filter(Boolean) as string[];
-  const laterList = [it.bios === 'later' && 'BIOS', it.source === 'later' && 'kaynak kilidi', it.admin === 'later' && 'yönetici şifresi'].filter(Boolean) as string[];
+  const firstMissing = [it.bios === 'todo' && 'BIOS şifresi', it.source === 'todo' && 'kaynak kilidi', it.admin === 'todo' && 'yönetici (etapadmin) şifresi', it.grub === 'bad' && 'açılış menüsü şifresi', it.vt === 'bad' && 'konsola geçiş kilidi'].filter(Boolean) as string[];
+  const laterList = [it.bios === 'later' && 'BIOS', it.source === 'later' && 'kaynak kilidi', it.admin === 'later' && 'yönetici (etapadmin) şifresi'].filter(Boolean) as string[];
   const canFinish = placeOk && it.net === 'ok' && it.clock !== 'bad' && !secTodo && testOk;
   // "Kurulumu bitir" kapalıyken nedeni düğmenin altında yazar
   const testLeft = [it.unlock !== 'ok' && 'aç ve kilitle', it.sound !== 'ok' && 'ses'].filter(Boolean).join(', ');
@@ -258,13 +258,13 @@ export default function TahtaKurulum() {
         onPress={() => toggle('security')}
       >
         <T size={font.sm} color={colors.muted}>
-          Bitirmek için BIOS, kaynak kilidi ve yönetici şifresinde “Tamam” ya da “Sonra” seçmeniz yeterli. Konsola geçişi ve açılış menüsü şifresini tahta kendisi denetler.
+          Bitirmek için BIOS, kaynak kilidi ve yönetici (etapadmin) şifresinde “Tamam” ya da “Sonra” seçmeniz yeterli. Konsola geçişi ve açılış menüsü şifresini tahta kendisi denetler.
         </T>
         <CheckRow title="Konsola geçiş kapalı" help={it.vt === 'bad' ? 'Tahta programını yeniden kurun; kilit ayarı programla gelir.' : it.vt === 'unknown' ? 'Tahta programı 0.21.0 ve sonrası denetler.' : 'Tahta denetler.'} item={it.vt} />
         <GrubStep item={it.grub} busy={busy === 'grub'} onSave={(password) => call('grub', () => api(`${base}/${id}/grub`, { method: 'PUT', body: { password } }))} onSkip={() => void call('grub', () => api(`${base}/${id}/grub`, { method: 'PUT', body: { skip: true } }))} />
         <CheckRow title="BIOS şifresi" help="USB'den başka sistem açılamasın. Şifreyi ilçe biliyorsa “Sonra” seçin." item={it.bios} mark={(v) => void mark('bios', v)} onMark={busy === 'mark-bios'} />
         <CheckRow title="Kaynak kilidi" help="Tahtanın kumandasından HDMI ya da Android'e geçiş kapalı." item={it.source} mark={(v) => void mark('source', v)} onMark={busy === 'mark-source'} />
-        <CheckRow title="Yönetici şifresi değişti" help="Pardus'un etapadmin şifresi okulun bildiği yeni şifre." item={it.admin} mark={(v) => void mark('admin', v)} onMark={busy === 'mark-admin'} />
+        <CheckRow title="Yönetici (etapadmin) şifresi değişti" help="Pardus'un etapadmin şifresi okulun bildiği yeni şifre." item={it.admin} mark={(v) => void mark('admin', v)} onMark={busy === 'mark-admin'} />
       </Section>
 
       <Section

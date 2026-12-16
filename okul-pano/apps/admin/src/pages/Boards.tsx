@@ -65,7 +65,7 @@ interface Board {
   setup?: { done: boolean; later?: number; legacy?: boolean; items?: Record<string, 'ok' | 'later' | 'todo' | 'bad' | 'unknown' | 'off' | 'skip'> };
 }
 
-const SETUP_LABELS: Record<string, string> = { vt: 'konsola geçiş kilidi', grub: 'açılış menüsü şifresi', bios: 'BIOS şifresi', source: 'kaynak kilidi', admin: 'yönetici şifresi', unlock: 'aç-kilitle denemesi', sound: 'ses denemesi' };
+const SETUP_LABELS: Record<string, string> = { vt: 'konsola geçiş kilidi', grub: 'açılış menüsü şifresi', bios: 'BIOS şifresi', source: 'kaynak kilidi', admin: 'yönetici (etapadmin) şifresi', unlock: 'aç-kilitle denemesi', sound: 'ses denemesi' };
 
 /** "Kurulum eksik": telefondaki kurulum bitmedi ya da sonraya bırakılan adım var (eski tahtalar sayılmaz) */
 function setupGap(b: Board): string | null {
@@ -394,6 +394,121 @@ function SetupGaps({ board, gaps, onPart, onConflicts, onChanged }: { board: Boa
   );
 }
 
+const SETUP_STATE: Record<string, { text: string; cls: string }> = {
+  ok: { text: 'Tamam', cls: 'bg-emerald-50 text-emerald-800 ring-emerald-200' },
+  later: { text: 'Sonraya bırakıldı', cls: 'bg-amber-50 text-amber-900 ring-amber-200' },
+  todo: { text: 'Yapılmadı', cls: 'bg-amber-50 text-amber-900 ring-amber-200' },
+  bad: { text: 'Kapalı değil', cls: 'bg-amber-50 text-amber-900 ring-amber-200' },
+  unknown: { text: 'Bilinmiyor', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  off: { text: 'Kullanılmıyor', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+  skip: { text: 'Atlandı', cls: 'bg-slate-100 text-slate-600 ring-slate-200' },
+};
+const SECURITY_KEYS = ['vt', 'grub', 'bios', 'source', 'admin', 'unlock', 'sound'] as const;
+
+/**
+ * Güvenlik (tasarım A): kurulumu bitmiş tahtada da bütün kurulum adımları görünür ve değiştirilir. Elle yapılanlar
+ * "Yapıldı" ya da "Yapılmadı" (sonraya bırakılır, eksik sayılır) işaretlenir; denemeler yeniden yapılabilir.
+ * Konsola geçiş kilidi ve açılış menüsü şifresini tahta kendisi denetler.
+ */
+function SecurityLine({ board, open, onOpen, onChanged }: { board: Board; open: boolean; onOpen: () => void; onChanged: () => Promise<unknown> }) {
+  const path = useSchoolPath('boards');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [soundSent, setSoundSent] = useState(false);
+  const s = board.setup;
+  if (!s?.items || board.needsSetup || !board.paired) return null;
+  const items = s.items;
+  const run = async (key: string, fn: () => Promise<unknown>) => {
+    setBusy(key);
+    setErr(null);
+    try {
+      await fn();
+      await onChanged();
+      return true;
+    } catch (e) {
+      setErr(errorText(e, 'Olmadı'));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+  const mark = (item: string, value: 'ok' | 'later') => run(`${item}-${value}`, () => api(`${path}/${board.id}/setup`, { method: 'PUT', body: { item, value } }));
+  const keys = SECURITY_KEYS.filter((k) => items[k]);
+  const counted = keys.filter((k) => items[k] !== 'off' && items[k] !== 'skip');
+  const ok = counted.filter((k) => items[k] === 'ok');
+  const first = (t: string) => t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
+  const rest = counted.filter((k) => items[k] !== 'ok').map((k) => SETUP_LABELS[k]!);
+  const summary = ok.length === counted.length ? 'Bütün adımlar tamam' : `${counted.length} adımın ${ok.length} tanesi tamam · eksik: ${rest.join(', ')}`;
+  const btn = 'shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ring-1 transition disabled:opacity-50';
+  const main = clsx(btn, 'bg-ink text-surface ring-ink hover:opacity-90');
+  const second = clsx(btn, 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50 dark:bg-white/10 dark:ring-white/20');
+  const note: Record<string, string> = {
+    vt: 'Tahta kendisi denetler.',
+    grub: 'Tahta kendisi kurar. Şifre okulun tahta ayarlarından değiştirilir.',
+    bios: 'Tahtada elle yapılır.',
+    source: 'Tahtanın kendi menüsünden yapılır.',
+    admin: 'Tahtada elle değiştirilir.',
+    unlock: board.unlocked ? 'Tahta açıldı. Şimdi kilitleyin.' : 'Tahta uzaktan açılır, sonra kilitlenir.',
+    sound: soundSent ? 'Tahta üç kez uyarı sesi çaldı mı? Tahtanın yanındaki kişiye sorun.' : 'Tahta üç kez uyarı sesi çalar; tahtanın yanında biri olmalı.',
+  };
+  return (
+    <SummaryLine label="Güvenlik" value={<span className={clsx(ok.length < counted.length && 'text-amber-800')}>{summary}</span>} action={open ? 'Kapat' : 'Değiştir'} onAction={onOpen}>
+      {open && (
+        <div className="rounded-2xl bg-slate-50 px-4 py-1 ring-1 ring-slate-200 dark:bg-white/5 dark:ring-white/10">
+          <ul className="divide-y divide-slate-200 text-sm dark:divide-white/10">
+            {keys.map((k) => {
+              const st = SETUP_STATE[items[k]!] ?? SETUP_STATE.unknown!;
+              return (
+                <li key={k} className="flex flex-wrap items-center gap-2 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="font-bold">{first(SETUP_LABELS[k]!)}</span>
+                    <span className="block text-xs text-slate-500">{note[k]}</span>
+                  </span>
+                  <span className={clsx('shrink-0 rounded-full px-2 py-0.5 text-xs font-extrabold ring-1', st.cls)}>{st.text}</span>
+                  {(k === 'bios' || k === 'source' || k === 'admin') &&
+                    (items[k] === 'ok' ? (
+                      <button type="button" className={second} disabled={Boolean(busy)} onClick={() => void mark(k, 'later')}>
+                        Yapılmadı
+                      </button>
+                    ) : (
+                      <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void mark(k, 'ok')}>
+                        Yapıldı
+                      </button>
+                    ))}
+                  {k === 'unlock' &&
+                    (board.unlocked ? (
+                      <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void run('unlock', async () => { await api(`${path}/${board.id}/lock`, { method: 'POST', body: {} }); await api(`${path}/${board.id}/setup`, { method: 'PUT', body: { item: 'unlock', value: 'ok' } }); })}>
+                        Kilitle ve tamamla
+                      </button>
+                    ) : (
+                      <button type="button" className={items[k] === 'ok' ? second : main} disabled={Boolean(busy) || !board.online} onClick={() => void run('unlock', () => api(`${path}/${board.id}/unlock`, { method: 'POST', body: {} }))}>
+                        {items[k] === 'ok' ? 'Yeniden dene' : 'Dene'}
+                      </button>
+                    ))}
+                  {k === 'sound' && (
+                    <>
+                      <button type="button" className={soundSent || items[k] === 'ok' ? second : main} disabled={Boolean(busy) || !board.online} onClick={() => void run('sound', () => api(`${path}/${board.id}/setup/sound`, { method: 'POST', body: {} })).then((r) => r && setSoundSent(true))}>
+                        {soundSent ? 'Yeniden çal' : 'Ses çal'}
+                      </button>
+                      {soundSent && (
+                        <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void mark('sound', 'ok').then((r) => r && setSoundSent(false))}>
+                          Duydum
+                        </button>
+                      )}
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {!board.online && <p className="pb-2 text-xs font-semibold text-slate-600">Denemeler için tahta açık ve internete bağlı olmalı.</p>}
+          {err && <p className="pb-2 text-xs font-bold text-red-700">{err}</p>}
+        </div>
+      )}
+    </SummaryLine>
+  );
+}
+
 /** Tahta penceresi (tasarım A): durum, eksikler, özet satırları, son açılışlar ve cihaz */
 function BoardDetail({ board, form, setForm, part, onPart, classes, options, conflicts, onConflicts, log, logAll, onLogAll, onChanged }: { board: Board; form: FormValue; setForm: (v: Partial<FormValue>) => void; part: FormPart | null; onPart: (p: FormPart | null) => void; classes: ClassGroup[]; options: BoardOptions | undefined; conflicts?: { open: number; total: number }; onConflicts: () => void; log: boolean; logAll: boolean; onLogAll: () => void; onChanged: () => Promise<unknown> }) {
   const room = useRoomLabels();
@@ -419,6 +534,7 @@ function BoardDetail({ board, form, setForm, part, onPart, classes, options, con
     </div>
   );
   const toggle = (p: FormPart) => onPart(part === p ? null : p);
+  const [security, setSecurity] = useState(false);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -448,6 +564,7 @@ function BoardDetail({ board, form, setForm, part, onPart, classes, options, con
         <SummaryLine label="Kurallar" value={first(rules)} action={part === 'rules' ? 'Kapat' : 'Değiştir'} onAction={() => toggle('rules')}>
           {part === 'rules' && edit('rules')}
         </SummaryLine>
+        <SecurityLine board={board} open={security} onOpen={() => setSecurity((v) => !v)} onChanged={onChanged} />
         {log && <BoardLog boardId={board.id} all={logAll} onAll={onLogAll} />}
         {device.length > 0 && <SummaryLine label="Cihaz" value={<span className="font-normal text-slate-600">{first(device.join(' · '))}</span>} />}
       </div>

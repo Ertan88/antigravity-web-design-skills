@@ -3,6 +3,23 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Kaçan ders içeriği, kilitlenmedi bildirimi, dosya gönderme, güvenlik satırı, güç düğmesi; tahta 0.29.0; mobil 1.54.54)
+
+- [ ] Telefonda "Derslerimi hazırla" ile eklenen dosya ve bağlantı, tahta açıldığında Gelen kutusuna geliyor; bağlantı kopsa bile en geç bir dakika içinde geliyor ve aynı içerik iki kez çıkmıyor
+- [ ] Önceki derste gönderilen hazırlık içeriği, sonraki derste tahta açılınca yeniden gelmiyor
+- [ ] Sistem saati elle ileri ya da geri alındığında tahtanın saati kaymıyor; teneffüse girerken yanlış "kilitlenmedi" bildirimi gelmiyor
+- [ ] Gerçekten açık kalan tahta için "kilitlenmedi" bildirimi ikinci durum bildiriminde (yaklaşık 1 dakika sonra) geliyor
+- [ ] Paketinde tahta kilidi olmayan okulda "kilitlenmedi" bildirimi hiç gelmiyor
+- [ ] Ders, teneffüs ve öğle arasında kilitliyken güç düğmesine kısa basınca tahta kapanmıyor; okul saatleri dışında kapanıyor
+- [ ] Öğretmen tek tahtaya dosya gönderirken (A): seçilen dosyalar sırayla yükleniyor, satırda yüzde ve "Sırada" görünüyor, düğmede dönen simge yok
+- [ ] Hata olan dosyada "Yeniden dene" ve silme düğmesi çalışıyor; bağlantı kısa süre koptuğunda yükleme kendiliğinden bir kez yeniden deneniyor
+- [ ] İdareci bütün okula ya da bir kata dosya gönderirken (B): dosyalar önce "Hazır" oluyor, "Bütün okul tahtalarına gönder (N dosya)" düğmesiyle tek seferde gidiyor; gönderilmeyen taslak tahtalarda görünmüyor
+- [ ] "Derslerimi hazırla" listesinde dosya türü rozetleri (PDF, DOCX, bağlantı) iki temada da okunuyor
+- [ ] Panelde kurulumu bitmiş tahtada "Güvenlik" satırı görünüyor; "Değiştir" ile bütün adımlar açılıyor
+- [ ] Güvenlik listesinde BIOS, kaynak kilidi ve yönetici (etapadmin) şifresi "Yapılmadı" yapılınca tahta "Kurulum eksik" oluyor, "Yapıldı" ile düzeliyor
+- [ ] Güvenlik listesinde aç-kilitle "Yeniden dene" ve "Ses çal" çalışıyor; liste açık ve koyu temada okunuyor
+- [ ] Telefondaki kurulum listesinde adım adı "Yönetici (etapadmin) şifresi değişti" olarak görünüyor
+
 ## 16 Aralık 2026 (Tahta penceresi A ve panelden kurulum; web)
 
 - [ ] Panel › Akıllı tahtalar: bir tahtaya tıklayınca sekme yok; üstte durum, altında "Eksikler" kutusu, sonra Adı ve yeri, (atölyede) Sınıflar ve dersler, Kurallar, Son açılışlar, Cihaz satırları çıkıyor

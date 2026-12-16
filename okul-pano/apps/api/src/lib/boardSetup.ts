@@ -3,7 +3,7 @@ import type { Board } from './boards.ts';
 /** Tahta ilk kurulumu (tasarım B): adım adım kontrol listesi. Elle işaretlenen adımlar "Tamam" ya da "Sonra" olur. */
 export const SETUP_MANUAL = ['bios', 'source', 'admin', 'sound', 'unlock'] as const;
 export type SetupManual = (typeof SETUP_MANUAL)[number];
-/** "Sonra" seçilebilen adımlar: BIOS şifresi, kaynak kilidi, yönetici şifresi. Denemeler yapılmadan kurulum bitmez. */
+/** "Sonra" seçilebilen adımlar: BIOS şifresi, kaynak kilidi, yönetici (etapadmin) şifresi. Denemeler yapılmadan kurulum bitmez. */
 export const SETUP_LATER_OK: readonly SetupManual[] = ['bios', 'source', 'admin'];
 
 export interface BoardSetup {

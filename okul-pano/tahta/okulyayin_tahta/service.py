@@ -129,7 +129,13 @@ class Agent:
         self.usb_blocked = None  # USB bellek şu an engelli mi (değişince uygulanır)
         self.panel_keys = panelkeys.PanelKeys(log)  # ön panel tuşları, uyku düğmesi, klavye: kilitliyken kapatılır
         self.notice = None  # idareden anons: {"text", "full", "by", "until"}
-        self.offset = 0.0  # sunucu saati - yerel saat
+        self.offset = 0.0  # sunucu saati - yerel saat (arıza testi ve panelde "saat farkı")
+        # Tahtanın kendi saati: sunucu saatine monoton sayaçla bağlanır. Pardus saati internetten düzeltince (ileri ya da
+        # geri atlama) tahta kilitlenme anını kaydırmaz; sunucu "kilitlenmedi" sanmaz. Plan gelene kadar sistem saati.
+        self.mono_base = time.time() - time.monotonic()
+        # Hazırlıktan bu açılışta gösterilenler (dosya kimliği ve bağlantı adresi): durum bildirimindeki yedek yeniden
+        # göstermez; öğretmen kartı kapattıysa geri gelmez
+        self.prep_seen = set()
         self.muted = None  # ses kapalı mı (kilit ekranından)
         self.pairing = None
         self.net_error = None  # eşleşmeden önce sunucuya ulaşılamazsa nedeni (ekranda yazar)
@@ -441,7 +447,9 @@ class Agent:
                 self.fix_clock()
             return False
         with self.lock:
-            self.offset = iso_to_unix(plan["serverTime"]) - time.time()
+            server_now = iso_to_unix(plan["serverTime"])
+            self.offset = server_now - time.time()
+            self.mono_base = server_now - time.monotonic()
             self.plan = plan
             save_json(os.path.join(STATE_DIR, "plan.json"), plan, 0o644)
             lk = plan.get("lock")
@@ -681,6 +689,7 @@ class Agent:
                 self.unlocked_until = None
                 self.link = None
                 self.prep = None
+                self.prep_seen = set()
                 self.call = None
             if data and data.get("reason") == "key":
                 self.forget_key("panelden yenilendi")
@@ -762,7 +771,7 @@ class Agent:
             self.link = {"id": str(data.get("id", ""))[:40], "url": url, "by": (str(data["by"])[:80] if data.get("by") else None), "until": now + 60}
         log("bağlantı geldi")
 
-    def set_prep(self, data):
+    def set_prep(self, data, only_new=False):
         """Dersin öğretmeni tahtayı açtı ve bu derse önceden içerik eklemişti: tek kartta gösterilir. Kart açıkken yeni
         içerik gelirse (ders sırasında eklenen) karta eklenir. Dosyalar "Gelen dosyalar" içinde dersin adıyla açılan
         klasöre kaydedilir."""
@@ -774,6 +783,13 @@ class Agent:
             if url:
                 links.append({"url": url, "name": str(l.get("name") or url)[:120]})
         with self.lock:
+            if only_new:
+                files = {k: v for k, v in files.items() if k not in self.prep_seen}
+                links = [l for l in links if l["url"] not in self.prep_seen]
+                if not files and not links:
+                    return
+            self.prep_seen.update(files)
+            self.prep_seen.update(l["url"] for l in links)
             if files or links:
                 old = self.prep or {"files": {}, "links": [], "folders": {}}
                 old["files"].update(files)
@@ -954,7 +970,7 @@ class Agent:
         with self.lock:
             events, self.events = self.events[:50], self.events[50:]
         try:
-            self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "until": self.until_iso(), "events": events, "osUpdates": self.os_update_view()}, timeout=timeout)
+            _, r = self.request("POST", "/api/board/status", {"version": VERSION, "os": self.os_name(), "health": self.health(), "locked": not self.is_open(), "until": self.until_iso(), "events": events, "osUpdates": self.os_update_view()}, timeout=timeout)
         except Exception:
             with self.lock:
                 self.events = events + self.events
@@ -962,7 +978,20 @@ class Agent:
         if events:
             with self.lock:
                 self.save_events()
+        self.catch_up(r)
         return True
+
+    def catch_up(self, r):
+        """Canlı bağlantının kaçırdıkları (0.29.0): sunucu bekleyen dosya sayısını ve açık dersin hazırlığını durum
+        bildiriminin yanıtında da verir. İnmemiş dosya varsa indirilir; hazırlıktan gösterilmemiş olan karta eklenir."""
+        if not isinstance(r, dict):
+            return
+        with self.lock:
+            busy = bool(self.pending)
+        if (r.get("files") or 0) > 0 and not busy:
+            threading.Thread(target=self.fetch_files, daemon=True).start()
+        if r.get("prep") and self.is_open():
+            self.set_prep(r["prep"], only_new=True)
 
     def status_loop(self):
         """Dakikada bir ve kilit durumu ya da kilit ekranının sağlığı değişince hemen: sunucu "kilitlenmedi" ve
@@ -1047,7 +1076,7 @@ class Agent:
         upd = plan.get("update")
         if not upd:
             return
-        sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
+        sec = planner.school_seconds(self.now(), plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
         # Açık tahtada, sınavda ve acil durumda kurulmaz; dersin ilk ve teneffüsün son 5 dakikasında da beklenir
         stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -1112,7 +1141,7 @@ class Agent:
         plan = self.plan or {}
         if not self.state.get("token") or not plan:
             return
-        sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
+        sec = planner.school_seconds(self.now(), plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
         if not self.update_ok(st, plan):
             return "blocked"
@@ -1229,7 +1258,7 @@ class Agent:
         if not self.os_update.get("reboot"):
             return
         # Kurulum uzun sürmüş olabilir: an yeniden hesaplanır
-        sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
+        sec = planner.school_seconds(self.now(), plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
         busy = self.in_exam() or bool(plan.get("emergency"))
         if not planner.os_reboot_allowed(st, self.is_open(), busy):
@@ -1271,7 +1300,7 @@ class Agent:
             last = self.os_update.get("countedAt") or 0
             plan = self.plan or {}
             if self.state.get("token") and plan and time.time() - last > 86400:
-                sec = planner.school_seconds(time.time() + self.offset, plan.get("utcOffsetMin", 180))
+                sec = planner.school_seconds(self.now(), plan.get("utcOffsetMin", 180))
                 st = planner.bell_status(plan.get("periods"), sec)
                 busy = self.in_exam() or bool(plan.get("emergency"))
                 if planner.os_update_allowed(st, self.is_open(), busy):
@@ -1361,7 +1390,9 @@ class Agent:
 
     def now(self):
         # OYT_TIME_SHIFT: yalnızca geliştirmede ekran görüntüsü için saati kaydırır
-        return time.time() + self.offset + float(os.environ.get("OYT_TIME_SHIFT", "0"))
+        base = getattr(self, "mono_base", None)
+        t = time.monotonic() + base if base is not None else time.time() + self.offset
+        return t + float(os.environ.get("OYT_TIME_SHIFT", "0"))
 
     def in_exam(self):
         with self.lock:
@@ -1589,8 +1620,12 @@ class Agent:
             plan = self.plan or {}
             locked = bool(self.plan) and not self.is_open()
             grab = plan.get("panelKeysLock", True) is not False and not self.in_exam()
+            # Güç düğmesi yalnızca ders günü içinde (ilk dersten son derse) engellenir: gün sonunda öğretmen tahtayı
+            # düğmeyle kapatabilir, unutulan tahta zaten kendini kapatır
+            day = planner.bell_status(plan.get("periods"), planner.school_seconds(self.now(), plan.get("utcOffsetMin", 180)))["kind"]
+            power = day in ("lesson", "break", "lunch") and not plan.get("emergency")
             try:
-                pk.apply(locked, grab)
+                pk.apply(locked, grab, power)
             except Exception as e:
                 log("ön panel tuşları ayarlanamadı:", e)
             time.sleep(2)

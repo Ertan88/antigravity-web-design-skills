@@ -5,6 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { api, uploadFile } from '../../src/api.ts';
+import { FileBadge } from '../../src/boardFiles.tsx';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { localIso } from '../../src/day.ts';
 import { Sheet } from '../../src/sheet.tsx';
@@ -286,7 +287,7 @@ export default function DersHazirla() {
               </View>
               {l.items.map((it) => (
                 <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Icon name={it.kind === 'link' ? 'link' : 'paperclip'} size={16} color={colors.muted} />
+                  <FileBadge name={it.name} link={it.kind === 'link'} size="sm" />
                   <T size={font.md} lines={1} style={{ flex: 1 }}>
                     {it.name}
                   </T>
@@ -303,7 +304,7 @@ export default function DersHazirla() {
                 .map((u) => (
                   <View key={u.id} style={{ gap: 5 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Icon name="paperclip" size={16} color={u.state === 'error' ? colors.danger : colors.muted} />
+                      <FileBadge name={u.name} size="sm" />
                       <T size={font.md} lines={1} style={{ flex: 1 }} color={u.state === 'queued' ? colors.faint : colors.ink}>
                         {u.name}
                       </T>
@@ -347,7 +348,7 @@ export default function DersHazirla() {
           <Card style={{ padding: 0 }}>
             {all.data!.map((it, i) => (
               <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider }}>
-                <Icon name={it.kind === 'link' ? 'link' : 'paperclip'} size={16} color={colors.muted} />
+                <FileBadge name={it.name} link={it.kind === 'link'} size="sm" />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T size={font.md} weight="700" lines={1}>
                     {it.name}

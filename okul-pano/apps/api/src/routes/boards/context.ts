@@ -241,7 +241,7 @@ export function makeCtx(app: FastifyInstance) {
     if (!rows.length) return 0;
     const files = rows.filter((r) => r.kind === 'file' && r.fileId);
     if (files.length) await db.insert(boardFileTargets).values(files.map((r) => ({ fileId: r.fileId!, boardId: b.id }))).onConflictDoNothing();
-    await db.update(lessonPreps).set({ sentAt: new Date() }).where(inArray(lessonPreps.id, rows.map((r) => r.id)));
+    await db.update(lessonPreps).set({ sentAt: new Date(), boardId: b.id }).where(inArray(lessonPreps.id, rows.map((r) => r.id)));
     boardHub.send(b.id, { type: 'prep', folder: cur.subject, files: files.map((r) => ({ id: r.fileId!, name: r.name })), links: rows.filter((r) => r.kind === 'link' && r.url).map((r) => ({ url: r.url!, name: r.name })) });
     if (files.length) boardHub.send(b.id, { type: 'file' });
     return rows.length;

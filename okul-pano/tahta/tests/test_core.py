@@ -829,3 +829,39 @@ class OsUpdateIndicatorTest(unittest.TestCase):
             pcts.append(p)
         self.assertEqual(pcts, [16, 33, 50, 50, 66, 83, 99])
         self.assertEqual(jobs.upgrade_progress("Get:1 x", 0, 0), (0, 0))
+
+
+class CatchUpTest(unittest.TestCase):
+    """0.29.0: tahta saati sistem saati atlayınca kaymaz; durum yanıtındaki hazırlık yalnızca gösterilmeyenleri ekler"""
+
+    def agent(self):
+        import threading
+        from unittest import mock
+
+        from okulyayin_tahta import service
+
+        a = service.Agent.__new__(service.Agent)
+        a.lock = threading.RLock()
+        a.offset = 0
+        a.prep = None
+        a.prep_seen = set()
+        a.pending = {}
+        a.plan = {}
+        a.exam = None
+        a.unlocked_until = None
+        return a, mock, service
+
+    def test_clock_ignores_wall_jump(self):
+        a, mock, service = self.agent()
+        a.mono_base = 1_000_000.0 - 50.0  # sunucu saati 1.000.000 iken monoton sayaç 50
+        with mock.patch.object(service.time, "monotonic", return_value=110.0), mock.patch.object(service.time, "time", return_value=1_000_000.0 - 300):
+            self.assertAlmostEqual(a.now(), 1_000_060.0)
+
+    def test_prep_only_new(self):
+        a, _, _ = self.agent()
+        a.set_prep({"files": [{"id": "f1", "name": "a.pdf"}], "links": [{"url": "https://eba.gov.tr", "name": "EBA"}]})
+        a.prep_done()
+        a.set_prep({"files": [{"id": "f1", "name": "a.pdf"}], "links": [{"url": "https://eba.gov.tr", "name": "EBA"}]}, only_new=True)
+        self.assertIsNone(a.prep)
+        a.set_prep({"files": [{"id": "f2", "name": "b.pdf"}], "links": []}, only_new=True)
+        self.assertEqual(list(a.prep["files"]), ["f2"])

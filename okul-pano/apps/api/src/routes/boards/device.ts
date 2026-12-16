@@ -1,6 +1,6 @@
 import { effectiveChannel } from '../boardReleases.ts';
 import { BOARD_ALARM_EVENTS, BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, boardEventText, schoolSettingsSchema, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, schoolFeatures, splitSchoolName, zonedParts } from '@okulpano/shared';
-import { and, asc, desc, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import {
   boardPairings,
   boards,
   classGroups,
+  lessonPreps,
   memberships,
   schools,
   users,
@@ -173,7 +174,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   /** Tahtanın durumu: sürüm, sağlık, internetsiz açılışlar ve kurcalama */
-  app.post('/api/board/status', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.post('/api/board/status', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req) => {
     const { board, school } = await resolveBoard(req);
     const body = parse(statusSchema, req.body);
     const now = nowFor(req);
@@ -183,7 +184,11 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const cond = boardCondition({ online: true, health, unlockedUntil: board.unlockedUntil, examActive: Boolean(activeExam(board, now)) }, now, false);
     // "Kilit ekranı çalışmıyor" yalnızca art arda iki bildirimde (en az bir dakika) sürerse sorun sayılır: kilit ekranı
     // kısa süre yeniden başlarken ya da tahta yeni açılırken bildirim gitmez
-    let problem = cond === 'unlocked' || (cond === 'ui' && prev.uiAlive === false) ? cond : null;
+    // "Kilitlenmedi" de art arda iki bildirimde sürerse sorun sayılır: tahta saati birkaç saniye geride kaldıysa ya da
+    // kilitlenme bildirimi yoldaysa bildirim gitmez. Paketinde tahta kilidi olmayan okulda tahta hiç kilitlenmez.
+    const lockOff = !schoolFeatures(school).boards;
+    let problem = (cond === 'unlocked' && prev.unlockedSeen === true && !lockOff) || (cond === 'ui' && prev.uiAlive === false) ? cond : null;
+    health.unlockedSeen = cond === 'unlocked';
     // İnternetsiz kodla açılmış tahta (0.28.2'den eski sürüm kendi süresini bildirmez): son açılış internetsiz koddansa
     // tahta kendi saatiyle kilitlenir; "kilitlenmedi" denmez
     if (problem === 'unlocked' && (await openedOffline(board.id, body.events ?? [], now))) problem = null;
@@ -230,7 +235,29 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       const what = [...new Set(tamper.map((e) => (e.action === 'tamper' ? (e.note ?? 'kurcalama') : boardEventText(e.action, e.note).toLocaleLowerCase('tr'))))].join(', ');
       await tell(app.deps, school.id, admins.map((a) => a.userId), { kind: 'board-problem', title: `${board.name}: kurcalama`, body: `${board.name}: ${what}.`, to: '/akilli-tahtalar', url: '/tahta', key: `board-tamper:${board.id}:${now.toISOString().slice(0, 13)}` });
     }
-    return reply.status(204).send();
+    // Canlı bağlantı (SSE) bir mesajı kaçırabilir (bağlantı sessizce koptu, sunucu yeniden başladı): tahta her durum
+    // bildiriminde bekleyen dosya sayısını ve açık dersin hazırlığını da alır, kaçırdığını kendisi indirir (0.29.0)
+    const [{ n: files } = { n: 0 }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(boardFileTargets)
+      .innerJoin(boardFiles, eq(boardFiles.id, boardFileTargets.fileId))
+      .where(and(eq(boardFileTargets.boardId, board.id), isNull(boardFileTargets.deliveredAt), gt(boardFiles.expiresAt, now)));
+    let prep = null;
+    const fresh = (await db.select({ unlockedUntil: boards.unlockedUntil }).from(boards).where(eq(boards.id, board.id)))[0];
+    // Yalnızca bu açılışta gidenler: önceki dersin içeriği yeniden çıkmaz
+    const [opened] = await db.select({ at: boardEvents.createdAt }).from(boardEvents).where(and(eq(boardEvents.boardId, board.id), eq(boardEvents.action, 'unlock'))).orderBy(desc(boardEvents.createdAt)).limit(1);
+    if (fresh?.unlockedUntil && fresh.unlockedUntil > now && opened) {
+      const rows = await db
+        .select({ kind: lessonPreps.kind, name: lessonPreps.name, url: lessonPreps.url, fileId: lessonPreps.fileId })
+        .from(lessonPreps)
+        .where(and(eq(lessonPreps.boardId, board.id), eq(lessonPreps.date, zonedParts(now, school.timezone).isoDate), gt(lessonPreps.sentAt, new Date(opened.at.getTime() - 5_000))));
+      if (rows.length)
+        prep = {
+          files: rows.filter((r) => r.kind === 'file' && r.fileId).map((r) => ({ id: r.fileId!, name: r.name })),
+          links: rows.filter((r) => r.kind === 'link' && r.url).map((r) => ({ url: r.url!, name: r.name })),
+        };
+    }
+    return { files, prep };
   });
 
   /** Tahtanın üstündeki "+2 dk": sunucudaki kural aynı (dersin bitişinden en çok 10 dk sonrasına kadar), kayda düşer */

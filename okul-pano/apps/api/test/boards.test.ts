@@ -305,12 +305,12 @@ describe('akıllı tahta', () => {
     expect(boardCondition({ online: true, health: own(-5), unlockedUntil: null, examActive: false }, now, true)).toBe('unlocked');
     // Tahta "kilit ekranı çalışmıyor" bildirince idareye bir kez bildirim
     const post = () => t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: false } } });
-    expectStatus(await post(), 204);
-    expectStatus(await post(), 204);
+    expectStatus(await post(), 200);
+    expectStatus(await post(), 200);
     const inbox = (await owner.get(path('inbox'))).json();
     const list = Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? []);
     expect(list.filter((n: { kind: string }) => n.kind === 'board-problem')).toHaveLength(1);
-    expectStatus(await t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: true } } }), 204);
+    expectStatus(await t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': BREAK }, payload: { version: '0.7.0', locked: true, health: { uiAlive: true } } }), 200);
   });
 
   it('kapanış nedeni: kapatıldı, yeniden başlıyor, hizmet durduruldu; hizmetin durdurulması ve bekçi idareye bildirilir', async () => {
@@ -319,21 +319,21 @@ describe('akıllı tahta', () => {
     const at = (min: number) => new Date(Date.parse(BREAK) + min * 60_000).toISOString();
     const stopOf = async () => (await owner.get(path('boards'))).json().find((b: { id: string }) => b.id === boardId).stop;
     // Hizmet elle durduruldu (tahta kapanırken son olay): hap kırmızı, idareye kurcalama bildirimi
-    expectStatus(await status([{ action: 'service-stop', at: at(0), note: 'tahta kilitliyken' }]), 204);
+    expectStatus(await status([{ action: 'service-stop', at: at(0), note: 'tahta kilitliyken' }]), 200);
     expect(await stopOf()).toEqual({ kind: 'service', at: at(0) });
     const inbox = (await owner.get(path('inbox'))).json();
     const list = Array.isArray(inbox) ? inbox : (inbox.items ?? inbox.notifications ?? []);
     expect(list.some((n: { body: string }) => n.body.includes('kilit hizmeti durduruldu (tahta kilitliyken)'))).toBe(true);
     // Bekçi yeniden açtı, tahta bağlandı: kapanış nedeni silinir; olaylar kayıtlarda
-    expectStatus(await status([{ action: 'watchdog', at: at(1), note: 'durdurulan kilit hizmetini yeniden açtı' }]), 204);
+    expectStatus(await status([{ action: 'watchdog', at: at(1), note: 'durdurulan kilit hizmetini yeniden açtı' }]), 200);
     expect(await stopOf()).toBeNull();
     // Yeniden başlatma ve kapatma
-    expectStatus(await status([{ action: 'power-off', at: at(0), note: 'yeniden başlatıldı' }]), 204);
+    expectStatus(await status([{ action: 'power-off', at: at(0), note: 'yeniden başlatıldı' }]), 200);
     expect((await stopOf()).kind).toBe('reboot');
-    expectStatus(await status([{ action: 'power-off', at: at(-1) }]), 204);
+    expectStatus(await status([{ action: 'power-off', at: at(-1) }]), 200);
     expect((await stopOf()).kind).toBe('off');
     // Bağlantı geri gelince gelen eski olaylar (dün kapanmış, bugün açılmış) hapı değiştirmez
-    expectStatus(await status([{ action: 'power-off', at: at(-1200) }, { action: 'power-on', at: at(-30) }, { action: 'power-lost', at: at(-60) }]), 204);
+    expectStatus(await status([{ action: 'power-off', at: at(-1200) }, { action: 'power-on', at: at(-30) }, { action: 'power-lost', at: at(-60) }]), 200);
     expect(await stopOf()).toBeNull();
     // Bilinmeyen olay türü kabul edilmez
     expectStatus(await status([{ action: 'bilinmeyen', at: at(0) }]), 400);
@@ -557,6 +557,12 @@ describe('akıllı tahta', () => {
       const late = sent.mock.calls.filter(([id, msg]) => id === boardId && msg.type === 'prep');
       expect(late).toHaveLength(1);
       expect(late[0]![1]).toMatchObject({ folder: 'Matematik', files: [], links: [{ url: 'https://eba.gov.tr/ders' }] });
+      // Canlı bağlantı mesajı kaçırsa da tahta dakikalık durum bildiriminde açık dersin içeriğini yeniden alır
+      const st = await t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON }, payload: { version: '0.29.0', locked: false, health: { uiAlive: true } } });
+      expectStatus(st, 200);
+      expect(st.json().files).toBe(1);
+      expect(st.json().prep.files.map((f: { name: string }) => f.name)).toEqual(['Üslü sayılar.pdf']);
+      expect(st.json().prep.links.map((l: { url: string }) => l.url).sort()).toEqual(['https://eba.gov.tr/ders', 'https://geogebra.org/m/abc']);
       // Eklenenlerin hepsi tek listede (gitmiş olanlar da), buradan kaldırılır
       const all = (await as('Ayşe', 'GET', path('boards/preps/all'), LESSON)).json() as { id: string; subject: string; sent: boolean }[];
       expect(all).toHaveLength(3);
@@ -603,12 +609,12 @@ describe('akıllı tahta', () => {
     // Sorumlu olmayan öğretmen paket adıyla kuramaz
     expect((await as('Ayşe', 'POST', path('boards/jobs'), LESSON, { kind: 'package', pkg: 'inkscape' })).statusCode).toBe(403);
     // Eski sürümlü tahtada deneme yapılmaz
-    expectStatus(await board('POST', '/api/board/status', { version: '0.16.0', locked: true }), 204);
+    expectStatus(await board('POST', '/api/board/status', { version: '0.16.0', locked: true }), 200);
     const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
     const sent = vi.spyOn(boardHub, 'send');
     try {
       expect((await owner.post(path('boards/jobs/check'), { pkg: 'inkscape', action: 'install' })).json()).toEqual({ id: null, boardName: null });
-      expectStatus(await board('POST', '/api/board/status', { version: '0.17.0', locked: true }), 204);
+      expectStatus(await board('POST', '/api/board/status', { version: '0.17.0', locked: true }), 200);
       const c = (await owner.post(path('boards/jobs/check'), { pkg: 'Inkscape', action: 'install' })).json() as { id: string; boardName: string };
       expect(c.id).toBeTruthy();
       expect(sent.mock.calls.find(([, m]) => m.type === 'pkgcheck')![1]).toEqual({ type: 'pkgcheck', id: c.id, pkg: 'inkscape', action: 'install' });
@@ -650,7 +656,7 @@ describe('akıllı tahta', () => {
     expect(up.size).toBe(deb.length);
     // Denenmeden gönderilemez
     expect((await owner.post(path('boards/jobs'), { kind: 'deb', debId: up.id, boardId })).statusCode).toBe(400);
-    expectStatus(await board('POST', '/api/board/status', { version: '0.18.0', locked: true }), 204);
+    expectStatus(await board('POST', '/api/board/status', { version: '0.18.0', locked: true }), 200);
     const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
     const sent = vi.spyOn(boardHub, 'send');
     try {
@@ -701,14 +707,14 @@ describe('akıllı tahta', () => {
   it('Pardus güncellemeleri: bekleyen sayısı kartta; önce bir tahtada denenir, sonra bütün tahtalara; eski sürüm atlanır', async () => {
     const board = (method: 'GET' | 'POST', url: string, payload?: object) => t.app.inject({ method, url, headers: { authorization: `Bearer ${boardToken}` }, ...(payload ? { payload } : {}) });
     // Eski tahta programı: deneme gönderilemez, bütün tahtalara da gönderilemez (denenmedi)
-    expectStatus(await board('POST', '/api/board/status', { version: '0.24.7', locked: true }), 204);
+    expectStatus(await board('POST', '/api/board/status', { version: '0.24.7', locked: true }), 200);
     expect((await owner.post(path('boards/jobs'), { kind: 'osupdate', boardId })).statusCode).toBe(400);
     expect((await owner.post(path('boards/jobs'), { kind: 'osupdate' })).statusCode).toBe(400);
     // Öğretmen (sorumlu değil) gönderemez
     expect((await as('Ayşe', 'POST', path('boards/jobs'), LESSON, { kind: 'osupdate', boardId })).statusCode).toBe(403);
     // Tahta bekleyen güncellemeleri bildirir; sonraki bildirimde göndermezse önceki sayı kalır
-    expectStatus(await board('POST', '/api/board/status', { version: '0.25.0', locked: true, health: { uiAlive: true }, osUpdates: { pending: 143, checkedAt: '2026-12-14T08:00:00Z', reboot: false } }), 204);
-    expectStatus(await board('POST', '/api/board/status', { version: '0.25.0', locked: true, health: { uiAlive: true } }), 204);
+    expectStatus(await board('POST', '/api/board/status', { version: '0.25.0', locked: true, health: { uiAlive: true }, osUpdates: { pending: 143, checkedAt: '2026-12-14T08:00:00Z', reboot: false } }), 200);
+    expectStatus(await board('POST', '/api/board/status', { version: '0.25.0', locked: true, health: { uiAlive: true } }), 200);
     const card = ((await owner.get(path('boards'))).json() as { id: string; health: { osUpdates?: { pending: number } } }[]).find((b) => b.id === boardId)!;
     expect(card.health.osUpdates).toMatchObject({ pending: 143, reboot: false });
     expectStatus(await owner.post(path('boards/jobs'), { kind: 'osupdate', boardId }), 201);
@@ -860,6 +866,17 @@ describe('akıllı tahta', () => {
     const m = multipartBody('file', 'tören.jpg', Buffer.from([0xff, 0xd8, 0xff, 0x00]), 'image/jpeg');
     const all = await t.app.inject({ method: 'POST', url: path('boards/files'), headers: { ...m.headers, authorization: `Bearer ${tokens.owner}` }, payload: m.payload });
     expect(all.json()).toMatchObject({ ok: true, count: 1 });
+    // Toplu gönderim taslağı: önce yüklenir, tahtaya gitmez; "Gönder" ile gider, ikinci kez gönderilmez
+    const d = multipartBody('file', 'tatbikat.pdf', Buffer.from('pdf'), 'application/pdf');
+    const draft = await t.app.inject({ method: 'POST', url: `${path('boards/files')}?draft=1`, headers: { ...d.headers, authorization: `Bearer ${tokens.owner}` }, payload: d.payload });
+    expect(draft.json()).toMatchObject({ ok: true, count: 0 });
+    const draftId = draft.json().id as string;
+    const pending = async () => (await t.app.inject({ method: 'GET', url: '/api/board/files', headers: { authorization: `Bearer ${boardToken}` } })).json().map((f: { name: string }) => f.name);
+    expect(await pending()).not.toContain('tatbikat.pdf');
+    expect((await owner.post(path('boards/files/send'), { ids: [draftId], floor: null })).json()).toMatchObject({ ok: true, files: 1, count: 1 });
+    expect(await pending()).toContain('tatbikat.pdf');
+    expectStatus(await owner.post(path('boards/files/send'), { ids: [draftId], floor: null }), 400);
+    expectStatus(await as('Ayşe', 'POST', path('boards/files/send'), LESSON, { ids: [draftId] }), 403);
     expect((await owner.post(path('boards/update'), {})).json()).toMatchObject({ ok: true, count: 1 });
     expectStatus(await as('Ayşe', 'POST', path('boards/update'), LESSON, {}), 403);
   });
@@ -872,7 +889,7 @@ describe('akıllı tahta', () => {
       headers: { authorization: `Bearer ${boardToken}` },
       payload: { version: '0.1.0', os: 'Pardus ETAP 23', health: { diskFreeGb: 120 }, events: [{ action: 'offline-unlock', at: LESSON, note: 'ders kodu' }] },
     });
-    expectStatus(st, 204);
+    expectStatus(st, 200);
     const ev = (await owner.get(path('boards/events'))).json() as { action: string; via: string | null; userName: string | null }[];
     expect(ev.some((e) => e.action === 'offline-unlock')).toBe(true);
     expect(ev.filter((e) => e.action === 'unlock').map((e) => `${e.via}|${e.userName}`)).toContain('lesson|Ayşe Yılmaz');
@@ -890,7 +907,7 @@ describe('akıllı tahta', () => {
       headers: { authorization: `Bearer ${boardToken}` },
       payload: { version: '0.28.1', locked: false, health: { uiAlive: true }, events: [{ action: 'offline-unlock', at: new Date().toISOString(), note: 'ders kodu' }] },
     });
-    expectStatus(offline, 204);
+    expectStatus(offline, 200);
     expect(await problems()).toBe(before);
   });
 

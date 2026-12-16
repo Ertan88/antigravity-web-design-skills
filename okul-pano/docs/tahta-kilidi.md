@@ -562,3 +562,22 @@ süresi bitince doğru şekilde kilitleniyordu.
   klasöre kaydeder (yol ayırıcı ve denetim karakterleri temizlenir). Gün sonunda klasörün içi silinir, boş klasör kalkar.
 - Telefonda "Eklediklerim" listesi bugün ve sonraki günlerin bütün içeriğini gösterir; tahtaya gitmiş içerik de oradan
   kaldırılabilir (tahtaya inmiş dosya gün sonunda tahtadan silinir).
+
+## Kaçan içerik, kaymayan saat ve güç düğmesi (0.29.0)
+
+- **Kaçan içerik:** Telefon "Tahtaya gönderildi" dediği hâlde tahtada ne hazırlık kartı ne dosya çıkıyordu. Sunucu
+  içeriği canlı bağlantıdan (SSE) gönderiyor ama bağlantı sessizce koptuysa ya da sunucu yeniden başladıysa ileti
+  kayboluyordu. Artık tahta dakikada bir yaptığı durum bildiriminin yanıtında bekleyen dosya sayısını (`files`) ve
+  bu açılışta gönderilen hazırlığı (`prep`) da alır. İnmemiş dosyayı indirir; hazırlıktan henüz gösterilmeyeni karta
+  ekler. Öğretmenin kapattığı kart yeniden açılmaz. Hazırlığın gittiği tahta `lesson_preps.board_id` alanında tutulur.
+- **Kaymayan saat:** Tahta sunucu saatini planla alıp sistem saatine eklerdi. Pardus saatini internetten düzeltince
+  tahta saati birkaç dakika kayıyor, tahta ders bitiminden sonra kilitleniyor ve idareye "kilitlenmedi" bildirimi
+  gidiyordu. Artık tahta saati monoton sayaçla sunucu saatine bağlıdır; sistem saati atlasa da kaymaz.
+- **Bildirim kuralı:** Sunucu "süresi bittiği hâlde kilitlenmedi" sorununu art arda iki durum bildiriminde (en az bir
+  dakika) sürerse bildirir. Paketinde tahta kilidi olmayan okulda bu bildirim gitmez.
+- **Güç düğmesi:** Tahta kilitliyken ve ders günü içinde (ilk dersten son dersin bitişine kadar) güç düğmesinin kısa
+  basışı `systemd-inhibit --what=handle-power-key` ile engellenir. Gün sonunda düğme yine çalışır. 4 saniye basılı
+  tutmak donanımdan elektriği keser; bu engellenemez.
+- **Ekranın kendi tuşları:** Bazı tahtalarda ön paneldeki ses, parlaklık, kaynak ve güç tuşları bilgisayara hiç gelmez,
+  ekranın kendi devresi (Android tarafı) işler. Arıza testinde "Ön panel tuşları: Yazılımla kapatılamıyor" görünür. Bu
+  tahtalarda tuşlar ancak tahtanın kendi menüsündeki tuş kilidiyle kapatılır (bkz. `tahta-kurulum.md`, kaynak kilidi).

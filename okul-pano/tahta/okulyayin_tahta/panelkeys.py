@@ -160,6 +160,7 @@ class PanelKeys:
         self.locked = False
         self.grab_on = False
         self.inhibit = None  # uyku düğmesini engelleyen systemd-inhibit süreci
+        self.power_inhibit = None  # güç düğmesini engelleyen systemd-inhibit süreci
 
     def rescan(self):
         found = scan()
@@ -186,8 +187,10 @@ class PanelKeys:
         except OSError:
             pass
 
-    def apply(self, locked, grab):
-        """locked: tahta kilitli mi; grab: kilitliyken tuşlar kapatılsın mı"""
+    def apply(self, locked, grab, power=False):
+        """locked: tahta kilitli mi; grab: kilitliyken tuşlar kapatılsın mı; power: güç düğmesinin kısa basışı da
+        engellensin mi (kilitli ve ders günü içinde, 0.29.0)"""
+        self._power_key(bool(locked and grab and power))
         with self.lock:
             self.locked = locked
             self.grab_on = bool(locked and grab)
@@ -220,6 +223,27 @@ class PanelKeys:
             except subprocess.TimeoutExpired:
                 self.inhibit.kill()
             self.inhibit = None
+
+    def _power_key(self, block):
+        """Güç düğmesi (logind): teneffüste ve öğle arasında kısa basış tahtayı kapatmaz. Düğmeyi 4 saniye basılı
+        tutmak donanımdan elektriği keser; bunu hiçbir yazılım engelleyemez. Panel düğmesi ekranın kendi devresine
+        bağlıysa bilgisayara hiç gelmez; o zaman bu da işe yaramaz."""
+        if block and self.power_inhibit is None and shutil.which("systemd-inhibit"):
+            try:
+                self.power_inhibit = subprocess.Popen(
+                    ["systemd-inhibit", "--what=handle-power-key", "--who=Okul Yayın", "--why=Tahta kilitli (ders günü)", "--mode=block", "sleep", "infinity"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.log("güç düğmesi kısa basışı engellendi")
+            except OSError as e:
+                self.log("güç düğmesi engellenemedi:", e)
+        elif not block and self.power_inhibit is not None:
+            self.power_inhibit.terminate()
+            try:
+                self.power_inhibit.wait(3)
+            except subprocess.TimeoutExpired:
+                self.power_inhibit.kill()
+            self.power_inhibit = None
+            self.log("güç düğmesi serbest")
 
     def read_once(self, timeout=1.0):
         """Bekleyen basışları okur; kilitliyken basılanlar sayılır (ölçüm)"""
