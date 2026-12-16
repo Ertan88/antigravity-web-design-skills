@@ -332,3 +332,43 @@ export function boardShutdownAllText(r: BoardShutdownAllResult): { lines: string
   if (!lines.length) lines.push('Kapatılacak tahta yok.');
   return { lines, tone: r.off === r.sent && r.sent > 0 && lines.length === 1 ? 'success' : 'warning' };
 }
+
+/* ---------- Tahtalara giden toplu işlemlerin sonucu (KURALLAR 3.8) ---------- */
+
+/**
+ * Anons, sesli anons ve dosya gönderiminin sonucu. Tahta bunları aldığını bildirmez; bu yüzden "göründü" ya da
+ * "çaldı" değil "gönderildi" yazılır. Bağlı olmayan tahtalar ayrı sayılır: anons onlara hiç ulaşmaz, dosyayı ise
+ * açılınca alırlar.
+ */
+export function boardSendText(kind: 'notice' | 'voice' | 'file', r: { count: number; online: number; files?: number }): { text: string; tone: 'success' | 'warning' | 'error' } {
+  if (!r.count) return { text: 'Gönderilecek tahta yok.', tone: 'error' };
+  const off = r.count - r.online;
+  if (kind === 'file') {
+    const what = `${r.files ?? 1} dosya`;
+    if (!r.online) return { text: `${what} kaydedildi. ${r.count} tahtanın hiçbiri şu an bağlı değil; açılınca alır.`, tone: 'warning' };
+    return { text: `${what} ${r.online} tahtaya gönderildi.${off ? ` ${off} tahta bağlı değil; açılınca alır.` : ''}`, tone: off ? 'warning' : 'success' };
+  }
+  const name = kind === 'voice' ? 'Sesli anons' : 'Anons';
+  const miss = kind === 'voice' ? 'sesli anonsu çalamaz' : 'anonsu göremez';
+  if (!r.online) return { text: `Tahtaların hiçbiri şu an bağlı değil; ${name.toLocaleLowerCase('tr')} gönderilemedi.`, tone: 'error' };
+  return { text: `${name} ${r.online} tahtaya gönderildi.${off ? ` ${off} tahta bağlı değil; ${miss}.` : ''}`, tone: off ? 'warning' : 'success' };
+}
+
+/** Acil durumun ulaştığı panolar ve tahtalar: bağlı olmayanlar bağlanınca uyarıyı gösterir (uyarı sürer) */
+export interface EmergencyReach {
+  screens: { total: number; online: number };
+  boards: { total: number; online: number };
+}
+export function emergencyReachText(r: EmergencyReach): { text: string; tone: 'success' | 'warning' } {
+  const sent: string[] = [];
+  if (r.screens.online) sent.push(`${r.screens.online} panoya`);
+  if (r.boards.online) sent.push(`${r.boards.online} tahtaya`);
+  const offS = r.screens.total - r.screens.online;
+  const offB = r.boards.total - r.boards.online;
+  const off: string[] = [];
+  if (offS) off.push(`${offS} pano`);
+  if (offB) off.push(`${offB} tahta`);
+  const first = sent.length ? `Acil durum uyarısı ${sent.join(' ve ')} gönderildi.` : 'Acil durum başlatıldı ama şu an bağlı pano ya da tahta yok.';
+  const second = off.length ? ` ${off.join(' ve ')} bağlı değil; bağlanınca uyarıyı gösterir.` : '';
+  return { text: first + second, tone: off.length || !sent.length ? 'warning' : 'success' };
+}

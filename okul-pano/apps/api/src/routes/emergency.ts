@@ -1,8 +1,9 @@
 import { EMERGENCY_INFO, emergencySchema, schoolFullName } from '@okulpano/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { audit, schoolGuard } from '../context.ts';
-import { schools, users } from '../db/schema.ts';
+import { boards, schools, screens, users } from '../db/schema.ts';
+import { boardHub } from '../lib/boards.ts';
 import { parse } from '../lib/errors.ts';
 import { schoolMembers, tell } from '../lib/push.ts';
 
@@ -38,7 +39,14 @@ export async function emergencyRoutes(app: FastifyInstance) {
       to: '/',
       url: '/acil',
     });
-    return emergency;
+    // Ulaşılan panolar ve tahtalar (KURALLAR 3.8): bağlı olmayanlar bağlanınca uyarıyı gösterir
+    const scr = await db.select({ id: screens.id }).from(screens).where(and(eq(screens.schoolId, req.ctx.schoolId), isNotNull(screens.tokenHash)));
+    const brd = await db.select({ id: boards.id }).from(boards).where(and(eq(boards.schoolId, req.ctx.schoolId), isNotNull(boards.tokenHash)));
+    const reach = {
+      screens: { total: scr.length, online: scr.filter((x) => app.deps.bus.isOnline(x.id)).length },
+      boards: { total: brd.length, online: brd.filter((x) => boardHub.isOnline(x.id)).length },
+    };
+    return { ...emergency, reach };
   });
 
   app.delete(base, manage, async (req) => {

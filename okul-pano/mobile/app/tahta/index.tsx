@@ -62,11 +62,15 @@ function UpdatePill({ b }: { b: BoardRow }) {
   const label = p.state === 'installing' ? 'Kuruluyor…' : p.pct === null ? 'Güncelleniyor' : `Güncelleniyor · %${p.pct}`;
   return (
     <View
-      accessibilityLabel={label}
+      accessibilityLabel={`Tahta programı: ${label.toLocaleLowerCase('tr')}`}
       style={{ alignSelf: 'flex-start', marginTop: 5, borderRadius: 99, overflow: 'hidden', backgroundColor: colors.infoSoft, borderWidth: 1, borderColor: colors.info }}
     >
       <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${p.state === 'installing' ? 100 : (p.pct ?? 0)}%`, backgroundColor: colors.info, opacity: p.state === 'installing' ? 0.18 : 0.25 }} />
-      <Text style={{ paddingHorizontal: 9, paddingVertical: 2, fontSize: font.xs, fontWeight: '800', color: colors.info }}>{label}</Text>
+      {/* Tasarım B: tahta programı hapı tahta simgesiyle (Pardus güncellemelerinden ayrılsın) */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 2 }}>
+        <Icon name="desktop-outline" size={11} color={colors.info} />
+        <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.info }}>{label}</Text>
+      </View>
     </View>
   );
 }
@@ -88,24 +92,34 @@ const rank = (b: BoardRow) => (b.unlocked && !b.exam ? 0 : b.exam ? 1 : b.online
  * Tahta satırı (tasarım 3A): durum noktası, ad (iki satıra kadar), yer adı ve kısa durum. Kendi dersinin kilitli
  * tahtasında "Aç" düğmesi (parmak izi); öteki satırlar tahtanın ekranına gider.
  */
-function BoardLine({ b, mine, first, onOpen, opening, onPress }: { b: BoardRow; mine: boolean; first: boolean; onOpen?: () => void; opening?: boolean; onPress: () => void }) {
+function BoardLine({ b, mine, first, kindLabel, onOpen, opening, onPress }: { b: BoardRow; mine: boolean; first: boolean; kindLabel: string; onOpen?: () => void; opening?: boolean; onPress: () => void }) {
   const t = toneOf(b);
+  // Üstte sınıf ya da atölye/laboratuvar adı, altında tahta adı (krokideki kod; yazılmadıysa satır yok)
   const name = b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name;
+  const code = b.placeName?.trim() || null;
   const state = mine && t.kind === 'locked' ? 'Dersiniz · kilitli' : t.label;
-  const meta = [b.placeName?.trim() || null, state, b.unlocked?.by && !b.exam ? b.unlocked.by : null].filter(Boolean).join(' · ');
+  const meta = [state, b.unlocked?.by && !b.exam ? b.unlocked.by : null].filter(Boolean).join(' · ');
   const offline = t.kind === 'offline';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${meta}`}
+      accessibilityLabel={`${kindLabel} ${name}${code ? `, tahta adı ${code}` : ''}, ${meta}`}
       onPress={onPress}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
     >
       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: offline ? 'transparent' : mine && t.kind === 'locked' ? colors.primary : t.kind === 'locked' ? colors.faint : t.dot, borderWidth: offline ? 1.5 : 0, borderStyle: 'dashed', borderColor: t.dot }} />
       <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: font.xs, fontWeight: '800', letterSpacing: 0.6, color: colors.faint }} numberOfLines={1}>
+          {kindLabel.toLocaleUpperCase('tr')}
+        </Text>
         <Text style={{ fontSize: font.base, fontWeight: '800', color: offline ? colors.muted : colors.ink }} numberOfLines={2}>
           {name}
         </Text>
+        {code && (
+          <Text style={{ fontSize: font.sm, fontWeight: '600', color: colors.muted, marginTop: 1 }} numberOfLines={1}>
+            Tahta adı: <Text style={{ fontWeight: '800', color: offline ? colors.muted : colors.ink }}>{code}</Text>
+          </Text>
+        )}
         <Text style={{ fontSize: font.sm, fontWeight: '600', color: t.kind ? colors.faint : t.fg, marginTop: 1 }} numberOfLines={2}>
           {meta}
         </Text>
@@ -425,6 +439,7 @@ function TahtaListesi() {
                     key={b.id}
                     b={b}
                     first={i === 0}
+                    kindLabel={b.kind === 'workshop' ? room.one : 'Sınıf'}
                     mine={b.id === myBoard}
                     onOpen={bio.lesson?.id === b.id ? () => void bio.unlock() : undefined}
                     opening={bio.busy}

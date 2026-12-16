@@ -1,13 +1,13 @@
 import { BoardJobs } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
 import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, LockPanoCard, FaultList, GrubCard, NoiseCard, PanelKeysCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
-import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, boardShutdownAllText, boardShutdownSkipped, boardShutdownText, errorText, type BoardShutdownAllPreview, type BoardShutdownAllResult, type BoardShutdownResult, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
+import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, boardSendText, boardShutdownAllText, boardShutdownSkipped, boardShutdownText, errorText, type BoardShutdownAllPreview, type BoardShutdownAllResult, type BoardShutdownResult, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { AlertTriangle, Check, Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Power, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
+import { AlertTriangle, Check, Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Monitor, Paperclip, Plus, Power, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
 import { Popover } from '../components/pickers.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
@@ -41,7 +41,7 @@ interface Board {
   panoOff?: boolean;
   openFaults?: BoardFaultKind[];
   planPos?: { row: 'top' | 'bottom'; order: number } | null;
-  /** Yer adı (krokideki kod) ve kat planındaki yeri */
+  /** Tahta adı (krokideki kod) ve kat planındaki yeri */
   placeName?: string | null;
   plan?: PlanSpot | null;
   lastSeenAt: string | null;
@@ -205,6 +205,11 @@ export function updateProgress(b: Board): { state: 'downloading' | 'installing';
   return { state: u.state, pct: u.state === 'downloading' ? pct : null };
 }
 
+/** Kartta büyük yazan ad: sınıf tahtasında sınıfın adı (AMP öneki yazılmaz), atölyede atölye/laboratuvar adı */
+function boardTitle(b: Pick<Board, 'kind' | 'name' | 'className'>): string {
+  return b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name;
+}
+
 /**
  * Kartta sürüm hapı: kapalı ve eski sürümdeki tahta kırmızı, açık ve eski sürümdeki turuncu, son sürümdeki yeşil (cam
  * görünümü, iki temada). Güncelleme sürerken mavi hap ilerlemeyle dolar; kurulumda çizgili görünür.
@@ -216,17 +221,25 @@ function versionPill(b: Board): { label: string; tone: 'red' | 'amber' | 'green'
   if (p) return { label: p.pct === null ? 'Güncelleniyor' : `Güncelleniyor · %${p.pct}`, tone: 'blue', fill: p.pct ?? 0 };
   if (!b.agentVersion || !b.latestVersion) return null;
   const old = versionLess(b.agentVersion, b.latestVersion);
-  if (!old) return { label: `Güncel · ${b.agentVersion}`, tone: 'green' };
+  if (!old) return { label: `Güncel ${b.agentVersion}`, tone: 'green' };
   if (!b.online) return { label: 'Açılınca güncellenecek', tone: 'red' };
   return { label: 'Güncelleme bekliyor', tone: 'amber' };
 }
 
-/** Bekleyen Pardus güncellemeleri (tahta günde bir sayar): kartta "143 güncelleme" ya da "Yeniden başlatılacak" */
-export function osUpdatePill(b: Board): string | null {
+/**
+ * Bekleyen Pardus güncellemeleri (tahta günde bir sayar). Tasarım B: tahta programı hapı tahta simgesiyle, Pardus hapı
+ * dişli simgesiyle ve "Pardus:" önekiyle ayrılır; üzerine gelince tam açıklama çıkar.
+ */
+function osUpdatePill(b: Board): { label: string; title: string } | null {
   const u = b.health?.osUpdates as { pending?: number; reboot?: boolean } | undefined;
   if (!b.paired || !u) return null;
-  if (u.reboot) return 'Yeniden başlatılacak';
-  return u.pending ? `${u.pending} güncelleme` : null;
+  if (u.reboot) return { label: 'Pardus: yeniden başlatılacak', title: 'Pardus (işletim sistemi): güncellemeler kuruldu, tahta yeniden başlatılınca tamamlanır.' };
+  return u.pending ? { label: `Pardus: ${u.pending}`, title: `Pardus (işletim sistemi): ${u.pending} güncelleme bekliyor. Toplu işler sayfasından kurulur.` } : null;
+}
+
+/** Tahta programı hapının üzerine gelince çıkan açıklama */
+function versionTitle(b: Board, label: string): string {
+  return `Tahta programı (Okul Yayın): ${label.charAt(0).toLocaleLowerCase('tr') + label.slice(1)}${b.agentVersion ? `. Tahtadaki sürüm ${b.agentVersion}` : ''}${b.latestVersion && b.latestVersion !== b.agentVersion ? `, son sürüm ${b.latestVersion}` : ''}.`;
 }
 
 const GLASS = 'inline-flex max-w-full items-center rounded-2xl leading-tight bg-linear-to-b px-2.5 py-0.5 text-2xs font-extrabold ring-1 backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255/0.55),0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_1px_3px_rgb(0_0_0/0.4)]';
@@ -550,7 +563,8 @@ function BoardDetail({ board, form, setForm, part, onPart, classes, options, con
   const h = board.health ?? {};
   const workshop = form.kind === 'workshop';
   const className = classLabel(classes.find((c) => c.id === form.classGroupId)?.name ?? '');
-  const where = [workshop ? room.one : 'Sınıf', workshop ? form.zone.trim() : className, workshop ? '' : form.floor, form.placeName.trim()].filter(Boolean).join(' · ');
+  const title = workshop ? form.name.trim() : className;
+  const where = [workshop ? room.one : 'Sınıf', workshop ? form.zone.trim() : form.floor, form.placeName.trim() ? `Tahta adı: ${form.placeName.trim()}` : ''].filter(Boolean).join(' · ');
   const vol = form.volumeMax === null ? 'okulun ses sınırı' : form.volumeMax >= 100 ? 'ses sınırı yok' : `ses en çok %${form.volumeMax}`;
   const rules = [form.breakExempt ? 'teneffüste açık' : 'teneffüste kilitli', vol, ...(settings?.boardNoise && form.noiseOff ? ['gürültü uyarısı kapalı'] : []), ...((settings?.boardPano?.on ?? true) && form.panoOff ? ['pano bilgileri kapalı'] : [])].join(' · ');
   const first = (t: string) => t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
@@ -576,7 +590,7 @@ function BoardDetail({ board, form, setForm, part, onPart, classes, options, con
       </div>
       <SetupGaps board={board} gaps={boardGaps(form, options, conflicts)} onPart={(p) => onPart(p)} onConflicts={onConflicts} onChanged={onChanged} />
       <div>
-        <SummaryLine label="Adı ve yeri" value={<>{form.name.trim() || <span className="text-slate-400">Ad yazılmadı</span>}<span className="block text-xs font-normal text-slate-500">{where || '—'}</span></>} action={part === 'where' ? 'Kapat' : 'Değiştir'} onAction={() => toggle('where')}>
+        <SummaryLine label="Adı ve yeri" value={<>{title || <span className="text-slate-400">{workshop ? 'Adı yazılmadı' : 'Sınıf seçilmedi'}</span>}<span className="block text-xs font-normal text-slate-500">{where || '—'}</span></>} action={part === 'where' ? 'Kapat' : 'Değiştir'} onAction={() => toggle('where')}>
           {part === 'where' && edit('where')}
         </SummaryLine>
         {workshop && (
@@ -758,7 +772,6 @@ function boardGaps(v: FormValue, options: BoardOptions | undefined, conflicts?: 
     if (!v.zone.trim()) out.push({ text: 'Alan seçilmedi: tahta listede ve kat planında alanın altında durmaz.', part: 'where' });
     if (conflicts?.open) out.push({ text: `${conflicts.open} çakışan saat seçilmedi.`, conflicts: true });
   }
-  if (!v.placeName.trim()) out.push({ text: 'Yer adı yazılmadı: kat planında sınıf adı görünür.', part: 'where' });
   return out;
 }
 
@@ -780,8 +793,9 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
   const offered = [...new Set(value.roomClassIds.flatMap((c) => options?.classSubjects?.[c] ?? []))].sort((a, b) => a.localeCompare(b, 'tr'));
   const floors = [...(options?.floors ?? []), ...(value.floor && !options?.floors.includes(value.floor) ? [value.floor] : [])];
   const show = (t: FormPart) => !tab || tab === t;
+  // Atölyede görünen ad atölye/laboratuvar adıdır (zorunlu); sınıf tahtasında ad sınıftan gelir
   const nameField = (
-    <Field label="Tahtanın adı">{(id) => <Input id={id} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} placeholder={value.kind === 'workshop' ? room.example : 'ör. 9-A tahtası'} maxLength={60} />}</Field>
+    <Field label={`${room.one} adı`}>{(id) => <Input id={id} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} placeholder={room.example} maxLength={60} />}</Field>
   );
   // Kat yalnızca sınıf tahtasında: o katın nöbetçisi açar ve kilitler. Atölyede nöbetçi yoktur, yeri alanla bulunur
   const floorField =
@@ -799,50 +813,53 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
         )}
       </Field>
     ) : null;
+  // Tahta adı: krokideki kod; isteğe bağlı, okulda tektir. Kartta sınıfın ya da atölyenin altında yazar
   const placeField = (
-    <Field label="Yer adı" help="Krokideki kodu (ör. A-Kat1-02). Kat planında büyük yazar; boşsa sınıf adı yazar.">
-      {(id) => <Input id={id} value={value.placeName} onChange={(e) => onChange({ ...value, placeName: e.target.value })} placeholder="ör. A-Kat1-02" maxLength={30} />}
+    <Field label="Tahta adı" help="Okulun krokisi varsa krokideki kodu yazın (ör. A-Kat1-03).">
+      {(id) => <Input id={id} value={value.placeName} onChange={(e) => onChange({ ...value, placeName: e.target.value })} placeholder="ör. A-Kat1-03" maxLength={30} />}
     </Field>
   );
+  // Sıra: Tahta nerede?, Tahta adı, Sınıf ya da atölye/laboratuvar adı, Kat ya da Alan
   return (
     <div className="grid gap-4">
-      {tab === 'where' && nameField}
       {show('where') && (
-      <div>
-        <div className="mb-1.5 text-sm font-semibold text-slate-700">Tahta nerede?</div>
-        <Segmented
-          value={value.kind}
-          onChange={(v) => onChange({ ...value, kind: v })}
-          options={[
-            { value: 'class', label: 'Sınıf' },
-            { value: 'workshop', label: room.one },
-          ]}
-        />
-      </div>
-      )}
-      {value.kind === 'class' ? (
-        show('where') && (
-        <Field label="Sınıf">
-          {(id) => (
-            <Select
-              id={id}
-              value={value.classGroupId}
-              onChange={(e) => {
-                const c = classes.find((x) => x.id === e.target.value);
-                onChange({ ...value, classGroupId: e.target.value, name: !value.name || value.name.endsWith(' tahtası') ? (c ? `${classLabel(c.name)} tahtası` : value.name) : value.name });
-              }}
-            >
-              <option value="">Sınıf seçin</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {classLabel(c.name)}
-                </option>
-              ))}
-            </Select>
+        <>
+          <div>
+            <div className="mb-1.5 text-sm font-semibold text-slate-700">Tahta nerede?</div>
+            <Segmented
+              value={value.kind}
+              onChange={(v) => onChange({ ...value, kind: v, name: v === 'workshop' && value.kind !== 'workshop' ? '' : value.name })}
+              options={[
+                { value: 'class', label: 'Sınıf' },
+                { value: 'workshop', label: room.one },
+              ]}
+            />
+          </div>
+          {placeField}
+          {value.kind === 'class' ? (
+          <Field label="Sınıf">
+            {(id) => (
+              <Select
+                id={id}
+                value={value.classGroupId}
+                onChange={(e) => onChange({ ...value, classGroupId: e.target.value })}
+              >
+                <option value="">Sınıf seçin</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {classLabel(c.name)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          ) : (
+            nameField
           )}
-        </Field>
-        )
-      ) : (
+          {value.kind === 'class' ? floorField : <ZoneField value={value.zone} zones={options?.zones ?? []} onChange={(zone) => onChange({ ...value, zone })} />}
+        </>
+      )}
+      {value.kind === 'workshop' && (
         <>
           {show('lessons') && (
           <>
@@ -895,21 +912,8 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
           )}
           </>
           )}
-          {show('where') && <ZoneField value={value.zone} zones={options?.zones ?? []} onChange={(zone) => onChange({ ...value, zone })} />}
         </>
       )}
-      {!tab ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {nameField}
-          {floorField}
-          {placeField}
-        </div>
-      ) : tab === 'where' ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {floorField}
-          {placeField}
-        </div>
-      ) : null}
       {show('rules') && (
         <>
       <Toggle checked={value.breakExempt} onChange={(v) => onChange({ ...value, breakExempt: v })} label="Teneffüste açık kalabilir" description="Ör. kütüphane: ders günü boyunca açık kalır; ders dışında yine kilitlenir." />
@@ -1150,8 +1154,11 @@ function NoticeModal({ open, onClose, floors }: { open: boolean; onClose: () => 
     setBusy(true);
     try {
       const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor: floor || null } });
-      if (!r.count) toast.error('Gönderilecek tahta yok.');
-      else toast.success(`${r.online} tahtada göründü${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.`);
+      // Tahta anonsu gösterdiğini bildirmez: "gönderildi" yazılır, bağlı olmayanlar ayrı sayılır (KURALLAR 3.8)
+      const t = boardSendText('notice', r);
+      if (t.tone === 'success') toast.success(t.text);
+      else if (t.tone === 'warning') toast.warning(t.text);
+      else toast.error(t.text);
       setText('');
       onClose();
     } catch (e) {
@@ -1208,13 +1215,15 @@ function FileModal({ open, onClose, floors }: { open: boolean; onClose: () => vo
     setError(null);
     let sent = 0;
     let count = 0;
+    let online = 0;
     for (const f of files) {
       const form = new FormData();
       form.append('file', f);
       try {
-        const r = await api<{ count: number }>(`${path}${floor ? `?floor=${encodeURIComponent(floor)}` : ''}`, { method: 'POST', form, onProgress: (p) => setPercent(p.phase === 'upload' ? p.percent : 100) });
+        const r = await api<{ count: number; online: number }>(`${path}${floor ? `?floor=${encodeURIComponent(floor)}` : ''}`, { method: 'POST', form, onProgress: (p) => setPercent(p.phase === 'upload' ? p.percent : 100) });
         sent++;
         count = r.count;
+        online = r.online;
       } catch (e) {
         setError(`${f.name}: ${errorText(e, 'Gönderilemedi')}`);
         break;
@@ -1222,7 +1231,13 @@ function FileModal({ open, onClose, floors }: { open: boolean; onClose: () => vo
     }
     setBusy(false);
     setPercent(null);
-    if (sent) toast.success(`${sent} dosya ${count} tahtaya gönderildi. Kapalı tahtalar açılınca alır.`);
+    if (sent) {
+      // Bağlı olmayan tahtalar ayrı sayılır; onlar açılınca alır (KURALLAR 3.8)
+      const t = boardSendText('file', { count, online, files: sent });
+      if (t.tone === 'success') toast.success(t.text);
+      else if (t.tone === 'warning') toast.warning(t.text);
+      else toast.error(t.text);
+    }
     if (sent === files.length) close();
     else setFiles(files.slice(sent));
   };
@@ -1338,7 +1353,14 @@ export function BoardsPage() {
     return (
       <div key={b.id} className={clsx('flex w-full flex-col rounded-2xl text-left transition', st.cls)}>
         <button type="button" onClick={() => openEdit(b)} className="min-w-0 rounded-t-2xl p-4 pb-2 text-left hover:brightness-95">
-          <div className="truncate text-base font-extrabold">{b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}</div>
+          {/* Üstte sınıf ya da atölye/laboratuvar adı, altında tahta adı (krokideki kod; yazılmadıysa satır yok) */}
+          <div className="truncate text-2xs font-extrabold uppercase tracking-wide opacity-60">{b.kind === 'workshop' ? room.one : 'Sınıf'}</div>
+          <div className="truncate text-base leading-tight font-extrabold">{boardTitle(b)}</div>
+          {b.placeName?.trim() && (
+            <div className="truncate text-xs opacity-80">
+              Tahta adı: <b className="font-extrabold">{b.placeName.trim()}</b>
+            </div>
+          )}
           <div className="mt-0.5 flex items-center gap-1.5 text-xs font-bold">
             {/* Çevrimiçi ve kilitli: yeşil nokta (çevrimdışı kartta yok) */}
             {st.dot && <span className="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />}
@@ -1347,24 +1369,27 @@ export function BoardsPage() {
           </div>
           {openerLines(b).main && <div className="mt-1 truncate text-xs font-extrabold">{openerLines(b).main}</div>}
           <div className={clsx('truncate text-2xs opacity-70', openerLines(b).main ? 'mt-0.5' : 'mt-1')}>{[openerLines(b).sub, b.breakExempt ? 'teneffüste açık' : null].filter(Boolean).join(' · ')}</div>
-          {versionPill(b) && (
-            <div className="mt-1.5">
-              <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone], versionPill(b)!.fill !== undefined && 'relative overflow-hidden')}>
-                {versionPill(b)!.fill !== undefined && (
-                  <span
-                    aria-hidden
-                    className={clsx('absolute inset-y-0 left-0 transition-[width] duration-700', versionPill(b)!.fill !== 'stripe' && 'bg-sky-500/30')}
-                    style={versionPill(b)!.fill === 'stripe' ? { ...STRIPE, width: '100%' } : { width: `${versionPill(b)!.fill as number}%` }}
-                  />
-                )}
-                <span className="relative">{versionPill(b)!.label}</span>
-              </span>
-              {osUpdatePill(b) && <span className={clsx(GLASS, GLASS_TONE.blue, 'ml-1')} title="Pardus güncellemeleri (Toplu işler sayfasından kurulur)">{osUpdatePill(b)}</span>}
-            </div>
-          )}
-          {!versionPill(b) && osUpdatePill(b) && (
-            <div className="mt-1.5">
-              <span className={clsx(GLASS, GLASS_TONE.blue)} title="Pardus güncellemeleri (Toplu işler sayfasından kurulur)">{osUpdatePill(b)}</span>
+          {(versionPill(b) || osUpdatePill(b)) && (
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {versionPill(b) && (
+                <span className={clsx(GLASS, GLASS_TONE[versionPill(b)!.tone], 'gap-1', versionPill(b)!.fill !== undefined && 'relative overflow-hidden')} title={versionTitle(b, versionPill(b)!.label)}>
+                  {versionPill(b)!.fill !== undefined && (
+                    <span
+                      aria-hidden
+                      className={clsx('absolute inset-y-0 left-0 transition-[width] duration-700', versionPill(b)!.fill !== 'stripe' && 'bg-sky-500/30')}
+                      style={versionPill(b)!.fill === 'stripe' ? { ...STRIPE, width: '100%' } : { width: `${versionPill(b)!.fill as number}%` }}
+                    />
+                  )}
+                  <Monitor className="relative size-3 shrink-0" aria-hidden />
+                  <span className="relative truncate">{versionPill(b)!.label}</span>
+                </span>
+              )}
+              {osUpdatePill(b) && (
+                <span className={clsx(GLASS, GLASS_TONE.amber, 'gap-1')} title={osUpdatePill(b)!.title}>
+                  <Settings className="size-3 shrink-0" aria-hidden />
+                  <span className="truncate">{osUpdatePill(b)!.label}</span>
+                </span>
+              )}
             </div>
           )}
           {/* Çevrimiçi ve eski sürümdeki tahtada hapın altında sürüm ve bekleme nedeni */}

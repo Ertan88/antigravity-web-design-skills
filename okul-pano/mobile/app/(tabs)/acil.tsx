@@ -1,4 +1,4 @@
-import { errorText } from '@okulpano/shared';
+import { emergencyReachText, errorText, type EmergencyReach } from '@okulpano/shared';
 import { EMERGENCY_INFO, EMERGENCY_TYPES, type EmergencyType } from '@okulpano/shared/emergency';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -30,12 +30,15 @@ export default function Acil() {
   const [message, setMessage] = useState('');
   const [sound, setSound] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Uyarının ulaştığı panolar ve tahtalar (KURALLAR 3.8); yalnızca başlatan telefonda, başlattıktan sonra
+  const [reach, setReach] = useState<ReturnType<typeof emergencyReachText> | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: [school?.id, 'control-center'] });
   const start = async () => {
     setError(null);
     try {
-      await api(path, { method: 'POST', body: { type, message: message.trim() || null, sound } });
+      const r = await api<{ reach?: EmergencyReach }>(path, { method: 'POST', body: { type, message: message.trim() || null, sound } });
+      setReach(r.reach ? emergencyReachText(r.reach) : null);
       if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       await refresh();
     } catch (err) {
@@ -46,6 +49,7 @@ export default function Acil() {
     setError(null);
     try {
       await api(path, { method: 'DELETE' });
+      setReach(null);
       await refresh();
     } catch (err) {
       setError(errorText(err, 'Bitirilemedi'));
@@ -73,12 +77,17 @@ export default function Acil() {
           </Text>
           {active.message && <Text style={{ color: '#fff', marginTop: 4 }}>{active.message}</Text>}
         </Card>
+        {reach && (
+          <T size={font.md} color={reach.tone === 'success' ? colors.success : colors.warning} weight="700">
+            {reach.text}
+          </T>
+        )}
         <View style={{ alignItems: 'center', paddingVertical: 12 }}>
           <HoldButton label="UYARIYI BİTİR" sub="3 saniye basılı tutun" tone="dark" onComplete={() => void stop()} />
         </View>
         {error && <T color={colors.danger}>{error}</T>}
         <T size={font.md} color={colors.muted} style={{ textAlign: 'center' }}>
-          Bitirince panolar normal görünümüne döner.
+          Bitirince bağlı panolar ve tahtalar normal görünümüne döner.
         </T>
       </Screen>
     );

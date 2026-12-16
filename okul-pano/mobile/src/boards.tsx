@@ -1,4 +1,4 @@
-import { errorText, extendOpen, type BoardStop } from '@okulpano/shared';
+import { boardSendText, errorText, extendOpen, type BoardStop } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -34,7 +34,7 @@ export interface BoardRow {
   floor: string | null;
   /** Atölye ve laboratuvarın alanı (ör. "Atölye binası"); sınıfta null */
   zone?: string | null;
-  /** Yer adı (krokideki kod) */
+  /** Tahta adı (krokideki kod) */
   placeName?: string | null;
   breakExempt: boolean;
   online: boolean;
@@ -462,7 +462,7 @@ export function UnlockCard({ result, onDone }: { result: UnlockResult; onDone: (
 
 /** İdareden tahtalara anons: bütün okul ya da bir kat; tam ekran yalnızca idare */
 /** Sesli anons kaydı: basılı tut, konuş (en çok 30 sn); dinle ve gönder */
-function VoiceRecorder({ floor, onSent }: { floor: string | null; onSent: (msg: string) => void }) {
+function VoiceRecorder({ floor, onSent }: { floor: string | null; onSent: (msg: ReturnType<typeof boardSendText>) => void }) {
   const { school } = useAuth();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [uri, setUri] = useState<string | null>(null);
@@ -515,7 +515,7 @@ function VoiceRecorder({ floor, onSent }: { floor: string | null; onSent: (msg: 
       let file: File | undefined;
       if (Platform.OS === 'web') file = new File([await (await fetch(uri)).blob()], name);
       const r = await uploadFile<{ count: number; online: number }>(`/api/schools/${school.id}/boards/voice${floor ? `?floor=${encodeURIComponent(floor)}` : ''}`, { uri, name, mimeType: 'audio/mp4', file });
-      onSent(r.count ? `${r.online} tahtada çaldı${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.` : 'Gönderilecek tahta yok.');
+      onSent(boardSendText('voice', r));
       setUri(null);
     } catch (e) {
       setError(errorText(e, 'Gönderilemedi'));
@@ -566,13 +566,13 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
   const [full, setFull] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState<ReturnType<typeof boardSendText> | null>(null);
   const send = async () => {
     setBusy(true);
     setError(null);
     try {
       const r = await api<{ count: number; online: number }>(path, { method: 'POST', body: { text: text.trim(), full, floor } });
-      setSent(r.count ? `${r.online} tahtada göründü${r.count > r.online ? `; ${r.count - r.online} tahta çevrimdışı` : ''}.` : 'Gönderilecek tahta yok.');
+      setSent(boardSendText('notice', r));
       setText('');
     } catch (e) {
       setError(errorText(e, 'Gönderilemedi'));
@@ -624,8 +624,8 @@ export function NoticePanel({ floors, admin, onClose }: { floors: string[]; admi
         </T>
       )}
       {sent && (
-        <T size={font.md} color={colors.success} weight="700">
-          {sent}
+        <T size={font.md} color={sent.tone === 'success' ? colors.success : sent.tone === 'warning' ? colors.warning : colors.danger} weight="700">
+          {sent.text}
         </T>
       )}
       <Button variant="secondary" onPress={onClose}>

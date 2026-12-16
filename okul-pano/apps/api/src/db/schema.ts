@@ -1237,7 +1237,7 @@ export const boards = pgTable(
     panoOff: boolean('pano_off').notNull().default(false),
     /** Kat planındaki yeri: koridorun üst ya da alt sırası ve sıradaki konumu */
     planPos: jsonb('plan_pos').$type<{ row: 'top' | 'bottom'; order: number } | null>(),
-    /** Yer adı (krokideki kod, ör. "A-Kat1-02"); okulda tektir */
+    /** Tahta adı (krokideki kod, ör. "A-Kat1-02"); isteğe bağlı, okulda tektir. Görünen ad (name) sınıf ya da atölye adıdır */
     placeName: text('place_name'),
     /** Krokiden plandaki yeri: alan ve alanın yüzdesi olarak kutunun ortası */
     plan: jsonb('plan').$type<{ areaId: string; x: number; y: number; vertical: boolean } | null>(),

@@ -119,7 +119,6 @@ export default function TahtaBagla() {
   const [classId, setClassId] = useState<string | null>(null);
   const [floor, setFloor] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [named, setNamed] = useState(false);
   const [placeName, setPlaceName] = useState('');
   const [roomClasses, setRoomClasses] = useState<string[]>([]);
   const [roomSubjects, setRoomSubjects] = useState<string[]>([]);
@@ -138,7 +137,8 @@ export default function TahtaBagla() {
 
   const floors = useMemo(() => opts.data?.floors ?? [], [opts.data]);
   const steps = useMemo<StepKey[]>(
-    () => (kind === 'class' ? ['kind', 'class', ...(floors.length ? (['floor'] as const) : []), 'name', 'rules', 'review'] : ['kind', 'name', 'usedBy', 'lessons', 'zone', 'rules', 'review']),
+    // Sıra: Tahta nerede?, Tahta adı, Sınıf ya da atölye/laboratuvar adı, Kat ya da Alan
+    () => (kind === 'class' ? ['kind', 'name', 'class', ...(floors.length ? (['floor'] as const) : []), 'rules', 'review'] : ['kind', 'name', 'usedBy', 'lessons', 'zone', 'rules', 'review']),
     [kind, floors.length],
   );
   const current = steps[Math.min(step, steps.length - 1)]!;
@@ -150,7 +150,6 @@ export default function TahtaBagla() {
     setClassId(board.classGroupId);
     setFloor(board.floor);
     setName(board.needsSetup ? '' : board.name);
-    setNamed(!board.needsSetup);
     setPlaceName(board.placeName ?? '');
     setRoomClasses(board.roomClassIds);
     setRoomSubjects(board.roomSubjects);
@@ -165,10 +164,6 @@ export default function TahtaBagla() {
 
   const classes = useMemo(() => opts.data?.classes ?? [], [opts.data]);
   const className = useMemo(() => classes.find((c) => c.id === classId)?.name, [classes, classId]);
-  // Sınıf seçilince ad kendiliğinden dolar (elle değiştirilmediyse)
-  useEffect(() => {
-    if (kind === 'class' && className && !named) setName(`${classLabel(className)} tahtası`);
-  }, [kind, className, named]);
   // Atölye dersleri: yalnızca seçilen sınıfların dersleri
   const offered = useMemo(() => [...new Set(roomClasses.flatMap((c) => opts.data?.classSubjects?.[c] ?? []))].sort((a, b) => a.localeCompare(b, 'tr')), [roomClasses, opts.data]);
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -176,7 +171,7 @@ export default function TahtaBagla() {
   const knownZone = zones.find((z) => zoneKey(z) === zoneKey(zone));
 
   // Adımın eksiği (varsa "Devam" bu yazıyla durur)
-  const problem = (k: StepKey): string | null => (k === 'class' && !classId ? 'Bir sınıf seçin.' : k === 'name' && !name.trim() ? 'Tahtaya bir ad verin.' : null);
+  const problem = (k: StepKey): string | null => (k === 'class' && !classId ? 'Bir sınıf seçin.' : k === 'name' && kind === 'workshop' && !name.trim() ? `${room.one} adını yazın.` : null);
 
   const go = (to: number) => {
     setError(null);
@@ -230,7 +225,8 @@ export default function TahtaBagla() {
       } else {
         const workshop = kind === 'workshop';
         const body = {
-          name: name.trim(),
+          // Sınıf tahtasında görünen adı sunucu sınıftan yazar
+          ...(workshop ? { name: name.trim() } : {}),
           kind,
           classGroupId: workshop ? null : classId,
           floor: workshop ? null : floor,
@@ -338,7 +334,7 @@ export default function TahtaBagla() {
     kind: 'Tahta nerede?',
     class: 'Hangi sınıfın tahtası?',
     floor: 'Hangi katta?',
-    name: 'Adı ve yeri',
+    name: kind === 'class' ? 'Tahta adı' : 'Adlar',
     usedBy: room.usedBy,
     lessons: room.lessons,
     zone: 'Hangi alanda?',
@@ -382,7 +378,11 @@ export default function TahtaBagla() {
         <Section title="Tahta nerede?">
           <Segmented
             value={kind}
-            onChange={(v) => setKind(v)}
+            onChange={(v) => {
+              // Sınıftan atölyeye geçince sınıfın adı atölye adı olarak kalmasın
+              if (v === 'workshop' && kind !== 'workshop') setName('');
+              setKind(v);
+            }}
             options={[
               { value: 'class', label: 'Sınıf' },
               { value: 'workshop', label: room.one },
@@ -414,18 +414,9 @@ export default function TahtaBagla() {
       )}
 
       {current === 'name' && (
-        <Section title="Adı ve yeri">
-          <Field
-            label="Tahtanın adı"
-            value={name}
-            onChangeText={(v) => {
-              setName(v);
-              setNamed(true);
-            }}
-            maxLength={60}
-            placeholder={kind === 'workshop' ? room.example : 'ör. 10-A tahtası'}
-          />
-          <Field label="Yer adı (isteğe bağlı)" value={placeName} onChangeText={setPlaceName} maxLength={30} placeholder="ör. A-Kat1-02" help="Krokideki ya da kapıdaki kod; kat planında kutunun altında yazar." />
+        <Section title={titles.name}>
+          <Field label="Tahta adı" value={placeName} onChangeText={setPlaceName} maxLength={30} placeholder="ör. A-Kat1-03" help="Okulun krokisi varsa krokideki kodu yazın (ör. A-Kat1-03)." />
+          {kind === 'workshop' && <Field label={`${room.one} adı`} value={name} onChangeText={setName} maxLength={60} placeholder={room.example} />}
         </Section>
       )}
 
@@ -489,10 +480,10 @@ export default function TahtaBagla() {
         <Card style={{ gap: 0, borderRadius: 22 }}>
           <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted, marginBottom: 6 }}>Son kontrol</Text>
           <ReviewRow label="Tür" value={kind === 'class' ? 'Sınıf' : room.one} onPress={() => jump('kind')} />
+          <ReviewRow label="Tahta adı" value={placeName.trim() || 'Yok'} onPress={() => jump('name')} />
+          {kind === 'workshop' && <ReviewRow label={`${room.one} adı`} value={name.trim() || 'Yazılmadı'} missing={!name.trim()} onPress={() => jump('name')} />}
           {kind === 'class' && <ReviewRow label="Sınıf" value={className ? classLabel(className) : 'Seçilmedi'} missing={!className} onPress={() => jump('class')} />}
           {kind === 'class' && floors.length > 0 && <ReviewRow label="Kat" value={floor ?? 'Seçilmedi'} onPress={() => jump('floor')} />}
-          <ReviewRow label="Adı" value={name.trim() || 'Verilmedi'} missing={!name.trim()} onPress={() => jump('name')} />
-          <ReviewRow label="Yer adı" value={placeName.trim() || 'Yok'} onPress={() => jump('name')} />
           {kind === 'workshop' && <ReviewRow label="Sınıflar" value={roomClassNames.join(', ') || 'Seçilmedi'} onPress={() => jump('usedBy')} />}
           {kind === 'workshop' && <ReviewRow label="Dersler" value={roomSubjects.filter((x) => offered.includes(x)).join(', ') || 'Seçilmedi'} onPress={() => jump('lessons')} />}
           {kind === 'workshop' && <ReviewRow label="Alan" value={zone.trim() || 'Yok'} onPress={() => jump('zone')} />}

@@ -673,6 +673,13 @@
       "when": 1800153600000,
       "tag": "0095_prep_board",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1800240000000,
+      "tag": "0096_board_display_name",
+      "breakpoints": true
     }
   ]
 }

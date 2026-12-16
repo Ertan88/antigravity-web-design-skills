@@ -89,6 +89,7 @@ import IconCoffee from '@tabler/icons-react-native/IconCoffee';
 import IconDeviceMobile from '@tabler/icons-react-native/IconDeviceMobile';
 import IconDownload from '@tabler/icons-react-native/IconDownload';
 import IconDeviceTv from '@tabler/icons-react-native/IconDeviceTv';
+import IconDeviceDesktop from '@tabler/icons-react-native/IconDeviceDesktop';
 import IconExternalLink from '@tabler/icons-react-native/IconExternalLink';
 import IconEye from '@tabler/icons-react-native/IconEye';
 import IconEyeOff from '@tabler/icons-react-native/IconEyeOff';
@@ -288,6 +289,7 @@ export const ICONS = {
   'today': IconCalendarEvent,
   'trash-outline': IconTrash,
   'trophy-outline': IconTrophy,
+  'desktop-outline': IconDeviceDesktop,
   'tv': IconDeviceTv,
   'tv-outline': IconDeviceTv,
   'warning': IconAlertTriangleFilled,

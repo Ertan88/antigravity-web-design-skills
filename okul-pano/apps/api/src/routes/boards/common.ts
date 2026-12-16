@@ -13,7 +13,11 @@ export const EVENT_KEEP_DAYS = 30;
 export const CALL_SEEN_MS = 2 * 60_000;
 
 export const boardSchema = z.object({
-  name: z.string().trim().min(1, 'Tahtaya bir ad verin.').max(60),
+  /**
+   * Görünen ad: sınıf tahtasında sunucu sınıfın adını yazar (gönderilen yok sayılır); atölyede atölye/laboratuvar adıdır
+   * ve zorunludur. "Tahta adı" (krokideki kod) placeName'dir.
+   */
+  name: z.string().trim().max(60).optional(),
   kind: z.enum(['class', 'workshop']).optional(),
   classGroupId: z.uuid().nullable().optional(),
   roomClassIds: z.array(z.uuid()).max(60).optional(),
@@ -21,7 +25,7 @@ export const boardSchema = z.object({
   floor: z.string().trim().max(40).nullable().optional(),
   /** Atölye ve laboratuvarın alanı (ör. "Atölye binası"); sınıfta yok sayılır */
   zone: z.string().trim().max(40).nullable().optional(),
-  /** Yer adı (krokideki kod, ör. "A-Kat1-02") */
+  /** Tahta adı: krokideki kod (ör. "A-Kat1-02"); isteğe bağlı, okulda tektir */
   placeName: z.string().trim().max(30).nullable().optional(),
   breakExempt: z.boolean().optional(),
   channel: z.enum(['stable', 'beta']).optional(),

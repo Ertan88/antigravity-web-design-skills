@@ -161,7 +161,7 @@ describe('akıllı tahta', () => {
     const r = await t.app.inject({ method: 'GET', url: '/api/board/plan', headers: { authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON } });
     expectStatus(r, 200);
     const plan = r.json();
-    expect(plan.board).toMatchObject({ name: '10-A tahtası', className: '10-A' });
+    expect(plan.board).toMatchObject({ name: '10-A', className: '10-A' });
     expect(plan.periods).toHaveLength(4);
     expect(plan.lessons.find((l: { no: number }) => l.no === 2)).toEqual({ no: 2, subject: 'Matematik', teachers: ['Ayşe Yılmaz'] });
     expect(plan.duty).toEqual([{ area: 'Bahçe', teacherName: 'Burak Demir' }]);
@@ -332,7 +332,7 @@ describe('akıllı tahta', () => {
     expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/lock`), BREAK), 200);
     expectStatus(await as('Burak', 'POST', path(`boards/${boardId}/lock`), BREAK), 200);
     const list = (await as('Ayşe', 'GET', path('boards'), LESSON)).json();
-    expect(list[0]).toMatchObject({ name: '10-A tahtası', unlocked: null, paired: true });
+    expect(list[0]).toMatchObject({ name: '10-A', unlocked: null, paired: true });
   });
 
   it('karekod telefonun kamerasıyla okutulunca açma sayfası gelir', async () => {
@@ -474,7 +474,10 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, items: Array.from({ length: 81 }, (_, i) => item(i)) }], boards: [] }), 400);
     expectStatus(await owner.put(path('boards/plan'), { areas: [{ ...planBody().areas[0], key: areas[0].id, name: 'Ana Bina · Zemin' }], boards: [{ id: boardId, area: areas[0].id, x: 50, y: 80, vertical: true }] }), 200);
     // Atölyenin alanı: elle kurulmuş planda bu adla alan açılır, tahta boş bir yere dizilir; yazım farkı yeni alan açmaz
-    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, kind: 'workshop', roomClassIds: [classId], roomSubjects: [], zone: ' Atölye  binası ' }), 200);
+    // Görünen ad: atölyede atölye/laboratuvar adı zorunlu; sınıf tahtasında sınıfın adı (gönderilen yok sayılır)
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: ' ', kind: 'workshop', roomClassIds: [classId], roomSubjects: [] }), 400);
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: 'Bilişim  Atölyesi', kind: 'workshop', roomClassIds: [classId], roomSubjects: [], zone: ' Atölye  binası ' }), 200);
+    expect((await owner.get(path('boards'))).json()[0].name).toBe('Bilişim Atölyesi');
     const zoned = (await owner.get(path('boards'))).json()[0];
     expect(zoned.zone).toBe('Atölye binası');
     const withZone = (await owner.get(path('boards/plan'))).json() as { id: string; name: string; color: string }[];
@@ -491,8 +494,8 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.put(path('boards/plan'), { areas: withZone.map((a) => ({ ...planBody().areas[0], key: a.id, name: a.name })), boards: [{ id: boardId, area: withZone[1]!.id, x: 17, y: 22, vertical: false }] }), 200);
     expect((await owner.get(path('boards'))).json()[0].zone).toBe('Atölye binası');
     // Sınıfa dönünce alan silinir; katının adında alan yoksa tahta plandan çıkar ("Yerleştirilmemiş")
-    expectStatus(await owner.put(path(`boards/${boardId}`), { name: cur.name, kind: 'class', classGroupId: classId }), 200);
-    expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ zone: null, plan: null });
+    expectStatus(await owner.put(path(`boards/${boardId}`), { name: 'Başka ad', kind: 'class', classGroupId: classId }), 200);
+    expect((await owner.get(path('boards'))).json()[0]).toMatchObject({ name: '10-A', zone: null, plan: null });
     expectStatus(await owner.put(path('boards/plan'), { areas: [], boards: [] }), 200);
     expect((await owner.get(path('boards/plan'))).json()).toEqual([]);
     expect((await owner.get(path('boards'))).json()[0].plan).toBeNull();

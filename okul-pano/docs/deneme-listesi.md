@@ -3,6 +3,23 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Tahta adı ve kartı, güncelleme hapları, gönderim mesajları; mobil 1.54.57)
+
+- [ ] Panelde tahta formu sırası: Tahta nerede?, Tahta adı, Sınıf (ya da atölye/laboratuvar adı), Kat (ya da Alan)
+- [ ] Sınıf seçilince "atölye/laboratuvar adı" alanı yok; ad yazılmıyor, kartta sınıfın adı görünüyor
+- [ ] Atölyede atölye/laboratuvar adı boş bırakılınca kaydedilmiyor ve "… adını yazın." uyarısı çıkıyor
+- [ ] Tahta adı boş bırakılabiliyor; aynı tahta adı başka tahtaya verilince uyarı çıkıyor
+- [ ] Panel kartında üstte "SINIF" ya da atölye/laboratuvar, altında büyük sınıf ya da atölye adı, altında "Tahta adı: …"
+- [ ] Tahta adı yazılmamış tahtada kartta "Tahta adı" satırı görünmüyor
+- [ ] Eski sınıf tahtalarında "10-B tahtası" gibi adlar "10-B" oldu; eski yer adları "Tahta adı" olarak duruyor
+- [ ] Kartta tahta programı hapı tahta simgesiyle, Pardus hapı dişli simgesiyle "Pardus: 143" yazıyor; üzerine gelince açıklama çıkıyor
+- [ ] Telefonda tahta listesinde tür, sınıf ya da atölye adı ve "Tahta adı: …" satırı görünüyor
+- [ ] Telefonda kurulum: 2. adım "Tahta adı"; atölyede aynı adımda atölye/laboratuvar adı da soruluyor; sınıfta sınıf seçimi sonra geliyor
+- [ ] Telefonda tahta ekranının başlığında sınıf ya da atölye adı, altında "Sınıf · Tahta adı: … · kat" yazıyor
+- [ ] Acil durum başlatınca kaç panoya ve tahtaya gittiği, bağlı olmayanların sayısı yazıyor; hiçbiri bağlı değilse bu söyleniyor
+- [ ] Anons ve sesli anons: "K tahtaya gönderildi. M tahta bağlı değil; …" yazıyor; hiçbir tahta bağlı değilse "gönderilemedi" yazıyor
+- [ ] Toplu dosya: bağlı tahtalara gönderildiği, bağlı olmayanların açılınca alacağı ayrı yazıyor
+
 ## 16 Aralık 2026 (Tahtayı uzaktan kapatma; tahta 0.30.0, mobil 1.54.56)
 
 - [ ] Telefonda idare: tahta ekranında "Tahtayı kapat" → "X kapatılsın mı?" penceresi → Kapat; tahta kapanınca "X kapandı" yazıyor

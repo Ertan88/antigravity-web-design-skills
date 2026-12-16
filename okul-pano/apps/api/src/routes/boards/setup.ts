@@ -1,10 +1,10 @@
 import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
-import { freeSpot, schoolSettingsSchema, zoneKey } from '@okulpano/shared';
+import { classDisplayName, freeSpot, mainClassProgram, schoolSettingsSchema, sharedRoomLabels, zoneKey } from '@okulpano/shared';
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit, UUID_RE } from '../../context.ts';
-import { boardEnrollKeys, boardEvents, boardPairings, boardPlanAreas, boards, schools } from '../../db/schema.ts';
+import { boardEnrollKeys, boardEvents, boardPairings, boardPlanAreas, boards, classGroups, schools } from '../../db/schema.ts';
 import type { Board } from '../../lib/boards.ts';
 import { boardHub, offlineCode } from '../../lib/boards.ts';
 import { canFinish, setupView, SETUP_LATER_OK, SETUP_MANUAL, type BoardSetup } from '../../lib/boardSetup.ts';
@@ -69,7 +69,25 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
     return { code: offlineCode(secret, 'remove', nowFor(req).getTime()) };
   });
 
-  /** Yer adı okulda tektir (büyük-küçük harf ayrımı yok); boşsa null */
+  /** Tahta adı (krokideki kod) okulda tektir (büyük-küçük harf ayrımı yok); boşsa null */
+  /**
+   * Görünen ad: sınıf tahtasında sınıfın adı (ana programın öneki yazılmaz, KURALLAR 3.6); sınıf seçilmediyse eski ad ya
+   * da "Sınıf tahtası". Atölyede yazılan atölye/laboratuvar adı zorunludur.
+   */
+  async function displayNameFor(req: FastifyRequest, kind: 'class' | 'workshop', classGroupId: string | null, raw: string | undefined, prev: string | null) {
+    if (kind === 'workshop') {
+      const name = raw?.trim().replace(/\s+/g, ' ') || (raw === undefined ? prev : null);
+      if (!name) throw badRequest(`${sharedRoomLabels(req.ctx.school.name, req.ctx.school.settings?.schoolType).one} adını yazın.`);
+      return name;
+    }
+    if (classGroupId) {
+      const names = await db.select({ id: classGroups.id, name: classGroups.name }).from(classGroups).where(eq(classGroups.schoolId, req.ctx.schoolId));
+      const own = names.find((c) => c.id === classGroupId)?.name;
+      if (own) return classDisplayName(own, mainClassProgram(names.map((c) => c.name)));
+    }
+    return prev || 'Sınıf tahtası';
+  }
+
   async function placeNameFor(req: FastifyRequest, raw: string | null | undefined, selfId: string | null) {
     const name = raw?.trim().replace(/\s+/g, ' ') || null;
     if (!name) return null;
@@ -77,7 +95,7 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
       .select({ id: boards.id })
       .from(boards)
       .where(and(eq(boards.schoolId, req.ctx.schoolId), sql`lower(${boards.placeName}) = ${name.toLocaleLowerCase('tr')}`));
-    if (same.some((x) => x.id !== selfId)) throw badRequest(`“${name}” yer adı başka bir tahtada kullanılıyor.`);
+    if (same.some((x) => x.id !== selfId)) throw badRequest(`“${name}” tahta adı başka bir tahtada kullanılıyor.`);
     return name;
   }
 
@@ -134,7 +152,7 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
       .values({
         schoolId: req.ctx.schoolId,
         ...place,
-        name: body.name,
+        name: await displayNameFor(req, place.kind, place.classGroupId, body.name, null),
         floor: body.floor || null,
         zone: place.kind === 'workshop' ? await zoneFor(req, body.zone) : null,
         placeName: await placeNameFor(req, body.placeName, null),
@@ -156,10 +174,11 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
     const body = parse(boardSchema, req.body);
     const place = body.kind !== undefined || body.classGroupId !== undefined ? placeOf(body) : null;
     const kind = place?.kind ?? b.kind;
+    const name = await displayNameFor(req, kind, place ? place.classGroupId : b.classGroupId, body.name, b.kind === kind ? b.name : null);
     const [saved] = await db
       .update(boards)
       .set({
-        name: body.name,
+        name,
         needsSetup: false,
         ...(place ?? {}),
         ...(kind === 'class' ? { zone: null } : body.zone !== undefined ? { zone: await zoneFor(req, body.zone) } : {}),
@@ -173,7 +192,7 @@ export function setupRoutes(app: FastifyInstance, ctx: Ctx) {
       .where(eq(boards.id, b.id))
       .returning();
     const updated = await autoPlace(saved!, b);
-    await audit(req, 'update', 'Akıllı tahta', b.id, body.name);
+    await audit(req, 'update', 'Akıllı tahta', b.id, name);
     boardHub.send(b.id, { type: 'plan' });
     return (await toPublic([updated!], req))[0];
   });

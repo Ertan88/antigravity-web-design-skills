@@ -245,7 +245,12 @@ describe('telefon bildirimleri', () => {
   it('onay bekleyen duyuru ve acil durum bildirimi gider', async () => {
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { requireApproval: true } }), 200);
     expectStatus(await plain.post(path('announcements'), { kind: 'text', title: 'Kermes' }), 201);
-    expectStatus(await owner.post(path('emergency'), { type: 'earthquake', sound: false }), 200);
+    const em = await owner.post(path('emergency'), { type: 'earthquake', sound: false });
+    expectStatus(em, 200);
+    // Ulaşılan panolar ve tahtalar ayrı sayılır (KURALLAR 3.8): bağlı olmayan "yayında" sayılmaz
+    const reach = em.json().reach;
+    expect(reach.screens.online).toBeLessThanOrEqual(reach.screens.total);
+    expect(reach.boards).toEqual({ total: 0, online: 0 });
     await flushPushes();
     expect(pushesTo(OWNER_TOKEN)).toContain('Onay bekleyen duyuru');
     expect(pushesTo(PUSH_TOKEN).some((title) => title.startsWith('ACİL DURUM'))).toBe(true);

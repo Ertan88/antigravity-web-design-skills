@@ -136,8 +136,8 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   tanımlar: ad, bina, renk (yeşil ve kırmızı yok; durum noktalarıyla karışmasın), girişler ve isteğe bağlı kroki resmi
   (arkada soluk). Tahtalar alanın içinde sürüklenir, dik ya da yatay çevrilir; konum alanın yüzdesi olarak saklanır
   (`board_plan_areas`, `boards.plan`). Alan tanımlanmamış okulda tahtalar katlarına göre kendiliğinden koridorun iki
-  yanına dizilir (eski `planPos` sırası korunur); atölyeler ayrı alanda. Kutuda büyük yazı tahtanın **yer adı**
-  (tahta ayarında, okulda tek; ör. "A-Kat1-02"), altında sınıf ve durum; durum köşedeki noktadır (sorunlu, sınav,
+  yanına dizilir (eski `planPos` sırası korunur); atölyeler ayrı alanda. Kutuda büyük yazı **tahta adı**
+  (krokideki kod, tahta ayarında, okulda tek; ör. "A-Kat1-02"), altında sınıf ya da atölye adı ve durum; durum köşedeki noktadır (sorunlu, sınav,
   açık, çevrimdışı, kilitli). Web: solda alanlar binaya göre (geniş ekranda), sağda seçilen alan; kutuya tıklayınca
   tahtanın kartı (Kilitle, Uzaktan aç, menü) açılır. "Yazdır": koyu başlık şeridi (okul adı türüyle), sayfada iki alan,
   yalnızca yer adları. Telefon: alan çipleri ve tek alan; kutuya dokununca tahtanın alt sayfası. Düzenleme yalnızca
@@ -581,6 +581,24 @@ süresi bitince doğru şekilde kilitleniyordu.
 - **Ekranın kendi tuşları:** Bazı tahtalarda ön paneldeki ses, parlaklık, kaynak ve güç tuşları bilgisayara hiç gelmez,
   ekranın kendi devresi (Android tarafı) işler. Arıza testinde "Ön panel tuşları: Yazılımla kapatılamıyor" görünür. Bu
   tahtalarda tuşlar ancak tahtanın kendi menüsündeki tuş kilidiyle kapatılır (bkz. `tahta-kurulum.md`, kaynak kilidi).
+
+## Tahtanın adı ve kartı
+
+- **Form sırası (panel ve telefondaki kurulum):** önce "Tahta nerede?" (Sınıf / okul türüne göre atölye ya da
+  laboratuvar), sonra **Tahta adı**, sonra **Sınıf** ya da **Atölye/laboratuvar adı**, en son **Kat** (sınıf) ya da
+  **Alan** (atölye). Atölyenin kullanan sınıfları ve dersleri ayrı bölümdedir.
+- **Tahta adı** (`boards.place_name`): krokideki kod (ör. "A-Kat1-03"). İsteğe bağlıdır, okulda tektir. Altındaki not
+  okulun krokisi varsa krokideki kodun yazılmasını önerir.
+- **Görünen ad** (`boards.name`): sınıf tahtasında sunucu sınıfın adını yazar (ana programın öneki yazılmaz; formdan
+  gelen ad yok sayılır). Atölyede atölye/laboratuvar adıdır ve zorunludur. Bildirimler, kayıtlar ve onay pencereleri
+  bu adı kullanır; böylece tahta adı boş olsa da hiçbir yerde ad boş kalmaz.
+- **Kart (panel ve telefon):** üstte küçük harfle tür ("SINIF" ya da atölye/laboratuvar), altında büyük sınıf ya da
+  atölye adı, onun altında "Tahta adı: A-Kat1-03" (yazılmadıysa satır yok).
+- **Güncelleme hapları (tasarım B):** tahta programı hapı tahta simgesiyle ("Güncel 0.30.0", "Güncelleme bekliyor"),
+  Pardus hapı dişli simgesiyle ve "Pardus:" önekiyle ("Pardus: 143", "Pardus: yeniden başlatılacak"). Üzerine gelince
+  tam açıklama çıkar.
+- **Geçiş (0096):** sınıf tahtalarının görünen adı bir kez sınıfın adından yazıldı ("10-B tahtası" → "10-B"); tahta
+  adı (eski "Yer adı") ve atölye adları olduğu gibi kaldı.
 
 ## Uzaktan kapatma (0.30.0)
 

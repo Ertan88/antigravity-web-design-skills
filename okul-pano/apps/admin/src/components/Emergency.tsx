@@ -1,5 +1,5 @@
 import { confirm } from './confirm.tsx';
-import { EMERGENCY_INFO, EMERGENCY_TYPES, type EmergencyType } from '@okulpano/shared';
+import { EMERGENCY_INFO, EMERGENCY_TYPES, emergencyReachText, type EmergencyReach, type EmergencyType } from '@okulpano/shared';
 // Siren tarayıcıya özgü (AudioContext): sunucu tarafı paketlere girmesin diye ayrı giriş noktasından
 import { startWailSiren } from '@okulpano/shared/siren';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,10 +55,14 @@ function useEmergencyMutations() {
   const toast = useToast();
   const refresh = () => void qc.invalidateQueries({ queryKey: [schoolId, 'emergency'] });
   const start = useMutation({
-    mutationFn: (body: { type: EmergencyType; message: string | null; sound: boolean }) => api(`/api/schools/${schoolId}/emergency`, { method: 'POST', body }),
-    onSuccess: () => {
+    mutationFn: (body: { type: EmergencyType; message: string | null; sound: boolean }) => api<{ reach?: EmergencyReach }>(`/api/schools/${schoolId}/emergency`, { method: 'POST', body }),
+    onSuccess: (r) => {
       refresh();
-      toast.success('Acil durum uyarısı bütün panolarda yayında');
+      // Yalnızca gerçekte olan (KURALLAR 3.8): bağlı olmayan panolar ve tahtalar ayrı sayılır
+      const t = r.reach ? emergencyReachText(r.reach) : null;
+      if (t?.tone === 'success') toast.success(t.text);
+      else if (t) toast.warning(t.text);
+      else toast.success('Acil durum başlatıldı');
     },
     onError: (e) => toast.error(e.message),
   });
@@ -66,7 +70,7 @@ function useEmergencyMutations() {
     mutationFn: () => api(`/api/schools/${schoolId}/emergency`, { method: 'DELETE' }),
     onSuccess: () => {
       refresh();
-      toast.success('Acil durum sona erdi; panolar normale döndü');
+      toast.success('Acil durum bitirildi; bağlı panolar ve tahtalar normal görünümüne döner.');
     },
     onError: (e) => toast.error(e.message),
   });

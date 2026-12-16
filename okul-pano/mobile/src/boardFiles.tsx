@@ -1,4 +1,4 @@
-import { errorText } from '@okulpano/shared';
+import { boardSendText, errorText } from '@okulpano/shared';
 import * as DocumentPicker from 'expo-document-picker';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -119,7 +119,7 @@ export function FilePanel({ boardId, boardName, floors, onClose }: { boardId?: s
     try {
       const r = await api<{ files: number; count: number; online: number }>(`/api/schools/${school.id}/boards/files/send`, { method: 'POST', body: { ids: rows.map((x) => x.id), floor } });
       setRows([]);
-      setDone(`${r.files} dosya ${r.count} tahtaya gönderildi. Kapalı tahtalar açılınca alır.`);
+      setDone(boardSendText('file', r).text);
     } catch (e) {
       setError(errorText(e, 'Gönderilemedi'));
     } finally {

@@ -125,10 +125,12 @@ export default function TahtaKontrol() {
   const examLeft = b.exam ? Math.max(0, Math.floor((Date.parse(b.exam.until) - now) / 1000)) : 0;
   const d = new Date(now);
   const nowMin = d.getHours() * 60 + d.getMinutes();
-  const sub = [b.kind === 'workshop' ? room.one : b.className ? classLabel(b.className) : null, b.floor].filter(Boolean).join(' · ');
+  // Başlıkta sınıf ya da atölye/laboratuvar adı; altında türü, tahta adı (krokideki kod) ve kat
+  const heading = b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name;
+  const sub = [b.kind === 'workshop' ? room.one : 'Sınıf', b.placeName?.trim() ? `Tahta adı: ${b.placeName.trim()}` : null, b.kind === 'workshop' ? b.zone : b.floor].filter(Boolean).join(' · ');
 
   return (
-    <Screen back title={b.name} subtitle={sub || undefined} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
+    <Screen back title={heading} subtitle={sub || undefined} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       {/* Uygulamanın "Şu an" kart stili: sınavda sarı, açıkken yeşil, kilitliyken sade */}
       {b.exam ? (
         <BigCard
@@ -148,7 +150,7 @@ export default function TahtaKontrol() {
           tone="mint"
           kicker={b.lessonEnd ? 'Tahta açık · zile kadar' : 'Tahta açık'}
           badge="Açık"
-          title={b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name}
+          title={heading}
           subtitle={`${atClock(hhmm(b.unlocked.until))} kilitlenir${b.unlocked.by ? ` · ${b.unlocked.by} açtı` : ''}`}
           left={left}
           caption="dk sonra kilitlenir"
