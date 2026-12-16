@@ -228,6 +228,9 @@ export const BOARD_EVENT_LABELS: Record<string, string> = {
   file: 'Dosya gönderdi',
   'remove-code': 'Kaldırma kodu aldı',
   restart: 'Yeniden başlattı',
+  'shutdown-cmd': 'Kapatma komutu verdi',
+  'remote-off': 'Uzaktan kapatıldı',
+  'remote-off-refused': 'Uzaktan kapatılmadı',
   'power-on': 'Tahta açıldı',
   'power-off': 'Tahta kapatıldı',
   'power-lost': 'Tahta beklenmedik kapandı',
@@ -263,4 +266,69 @@ export function boardOfflineState(b: { stop?: BoardStop | null; condition?: stri
   if (s?.kind === 'reboot') return { label: 'Yeniden başlatılıyor', tone: 'gray', at: s.at };
   if (s?.kind === 'off') return { label: 'Kapatıldı', tone: 'gray', at: s.at };
   return { label: 'Bağlantı yok', tone: b.condition === 'offline' ? 'amber' : 'gray', at: b.lastSeenAt ?? null };
+}
+
+/* ---------- Uzaktan kapatma (tahta 0.30.0) ---------- */
+
+/** Tek tahtayı kapatmanın sonucu (sunucu yanıtı) */
+export interface BoardShutdownResult {
+  ok: boolean;
+  confirmed: boolean;
+  refused: boolean;
+  reason: string | null;
+}
+
+/**
+ * Tek tahta kapatmanın sonucu, yalnızca gerçekte olan (KURALLAR 3.8): "kapandı" ancak tahta bildirince yazılır.
+ * tone: success (kapandı), warning (komut gitti, doğrulanmadı), danger (kapanmadı).
+ */
+export function boardShutdownText(name: string, r: BoardShutdownResult): { text: string; tone: 'success' | 'warning' | 'danger' } {
+  if (r.confirmed) return { text: `${name} kapandı. Yeniden açmak için tahtadaki güç düğmesine basılır.`, tone: 'success' };
+  if (r.refused) return { text: `${name} kapanmadı (${r.reason ?? 'tahta kapatmayı kabul etmedi'}).`, tone: 'danger' };
+  return { text: 'Kapatma komutu gitti ama tahta kapandığını bildirmedi. Tahtaya bakın.', tone: 'warning' };
+}
+
+/** Toplu kapatmanın önizlemesi (onayda yazılacak sayı) ve sonucu */
+export interface BoardShutdownAllPreview {
+  count: number;
+  total: number;
+  open: number;
+  offline: number;
+  old: number;
+  exam: number;
+}
+export interface BoardShutdownAllResult {
+  sent: number;
+  off: number;
+  silent: number;
+  refused: number;
+  refusedReasons: Record<string, number>;
+  open: number;
+  offline: number;
+  old: number;
+  exam: number;
+}
+
+/** Kapatılmayacak tahtalar (onay penceresinde ve sonuçta ayrı ayrı sayılır) */
+export function boardShutdownSkipped(r: Pick<BoardShutdownAllPreview, 'open' | 'offline' | 'old' | 'exam'>): string[] {
+  const out: string[] = [];
+  if (r.open) out.push(`${r.open} tahta derste açık olduğu için kapatılmaz.`);
+  if (r.exam) out.push(`${r.exam} tahtada sınav sürdüğü için kapatılmaz.`);
+  if (r.offline) out.push(`${r.offline} tahta bağlı değil; kapatılamaz.`);
+  if (r.old) out.push(`${r.old} tahtanın programı eski; kapatmak için programı güncelleyin.`);
+  return out;
+}
+
+/** Toplu kapatmanın sonucu: her durum ayrı cümle (KURALLAR 3.8) */
+export function boardShutdownAllText(r: BoardShutdownAllResult): { lines: string[]; tone: 'success' | 'warning' } {
+  const lines: string[] = [];
+  if (r.off) lines.push(`${r.off} tahta kapandı.`);
+  if (r.silent) lines.push(`${r.silent} tahtaya komut gitti ama tahta kapandığını bildirmedi.`);
+  if (r.refused) lines.push(`${r.refused} tahta kapanmadı (${Object.keys(r.refusedReasons).join(', ')}).`);
+  if (r.open) lines.push(`${r.open} tahta derste açık olduğu için kapatılmadı.`);
+  if (r.exam) lines.push(`${r.exam} tahtada sınav sürdüğü için kapatılmadı.`);
+  if (r.offline) lines.push(`${r.offline} tahta bağlı değil; kapatılamadı.`);
+  if (r.old) lines.push(`${r.old} tahtanın programı eski; kapatmak için programı güncelleyin.`);
+  if (!lines.length) lines.push('Kapatılacak tahta yok.');
+  return { lines, tone: r.off === r.sent && r.sent > 0 && lines.length === 1 ? 'success' : 'warning' };
 }

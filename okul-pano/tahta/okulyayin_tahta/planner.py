@@ -443,6 +443,20 @@ def os_reboot_allowed(st, is_open, busy):
     return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= OS_REBOOT_BREAK_MIN_SEC
 
 
+def remote_off_refusal(bulk, is_open, exam, emergency, updating):
+    """Uzaktan kapatma (0.30.0) yapılmazsa nedeni, yapılırsa None. Toplu kapatmada açık tahta (ders sürüyor) atlanır;
+    tek tahtayı açan öğretmen ya da idare bilerek kapatır. Sınav, acil durum ve güncelleme kurulurken hiç kapanmaz."""
+    if updating:
+        return "güncelleme kuruluyor"
+    if exam:
+        return "sınav sürüyor"
+    if emergency:
+        return "acil durum var"
+    if bulk and is_open:
+        return "tahta derste açık"
+    return None
+
+
 def open_update_safe(opened_for, playing, transferring):
     """Açık tahtada kurulum güvenli mi: açılalı en az 10 dakika olmuş, ses ya da video çalmıyor, dosya inmiyor ya da
     telefona gönderilmiyor. Açılış anı bilinmiyorsa (hizmet yeniden başladıysa) beklenir."""

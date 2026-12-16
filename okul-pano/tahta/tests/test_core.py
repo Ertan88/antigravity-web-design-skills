@@ -865,3 +865,59 @@ class CatchUpTest(unittest.TestCase):
         self.assertIsNone(a.prep)
         a.set_prep({"files": [{"id": "f2", "name": "b.pdf"}], "links": []}, only_new=True)
         self.assertEqual(list(a.prep["files"]), ["f2"])
+
+
+class RemoteOffTest(unittest.TestCase):
+    """0.30.0: uzaktan kapatma. Sınav, acil durum ve güncelleme sırasında kapanmaz; toplu kapatmada açık tahta atlanır.
+    Sonuç her durumda olay olarak bildirilir (sunucu "kapandı"yı yalnızca tahta bildirince yazar)."""
+
+    def test_refusal(self):
+        from okulyayin_tahta import planner
+
+        self.assertIsNone(planner.remote_off_refusal(False, True, False, False, False))
+        self.assertIsNone(planner.remote_off_refusal(True, False, False, False, False))
+        self.assertEqual(planner.remote_off_refusal(True, True, False, False, False), "tahta derste açık")
+        self.assertEqual(planner.remote_off_refusal(False, False, True, False, False), "sınav sürüyor")
+        self.assertEqual(planner.remote_off_refusal(False, False, False, True, False), "acil durum var")
+        self.assertEqual(planner.remote_off_refusal(False, False, False, False, True), "güncelleme kuruluyor")
+
+    def agent(self):
+        import threading
+
+        from okulyayin_tahta import service
+
+        a = service.Agent.__new__(service.Agent)
+        a.lock = threading.RLock()
+        a.offset = 0
+        a.plan = {}
+        a.exam = None
+        a.unlocked_until = None
+        a.os_update = {}
+        a.update_state = None
+        a.powering_off = False
+        a.events = []
+        a.save_events = lambda: None
+        a.posted = 0
+
+        def post(timeout=15):
+            a.posted += 1
+            return True
+
+        a.post_status = post
+        return a, service
+
+    def test_events(self):
+        import os
+        from unittest import mock
+
+        a, service = self.agent()
+        with mock.patch.dict(os.environ, {"OYT_NO_POWEROFF": "1"}), mock.patch.object(service.lifecycle, "dpkg_running", return_value=False), mock.patch.object(service.subprocess, "run") as run:
+            a.remote_off({"by": "Ayşe YILMAZ"})
+            self.assertEqual(a.events[-1]["action"], "remote-off")
+            self.assertEqual(a.events[-1]["note"], "Ayşe YILMAZ")
+            a.plan = {"emergency": {"type": "fire"}}
+            a.remote_off({})
+            self.assertEqual(a.events[-1]["action"], "remote-off-refused")
+            self.assertEqual(a.events[-1]["note"], "acil durum var")
+            run.assert_not_called()
+        self.assertEqual(a.posted, 2)

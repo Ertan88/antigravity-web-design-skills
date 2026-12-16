@@ -1,13 +1,13 @@
 import { BoardJobs } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
 import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, LockPanoCard, FaultList, GrubCard, NoiseCard, PanelKeysCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
-import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, errorText, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
+import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, boardShutdownAllText, boardShutdownSkipped, boardShutdownText, errorText, type BoardShutdownAllPreview, type BoardShutdownAllResult, type BoardShutdownResult, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
-import { AlertTriangle, Check, Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
+import { AlertTriangle, Check, Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Power, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
 import { Popover } from '../components/pickers.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Button, Card, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
@@ -1413,6 +1413,7 @@ export function BoardsPage() {
               onReset={() => void act(b, 'reset')}
               onRemoveCode={() => void getRemoveCode(b)}
               onUninstall={() => void uninstall(b)}
+              onShutdown={() => void shutdown(b)}
             />
           </div>
         )}
@@ -1442,6 +1443,57 @@ export function BoardsPage() {
     setForm(empty);
     setError(null);
     setAdding(true);
+  };
+  // Toplu kapatma (KURALLAR 3.5, en ağır seviye): önce kapanacak tahta sayısı yazılır, sonra basılı tutulur. Açık,
+  // sınavdaki, bağlı olmayan ve programı eski tahtalar kapatılmaz; sonuçta her durum ayrı sayılır (KURALLAR 3.8).
+  const [shutting, setShutting] = useState(false);
+  const shutdownAll = async () => {
+    const zoneOf = floor.startsWith(ZONE) ? floor.slice(ZONE.length) : null;
+    const target = floor === WORKSHOP ? room.inMany : zoneOf !== null ? `“${zoneOf}” alanındaki` : floor ? `${floor}'taki` : 'Okuldaki';
+    const scope = floor === WORKSHOP ? { kind: 'workshop', zone: '' } : zoneOf !== null ? { kind: 'workshop', zone: zoneOf } : { floor: floor || null };
+    try {
+      const p = await api<BoardShutdownAllPreview>(`${path}/shutdown-all`, { method: 'POST', body: { ...scope, preview: true } });
+      const skipped = boardShutdownSkipped(p);
+      if (!p.count) {
+        toast.warning(['Kapatılacak tahta yok.', ...skipped].join(' '));
+        return;
+      }
+      const ok = await confirm({
+        title: `${target} tahtalar kapatılsın mı?`,
+        message: `${p.count} tahta kapanır. Yeniden açmak için her tahtadaki güç düğmesine basılır.`,
+        effects: skipped.map((text) => ({ text, ok: true })),
+        tone: 'danger',
+        icon: Power,
+        typed: { value: String(p.count), label: `Onaylamak için ${p.count} yazın` },
+        hold: true,
+        holdLabel: 'Kapatmak için basılı tutun',
+      });
+      if (!ok) return;
+      setShutting(true);
+      const r = await api<BoardShutdownAllResult>(`${path}/shutdown-all`, { method: 'POST', body: { ...scope, count: p.count } });
+      const t = boardShutdownAllText(r);
+      if (t.tone === 'success') toast.success(t.lines.join(' '));
+      else toast.warning(t.lines.join(' '));
+      await refresh();
+    } catch (e) {
+      toast.error(errorText(e, 'Tahtalar kapatılamadı'));
+    } finally {
+      setShutting(false);
+    }
+  };
+  /** Tek tahtayı kapat: "kapandı" yalnızca tahta bildirince (KURALLAR 3.8) */
+  const shutdown = async (b: Board) => {
+    if (!(await confirm({ title: `${b.name} kapatılsın mı?`, message: 'Yeniden açmak için tahtadaki güç düğmesine basılır.', tone: 'danger', confirmLabel: 'Kapat', icon: Power }))) return;
+    try {
+      const r = await api<BoardShutdownResult>(`${path}/${b.id}/shutdown`, { method: 'POST', body: {} });
+      const t = boardShutdownText(b.name, r);
+      if (t.tone === 'success') toast.success(t.text);
+      else if (t.tone === 'danger') toast.error(t.text);
+      else toast.warning(t.text);
+      await refresh();
+    } catch (e) {
+      toast.error(errorText(e, 'Tahta kapatılamadı'));
+    }
   };
   const lockAll = async () => {
     const zoneOf = floor.startsWith(ZONE) ? floor.slice(ZONE.length) : null;
@@ -1674,6 +1726,11 @@ export function BoardsPage() {
                 </Button>
               )}
               {manager && all.length > 0 && (
+                <Button variant="delete" className="justify-start" icon={<Power className="size-4" />} loading={shutting} disabled={shutting} onClick={() => void shutdownAll()}>
+                  {floor ? 'Bunları kapat' : 'Hepsini kapat'}
+                </Button>
+              )}
+              {manager && all.length > 0 && (
                 <Button variant="secondary" className="justify-start" icon={<RefreshCw className="size-4" />} onClick={() => void update(null)}>
                   Hepsini güncelle
                 </Button>
@@ -1884,9 +1941,11 @@ function BoardMenu({
   onReset,
   onRemoveCode,
   onUninstall,
+  onShutdown,
 }: {
   board: Board;
   isAdmin: boolean;
+  onShutdown: () => void;
   onSettings: () => void;
   onUpdate: () => void;
   onReset: () => void;
@@ -1922,6 +1981,7 @@ function BoardMenu({
           {item('Şimdi güncelle', <RefreshCw className="size-4" />, onUpdate)}
           {item('Anahtarı yenile', <KeyRound className="size-4" />, onReset)}
           {item('Ayarlar', <Settings className="size-4" />, onSettings)}
+          {isAdmin && board.online && item('Tahtayı kapat', <Power className="size-4" />, onShutdown)}
           {isAdmin && item('İnternet yoksa: kaldırma kodu', <KeyRound className="size-4" />, onRemoveCode)}
           {isAdmin && <div className="my-1 border-t border-slate-100 dark:border-white/10" />}
           {isAdmin && item('Programı tahtadan kaldır', <Trash2 className="size-4" />, onUninstall, true)}

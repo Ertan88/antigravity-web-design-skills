@@ -46,7 +46,7 @@ export const statusSchema = z.object({
   events: z
     .array(
       z.object({
-        action: z.enum(['offline-unlock', 'tamper', 'auto-lock', 'shutdown', 'power-on', 'power-off', 'power-lost', 'service-stop', 'service-crash', 'watchdog', 'update']),
+        action: z.enum(['offline-unlock', 'tamper', 'auto-lock', 'shutdown', 'power-on', 'power-off', 'power-lost', 'service-stop', 'service-crash', 'watchdog', 'update', 'remote-off', 'remote-off-refused']),
         at: z.string().max(40),
         note: z.string().max(200).optional(),
       }),

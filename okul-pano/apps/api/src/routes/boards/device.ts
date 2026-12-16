@@ -206,7 +206,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     // Kapanış nedeni (tasarım C): hizmet kapanırken son olay olarak bildirir; bağlantı kopunca hap buna göre yazar.
     // Geriye dönük gelen eski kapanışlar (tahta yeniden bağlanınca) sayılmaz.
     const lastEv = [...(body.events ?? [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1);
-    const stopKind = lastEv?.action === 'service-stop' ? 'service' : lastEv?.action === 'power-off' ? (lastEv.note?.includes('yeniden başlatıldı') ? 'reboot' : 'off') : lastEv?.action === 'shutdown' ? 'off' : null;
+    const stopKind = lastEv?.action === 'service-stop' ? 'service' : lastEv?.action === 'power-off' ? (lastEv.note?.includes('yeniden başlatıldı') ? 'reboot' : 'off') : lastEv?.action === 'shutdown' || lastEv?.action === 'remote-off' ? 'off' : null;
     if (stopKind && Math.abs(now.getTime() - Date.parse(lastEv!.at)) < 2 * 60_000) health.stop = { kind: stopKind, at: lastEv!.at };
     else delete health.stop;
     if (typeof prev.lockedAt === 'string' && health.lockedAt === undefined) health.lockedAt = prev.lockedAt;
@@ -227,6 +227,11 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     for (const e of body.events ?? []) {
       const at = new Date(e.at);
       await db.insert(boardEvents).values({ schoolId: board.schoolId, boardId: board.id, action: e.action, note: e.note ?? null, createdAt: Number.isNaN(at.getTime()) ? new Date() : at });
+    }
+    // Uzaktan kapatmanın sonucu: bekleyen istek "kapandı" ya da "kapanmadı"yı ancak bu bildirimle yazar (KURALLAR 3.8).
+    // Geç gelen eski bildirim (tahta internetsiz kalmıştı) yeni bir isteği sonuçlandırmaz.
+    for (const e of body.events ?? []) {
+      if ((e.action === 'remote-off' || e.action === 'remote-off-refused') && Math.abs(now.getTime() - Date.parse(e.at)) < 60_000) boardHub.reportEvent(board.id, e.action, e.note ?? null);
     }
     // Kurcalama (art arda yanlış kod, kaldırma koduyla silme, kilit ekranının kapatılması, kilit hizmetinin durdurulması,
     // bekçinin müdahalesi): idareye, tahta başına saatte bir

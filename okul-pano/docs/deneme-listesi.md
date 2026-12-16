@@ -3,6 +3,19 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Tahtayı uzaktan kapatma; tahta 0.30.0, mobil 1.54.56)
+
+- [ ] Telefonda idare: tahta ekranında "Tahtayı kapat" → "X kapatılsın mı?" penceresi → Kapat; tahta kapanınca "X kapandı" yazıyor
+- [ ] Telefonda öğretmen: kendi açtığı tahtada "Tahtayı kapat" görünüyor; başkasının açtığı ya da kilitli tahtada görünmüyor
+- [ ] Sınav sürerken ya da güncelleme kurulurken kapatma: tahta kapanmıyor, nedeni yazıyor
+- [ ] Bağlı olmayan tahtada "Tahtayı kapat" görünmüyor (panel menüsünde de)
+- [ ] Programı 0.30.0'dan eski tahtada "programını güncelleyin" yazıyor
+- [ ] Telefonda Tahtalar listesinde "Kapat": kat seçiliyken yalnızca o kat; pencerede sayı yazılmadan basılı tutma çalışmıyor
+- [ ] Toplu kapatma sonucu: "N tahta kapandı. K tahta derste açık olduğu için kapatılmadı. M tahta bağlı değil; kapatılamadı." ayrı ayrı
+- [ ] Panelde Hızlı işlemler › "Hepsini kapat" (kat seçiliyken "Bunları kapat"): sayı yaz + basılı tut; sonuç bildirimi ayrı sayılarla
+- [ ] Panelde kartın ⋯ menüsünde "Tahtayı kapat"; açık ve koyu temada pencere okunuyor
+- [ ] Acil durum sürerken kapatma yapılmıyor
+
 ## 16 Aralık 2026 (İşlem sonucu yalnızca gerçekte olanı söyler; mobil 1.54.55)
 
 - [ ] Panelde kapalı ya da internetsiz tahtada "Uzaktan aç": "Tahta kapalı ya da internete bağlı değil; uzaktan açılamaz" yazıyor, tahta listede "açık" görünmüyor

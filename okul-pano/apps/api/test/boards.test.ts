@@ -257,6 +257,49 @@ describe('akıllı tahta', () => {
     }
   });
 
+  it('uzaktan kapatma: "kapandı" yalnızca tahta bildirince; öğretmen yalnızca kendi açtığını; toplu kapatmada sayı yazılır', async () => {
+    const prev = process.env.BOARD_ACK_MS;
+    process.env.BOARD_ACK_MS = '3000';
+    const status = (version: string, locked: boolean, events: { action: string; at: string; note?: string }[] = []) =>
+      t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}` }, payload: { version, locked, events } });
+    const ev = (action: string, note?: string) => [{ action, at: new Date().toISOString(), ...(note ? { note } : {}) }];
+    // Bağlı olmayan tahta kapatılamaz
+    expect((await as('owner', 'POST', path(`boards/${boardId}/shutdown`), LESSON)).json().message).toMatch(/bağlı değil; kapatılamadı/);
+    const online = vi.spyOn(boardHub, 'isOnline').mockReturnValue(true);
+    try {
+      expectStatus(await status('0.29.0', true), 200);
+      expect((await as('owner', 'POST', path(`boards/${boardId}/shutdown`), LESSON)).json().message).toMatch(/programını güncelleyin/);
+      expect((await as('owner', 'POST', path('boards/shutdown-all'), LESSON, { preview: true })).json()).toMatchObject({ count: 0, old: 1 });
+      expectStatus(await status('0.30.0', true), 200);
+      // Öğretmen açmadığı tahtayı kapatamaz
+      expectStatus(await as('Cem', 'POST', path(`boards/${boardId}/shutdown`), LESSON), 403);
+      const one = as('owner', 'POST', path(`boards/${boardId}/shutdown`), LESSON);
+      await new Promise((r) => setTimeout(r, 300));
+      expectStatus(await status('0.30.0', true, ev('remote-off', 'Müdür')), 200);
+      expect((await one).json()).toMatchObject({ ok: true, confirmed: true, refused: false });
+      // Toplu: önce sayı, yazılan sayı tutmazsa kapatılmaz
+      expect((await as('owner', 'POST', path('boards/shutdown-all'), LESSON, { preview: true })).json()).toMatchObject({ count: 1, open: 0 });
+      expect((await as('owner', 'POST', path('boards/shutdown-all'), LESSON, { count: 2 })).json().message).toMatch(/sayısı değişti/);
+      expectStatus(await as('Ayşe', 'POST', path('boards/shutdown-all'), LESSON, { count: 1 }), 403);
+      const all = as('owner', 'POST', path('boards/shutdown-all'), LESSON, { count: 1 });
+      await new Promise((r) => setTimeout(r, 300));
+      expectStatus(await status('0.30.0', true, ev('remote-off-refused', 'güncelleme kuruluyor')), 200);
+      expect((await all).json()).toMatchObject({ sent: 1, off: 0, refused: 1, refusedReasons: { 'güncelleme kuruluyor': 1 } });
+      // Dersin öğretmeni açtığı tahtayı ders sürerken kapatır; açık tahta toplu kapatmada atlanır
+      process.env.BOARD_ACK_MS = '50';
+      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true });
+      expect((await as('owner', 'POST', path('boards/shutdown-all'), LESSON, { preview: true })).json()).toMatchObject({ count: 0, open: 1 });
+      // Tahta bildirmezse: komut gitti, "kapandı" yazılmaz
+      expect((await as('Ayşe', 'POST', path(`boards/${boardId}/shutdown`), LESSON)).json()).toMatchObject({ ok: true, delivered: true, confirmed: false });
+      expectStatus(await as('owner', 'POST', path(`boards/${boardId}/lock`), LESSON), 200);
+      expectStatus(await as('Ayşe', 'POST', path(`boards/${boardId}/shutdown`), LESSON), 403);
+    } finally {
+      await status('0.29.0', true);
+      process.env.BOARD_ACK_MS = prev;
+      online.mockRestore();
+    }
+  });
+
   it('nöbetçi ve idare uzaktan açar', async () => {
     expect((await as('Burak', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json()).toMatchObject({ ok: true, as: 'duty' });
     expect((await as('owner', 'POST', path(`boards/${boardId}/unlock`), LESSON, { code: true })).json()).toMatchObject({ ok: true, as: 'admin' });

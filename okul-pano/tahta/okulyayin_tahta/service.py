@@ -721,6 +721,8 @@ class Agent:
             threading.Thread(target=self.diagnose, args=(str((data or {}).get("faultId", ""))[:40],), daemon=True).start()
         elif event == "restart":
             threading.Thread(target=self.restart, daemon=True).start()
+        elif event == "shutdown":
+            threading.Thread(target=self.remote_off, args=(data or {},), daemon=True).start()
 
     def diagnose(self, fault_id):
         """Arıza bildirildi: tahta kendini test eder, sonucu arızanın yanına yazar (servis bilgisi dahil)"""
@@ -748,6 +750,31 @@ class Agent:
             return
         self.own_stop = "reboot-remote"
         subprocess.run(["systemctl", "reboot"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def remote_off(self, data):
+        """Uzaktan kapatma (0.30.0): tahtayı açan öğretmen ya da idare telefondan veya panelden kapatır. Sonuç olay
+        olarak hemen bildirilir; sunucu "kapandı"yı ancak bu bildirim gelince yazar. Uzaktan yeniden açılamaz."""
+        plan = self.plan or {}
+        with self.lock:
+            os_running = bool(self.os_update.get("running"))
+        updating = os_running or lifecycle.dpkg_running() or (self.update_state or {}).get("state") == "installing"
+        why = planner.remote_off_refusal(bool(data.get("bulk")), self.is_open(), self.in_exam(), bool(plan.get("emergency")), updating)
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        if why or self.powering_off:
+            self.add_event({"action": "remote-off-refused", "at": stamp, "note": why or "tahta zaten kapanıyor"})
+            self.post_status()
+            log("uzaktan kapatma yapılmadı:", why or "zaten kapanıyor")
+            return
+        self.powering_off = True
+        by = str(data.get("by") or "")[:80]
+        self.add_event({"action": "remote-off", "at": stamp, "note": by or None})
+        self.post_status()
+        log("uzaktan kapatılıyor")
+        if os.environ.get("OYT_NO_POWEROFF"):
+            self.powering_off = False
+            return
+        self.own_stop = "auto"
+        subprocess.run(["systemctl", "poweroff"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def set_audio(self, msg):
         """Kilit ekranı (oturum kullanıcısı) sesin kapalı olup olmadığını (arıza testi) ve ses çalıp çalmadığını

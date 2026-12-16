@@ -9,6 +9,7 @@ import { audit } from '../../context.ts';
 import { boardEvents, boardPlanAreas, boards, lessonCovers, schools, timetableEntries, users } from '../../db/schema.ts';
 import {
   accessFor,
+  activeExam,
   boardDay,
   boardHub,
   classNames,
@@ -27,6 +28,7 @@ import { badRequest, forbidden, parse } from '../../lib/errors.ts';
 import { parseUploadUrl } from '../../lib/storage.ts';
 import { boardUsageReport, recordBoardOpen } from '../../lib/boardUsage.ts';
 import { exportFileName, newWorkbook, sendXlsx, styleHeader, toBuffer } from '../../lib/excel.ts';
+import { versionLess } from './common.ts';
 import type { Ctx } from './context.ts';
 
 export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -370,6 +372,95 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     // Toplu kilitlemede doğrulama beklenmez: bağlı tahtalara komut gider, kapalı olanlar bağlanınca kilitlenir
     return { ok: true, count: target.length, online: target.filter((b) => boardHub.isOnline(b.id)).length };
+  });
+
+  /* ---------- Uzaktan kapatma (tahta 0.30.0) ---------- */
+
+  /** Uzaktan kapatmayı bilen ilk tahta programı sürümü */
+  const SHUTDOWN_FROM = '0.30.0';
+  const isOpenNow = (b: Board, now: Date) => Boolean(b.unlockedUntil && b.unlockedUntil > now) || ((b.health ?? {}) as Record<string, unknown>).locked === false;
+  const oldAgent = (b: Board) => !b.agentVersion || versionLess(b.agentVersion, SHUTDOWN_FROM);
+  const nameOf = async (userId: string) => (await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, userId)))[0]?.fullName ?? null;
+
+  /**
+   * Komutu gönderir ve tahtanın sonucunu bekler (KURALLAR 3.8): "off" yalnızca tahta kapandığını bildirince;
+   * "refused" tahta kapanmadı (neden: sınav, acil durum, güncelleme); "silent" komut gitti ama tahta bildirmedi.
+   */
+  async function shutdownOne(req: FastifyRequest, b: Board, by: string | null, bulk: boolean) {
+    const wait = boardHub.awaitEvent(b.id, ['remote-off', 'remote-off-refused']);
+    boardHub.send(b.id, { type: 'shutdown', by, bulk });
+    await db.insert(boardEvents).values({ schoolId: b.schoolId, boardId: b.id, userId: req.ctx.userId, action: 'shutdown-cmd', note: bulk ? 'toplu' : null });
+    const r = await wait;
+    if (r?.action === 'remote-off') {
+      await db.update(boards).set(lockedNow(b)).where(eq(boards.id, b.id));
+      return { state: 'off' as const, reason: null };
+    }
+    if (r) return { state: 'refused' as const, reason: r.note };
+    return { state: 'silent' as const, reason: null };
+  }
+
+  /** Tek tahtayı kapat: idare ve tahta sorumluları; öğretmen yalnızca kendi açtığı ve hâlâ açık olan tahtayı */
+  app.post(`${base}/:id/shutdown`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 hour' } } }, async (req) => {
+    const b = await loadBoard(req);
+    const now = nowFor(req);
+    const mine = b.unlockedBy === req.ctx.userId && Boolean(b.unlockedUntil && b.unlockedUntil > now);
+    if (!boardAdmin(req) && !mine) throw forbidden('Tahtayı idare ve tahtayı açan öğretmen ders sürerken kapatır.');
+    const school = req.ctx.school as typeof schools.$inferSelect;
+    if (school.emergency) throw badRequest('Acil durum sürerken tahta kapatılmaz.');
+    if (!boardHub.isOnline(b.id)) throw badRequest('Tahta zaten kapalı ya da internete bağlı değil; kapatılamadı.');
+    if (oldAgent(b)) throw badRequest('Tahtanın programı eski; uzaktan kapatma için tahta programını güncelleyin.');
+    if (activeExam(b, now)) throw badRequest('Tahtada sınav sürüyor; sınav bitince kapatılabilir.');
+    const r = await shutdownOne(req, b, await nameOf(req.ctx.userId), false);
+    await audit(req, 'update', 'Akıllı tahta uzaktan kapatma', b.id, b.name);
+    // confirmed: tahta kapandığını bildirdi; refused: tahta kapanmadı (neden reason'da); ikisi de değilse komut gitti
+    return { ok: r.state !== 'refused', delivered: true, confirmed: r.state === 'off', refused: r.state === 'refused', reason: r.reason };
+  });
+
+  /**
+   * Kattaki (ya da okuldaki) tahtaları kapat: yalnızca idare ve tahta sorumluları. Açık (derste kullanılan), sınavdaki,
+   * bağlı olmayan ve programı eski tahtalar kapatılmaz, ayrı sayılır. preview: yalnızca sayılar (onayda yazılacak sayı);
+   * count: onayda yazılan sayı, kapatılacak tahta sayısıyla tutmalı (bu arada değiştiyse yeniden onay istenir).
+   */
+  app.post(`${base}/shutdown-all`, { ...member, config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (req) => {
+    if (!boardAdmin(req)) throw forbidden('Bütün tahtaları idare ve tahta sorumluları kapatır.');
+    const { floor, kind, zone, preview, count } = parse(
+      z.object({ floor: z.string().trim().max(40).nullable().optional(), kind: z.enum(['class', 'workshop']).nullable().optional(), zone: z.string().max(40).optional(), preview: z.boolean().optional(), count: z.number().int().min(0).optional() }),
+      req.body ?? {},
+    );
+    const school = req.ctx.school as typeof schools.$inferSelect;
+    if (school.emergency) throw badRequest('Acil durum sürerken tahtalar kapatılmaz.');
+    const now = nowFor(req);
+    const rows = await db.select().from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
+    const target = rows.filter((b) => (!floor || b.floor === floor) && (!kind || b.kind === kind) && (zone === undefined || (b.kind === 'workshop' && zoneKey(b.zone ?? '') === zoneKey(zone))));
+    const offline: Board[] = [];
+    const old: Board[] = [];
+    const exam: Board[] = [];
+    const open: Board[] = [];
+    const eligible: Board[] = [];
+    for (const b of target) {
+      if (!boardHub.isOnline(b.id)) offline.push(b);
+      else if (oldAgent(b)) old.push(b);
+      else if (activeExam(b, now)) exam.push(b);
+      else if (isOpenNow(b, now)) open.push(b);
+      else eligible.push(b);
+    }
+    const skipped = { open: open.length, offline: offline.length, old: old.length, exam: exam.length };
+    if (preview) return { ok: true, count: eligible.length, total: target.length, ...skipped };
+    if (count !== eligible.length) throw badRequest(`Kapatılacak tahta sayısı değişti (şimdi ${eligible.length}). Yeniden deneyin.`);
+    const by = await nameOf(req.ctx.userId);
+    const results = await Promise.all(eligible.map((b) => shutdownOne(req, b, by, true)));
+    const refusedReasons: Record<string, number> = {};
+    for (const r of results) if (r.state === 'refused') refusedReasons[r.reason ?? 'bilinmiyor'] = (refusedReasons[r.reason ?? 'bilinmiyor'] ?? 0) + 1;
+    await audit(req, 'update', 'Akıllı tahtaları toplu kapatma', null, `${eligible.length} tahta`);
+    return {
+      ok: true,
+      sent: eligible.length,
+      off: results.filter((r) => r.state === 'off').length,
+      silent: results.filter((r) => r.state === 'silent').length,
+      refused: results.filter((r) => r.state === 'refused').length,
+      refusedReasons,
+      ...skipped,
+    };
   });
 
   /** +2 dk: açık tahtada, açabilen kişi; kilitlenmeye 1 dk kala açılır, dersin bitişinden en çok 10 dk sonrasına kadar */

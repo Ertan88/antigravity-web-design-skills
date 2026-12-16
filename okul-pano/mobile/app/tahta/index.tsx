@@ -1,4 +1,4 @@
-import { boardOfflineState, errorText, zoneKey, zoneNames } from '@okulpano/shared';
+import { boardOfflineState, boardShutdownAllText, boardShutdownSkipped, errorText, zoneKey, zoneNames, type BoardShutdownAllPreview, type BoardShutdownAllResult } from '@okulpano/shared';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
@@ -156,6 +156,8 @@ function TahtaListesi() {
   const [exam, setExam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offNote, setOffNote] = useState<{ lines: string[]; tone: 'success' | 'warning' } | null>(null);
+  const [shutting, setShutting] = useState(false);
   const my = useSchoolQuery<MyLesson>('boards/my-lesson', { refetchInterval: 30_000 });
   const myBoard = my.data?.board?.id ?? null;
   const insets = useSafeAreaInsets();
@@ -209,11 +211,48 @@ function TahtaListesi() {
     }
   };
 
+  // Seçili kat ya da alan (kilitleme ve kapatma aynı kapsamı kullanır)
+  const where = zoneOf !== null ? `“${zoneOf}” alanındaki` : floor === WORKSHOP ? room.inMany : floor ? `${floor}'taki` : 'Okuldaki';
+  const scope = () => (zoneOf !== null ? { kind: 'workshop', zone: zoneOf } : floor === WORKSHOP ? { kind: 'workshop', zone: zones.length ? '' : undefined } : { floor });
+
+  // Toplu kapatma (KURALLAR 3.5, en ağır seviye): önce kapanacak tahta sayısı yazılır, sonra basılı tutulur.
+  // Açık, sınavdaki, bağlı olmayan ve programı eski tahtalar kapatılmaz; sonuçta her durum ayrı sayılır (3.8).
+  const shutdownAll = async () => {
+    setError(null);
+    setOffNote(null);
+    try {
+      const p = await api<BoardShutdownAllPreview>(`${base}/shutdown-all`, { method: 'POST', body: { ...scope(), preview: true } });
+      const skipped = boardShutdownSkipped(p);
+      if (!p.count) {
+        setOffNote({ lines: ['Kapatılacak tahta yok.', ...skipped], tone: 'warning' });
+        return;
+      }
+      const ok = await confirm({
+        title: `${where} tahtalar kapatılsın mı?`,
+        message: `${p.count} tahta kapanır. Yeniden açmak için her tahtadaki güç düğmesine basılır.`,
+        effects: skipped.map((text) => ({ text, ok: true })),
+        tone: 'danger',
+        icon: 'power-outline',
+        typed: { value: String(p.count), label: `Onaylamak için ${p.count} yazın` },
+        hold: true,
+        holdLabel: 'Kapatmak için basılı tutun',
+      });
+      if (!ok) return;
+      setShutting(true);
+      const r = await api<BoardShutdownAllResult>(`${base}/shutdown-all`, { method: 'POST', body: { ...scope(), count: p.count } });
+      setOffNote(boardShutdownAllText(r));
+      await refresh();
+    } catch (e) {
+      setError(errorText(e, 'Tahtalar kapatılamadı'));
+    } finally {
+      setShutting(false);
+    }
+  };
+
   const lockAll = async () => {
-    const where = zoneOf !== null ? `“${zoneOf}” alanındaki` : floor === WORKSHOP ? room.inMany : floor ? `${floor}'taki` : 'Okuldaki';
     if (!(await confirm({ title: `${where} bütün tahtalar kilitlensin mi?`, message: `${rows.length} tahta hemen kilitlenir; açık derslerde öğretmen yeniden okutarak açar.`, tone: 'danger', hold: true, holdLabel: 'Kilitlemek için basılı tutun' }))) return;
     try {
-      await api(`${base}/lock-all`, { method: 'POST', body: zoneOf !== null ? { kind: 'workshop', zone: zoneOf } : floor === WORKSHOP ? { kind: 'workshop', zone: zones.length ? '' : undefined } : { floor } });
+      await api(`${base}/lock-all`, { method: 'POST', body: scope() });
       await refresh();
     } catch (e) {
       setError(errorText(e, 'Kilitlenemedi'));
@@ -275,6 +314,11 @@ function TahtaListesi() {
             <Button variant="delete" icon="lock-closed-outline" onPress={() => void lockAll()} style={{ flex: 1 }}>
               Kilitle
             </Button>
+            {manager && (
+              <Button variant="delete" icon="power-outline" loading={shutting} disabled={shutting} onPress={() => void shutdownAll()} style={{ flex: 1 }}>
+                Kapat
+              </Button>
+            )}
           </View>
         ) : undefined
       }
@@ -347,6 +391,20 @@ function TahtaListesi() {
             <T size={font.md} color={colors.danger}>
               {error}
             </T>
+          )}
+          {shutting && (
+            <T size={font.md} color={colors.muted}>
+              Kapatma komutu gönderildi; tahtaların yanıtı bekleniyor.
+            </T>
+          )}
+          {offNote && (
+            <Card style={{ gap: 4 }}>
+              {offNote.lines.map((l) => (
+                <T key={l} size={font.md} color={offNote.tone === 'success' ? colors.success : colors.ink}>
+                  {l}
+                </T>
+              ))}
+            </Card>
           )}
           {bio.error && (
             <T size={font.md} color={colors.danger}>

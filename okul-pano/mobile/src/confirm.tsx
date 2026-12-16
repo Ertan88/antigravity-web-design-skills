@@ -4,14 +4,15 @@
  *
  * - Ton: nötr, uyarı (turuncu), tehlike (kırmızı); simge ve renk tondan gelir.
  * - `hold`: kritik işlemlerde onay düğmesine 1,5 sn basılı tutmak gerekir; çubuk dolarken bırakılırsa boşalır.
+ * - `typed`: en ağır işlerde önce sayı ya da ad yazılır (KURALLAR 3.5); yazılan tutana kadar onay düğmesi kapalıdır.
  * - Dışarı dokunmak, geri tuşu ve Vazgeç "hayır" sayılır.
  */
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, Easing, Modal, Pressable, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IconName } from './icons.tsx';
-import { Text } from './text.tsx';
+import { Text, TextInput } from './text.tsx';
 import { colors, dark, font } from './theme.ts';
 import { Button, Icon } from './ui.tsx';
 
@@ -30,6 +31,8 @@ export type ConfirmOptions = {
   icon?: IconName;
   hold?: boolean;
   holdLabel?: string;
+  /** Önce yazılacak sayı ya da ad: label "Onaylamak için 24 yazın" */
+  typed?: { value: string; label: string };
 };
 
 /** Seçenekli soru (ör. duyurudan çıkarken: taslak olarak kaydet / sil / devam et) */
@@ -77,13 +80,13 @@ function tones(tone: ConfirmTone) {
 const HOLD_MS = 1500;
 
 /** Basılı tutunca soldan dolan onay düğmesi; dolunca onaylar, erken bırakılırsa boşalır */
-function HoldButton({ label, tone, onDone }: { label: string; tone: ConfirmTone; onDone: () => void }) {
+function HoldButton({ label, tone, onDone, disabled }: { label: string; tone: ConfirmTone; onDone: () => void; disabled?: boolean }) {
   const t = tones(tone);
   const p = useRef(new Animated.Value(0)).current;
   const [w, setW] = useState(0);
   const done = useRef(false);
   const begin = () => {
-    if (done.current) return;
+    if (done.current || disabled) return;
     void Haptics.selectionAsync().catch(() => {});
     Animated.timing(p, { toValue: 1, duration: HOLD_MS, easing: Easing.linear, useNativeDriver: false }).start(({ finished }) => {
       if (!finished || done.current) return;
@@ -104,11 +107,12 @@ function HoldButton({ label, tone, onDone }: { label: string; tone: ConfirmTone;
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint="Onaylamak için basılı tutun"
+      accessibilityState={{ disabled: Boolean(disabled) }}
       onPressIn={begin}
       onPressOut={end}
       delayLongPress={HOLD_MS + 1000}
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={{ flex: 1, height: 52, borderRadius: 16, backgroundColor: t.soft, overflow: 'hidden', justifyContent: 'center' }}
+      style={{ flex: 1, height: 52, borderRadius: 16, backgroundColor: t.soft, overflow: 'hidden', justifyContent: 'center', opacity: disabled ? 0.45 : 1 }}
     >
       <Text style={[text, { color: t.fg, textAlign: 'center' }]}>{label}</Text>
       <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width, backgroundColor: t.solid, overflow: 'hidden' }}>
@@ -133,18 +137,21 @@ export function ConfirmHost() {
   const insets = useSafeAreaInsets();
   // Son içerik kapanış sırasında da görünsün (pencere boşalarak kapanmasın)
   const [shown, setShown] = useState<Pending | null>(null);
+  const [typedText, setTypedText] = useState('');
   useEffect(() => {
     if (pending) setShown(pending);
+    setTypedText('');
   }, [pending]);
   const o = pending ?? shown;
   if (!o) return null;
+  const typedOk = !o.typed || typedText.trim().toLocaleUpperCase('tr') === o.typed.value.trim().toLocaleUpperCase('tr');
 
   const tone = o.tone ?? 'danger';
   const t = tones(tone);
   const label = o.confirmLabel ?? (tone === 'danger' ? 'Sil' : 'Onayla');
   return (
     <Modal visible={Boolean(pending)} transparent animationType="slide" statusBarTranslucent onRequestClose={() => settle(false)} onDismiss={() => setShown(null)}>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable accessibilityLabel="Vazgeç" onPress={() => settle(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim }} />
         <View
           accessibilityViewIsModal
@@ -185,6 +192,22 @@ export function ConfirmHost() {
               ))}
             </View>
           ) : null}
+          {o.typed && !o.choices ? (
+            <View style={{ marginTop: 18, gap: 8 }}>
+              <Text style={{ fontSize: font.md, fontWeight: '700', color: colors.ink }}>{o.typed.label}</Text>
+              <TextInput
+                value={typedText}
+                onChangeText={setTypedText}
+                accessibilityLabel={o.typed.label}
+                autoCorrect={false}
+                autoCapitalize="none"
+                keyboardType={/^\d+$/.test(o.typed.value) ? 'number-pad' : 'default'}
+                placeholder={o.typed.value}
+                placeholderTextColor={colors.faint}
+                style={{ height: 48, borderRadius: 14, borderWidth: 1, borderColor: typedOk && typedText ? t.fg : colors.borderStrong, backgroundColor: colors.card, paddingHorizontal: 14, fontSize: font.base, color: colors.ink }}
+              />
+            </View>
+          ) : null}
           {o.choices ? (
             <View style={{ gap: 10, marginTop: 22 }}>
               {o.choices.map((c) => (
@@ -208,12 +231,13 @@ export function ConfirmHost() {
               </Pressable>
             )}
             {o.hold ? (
-              <HoldButton key={String(pending !== null)} label={o.holdLabel ?? 'Onaylamak için basılı tutun'} tone={tone} onDone={() => settle(true)} />
+              <HoldButton key={String(pending !== null)} label={o.holdLabel ?? 'Onaylamak için basılı tutun'} tone={tone} disabled={!typedOk} onDone={() => settle(true)} />
             ) : (
               <Pressable
                 accessibilityRole="button"
-                onPress={() => settle(true)}
-                style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 16, backgroundColor: t.solid, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
+                onPress={() => typedOk && settle(true)}
+                accessibilityState={{ disabled: !typedOk }}
+                style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 16, backgroundColor: t.solid, alignItems: 'center', justifyContent: 'center', opacity: !typedOk ? 0.45 : pressed ? 0.8 : 1 })}
               >
                 <Text style={{ fontSize: font.base, fontWeight: '800', color: t.onSolid }}>{label}</Text>
               </Pressable>
@@ -226,7 +250,7 @@ export function ConfirmHost() {
             </Pressable>
           ) : null}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

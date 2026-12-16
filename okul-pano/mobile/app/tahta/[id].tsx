@@ -1,5 +1,5 @@
 import { atClock } from '@okulpano/shared/time';
-import { boardOfflineState, errorText } from '@okulpano/shared';
+import { boardOfflineState, boardShutdownText, errorText, type BoardShutdownResult } from '@okulpano/shared';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,6 +19,7 @@ import { Text } from '../../src/text.tsx';
 import { colors, font } from '../../src/theme.ts';
 import { Button, Card, ErrorNote, Loading, Screen, T } from '../../src/ui.tsx';
 import { RoomConflictsSheet } from '../../src/roomConflicts.tsx';
+import { openConfirm } from '../../src/confirm.tsx';
 
 /*
  * Tahta kontrolü (tasarım A): üstte canlı durum kartı (açık / kilitli / sınav), altta büyük düğmeler (sınav sayacı,
@@ -50,7 +51,7 @@ export default function TahtaKontrol() {
   const base = useSchoolPath('boards');
   const now = useNow();
   const [result, setResult] = useState<UnlockResult | null>(() => (id ? takeLastResult(id) : null));
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ text: string; tone: 'success' | 'warning' | 'danger' } | null>(null);
   const [conflicts, setConflicts] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,11 +77,42 @@ export default function TahtaKontrol() {
       if (op === 'lock') {
         rememberBoard(null);
         setResult(null);
-        setNote(lockNote(r));
+        const n = lockNote(r);
+        setNote(n ? { text: n, tone: 'warning' } : null);
       }
       await refresh();
     } catch (e) {
       setError(errorText(e, 'Olmadı'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Uzaktan kapatma (tahta 0.30.0): idare ve tahta sorumluları; öğretmen kendi açtığı tahtayı ders sürerken.
+  // "Kapandı" yalnızca tahta bildirince yazılır (KURALLAR 3.8).
+  const shutdown = async () => {
+    if (!b) return;
+    const ok = await openConfirm({
+      title: `${b.name} kapatılsın mı?`,
+      message: 'Yeniden açmak için tahtadaki güç düğmesine basılır.',
+      tone: 'danger',
+      icon: 'power-outline',
+      confirmLabel: 'Kapat',
+    });
+    if (!ok) return;
+    setBusy('shutdown');
+    setError(null);
+    setNote(null);
+    try {
+      const r = await api<BoardShutdownResult>(`${base}/${b.id}/shutdown`, { method: 'POST', body: {} });
+      if (r.confirmed) {
+        rememberBoard(null);
+        setResult(null);
+      }
+      setNote(boardShutdownText(b.name, r));
+      await refresh();
+    } catch (e) {
+      setError(errorText(e, 'Tahta kapatılamadı'));
     } finally {
       setBusy(null);
     }
@@ -233,6 +265,11 @@ export default function TahtaKontrol() {
                 )}
               </View>
             )}
+            {b.online && (manager || (b.unlocked && b.mine)) && (
+              <Button variant="secondary" icon="power-outline" loading={busy === 'shutdown'} disabled={Boolean(busy)} onPress={() => void shutdown()}>
+                Tahtayı kapat
+              </Button>
+            )}
           </>
         );
       })()}
@@ -242,8 +279,8 @@ export default function TahtaKontrol() {
         </T>
       )}
       {note && (
-        <T size={font.md} color={colors.warning}>
-          {note}
+        <T size={font.md} color={note.tone === 'success' ? colors.success : note.tone === 'danger' ? colors.danger : colors.warning}>
+          {note.text}
         </T>
       )}
       {(outbox.data?.length ?? 0) > 0 && (

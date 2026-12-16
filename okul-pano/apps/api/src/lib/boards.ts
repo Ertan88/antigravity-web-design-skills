@@ -35,6 +35,8 @@ export type BoardMessage =
   | { type: 'remove' }
   | { type: 'diagnose'; faultId: string }
   | { type: 'restart' }
+  /** Uzaktan kapatma (0.30.0); bulk: toplu kapatma (açık tahta kapanmaz) */
+  | { type: 'shutdown'; by: string | null; bulk: boolean }
   | { type: 'call'; id: string; title: string; text: string }
   | { type: 'prep'; folder?: string; files: { id: string; name: string }[]; links: { url: string; name: string }[] }
   | { type: 'jobs' }
@@ -180,6 +182,27 @@ class BoardHub {
       const timer = setTimeout(() => {
         this.emitter.off(key, on);
         resolve(false);
+      }, ms);
+      this.emitter.on(key, on);
+    });
+  }
+  /** Tahtanın bildirdiği olay (uzaktan kapatmanın sonucu: "remote-off" ya da "remote-off-refused") */
+  reportEvent(boardId: string, action: string, note: string | null) {
+    this.emitter.emit(`event:${boardId}`, action, note);
+  }
+  /** Verilen olaylardan biri gelene kadar bekler; gelmezse null (komut gitti ama tahta bildirmedi) */
+  awaitEvent(boardId: string, actions: string[], ms = Number(process.env.BOARD_ACK_MS ?? 10_000)) {
+    return new Promise<{ action: string; note: string | null } | null>((resolve) => {
+      const key = `event:${boardId}`;
+      const on = (action: string, note: string | null) => {
+        if (!actions.includes(action)) return;
+        clearTimeout(timer);
+        this.emitter.off(key, on);
+        resolve({ action, note });
+      };
+      const timer = setTimeout(() => {
+        this.emitter.off(key, on);
+        resolve(null);
       }, ms);
       this.emitter.on(key, on);
     });

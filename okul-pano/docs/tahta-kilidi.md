@@ -581,3 +581,19 @@ süresi bitince doğru şekilde kilitleniyordu.
 - **Ekranın kendi tuşları:** Bazı tahtalarda ön paneldeki ses, parlaklık, kaynak ve güç tuşları bilgisayara hiç gelmez,
   ekranın kendi devresi (Android tarafı) işler. Arıza testinde "Ön panel tuşları: Yazılımla kapatılamıyor" görünür. Bu
   tahtalarda tuşlar ancak tahtanın kendi menüsündeki tuş kilidiyle kapatılır (bkz. `tahta-kurulum.md`, kaynak kilidi).
+
+## Uzaktan kapatma (0.30.0)
+
+- **Kim kapatır:** İdare ve tahta sorumluları her tahtayı; öğretmen yalnızca kendi açtığı tahtayı, ders sürerken
+  (tahta açıkken). Telefonda tahta ekranındaki "Tahtayı kapat", panelde tahta kartının menüsündeki "Tahtayı kapat".
+  Onay penceresi: "X kapatılsın mı? Yeniden açmak için tahtadaki güç düğmesine basılır."
+- **Toplu kapatma:** Yalnızca idare ve tahta sorumluları; seçili kat ya da alan (kilitlemeyle aynı kapsam). En ağır
+  koruma (KURALLAR 3.5): önce kapanacak tahta sayısı yazılır, sonra basılı tutulur. Sayı önce sunucudan alınır;
+  onaylanana kadar değiştiyse işlem yapılmaz.
+- **Kapatılmayanlar:** Derste açık tahta (toplu kapatmada), sınavdaki tahta, bağlı olmayan tahta, programı 0.30.0'dan
+  eski tahta. Acil durumda hiç kapatılmaz. Tahta da komutu aldığında yeniden denetler: program ya da Pardus güncellemesi
+  kuruluyorsa, sınav ya da acil durum varsa kapanmaz ve nedeni bildirir.
+- **Sonuç (KURALLAR 3.8):** Tahta kapanmadan önce "remote-off" (ya da "remote-off-refused" ve nedeni) olayını hemen
+  bildirir; sunucu 10 saniye bekler. "Kapandı" yalnızca bu bildirim gelince yazılır; gelmezse "komut gitti ama tahta
+  kapandığını bildirmedi". Toplu kapatmada kapananlar, yanıt vermeyenler, kapanmayanlar ve atlananlar ayrı sayılır.
+- **Uzaktan açma yoktur:** Kapanan tahta yalnızca güç düğmesiyle açılır. Bağlı olmayan tahtaya komut sıraya alınmaz.
