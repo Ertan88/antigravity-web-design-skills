@@ -5,7 +5,7 @@ import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, 
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
 import { AlertTriangle, Check, Copy, Dots, KeyRound, Lock, LockOpen, Megaphone, Paperclip, Plus, Presentation, RefreshCw, Settings, Trash2, WifiOff } from '../components/icons.tsx';
 import { Popover } from '../components/pickers.tsx';
@@ -232,19 +232,40 @@ function status(b: Board): { label: string; cls: string; dot?: boolean } {
   return { label: 'Kilitli', cls: LOCKED_CLS, dot: true };
 }
 
-/** Tahtanın son 24 saati (tasarım C): kapanış, açılış, kilit hizmeti, bekçi, açma ve kilitleme; en yenisi üstte */
-function BoardRecent({ boardId }: { boardId: string }) {
+/** Tahta penceresinde (tasarım A) "Değiştir" ile açılan parça; eklerken bütün alanlar birlikte */
+type FormPart = 'where' | 'lessons' | 'rules';
+
+/** Özet satırı (tasarım A): solda başlık, ortada tek satır özet, sağda "Değiştir"; açılınca altında yalnızca o parça */
+function SummaryLine({ label, value, action, onAction, children }: { label: string; value: ReactNode; action?: string; onAction?: () => void; children?: ReactNode }) {
+  return (
+    <div className="border-t border-slate-200 py-3 dark:border-white/10">
+      <div className="flex items-start gap-3">
+        <div className="w-36 shrink-0 pt-px text-sm text-slate-500">{label}</div>
+        <div className="min-w-0 flex-1 text-sm font-semibold">{value}</div>
+        {action && onAction && (
+          <button type="button" onClick={onAction} className="shrink-0 text-sm font-extrabold text-brand-700 hover:underline">
+            {action}
+          </button>
+        )}
+      </div>
+      {children && <div className="mt-3">{children}</div>}
+    </div>
+  );
+}
+
+/** Son açılışlar (bugün ve dün) ve "Tümü" ile son 24 saatin bütün kayıtları; ayrı kaydırma kutusu yok */
+function BoardLog({ boardId, all, onAll }: { boardId: string; all: boolean; onAll: () => void }) {
   const path = useSchoolPath('boards');
   const q = useQuery({ queryKey: [path, 'events', boardId], queryFn: () => api<BoardEvent[]>(`${path}/events?boardId=${boardId}`) });
   const since = Date.now() - 24 * 3600_000;
   const rows = (q.data ?? []).filter((e) => Date.parse(e.at) >= since);
+  const when = (at: string) => (sameDay(at) ? hhmm(at) : `dün ${hhmm(at)}`);
+  const opens = rows.filter((e) => e.action === 'unlock').slice(0, 2);
+  const summary = opens.length ? opens.map((e) => [when(e.at), e.userName].filter(Boolean).join(' ')).join(' · ') : 'Son 24 saatte açılmadı';
   return (
-    <div>
-      <div className="mb-1.5 text-sm font-semibold text-slate-700">Son 24 saat</div>
-      {q.isLoading ? (
-        <Spinner />
-      ) : rows.length ? (
-        <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl text-xs ring-1 ring-slate-200 dark:divide-white/10 dark:ring-white/10">
+    <SummaryLine label="Son açılışlar" value={q.isLoading ? '…' : summary} action={rows.length ? (all ? 'Gizle' : 'Tümü') : undefined} onAction={onAll}>
+      {all && rows.length > 0 && (
+        <ul className="divide-y divide-slate-100 rounded-xl text-xs ring-1 ring-slate-200 dark:divide-white/10 dark:ring-white/10">
           {rows.map((e) => (
             <li key={e.id} className="flex gap-3 px-3 py-1.5">
               <b className="w-16 shrink-0 tabular-nums">{sameDay(e.at) ? hhmm(e.at) : `Dün ${hhmm(e.at)}`}</b>
@@ -255,91 +276,181 @@ function BoardRecent({ boardId }: { boardId: string }) {
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="text-xs text-slate-500">Son 24 saatte kayıt yok.</p>
       )}
-    </div>
+    </SummaryLine>
   );
 }
 
-/** Tahta penceresinin üstü (tasarım 4A): durum hapları ve sekmeler */
-function BoardEditHead({ board, tab, onTab, log }: { board: Board; tab: FormTab; onTab: (t: FormTab) => void; log: boolean }) {
-  const st = status(board);
-  const tabs: [FormTab, string][] = [
-    ['general', 'Genel'],
-    ['place', 'Yer ve dersler'],
-    ['rules', 'Kurallar'],
-    ...(log ? [['log', 'Kayıtlar'] as [FormTab, string]] : []),
-  ];
+/**
+ * Kurulum ve bilgi eksikleri (tasarım A): telefondaki kurulum listesinin panelden tamamlanması. Güvenlik adımları
+ * tahtada elle yapılır, burada "Yapıldı" ya da "Sonra" işaretlenir; aç-kilitle denemesi uzaktan açıp kilitler; ses
+ * denemesinde tahtanın yanındaki kişi duyunca "Duydum" işaretlenir. Tahtanın kendi denetledikleri işaretlenmez.
+ */
+function SetupGaps({ board, gaps, onPart, onConflicts, onChanged }: { board: Board; gaps: ReturnType<typeof boardGaps>; onPart: (p: FormPart) => void; onConflicts: () => void; onChanged: () => Promise<unknown> }) {
+  const path = useSchoolPath('boards');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [soundSent, setSoundSent] = useState(false);
+  const s = board.setup;
+  const items = s?.items && !s.legacy && !board.needsSetup && board.paired ? s.items : {};
+  const run = async (key: string, fn: () => Promise<unknown>) => {
+    setBusy(key);
+    setErr(null);
+    try {
+      await fn();
+      await onChanged();
+      return true;
+    } catch (e) {
+      setErr(errorText(e, 'Olmadı'));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+  const mark = (item: string, value: 'ok' | 'later') => run(`${item}-${value}`, () => api(`${path}/${board.id}/setup`, { method: 'PUT', body: { item, value } }));
+  const missing = (k: string) => items[k] === 'todo' || items[k] === 'later' || items[k] === 'bad';
+  const steps = (['bios', 'source', 'admin', 'grub', 'vt', 'unlock', 'sound'] as const).filter(missing);
+  const finish = Boolean(s?.items && !s.legacy && !s.done && !board.needsSetup && board.paired);
+  if (!steps.length && !gaps.length && !finish) return null;
+  const btn = 'shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ring-1 transition disabled:opacity-50';
+  const main = clsx(btn, 'bg-ink text-surface ring-ink hover:opacity-90');
+  const second = clsx(btn, 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50 dark:bg-white/10 dark:ring-white/20');
+  const hint: Record<string, string> = {
+    grub: 'Tahta şifreyi kuramadı. Tahta programını güncelleyin.',
+    vt: 'Tahtada konsola geçiş açık. Tahta programını güncelleyin; tahta kendisi kapatır.',
+  };
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5">
-        <span className={clsx('rounded-full px-2.5 py-1 text-xs font-extrabold', st.cls)}>{st.label}</span>
-        {board.lastSeenAt && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">{`son görülme ${timeAgo(board.lastSeenAt)}`}</span>}
-        {board.agentVersion && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">{board.agentVersion}</span>}
+    <div className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+      <div className="mb-1 flex items-center gap-1.5 text-sm font-extrabold text-amber-900">
+        <AlertTriangle className="size-4" />
+        {steps.length + gaps.length ? `Eksikler · ${steps.length + gaps.length}` : 'Kurulum bitirilmedi'}
       </div>
-      <div className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-white/10" role="tablist" aria-label="Tahta bölümleri">
-        {tabs.map(([v, l]) => (
-          <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => onTab(v)} className={clsx('-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-bold transition', tab === v ? 'border-ink text-ink' : 'border-transparent text-slate-500 hover:text-ink')}>
-            {l}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Genel sekmesi: eksik bilgiler, kısa özet ve cihaz bilgisi */
-function BoardGeneral({ board, gaps, summary, onTab, onConflicts, name, onName, placeholder }: { board: Board; gaps: ReturnType<typeof boardGaps>; summary: [string, string][]; onTab: (t: FormTab) => void; onConflicts: () => void; name: string; onName: (v: string) => void; placeholder: string }) {
-  const h = board.health ?? {};
-  const device: [string, string][] = [
-    ...(h.os ? [['Sistem', String(h.os as string)] as [string, string]] : []),
-    ...(board.agentVersion ? [['Program', board.latestVersion && board.latestVersion !== board.agentVersion ? `${board.agentVersion} (son sürüm ${board.latestVersion})` : board.agentVersion] as [string, string]] : []),
-    ...(h.diskFreeGb != null ? [['Boş disk', `${String(h.diskFreeGb as number)} GB`] as [string, string]] : []),
-    ...(h.clockOffsetSec != null ? [['Saat farkı', `${String(h.clockOffsetSec as number).replace('.', ',')} sn`] as [string, string]] : []),
-    ...(h.uiAlive === false ? [['Kilit ekranı', 'yanıt vermiyor'] as [string, string]] : []),
-  ];
-  const kv = (rows: [string, string][]) => (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-      {rows.map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="text-slate-500">{k}</dt>
-          <dd className="font-semibold">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-  return (
-    <div className="space-y-4">
-      {gaps.length > 0 && (
-        <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-500/30">
-          <div className="mb-1.5 flex items-center gap-1.5 text-sm font-extrabold text-amber-900 dark:text-amber-200">
-            <AlertTriangle className="size-4" />
-            {`Eksik bilgiler · ${gaps.length}`}
-          </div>
-          <ul className="space-y-1">
-            {gaps.map((g) => (
-              <li key={g.text} className="flex items-start gap-2 text-sm text-amber-900 dark:text-amber-100">
-                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-amber-500" />
-                <span className="min-w-0 flex-1">{g.text}</span>
-                {(g.tab || g.conflicts) && (
-                  <button type="button" onClick={() => (g.conflicts ? onConflicts() : onTab(g.tab!))} className="shrink-0 text-xs font-extrabold text-amber-800 underline underline-offset-2 hover:text-amber-950 dark:text-amber-200">
-                    {g.conflicts ? 'Seç' : 'Düzelt'}
+      <ul className="divide-y divide-amber-200/70 text-sm text-amber-950">
+        {steps.map((k) => (
+          <li key={k} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="font-bold">{SETUP_LABELS[k]!.charAt(0).toLocaleUpperCase('tr') + SETUP_LABELS[k]!.slice(1)}</span>
+              {items[k] === 'later' && <span className="text-amber-800/80"> · sonraya bırakıldı</span>}
+              {hint[k] && <span className="block text-xs text-amber-800/90">{hint[k]}</span>}
+              {k === 'unlock' && <span className="block text-xs text-amber-800/90">{board.unlocked ? 'Tahta açıldı. Şimdi kilitleyin.' : 'Tahta uzaktan açılır, sonra kilitlenir.'}</span>}
+              {k === 'sound' && <span className="block text-xs text-amber-800/90">{soundSent ? 'Tahta üç kez uyarı sesi çaldı mı? Tahtanın yanındaki kişiye sorun.' : 'Tahta üç kez uyarı sesi çalar; tahtanın yanında biri olmalı.'}</span>}
+            </span>
+            {(k === 'bios' || k === 'source' || k === 'admin') && (
+              <>
+                {items[k] !== 'later' && (
+                  <button type="button" className={second} disabled={Boolean(busy)} onClick={() => void mark(k, 'later')}>
+                    Sonra
                   </button>
                 )}
-              </li>
-            ))}
-          </ul>
+                <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void mark(k, 'ok')}>
+                  Yapıldı
+                </button>
+              </>
+            )}
+            {k === 'unlock' &&
+              (board.unlocked ? (
+                <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void run('unlock', async () => { await api(`${path}/${board.id}/lock`, { method: 'POST', body: {} }); await api(`${path}/${board.id}/setup`, { method: 'PUT', body: { item: 'unlock', value: 'ok' } }); })}>
+                  Kilitle ve tamamla
+                </button>
+              ) : (
+                <button type="button" className={main} disabled={Boolean(busy) || !board.online} onClick={() => void run('unlock', () => api(`${path}/${board.id}/unlock`, { method: 'POST', body: {} }))}>
+                  Dene
+                </button>
+              ))}
+            {k === 'sound' && (
+              <>
+                <button type="button" className={soundSent ? second : main} disabled={Boolean(busy) || !board.online} onClick={() => void run('sound', () => api(`${path}/${board.id}/setup/sound`, { method: 'POST', body: {} })).then((ok) => ok && setSoundSent(true))}>
+                  {soundSent ? 'Yeniden çal' : 'Ses çal'}
+                </button>
+                {soundSent && (
+                  <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void mark('sound', 'ok')}>
+                    Duydum
+                  </button>
+                )}
+              </>
+            )}
+          </li>
+        ))}
+        {gaps.map((g) => (
+          <li key={g.text} className="flex items-center gap-2 py-2">
+            <span className="min-w-0 flex-1">{g.text}</span>
+            <button type="button" className={second} onClick={() => (g.conflicts ? onConflicts() : onPart(g.part!))}>
+              {g.conflicts ? 'Seç' : 'Değiştir'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {(steps.includes('unlock') || steps.includes('sound')) && !board.online && <p className="mt-1 text-xs font-semibold text-amber-900">Denemeler için tahta açık ve internete bağlı olmalı.</p>}
+      {finish && (
+        <div className="mt-2 flex items-center gap-2 border-t border-amber-200/70 pt-3">
+          <span className="min-w-0 flex-1 text-xs text-amber-900">Aç-kilitle ve ses denemesi yapılınca kurulum bitirilir. "Sonra" denenler eksik olarak kalır.</span>
+          <button type="button" className={main} disabled={Boolean(busy)} onClick={() => void run('finish', () => api(`${path}/${board.id}/setup/finish`, { method: 'POST', body: {} }))}>
+            Kurulumu bitir
+          </button>
         </div>
       )}
-      <Field label="Tahtanın adı">{(id) => <Input id={id} value={name} onChange={(e) => onName(e.target.value)} placeholder={placeholder} maxLength={60} />}</Field>
-      {kv(summary)}
-      {device.length > 0 && (
-        <div className="rounded-xl p-3 ring-1 ring-slate-200 dark:ring-white/10">
-          <div className="mb-1.5 text-sm font-semibold text-slate-700">Cihaz</div>
-          {kv(device)}
-        </div>
-      )}
+      {err && <p className="mt-2 text-xs font-bold text-red-700">{err}</p>}
+    </div>
+  );
+}
+
+/** Tahta penceresi (tasarım A): durum, eksikler, özet satırları, son açılışlar ve cihaz */
+function BoardDetail({ board, form, setForm, part, onPart, classes, options, conflicts, onConflicts, log, logAll, onLogAll, onChanged }: { board: Board; form: FormValue; setForm: (v: Partial<FormValue>) => void; part: FormPart | null; onPart: (p: FormPart | null) => void; classes: ClassGroup[]; options: BoardOptions | undefined; conflicts?: { open: number; total: number }; onConflicts: () => void; log: boolean; logAll: boolean; onLogAll: () => void; onChanged: () => Promise<unknown> }) {
+  const room = useRoomLabels();
+  const settings = useSchool().data?.settings;
+  const st = status(board);
+  const h = board.health ?? {};
+  const workshop = form.kind === 'workshop';
+  const className = classLabel(classes.find((c) => c.id === form.classGroupId)?.name ?? '');
+  const where = [workshop ? room.one : 'Sınıf', workshop ? form.zone.trim() : className, workshop ? '' : form.floor, form.placeName.trim()].filter(Boolean).join(' · ');
+  const vol = form.volumeMax === null ? 'okulun ses sınırı' : form.volumeMax >= 100 ? 'ses sınırı yok' : `ses en çok %${form.volumeMax}`;
+  const rules = [form.breakExempt ? 'teneffüste açık' : 'teneffüste kilitli', vol, ...(settings?.boardNoise && form.noiseOff ? ['gürültü uyarısı kapalı'] : []), ...((settings?.boardPano?.on ?? true) && form.panoOff ? ['pano bilgileri kapalı'] : [])].join(' · ');
+  const first = (t: string) => t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
+  const device = [
+    h.os ? String(h.os as string) : '',
+    board.agentVersion ? (board.latestVersion && board.latestVersion !== board.agentVersion ? `program ${board.agentVersion} (son sürüm ${board.latestVersion})` : `program ${board.agentVersion}`) : '',
+    h.diskFreeGb != null ? `${String(h.diskFreeGb as number)} GB boş` : '',
+    h.clockOffsetSec != null && Math.abs(h.clockOffsetSec as number) >= 1 ? `saat farkı ${String(h.clockOffsetSec as number).replace('.', ',')} sn` : '',
+    h.uiAlive === false ? 'kilit ekranı yanıt vermiyor' : '',
+  ].filter(Boolean);
+  const edit = (p: FormPart) => (
+    <div className="space-y-4 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200 dark:bg-white/5 dark:ring-white/10">
+      <BoardForm value={form} onChange={(v) => setForm(v)} classes={classes} options={options} conflicts={conflicts} onConflicts={onConflicts} tab={p} />
+    </div>
+  );
+  const toggle = (p: FormPart) => onPart(part === p ? null : p);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className={clsx('rounded-full px-2.5 py-1 text-xs font-extrabold', st.cls)}>{st.label}</span>
+        <span className="text-sm text-slate-500">{[board.unlocked?.by ? `${board.unlocked.by} açtı` : '', board.lastSeenAt && !board.online ? `son görülme ${timeAgo(board.lastSeenAt)}` : ''].filter(Boolean).join(' · ')}</span>
+      </div>
+      <SetupGaps board={board} gaps={boardGaps(form, options, conflicts)} onPart={(p) => onPart(p)} onConflicts={onConflicts} onChanged={onChanged} />
+      <div>
+        <SummaryLine label="Adı ve yeri" value={<>{form.name.trim() || <span className="text-slate-400">Ad yazılmadı</span>}<span className="block text-xs font-normal text-slate-500">{where || '—'}</span></>} action={part === 'where' ? 'Kapat' : 'Değiştir'} onAction={() => toggle('where')}>
+          {part === 'where' && edit('where')}
+        </SummaryLine>
+        {workshop && (
+          <SummaryLine
+            label="Sınıflar ve dersler"
+            value={
+              <>
+                {`${form.roomClassIds.length} sınıf · ${form.roomSubjects.length ? `${form.roomSubjects.length} ders` : 'bütün dersler'}`}
+                {conflicts && conflicts.total > 0 && <span className={clsx('ml-2 rounded-full px-2 py-0.5 text-xs font-extrabold', conflicts.open ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600 dark:bg-white/10')}>{conflicts.open ? `${conflicts.open} çakışma` : `${conflicts.total} çakışma seçildi`}</span>}
+              </>
+            }
+            action={part === 'lessons' ? 'Kapat' : 'Değiştir'}
+            onAction={() => toggle('lessons')}
+          >
+            {part === 'lessons' && edit('lessons')}
+          </SummaryLine>
+        )}
+        <SummaryLine label="Kurallar" value={first(rules)} action={part === 'rules' ? 'Kapat' : 'Değiştir'} onAction={() => toggle('rules')}>
+          {part === 'rules' && edit('rules')}
+        </SummaryLine>
+        {log && <BoardLog boardId={board.id} all={logAll} onAll={onLogAll} />}
+        {device.length > 0 && <SummaryLine label="Cihaz" value={<span className="font-normal text-slate-600">{first(device.join(' · '))}</span>} />}
+      </div>
     </div>
   );
 }
@@ -485,31 +596,24 @@ function RoomConflictsModal({ board, onClose }: { board: Board | null; onClose: 
   );
 }
 
-/**
- * Kurulumu eksik kalan bilgiler (tasarım 4A, Genel sekmesi): formdaki değerlere göre canlı hesaplanır. Her satır
- * düzeltileceği sekmeye götürür; çakışan saatler kendi penceresini açar.
- */
-function boardGaps(v: FormValue, b: Board, options: BoardOptions | undefined, conflicts?: { open: number; total: number }): { text: string; tab?: Exclude<FormTab, 'general'>; conflicts?: true }[] {
-  const out: { text: string; tab?: Exclude<FormTab, 'general'>; conflicts?: true }[] = [];
+/** Eksik bilgiler (tasarım A): formdaki değerlere göre canlı; her satır düzeltileceği parçayı açar */
+function boardGaps(v: FormValue, options: BoardOptions | undefined, conflicts?: { open: number; total: number }): { text: string; part?: FormPart; conflicts?: true }[] {
+  const out: { text: string; part?: FormPart; conflicts?: true }[] = [];
   if (v.kind === 'class') {
-    if (!v.classGroupId) out.push({ text: 'Sınıf seçilmedi: tahtada ders ve öğretmen yazmaz.', tab: 'place' });
-    if (!v.floor && options?.floors.length) out.push({ text: 'Kat seçilmedi: katın nöbetçisi bu tahtayı açamaz.', tab: 'place' });
+    if (!v.classGroupId) out.push({ text: 'Sınıf seçilmedi: tahtada ders ve öğretmen yazmaz.', part: 'where' });
+    if (!v.floor && options?.floors.length) out.push({ text: 'Kat seçilmedi: katın nöbetçisi bu tahtayı açamaz.', part: 'where' });
   } else {
-    if (!v.roomClassIds.length) out.push({ text: 'Atölyeyi kullanan sınıflar seçilmedi: tahtada ders yazmaz.', tab: 'place' });
-    else if (!v.roomSubjects.length) out.push({ text: 'Atölyede yapılan dersler seçilmedi: sınıfların bütün dersleri sayılır.', tab: 'place' });
-    if (!v.zone.trim()) out.push({ text: 'Alan seçilmedi: tahta listede ve kat planında alanın altında durmaz.', tab: 'place' });
+    if (!v.roomClassIds.length) out.push({ text: 'Atölyeyi kullanan sınıflar seçilmedi: tahtada ders yazmaz.', part: 'lessons' });
+    else if (!v.roomSubjects.length) out.push({ text: 'Atölyede yapılan dersler seçilmedi: sınıfların bütün dersleri sayılır.', part: 'lessons' });
+    if (!v.zone.trim()) out.push({ text: 'Alan seçilmedi: tahta listede ve kat planında alanın altında durmaz.', part: 'where' });
     if (conflicts?.open) out.push({ text: `${conflicts.open} çakışan saat seçilmedi.`, conflicts: true });
   }
-  if (!v.placeName.trim()) out.push({ text: 'Yer adı yazılmadı: kat planında sınıf adı görünür.', tab: 'place' });
-  const gap = setupGap(b);
-  if (gap) out.push({ text: gap });
+  if (!v.placeName.trim()) out.push({ text: 'Yer adı yazılmadı: kat planında sınıf adı görünür.', part: 'where' });
   return out;
 }
 
-/** Tahta penceresinin sekmeleri (tasarım 4A); eklerken sekme yoktur, bütün alanlar tek sayfadadır */
-type FormTab = 'general' | 'place' | 'rules' | 'log';
 
-function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, tab }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined; conflicts?: { open: number; total: number }; onConflicts?: () => void; tab?: 'place' | 'rules' }) {
+function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, tab }: { value: FormValue; onChange: (v: FormValue) => void; classes: ClassGroup[]; options: BoardOptions | undefined; conflicts?: { open: number; total: number }; onConflicts?: () => void; tab?: FormPart }) {
   const room = useRoomLabels();
   const settings = useSchool().data?.settings;
   const schoolVolume = settings?.boardVolumeMax ?? 100;
@@ -525,7 +629,7 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
   // Atölye dersleri yalnızca seçilen sınıfların derslerinden
   const offered = [...new Set(value.roomClassIds.flatMap((c) => options?.classSubjects?.[c] ?? []))].sort((a, b) => a.localeCompare(b, 'tr'));
   const floors = [...(options?.floors ?? []), ...(value.floor && !options?.floors.includes(value.floor) ? [value.floor] : [])];
-  const show = (t: 'place' | 'rules') => !tab || tab === t;
+  const show = (t: FormPart) => !tab || tab === t;
   const nameField = (
     <Field label="Tahtanın adı">{(id) => <Input id={id} value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} placeholder={value.kind === 'workshop' ? room.example : 'ör. 9-A tahtası'} maxLength={60} />}</Field>
   );
@@ -552,7 +656,8 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
   );
   return (
     <div className="grid gap-4">
-      {show('place') && (
+      {tab === 'where' && nameField}
+      {show('where') && (
       <div>
         <div className="mb-1.5 text-sm font-semibold text-slate-700">Tahta nerede?</div>
         <Segmented
@@ -565,7 +670,8 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
         />
       </div>
       )}
-      {!show('place') ? null : value.kind === 'class' ? (
+      {value.kind === 'class' ? (
+        show('where') && (
         <Field label="Sınıf">
           {(id) => (
             <Select
@@ -585,8 +691,11 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
             </Select>
           )}
         </Field>
+        )
       ) : (
         <>
+          {show('lessons') && (
+          <>
           <div>
             <div className="mb-1.5 text-sm font-semibold text-slate-700">{room.usedBy}</div>
             {/* Düzey sekmeleri: "9. Sınıf"; ana program dışındakiler önekiyle (KURALLAR 3.6) */}
@@ -612,7 +721,7 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
           <div>
             <div className="mb-1.5 text-sm font-semibold text-slate-700">{room.lessons}</div>
             <p className="mb-1.5 text-xs text-slate-500">{offered.length ? 'Seçilen sınıfların dersleri. O saatte bu derslerden biri varsa tahtada dersi ve öğretmeni yazar.' : 'Önce kullanan sınıfları seçin; o sınıfların dersleri burada listelenir.'}</p>
-            <div className="flex max-h-48 flex-wrap gap-1.5 overflow-auto">
+            <div className="flex flex-wrap gap-1.5">
               {offered.map((x) => (
                 <button key={x} type="button" className={chip(value.roomSubjects.includes(x))} onClick={() => onChange({ ...value, roomSubjects: toggle(value.roomSubjects, x) })}>
                   {x}
@@ -634,7 +743,9 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
               <span className="text-xs font-extrabold">{conflicts!.open ? `${conflicts!.open} seçilmedi` : `${conflicts!.total} saat seçildi`}</span>
             </button>
           )}
-          <ZoneField value={value.zone} zones={options?.zones ?? []} onChange={(zone) => onChange({ ...value, zone })} />
+          </>
+          )}
+          {show('where') && <ZoneField value={value.zone} zones={options?.zones ?? []} onChange={(zone) => onChange({ ...value, zone })} />}
         </>
       )}
       {!tab ? (
@@ -643,7 +754,7 @@ function BoardForm({ value, onChange, classes, options, conflicts, onConflicts, 
           {floorField}
           {placeField}
         </div>
-      ) : tab === 'place' ? (
+      ) : tab === 'where' ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {floorField}
           {placeField}
@@ -1161,14 +1272,22 @@ export function BoardsPage() {
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<BoardSettingsTab>('open');
   const [fileOpen, setFileOpen] = useState(false);
-  const [formTab, setFormTab] = useState<FormTab>('general');
-  const editConflicts = editing?.kind === 'workshop' ? (boards.data?.find((x) => x.id === editing.id) ?? editing).roomConflicts : undefined;
+  // Tasarım A: özet satırları; "Değiştir" yalnızca o parçayı açar. Kaydet, bir şey değişince çıkar
+  const [part, setPart] = useState<FormPart | null>(null);
+  const [logAll, setLogAll] = useState(false);
+  const [snap, setSnap] = useState('');
+  const live = editing ? (boards.data?.find((x) => x.id === editing.id) ?? editing) : null;
+  const editConflicts = live?.kind === 'workshop' ? live.roomConflicts : undefined;
   const openEdit = (b: Board) => {
-    setFormTab('general');
-    setForm({ code: '', name: b.needsSetup ? '' : b.name, placeName: b.placeName ?? '', kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', zone: b.zone ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null, noiseOff: b.noiseOff ?? false, panoOff: b.panoOff ?? false });
+    const v: FormValue & { code: string } = { code: '', name: b.needsSetup ? '' : b.name, placeName: b.placeName ?? '', kind: b.kind, classGroupId: b.classGroupId ?? '', roomClassIds: b.roomClassIds, roomSubjects: b.roomSubjects, floor: b.floor ?? '', zone: b.zone ?? '', breakExempt: b.breakExempt, channel: b.channel, volumeMax: b.volumeMax ?? null, noiseOff: b.noiseOff ?? false, panoOff: b.panoOff ?? false };
+    setSnap(JSON.stringify(v));
+    setPart(b.needsSetup ? 'where' : null);
+    setLogAll(false);
+    setForm(v);
     setError(null);
     setEditing(b);
   };
+  const dirty = Boolean(editing) && JSON.stringify(form) !== snap;
   const startAdd = () => {
     setForm(empty);
     setError(null);
@@ -1521,15 +1640,20 @@ export function BoardsPage() {
             <Button
               variant="secondary"
               onClick={() => {
+                if (editing && dirty) {
+                  setForm(JSON.parse(snap) as FormValue & { code: string });
+                  setPart(null);
+                  return;
+                }
                 setAdding(false);
                 setEditing(null);
               }}
             >
-              Vazgeç
+              {editing && !dirty ? 'Kapat' : 'Vazgeç'}
             </Button>
-            <Button loading={busy} disabled={!form.name.trim() || (!editing && form.code.trim().length !== 6)} onClick={() => void save()}>
+            {(!editing || dirty) && <Button loading={busy} disabled={!form.name.trim() || (!editing && form.code.trim().length !== 6)} onClick={() => void save()}>
               {editing ? 'Kaydet' : 'Eşleştir'}
-            </Button>
+            </Button>}
           </>
         }
       >
@@ -1539,27 +1663,24 @@ export function BoardsPage() {
               {(id) => <Input id={id} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().slice(0, 6) })} placeholder="ör. 4J2SCM" className="font-mono tracking-[0.3em]" />}
             </Field>
           )}
-          {editing && <BoardEditHead board={editing} tab={formTab} onTab={setFormTab} log={manager} />}
-          {editing && formTab === 'general' && (
-            <BoardGeneral
-              board={editing}
-              gaps={boardGaps(form, editing, options.data, editConflicts)}
-              onTab={setFormTab}
-              onConflicts={() => setConflictsOf(editing)}
-              name={form.name}
-              onName={(name) => setForm({ ...form, name })}
-              placeholder={form.kind === 'workshop' ? room.example : 'ör. 9-A tahtası'}
-              summary={[
-                [form.kind === 'workshop' ? room.one : 'Sınıf', form.kind === 'workshop' ? `${form.roomClassIds.length} sınıf · ${form.roomSubjects.length || 'bütün'} ders` : (classLabel(classes.data?.find((c) => c.id === form.classGroupId)?.name ?? '') || '—')],
-                ...(form.kind === 'workshop' ? [['Alan', form.zone.trim() || '—'] as [string, string]] : [['Kat', form.floor || '—'] as [string, string]]),
-                ['Yer adı', form.placeName.trim() || '—'],
-              ]}
+          {editing && live && (
+            <BoardDetail
+              board={live}
+              form={form}
+              setForm={(v) => setForm({ ...form, ...v })}
+              part={part}
+              onPart={setPart}
+              classes={classes.data ?? []}
+              options={options.data}
+              conflicts={editConflicts}
+              onConflicts={() => setConflictsOf(live)}
+              log={manager}
+              logAll={logAll}
+              onLogAll={() => setLogAll(!logAll)}
+              onChanged={refresh}
             />
           )}
-          {editing && formTab === 'log' && manager && <BoardRecent boardId={editing.id} />}
-          {(!editing || formTab === 'place' || formTab === 'rules') && (
-            <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} options={options.data} conflicts={editConflicts} onConflicts={editing ? () => setConflictsOf(editing) : undefined} tab={editing ? (formTab as 'place' | 'rules') : undefined} />
-          )}
+          {!editing && <BoardForm value={form} onChange={(v) => setForm({ ...form, ...v })} classes={classes.data ?? []} options={options.data} />}
           {error && <Alert tone="red">{error}</Alert>}
         </div>
       </Modal>

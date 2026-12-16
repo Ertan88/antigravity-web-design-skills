@@ -3,6 +3,20 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Tahta penceresi A ve panelden kurulum; web)
+
+- [ ] Panel › Akıllı tahtalar: bir tahtaya tıklayınca sekme yok; üstte durum, altında "Eksikler" kutusu, sonra Adı ve yeri, (atölyede) Sınıflar ve dersler, Kurallar, Son açılışlar, Cihaz satırları çıkıyor
+- [ ] Satırdaki "Değiştir" yalnızca o bölümü açıyor; bir şey değişince altta "Vazgeç" ve "Kaydet" çıkıyor, değişmezse yalnızca "Kapat" var
+- [ ] Atölye tahtasında Kat sorulmuyor; sınıf tahtasında Kat ve Sınıf "Adı ve yeri" bölümünde
+- [ ] Kurulumu eksik tahtada BIOS şifresi, kaynak kilidi ve yönetici şifresi için "Sonra" ve "Yapıldı" çalışıyor; telefondaki kurulum listesi de aynı durumu gösteriyor
+- [ ] Aç-kilitle denemesi: "Dene" tahtayı uzaktan açıyor, sonra "Kilitle ve tamamla" kilitleyip adımı tamamlıyor
+- [ ] Ses denemesi: "Ses çal" tahtada üç uyarı sesi çalıyor, "Duydum" adımı tamamlıyor; tahta kapalıyken bu düğmeler pasif
+- [ ] "Kurulumu bitir" denemeler yapılmadan sunucunun uyarısını gösteriyor, yapılınca "Kurulum eksik" rozeti kalkıyor
+- [ ] Eşleşmemiş tahtada kurulum adımları çıkmıyor, yalnızca eksik bilgiler çıkıyor
+- [ ] "Son açılışlar" satırında "Tümü" son 24 saatin kayıtlarını ayrı kaydırma kutusu olmadan açıyor
+- [ ] Atölyede ders seçim listesinde kaydırma çubuğu yok
+- [ ] Açık ve koyu temada Eksikler kutusu ve düğmeler okunuyor
+
 ## 16 Aralık 2026 (Derslerimi hazırla yükleme, Ders programım, tahta listesi ve tahta penceresi; mobil 1.54.53)
 
 - [ ] Derslerimi hazırla: her dersin sağında her zaman "+ Ekle" var; içerik eklenmiş derste de ikinci içerik buradan ekleniyor
