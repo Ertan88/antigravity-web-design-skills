@@ -3,6 +3,14 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Sekme geçişinde kayma kaldırıldı; mobil 1.54.50)
+
+- [ ] Alt menüde sekmeler arasında geçerken sayfa yana kaymaz, yeni sayfa hemen görünür.
+- [ ] Geçişte eski sayfanın izi (yazıları, soldaki şerit) görünmez; koyu ve açık temada denenir.
+- [ ] Menü'den açılan Gözlem, Duyurular ve Onaylar da kaymadan açılır, Geri ile Menü'ye döner.
+- [ ] Menü'den açılan diğer sayfalar (Zil saatleri, Kadro…) eskisi gibi sağdan kayarak açılır.
+- [ ] Sekmeler arasında uzun süre dolaşınca sayfalar siyah olmaz, uygulama çökmez.
+
 ## 16 Aralık 2026 (Sekme geçişinde iki sayfanın karışması; mobil 1.54.49)
 
 - [ ] Koyu temada alt menüde sekmeler arasında geçerken eski sayfanın yazıları yeni sayfanın arkasından görünmez.

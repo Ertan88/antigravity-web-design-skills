@@ -84,25 +84,19 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
  * düğmesi varsa ortası tümseklidir. Simgeye uzun basınca adı kısa süre görünür. Klavye açıkken gizlenir.
  */
 /*
- * Sekme geçişinin yönü. Kütüphanenin "shift" geçişi yönü sekme sırasından seçer: Menü en sonda olduğu için Menü'den
- * açılan sekme (Gözlem, Onaylar…) soldan geliyordu, öteki sayfalar (Zil saatleri, Kadro…) sağdan. Artık:
- * - açılan sekme (Menü'den, ana sayfadan, bir bağlantıdan ya da alt menüdeki düğmeyle) sayfalar gibi sağdan gelir,
- *   eskisi sola gider;
- * - geri dönüşte tersi (soldan gelir, eskisi sağa gider).
+ * Sekme geçişi kaymasız: gelen sayfa (kütüphane onu üste koyar) ilk kareden tam görünür, giden sayfa altında kalır ve
+ * geçişin ilk yarısında kaybolur. Eskiden ikisi birlikte yarı saydamdı ve yana kayıyordu; eski sayfanın yazıları
+ * yeninin arkasından görünüyordu (koyu temada belirgin iz). Opacity her iki durumda da hareketli değerdir (biçim
+ * değişmez; hareketliden sabit değere geçiş telefonda çökme yapıyordu).
  */
-let tabMotion: "open" | "back" = "open";
-type ShiftArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
-const shiftBy = (focused: boolean) => ({ current }: ShiftArgs) => {
-  // Karışma yok: gelen sayfa (üstte) ilk kareden tam görünür; giden sayfa altta kalır ve ilk yarıda kaybolur. Eskiden
-  // ikisi birlikte yarı saydamdı, eski sayfanın yazıları yeninin arkasından görünüyordu (koyu temada belirgin iz).
-  // Her iki durumda da opacity hareketli değerdir (biçim değişmez; sabit değere geçiş telefonda çökme yapıyordu).
-  const opacity = current.progress.interpolate(
-    focused ? { inputRange: [-1, 0, 1], outputRange: [1, 1, 1] } : { inputRange: [-1, -0.5, 0, 0.5, 1], outputRange: [0, 0, 1, 0, 0] },
-  );
-  // Gelen sayfa (odakta) açılışta sağdan, geri dönüşte soldan; giden sayfa ters yöne
-  const side = (tabMotion === "open" ? 50 : -50) * (focused ? 1 : -1);
-  return { sceneStyle: { opacity, transform: [{ translateX: current.progress.interpolate({ inputRange: [-1, 0, 1], outputRange: [side, 0, side] }) }] } };
-};
+type FadeArgs = { current: { progress: Animated.AnimatedInterpolation<number> } };
+const coverBy = (focused: boolean) => ({ current }: FadeArgs) => ({
+  sceneStyle: {
+    opacity: current.progress.interpolate(
+      focused ? { inputRange: [-1, 0, 1], outputRange: [1, 1, 1] } : { inputRange: [-1, -0.5, 0, 0.5, 1], outputRange: [0, 0, 1, 0, 0] },
+    ),
+  },
+});
 
 function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, scan, visible }: TabBarProps & { bottom: number; scan: boolean; visible: TabName[] }) {
   const { school } = useAuth();
@@ -123,13 +117,9 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
     if (!current) return;
     const t = trail.current;
     if (t[t.length - 1] !== current.key) t.push(current.key);
-    // Geçiş bitince (240 ms) yön varsayılana döner; geçiş sırasında yeniden çizimde yön değişmez
     if (t.length > 20) t.splice(0, t.length - 20);
-    const reset = setTimeout(() => (tabMotion = "open"), 400);
-    return () => clearTimeout(reset);
   }, [current]);
   const goBack = useCallback(() => {
-    tabMotion = "back";
     const t = trail.current;
     const hiddenTab = current && (!visible.includes(current.name as TabName) || getBarTab() !== current.name);
     if (hiddenTab) {
@@ -537,9 +527,9 @@ export default function TabsLayout() {
         screenOptions={({ route }) => ({
           headerShown: false,
           sceneStyle: { backgroundColor: colors.bg },
-          // Sekme değişince yeni sayfa hafifçe kayarak gelir; yön tabMotion'a göre (yukarıdaki açıklama)
+          // Sekme değişince kayma yok, yeni sayfa hemen üstte görünür (yukarıdaki açıklama: coverBy)
           animation: 'shift',
-          sceneStyleInterpolator: shiftBy(route.name === focusedTab),
+          sceneStyleInterpolator: coverBy(route.name === focusedTab),
           transitionSpec: { animation: 'timing', config: { duration: 240 } },
         })}
       >
