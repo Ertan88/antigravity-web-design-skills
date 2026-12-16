@@ -80,10 +80,18 @@ export const BOARD_FILE_TYPES: Record<string, string> = {
  * Yüklenen dosyanın adı: telefon uygulaması adı ayrıca "name" metin alanıyla (dosyadan önce) gönderir. Android dosya
  * başlığındaki Türkçe karakterleri ve boşlukları bozabiliyor; metin alanı UTF-8 olarak bozulmadan gelir.
  */
-export function uploadedBoardFileName(file: { filename: string; fields: Record<string, unknown> }) {
+export function uploadedBoardFileName(file: { filename: string; fields: Record<string, unknown>; mimetype?: string }) {
   const named = file.fields.name as { type?: string; value?: unknown } | undefined;
   const given = named?.type === 'field' && typeof named.value === 'string' ? named.value : '';
-  return (given && boardFileName(given)) || boardFileName(file.filename);
+  const meta = (given && boardFileName(given)) || boardFileName(file.filename);
+  if (meta) return meta;
+  // Android bazı klasörlerden (İndirilenler, Drive) adı uzantısız verir ("document:1234", "msf:56"): uzantı dosyanın
+  // türünden bulunur. Yalnızca adında hiç uzantı yoksa; uzantısı izinsiz ad (ör. "betik.sh") yine reddedilir
+  const raw = given || file.filename;
+  const ext = Object.entries(BOARD_FILE_TYPES).find(([, t]) => t === file.mimetype && t !== 'application/octet-stream')?.[0];
+  if (!ext || /\.[a-z0-9]{2,5}$/i.test(raw.trim())) return null;
+  const base = (raw.split(/[\\/]/).pop() ?? '').replace(/[:]/g, '-').trim() || 'dosya';
+  return boardFileName(`${base}.${ext === 'jpeg' ? 'jpg' : ext}`);
 }
 
 /** Güvenli dosya adı: yol parçaları ve denetim karakterleri atılır; uzantı izinli türlerden olmalı */

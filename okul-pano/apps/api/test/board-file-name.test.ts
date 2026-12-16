@@ -23,5 +23,10 @@ describe('tahtaya gönderilen dosyanın adı', () => {
     expect(uploadedBoardFileName({ filename: 'Kitap.pdf', fields: {} })).toMatchObject({ name: 'Kitap.pdf' });
     // Metin alanındaki ad geçersizse dosyanın kendi adı kullanılır
     expect(uploadedBoardFileName({ filename: 'Kitap.pdf', fields: { name: { type: 'field', value: 'betik.sh' } } })).toMatchObject({ name: 'Kitap.pdf' });
+    // Uzantısız ad (Android İndirilenler): uzantı türden bulunur; izinsiz uzantılı ad türüne bakılmadan reddedilir
+    expect(uploadedBoardFileName({ filename: 'document:1234', mimetype: 'application/pdf', fields: {} })).toMatchObject({ name: 'document-1234.pdf', type: 'application/pdf' });
+    expect(uploadedBoardFileName({ filename: 'x', mimetype: 'image/jpeg', fields: { name: { type: 'field', value: 'Deney şeması' } } })).toMatchObject({ name: 'Deney şeması.jpg' });
+    expect(uploadedBoardFileName({ filename: 'betik.sh', mimetype: 'application/pdf', fields: {} })).toBeNull();
+    expect(uploadedBoardFileName({ filename: 'document:1', mimetype: 'application/x-sh', fields: {} })).toBeNull();
   });
 });

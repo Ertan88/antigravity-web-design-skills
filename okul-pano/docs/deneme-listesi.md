@@ -3,6 +3,29 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 16 Aralık 2026 (Derslerimi hazırla yükleme, Ders programım, tahta listesi ve tahta penceresi; mobil 1.54.53)
+
+- [ ] Derslerimi hazırla: her dersin sağında her zaman "+ Ekle" var; içerik eklenmiş derste de ikinci içerik buradan ekleniyor
+- [ ] "Dosya seç" ile birden çok dosya seçiliyor; alt sayfa kapanıyor, dosyalar ders satırında adıyla, çubukla ve yüzdeyle tek tek yükleniyor; bekleyenlerde "sırada" yazıyor
+- [ ] İndirilenler ya da Drive'dan seçilen PDF "bu dosya türü eklenemez" hatası vermeden ekleniyor
+- [ ] Büyük bir video (20–50 MB) yüklenirken uygulama "yanıt vermiyor" uyarısı vermiyor
+- [ ] 50 MB'tan büyük dosya satırda kırmızı hata ile çıkıyor, yüklenmiyor; listeden çöp kutusuyla çıkarılıyor
+- [ ] İnternet kesilince yükleme satırında hata ve "Yeniden dene" çıkıyor; yeniden dene çalışıyor
+- [ ] Bir derse 10 içerikten fazlası eklenemiyor; alt sayfada "10 / 10 içerik" ve uyarı yazıyor
+- [ ] Üstteki siyah kart çıkmıyor; aynı ders başka sınıfta varsa okunur "başka sınıfta da var" kartı ve "Aynısını … için de ekle" düğmesi çıkıyor
+- [ ] Bağlantı sekmesinde bağlantının tahtada nasıl açıldığını anlatan cümle var
+- [ ] Ders programım: geçmiş dersler soluk ve yerinde, açılır kutu yok; süren ders mor zeminli
+- [ ] Son ders sürerken "Bugünkü dersleriniz bitti" yazmıyor; son ders bitince yazıyor ve altında bir sonraki okul gününün dersleri ("Yarın · Cuma" ya da "Pazartesi · 21 Aralık") çıkıyor
+- [ ] Ertesi gün tatilse o gün atlanıyor
+- [ ] Telefonda Akıllı tahtalar: büyük kartta "açık/toplam" ve "tahta açık", küçük kartlarda "kapalı" (çevrimdışı) ve "sorunlu" sayısı
+- [ ] Tahtalar satır listesi: durum noktası, ad (uzunsa iki satır), yer adı ve durum; açıklar üstte, çevrimdışılar altta
+- [ ] Kendi dersinizin kilitli tahtasında satırda "Aç" düğmesi parmak iziyle açıyor
+- [ ] Web panelinde tahta penceresi: üstte durum hapları, altında Genel, Yer ve dersler, Kurallar, Kayıtlar sekmeleri
+- [ ] Genel sekmesinde "Eksik bilgiler" kutusu: sınıf, kat (yalnızca sınıf tahtasında), atölye sınıfları ve dersleri, alan, çakışan saatler, yer adı ve kurulum eksikleri; "Düzelt" ilgili sekmeyi açıyor, "Seç" çakışma penceresini açıyor
+- [ ] Atölye tahtasında "Kat" alanı görünmüyor ve kaydedince atölyenin katı boşalıyor; sınıf tahtasında görünüyor
+- [ ] Genel sekmesinde cihaz bilgisi (sistem, program sürümü, boş disk, saat farkı)
+- [ ] Bütün yeni ekranlar açık ve koyu temada okunuyor
+
 ## 16 Aralık 2026 (Atölye tahtasında çakışan saatler; mobil 1.54.52)
 
 - [ ] Atölye tahtasına iki sınıf ve dersleri tanımlı; ikisinin aynı saatte atölye dersi var: panelde tahta kartında sarı "N çakışma" rozeti çıkıyor

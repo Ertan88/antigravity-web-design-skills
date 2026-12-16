@@ -7,7 +7,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sharedRoomLabels } from '@okulpano/shared/schoolName';
 import { useSchoolInfo, useSchoolQuery } from '../../src/data.ts';
-import { MyLessonCard, type MyLesson } from '../../src/boardLesson.tsx';
+import { MyLessonCard, useBioUnlock, type MyLesson } from '../../src/boardLesson.tsx';
 import { api } from '../../src/api.ts';
 import { useAuth, useSchoolPath } from '../../src/auth.tsx';
 import { FilePanel } from '../../src/boardFiles.tsx';
@@ -19,7 +19,7 @@ import { Sheet } from '../../src/sheet.tsx';
 import { ConflictPill } from '../../src/roomConflicts.tsx';
 import { Text } from '../../src/text.tsx';
 import { colors, tiles, font } from '../../src/theme.ts';
-import { Banner, Button, Chip, confirm, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, T } from '../../src/ui.tsx';
+import { Banner, Button, Card, Chip, confirm, Empty, ErrorNote, HeaderButton, Icon, Loading, Screen, T } from '../../src/ui.tsx';
 import { withFeature } from '../../src/lockedFeature.tsx';
 
 /*
@@ -81,43 +81,44 @@ function Mini({ n, label, bg, fg }: { n: number; label: string; bg: string; fg: 
   );
 }
 
-/** Tahta kutusu (tasarım A): rengi durumunu söyler; kendi dersinin tahtası turkuaz çerçeveli ve "Dersiniz" yazar */
-function BoardBox({ b, mine, width, onPress }: { b: BoardRow; mine: boolean; width: number; onPress: () => void }) {
+/** Liste sırası (tasarım 3A): açıklar üstte, sonra sınavdakiler, kilitliler ve en altta çevrimdışılar */
+const rank = (b: BoardRow) => (b.unlocked && !b.exam ? 0 : b.exam ? 1 : b.online ? 2 : 3);
+
+/**
+ * Tahta satırı (tasarım 3A): durum noktası, ad (iki satıra kadar), yer adı ve kısa durum. Kendi dersinin kilitli
+ * tahtasında "Aç" düğmesi (parmak izi); öteki satırlar tahtanın ekranına gider.
+ */
+function BoardLine({ b, mine, first, onOpen, opening, onPress }: { b: BoardRow; mine: boolean; first: boolean; onOpen?: () => void; opening?: boolean; onPress: () => void }) {
   const t = toneOf(b);
   const name = b.kind === 'workshop' ? b.name : b.className ? classLabel(b.className) : b.name;
-  const label = mine && t.kind === 'locked' ? 'Dersiniz' : t.label;
-  const fg = t.kind === 'locked' ? colors.ink : t.fg;
+  const state = mine && t.kind === 'locked' ? 'Dersiniz · kilitli' : t.label;
+  const meta = [b.placeName?.trim() || null, state, b.unlocked?.by && !b.exam ? b.unlocked.by : null].filter(Boolean).join(' · ');
+  const offline = t.kind === 'offline';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}, ${label}`}
+      accessibilityLabel={`${name}, ${meta}`}
       onPress={onPress}
-      style={({ pressed }) => ({
-        width,
-        minHeight: 62,
-        borderRadius: 16,
-        paddingHorizontal: 9,
-        paddingVertical: 8,
-        backgroundColor: t.kind === 'offline' ? 'transparent' : t.kind === 'locked' ? colors.card : t.bg,
-        borderWidth: mine ? 2 : t.kind ? 1 : 0,
-        borderStyle: t.kind === 'offline' && !mine ? 'dashed' : 'solid',
-        borderColor: mine ? tiles.ink.bg : t.kind === 'offline' ? t.dot : colors.border,
-        opacity: pressed ? 0.7 : 1,
-      })}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.divider, opacity: pressed ? 0.7 : 1 })}
     >
-      <Text style={{ fontSize: font.base, fontWeight: '800', color: fg }} numberOfLines={2}>
-        {name}
-      </Text>
-      <Text style={{ fontSize: font.xs, fontWeight: '700', color: t.kind === 'locked' ? colors.faint : t.fg, marginTop: 2 }} numberOfLines={2}>
-        {label}
-      </Text>
-      {b.unlocked?.by && !b.exam ? (
-        <Text style={{ fontSize: font.xs, color: t.fg, opacity: 0.8 }} numberOfLines={1}>
-          {b.unlocked.by}
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: offline ? 'transparent' : mine && t.kind === 'locked' ? colors.primary : t.kind === 'locked' ? colors.faint : t.dot, borderWidth: offline ? 1.5 : 0, borderStyle: 'dashed', borderColor: t.dot }} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: font.base, fontWeight: '800', color: offline ? colors.muted : colors.ink }} numberOfLines={2}>
+          {name}
         </Text>
-      ) : null}
-      <UpdatePill b={b} />
-      <ConflictPill count={b.roomConflicts?.open ?? 0} />
+        <Text style={{ fontSize: font.sm, fontWeight: '600', color: t.kind ? colors.faint : t.fg, marginTop: 1 }} numberOfLines={2}>
+          {meta}
+        </Text>
+        <UpdatePill b={b} />
+        <ConflictPill count={b.roomConflicts?.open ?? 0} />
+      </View>
+      {onOpen ? (
+        <Button size="sm" icon="finger-print" loading={opening} onPress={onOpen}>
+          Aç
+        </Button>
+      ) : (
+        <Icon name="chevron-forward" size={18} color={colors.faint} />
+      )}
     </Pressable>
   );
 }
@@ -158,9 +159,7 @@ function TahtaListesi() {
   const my = useSchoolQuery<MyLesson>('boards/my-lesson', { refetchInterval: 30_000 });
   const myBoard = my.data?.board?.id ?? null;
   const insets = useSafeAreaInsets();
-  // Kutular üç sütun: genişlik satırın ölçüsünden (yüzde ile aradaki boşluk taşabilir)
-  const [gridW, setGridW] = useState(0);
-  const boxW = gridW ? Math.floor((gridW - 16) / 3) : 0;
+  const bio = useBioUnlock();
   const all = useMemo(() => q.data ?? [], [q.data]);
   const floors = useMemo(() => [...new Set(all.map((b) => b.floor).filter((f): f is string => Boolean(f)))].sort((a, b) => a.localeCompare(b, 'tr')), [all]);
   // Atölye alanları (ör. "Atölye binası"): her biri ayrı süzgeç ve başlık; alansız atölyeler "Atölye" süzgecinde
@@ -180,7 +179,9 @@ function TahtaListesi() {
       groups.set(key, [...(groups.get(key) ?? []), b]);
     }
     const order = [...floors, 'Diğer', ...zones, room.many];
-    return [...groups.entries()].sort(([a], [b]) => (order.indexOf(a) === -1 ? 99 : order.indexOf(a)) - (order.indexOf(b) === -1 ? 99 : order.indexOf(b))).map(([title, list]) => ({ title, rows: list }));
+    return [...groups.entries()]
+      .sort(([a], [b]) => (order.indexOf(a) === -1 ? 99 : order.indexOf(a)) - (order.indexOf(b) === -1 ? 99 : order.indexOf(b)))
+      .map(([title, list]) => ({ title, rows: [...list].sort((x, y) => rank(x) - rank(y)) }));
   }, [rows, floors, zones, room.many]);
   const count = {
     // Sınavdaki tahta kilitlidir
@@ -286,19 +287,17 @@ function TahtaListesi() {
       ) : (
         <>
           <MyLessonCard />
-          {/* Bento özet (tasarım A): büyük kutuda kilitli tahta oranı, yanında açık ve sorunlu sayısı */}
+          {/* Bento özet (tasarım 3A): büyük kutuda açık tahta oranı, yanında kapalı (çevrimdışı) ve sorunlu sayısı */}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1.25, borderRadius: 22, padding: 14, backgroundColor: tiles.ink.bg, justifyContent: 'space-between', minHeight: 116 }}>
               <Text style={{ fontSize: font.xs, fontWeight: '700', color: tiles.ink.sub }}>Şu an</Text>
               <View>
-                <Text style={{ fontSize: 34, fontWeight: '800', color: tiles.ink.fg, letterSpacing: -1, lineHeight: 38 }}>{`${count.locked}/${count.total}`}</Text>
-                <Text style={{ fontSize: font.xs, fontWeight: '700', color: tiles.ink.sub }}>
-                  {count.offline ? `tahta kilitli · ${count.offline} çevrimdışı` : 'tahta kilitli'}
-                </Text>
+                <Text style={{ fontSize: 34, fontWeight: '800', color: tiles.ink.fg, letterSpacing: -1, lineHeight: 38 }}>{`${count.open}/${count.total}`}</Text>
+                <Text style={{ fontSize: font.xs, fontWeight: '700', color: tiles.ink.sub }}>tahta açık</Text>
               </View>
             </View>
             <View style={{ flex: 1, gap: 8 }}>
-              <Mini n={count.open} label="açık" bg={tiles.mint.bg} fg={tiles.mint.fg} />
+              <Mini n={count.offline} label="kapalı" bg={tiles.paper.chip} fg={colors.muted} />
               <Mini n={count.trouble} label="sorunlu" bg={count.trouble ? colors.dangerSoft : tiles.paper.chip} fg={count.trouble ? colors.danger : colors.muted} />
             </View>
           </View>
@@ -349,6 +348,11 @@ function TahtaListesi() {
               {error}
             </T>
           )}
+          {bio.error && (
+            <T size={font.md} color={colors.danger}>
+              {bio.error}
+            </T>
+          )}
           {sections.map((sec) => (
             <View key={sec.title} style={{ gap: 8 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, marginHorizontal: 4 }}>
@@ -357,9 +361,19 @@ function TahtaListesi() {
                 </Text>
                 <Text style={{ fontSize: font.sm, fontWeight: '700', color: colors.faint }}>{`${sec.rows.length} tahta`}</Text>
               </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
-                {boxW > 0 && sec.rows.map((b) => <BoardBox key={b.id} b={b} mine={b.id === myBoard} width={boxW} onPress={() => router.push(`/tahta/${b.id}`)} />)}
-              </View>
+              <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+                {sec.rows.map((b, i) => (
+                  <BoardLine
+                    key={b.id}
+                    b={b}
+                    first={i === 0}
+                    mine={b.id === myBoard}
+                    onOpen={bio.lesson?.id === b.id ? () => void bio.unlock() : undefined}
+                    opening={bio.busy}
+                    onPress={() => router.push(`/tahta/${b.id}`)}
+                  />
+                ))}
+              </Card>
             </View>
           ))}
             </>

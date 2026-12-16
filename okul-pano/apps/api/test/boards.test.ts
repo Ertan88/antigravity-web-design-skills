@@ -538,6 +538,11 @@ describe('akıllı tahta', () => {
     expect(cem.map((l) => [l.periodNo, l.periodNos])).toEqual([[3, [3, 4]]]);
     expectStatus(await as('Cem', 'POST', path('boards/preps/link'), LESSON, { date, periodNo: 4, classGroupId: classId, url: 'phet.colorado.edu' }), 201);
     expect((await as('Cem', 'GET', path(`boards/preps?date=${date}`), LESSON)).json()[0].items).toHaveLength(1);
+    // Bir derse en çok 10 içerik (bütün saatleri birlikte)
+    for (let i = 2; i <= 10; i++) expectStatus(await as('Cem', 'POST', path('boards/preps/link'), LESSON, { date, periodNo: 3, classGroupId: classId, url: `phet.colorado.edu/${i}` }), 201);
+    const full = await as('Cem', 'POST', path('boards/preps/link'), LESSON, { date, periodNo: 4, classGroupId: classId, url: 'phet.colorado.edu/11' });
+    expect(full.statusCode).toBe(400);
+    expect(full.json().message).toContain('en çok 10');
     const sent = vi.spyOn(boardHub, 'send');
     try {
       expect((await as('Ayşe', 'POST', path(`boards/${boardId}/unlock`), LESSON)).json()).toMatchObject({ ok: true, as: 'lesson' });

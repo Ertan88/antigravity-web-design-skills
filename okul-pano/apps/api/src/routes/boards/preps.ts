@@ -10,6 +10,9 @@ import { loadExamContext } from '../../lib/examSchedule.ts';
 import { boardLink } from './common.ts';
 import type { Ctx } from './context.ts';
 
+/** Bir derse eklenebilecek en çok içerik (dosya ve bağlantı birlikte); telefon da aynı sayıyı gösterir */
+export const PREP_MAX = 10;
+
 export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, nowFor, base, member, sendPreps } = ctx;
 
@@ -58,6 +61,14 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
     if (date < today || date > max) throw badRequest('Bugünden itibaren bir hafta içindeki derslere içerik eklenir.');
   };
   const prepTarget = z.object({ date: prepDate, periodNo: z.coerce.number().int().min(0).max(20), classGroupId: z.string().regex(UUID_RE) });
+  /** Bir derse en çok PREP_MAX içerik (bütün saatleri birlikte) */
+  async function checkRoom(req: FastifyRequest, t: z.infer<typeof prepTarget>, periodNos: number[], adding = 1) {
+    const have = await db
+      .select({ id: lessonPreps.id })
+      .from(lessonPreps)
+      .where(and(eq(lessonPreps.userId, req.ctx.userId), eq(lessonPreps.date, t.date), eq(lessonPreps.classGroupId, t.classGroupId), inArray(lessonPreps.periodNo, periodNos)));
+    if (have.length + adding > PREP_MAX) throw badRequest(`Bir derse en çok ${PREP_MAX} içerik eklenebilir.`);
+  }
   async function checkLesson(req: FastifyRequest, t: z.infer<typeof prepTarget>) {
     checkPrepDate(req, t.date);
     const g = (await myGroups(req, t.date)).find((x) => inGroup(x, t));
@@ -123,7 +134,9 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.post(`${base}/preps/file`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const q = parse(prepTarget, req.query);
-    const t = { ...q, periodNo: (await checkLesson(req, q)).periodNo };
+    const g = await checkLesson(req, q);
+    await checkRoom(req, q, g.periodNos);
+    const t = { ...q, periodNo: g.periodNo };
     let file;
     try {
       file = await req.file({ limits: { fileSize: BOARD_FILE_MAX_MB * 1024 * 1024, files: 1 } });
@@ -151,6 +164,7 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post(`${base}/preps/link`, { ...member, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = parse(prepTarget.extend({ url: z.string().trim().min(4).max(1000) }), req.body);
     const g = await checkLesson(req, body);
+    await checkRoom(req, body, g.periodNos);
     const href = boardLink(body.url);
     if (!href) throw badRequest('Geçerli bir site adresi yazın (ör. eba.gov.tr).');
     const u = new URL(href);
@@ -173,6 +187,7 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
     const have = await db.select({ name: lessonPreps.name, fileId: lessonPreps.fileId, url: lessonPreps.url }).from(lessonPreps).where(mine(body.to, toGroup.periodNos));
     const fresh = src.filter((p) => !have.some((h) => (p.fileId ? h.fileId === p.fileId : h.url === p.url)));
     if (fresh.length) {
+      await checkRoom(req, body.to, toGroup.periodNos, fresh.length);
       // Dosya ötekinin gününden önce silinmesin: son kullanım günü uzatılır
       const ids = fresh.map((p) => p.fileId).filter((x): x is string => Boolean(x));
       if (ids.length && body.to.date > body.from.date) await db.update(boardFiles).set({ expiresAt: prepExpiry(body.to.date) }).where(inArray(boardFiles.id, ids));
