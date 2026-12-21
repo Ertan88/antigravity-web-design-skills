@@ -83,6 +83,17 @@ export function WeekGrid({
                             </span>
                           ),
                         )}
+                        {editable && (
+                          <button
+                            type="button"
+                            onClick={() => onAdd(day, area)}
+                            aria-label={`${area}, ${WEEKDAY_NAMES[day]} için bir nöbetçi daha ekle`}
+                            title="Nöbetçi ekle"
+                            className="inline-flex size-6 items-center justify-center rounded-lg border border-dashed border-slate-300 text-slate-400 transition hover:border-brand-300 hover:text-brand-700"
+                          >
+                            <Plus className="size-3.5" />
+                          </button>
+                        )}
                       </div>
                     ) : editable ? (
                       <button

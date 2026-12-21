@@ -17,6 +17,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Gün sekmeleri yerine haftalık tablo çıkıyor: satırlar nöbet yerleri, sütunlar Pazartesi–Cuma. Hafta sonuna nöbet girilmişse o gün de sütun oluyor.
 - [ ] Öğretmenin adına basınca düzenleme penceresi açılıyor; pencerede "Sil" onay sorarak siliyor.
 - [ ] Boş hücredeki "+ ekle" gün ve yer dolu olarak ekleme penceresini açıyor.
+- [ ] Dolu hücrede öğretmen adının yanındaki küçük "+" aynı gün ve yere bir nöbetçi daha ekliyor.
 - [ ] Yer adının yanındaki kalem "Nöbet yerleri" penceresini o yerin adı düzenlenir hâlde açıyor.
 - [ ] "Bu ayı temizle" ve dolu aya kopyalama basılı tutarak onaylanıyor.
 - [ ] Taşıma sekmesinde "⋯ Diğer" menüsü servis çizelgesinin Excel işlerini gösteriyor; Müdür Yrd. sekmesinde sağ üstte düğme yok.
