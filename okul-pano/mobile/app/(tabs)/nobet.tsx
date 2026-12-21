@@ -11,7 +11,6 @@ import { addDays, dayTitle } from '../../src/day.ts';
 import { colors, tiles, font } from '../../src/theme.ts';
 import { Badge, Banner, Card, Empty, ErrorNote, heroTop, HolidayCard, Icon, Label, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
-import { DutyAreaRenameSheet } from '../../src/dutyAreaRename.tsx';
 
 /** Nöbet (tasarım 2 ve 10): kendi nöbetlerim ve bugün kim nerede; yetkisi olan boş yere görevlendirir */
 export default function Nobet() {
@@ -41,6 +40,8 @@ export default function Nobet() {
 
 const monthName = (m: string) => new Intl.DateTimeFormat('tr-TR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${m}-15T12:00:00Z`));
 const WEEKDAY_LONG_TR = WEEKDAY_NAMES;
+/** Nöbet yerlerinin renk sırası (sarı "sizin nöbetiniz" vurgusuna, kırmızı uyarıya ayrıldığı için yok) */
+const AREA_TONES = ['sky', 'mint', 'peach', 'lilac'] as const;
 const WEEKDAY_SHORT_TR = ['', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 /** Ayın çizelgesi girilmemişse son girilen ayınki gösterilir: kullanıcı bilsin */
@@ -334,10 +335,7 @@ const workdayOf = (iso: string) => {
  * arasında geçilir. Tatil günleri lila; kullanıcının kendi satırı vurgulu.
  */
 function AllDuties() {
-  const { school, can } = useAuth();
-  const canRename = can('duties.manage');
-  const [renameArea, setRenameArea] = useState<string | null>(null);
-  const [renameNote, setRenameNote] = useState<string | null>(null);
+  const { school } = useAuth();
   const today = useMeToday();
   const start = today.data ? workdayOf(today.data.today) : undefined;
   const [weekOffset, setWeekOffset] = useState(0);
@@ -357,6 +355,13 @@ function AllDuties() {
     }
     return [...map.values()];
   }, [day]);
+
+  // Her nöbet yerinin rengi: haftadaki ilk görünüş sırasına göre (aynı hafta içinde gün değişince yerin rengi değişmez)
+  const areaTone = useMemo(() => {
+    const order: string[] = [];
+    for (const d of week?.days ?? []) for (const e of d.entries) if (!order.includes(normalizeName(e.area))) order.push(normalizeName(e.area));
+    return (area: string) => tiles[AREA_TONES[Math.max(0, order.indexOf(normalizeName(area))) % AREA_TONES.length]!];
+  }, [week]);
 
   const goWeek = (by: number) => {
     setWeekOffset((w) => w + by);
@@ -397,14 +402,14 @@ function AllDuties() {
                 paddingVertical: 8,
                 borderRadius: 14,
                 alignItems: 'center',
-                backgroundColor: on ? colors.primary : hol ? tiles.lilac.bg : colors.card,
+                backgroundColor: on ? tiles.ink.bg : hol ? tiles.lilac.bg : colors.card,
                 borderWidth: 1,
-                borderColor: on ? colors.primary : hol ? tiles.lilac.bg : isToday ? colors.borderStrong : colors.border,
+                borderColor: on ? tiles.ink.bg : hol ? tiles.lilac.bg : isToday ? colors.borderStrong : colors.border,
               }}
             >
-              <Text style={{ fontSize: font.xs, fontWeight: '600', color: on ? colors.onPrimary : hol ? tiles.lilac.fg : colors.muted }}>{WEEKDAY_SHORT_TR[d.weekday]}</Text>
-              <Text style={{ fontSize: font.lg, fontWeight: '800', color: on ? colors.onPrimary : hol ? tiles.lilac.fg : colors.ink }}>{Number(d.date.slice(8))}</Text>
-              <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 2, backgroundColor: isToday ? (on ? colors.onPrimary : colors.primary) : 'transparent' }} />
+              <Text style={{ fontSize: font.xs, fontWeight: '600', color: on ? tiles.ink.sub : hol ? tiles.lilac.fg : colors.muted }}>{WEEKDAY_SHORT_TR[d.weekday]}</Text>
+              <Text style={{ fontSize: font.lg, fontWeight: '800', color: on ? tiles.ink.fg : hol ? tiles.lilac.fg : colors.ink }}>{Number(d.date.slice(8))}</Text>
+              <View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 2, backgroundColor: isToday ? (on ? tiles.ink.fg : colors.primary) : 'transparent' }} />
             </Pressable>
           );
         })}
@@ -415,13 +420,13 @@ function AllDuties() {
       ) : (
         <>
           {day.supervisor && (
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Icon name="person-circle-outline" size={22} color={colors.primary} />
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: tiles.mint.bg, borderColor: tiles.mint.bg }}>
+              <Icon name="person-circle-outline" size={22} color={tiles.mint.fg} />
               <View style={{ flex: 1 }}>
-                <T size={font.sm} color={colors.muted} weight="600">
+                <T size={font.sm} color={tiles.mint.sub} weight="600">
                   Nöbetçi Md. Yrd.
                 </T>
-                <T size={font.base} weight="800">
+                <T size={font.base} weight="800" color={tiles.mint.fg}>
                   {day.supervisor}
                 </T>
               </View>
@@ -443,31 +448,23 @@ function AllDuties() {
               <Card style={{ paddingVertical: 4, gap: 0, overflow: 'hidden' }}>
                 {areas.map((list, i) => {
                   const mine = list.some((e) => (e.substitute?.teacherId ?? e.teacherId) === school?.teacherId);
+                  const tone = areaTone(list[0]!.area);
                   return (
                     <View
                       key={list[0]!.dutyId}
-                      style={{ paddingVertical: 12, paddingHorizontal: 16, marginHorizontal: -16, gap: 3, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, backgroundColor: mine ? tiles.sun.bg : 'transparent' }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 16, marginHorizontal: -16, borderTopWidth: i ? 1 : 0, borderTopColor: colors.divider, backgroundColor: mine ? tiles.sun.bg : 'transparent' }}
                     >
-                      <T size={font.base} weight="800" color={mine ? tiles.sun.fg : colors.ink}>
-                        {list.map((e) => (e.substitute ? `${e.substitute.teacherName} (yerine)` : e.onLeave ? `${e.teacherName} (izinli)` : e.teacherName)).join(', ')}
-                        {mine ? ' · siz' : ''}
-                      </T>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Icon name="location-outline" size={14} color={mine ? tiles.sun.fg : colors.muted} />
-                        <T size={font.md} weight="600" color={mine ? tiles.sun.sub : colors.muted} style={{ flexShrink: 1 }}>
+                      <View style={{ width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: mine ? 'transparent' : tone.bg }}>
+                        <Icon name="location-outline" size={18} color={mine ? tiles.sun.fg : tone.fg} />
+                      </View>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <T size={font.base} weight="800" color={mine ? tiles.sun.fg : colors.ink}>
+                          {list.map((e) => (e.substitute ? `${e.substitute.teacherName} (yerine)` : e.onLeave ? `${e.teacherName} (izinli)` : e.teacherName)).join(', ')}
+                          {mine ? ' · siz' : ''}
+                        </T>
+                        <T size={font.md} weight="600" color={mine ? tiles.sun.sub : colors.muted}>
                           {list[0]!.area}
                         </T>
-                        {canRename && (
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`${list[0]!.area} adını değiştir`}
-                            hitSlop={10}
-                            onPress={() => setRenameArea(list[0]!.area)}
-                            style={{ marginLeft: 4, width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong }}
-                          >
-                            <Icon name="create-outline" size={14} color={colors.primary} />
-                          </Pressable>
-                        )}
                       </View>
                     </View>
                   );
@@ -477,12 +474,6 @@ function AllDuties() {
           )}
         </>
       )}
-      {renameNote && (
-        <T size={font.sm} color={colors.success}>
-          {renameNote}
-        </T>
-      )}
-      <DutyAreaRenameSheet from={renameArea} onClose={() => setRenameArea(null)} onDone={setRenameNote} />
     </>
   );
 }

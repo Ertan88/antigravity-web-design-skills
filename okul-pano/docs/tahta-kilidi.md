@@ -612,8 +612,8 @@ süresi bitince doğru şekilde kilitleniyordu.
   (idare ve tahta sorumluları). Ad değişince o alandaki bütün tahtalar ve kat planındaki aynı adlı alan birlikte yeni adı
   alır. Yazılan ad başka bir alanda varsa iki alan birleşir (uyarı gösterilir); çizimi olmayan eski plan alanı silinir.
   Kat adları burada değiştirilmez: kat listesi nöbet yerlerinden gelir ve o katın nöbetçisi tahtayı bu adla açar.
-- **Kat (nöbet yeri) adını değiştirme:** Nöbet Çizelgesi › "Nöbet yerleri" penceresinde (telefonda okul nöbet listesinde
-  yer adının yanındaki kalem; yalnızca nöbet yetkisi olan). Ad geçerli ay ve sonraki aylarda değişir, geçmiş aylar kayıt
+- **Kat (nöbet yeri) adını değiştirme:** yalnızca panelde, Nöbet Çizelgesi › "Nöbet yerleri" penceresinde ya da
+  haftalık tablodaki yer adının yanındaki kalemle (nöbet yetkisi olan). Telefonda ad değiştirilmez. Ad geçerli ay ve sonraki aylarda değişir, geçmiş aylar kayıt
   olarak kalır. Aynı adlı kattaki sınıf tahtaları, kat planındaki alan ve "bina dışı" listesi de yeni adı alır; yazılan ad
   başka bir yerin adıysa iki yer birleşir (uyarı gösterilir). Tahtanın kat listesi de geçerli ay ve sonrasındaki
   nöbet yerlerinden gelir; eski aylarda kalan adlar listede görünmez.

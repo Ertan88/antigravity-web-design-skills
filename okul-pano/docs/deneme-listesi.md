@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 21 Aralık 2026 (Telefonda renkli nöbet çizelgesi; mobil 1.54.62)
+
+- [ ] Telefon › Nöbet çizelgesi (ve öğretmende "Kim Nerede"): düzen aynı; her nöbet yerinin solunda kendi renginde konum simgesi var (mavi, yeşil, turuncu, mor sırayla). Aynı hafta içinde gün değişince yerin rengi değişmiyor.
+- [ ] Seçili gün petrol yeşili, Nöbetçi Md. Yrd. kartı yeşil; sizin nöbetiniz sarı satır olarak kalıyor.
+- [ ] Yer adının yanındaki kalem kalktı; idarede de telefondan yer adı değiştirilemiyor (panelden değişiyor).
+- [ ] Açık ve koyu temada renkler okunuyor.
+
 ## 21 Aralık 2026 (Nöbet Çizelgesi sayfası yeni düzen: haftalık tablo)
 
 - [ ] Panel › Nöbet Çizelgesi: sağ üstte yalnızca "⋯ Diğer" ve "Nöbet ekle" var; açıklama tek satır.
