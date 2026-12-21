@@ -1,72 +1,29 @@
-import { dutySchema, holidayFullName, labelOf, WEEKDAY_NAMES, WEEKDAY_SHORT, type Labels, errorText } from '@okulpano/shared';
+import { dutySchema, holidayFullName, labelOf, WEEKDAY_NAMES, type Labels, errorText } from '@okulpano/shared';
 import clsx from 'clsx';
-import { Bus, CalendarDays, CopyPlus, MapPin, ShieldCheck, UserCog } from '../components/icons.tsx';
+import { Bus, CalendarDays, CopyPlus, Eraser, FileDown, FileSpreadsheet, MapPin, Plus, ShieldCheck, Upload, UserCog } from '../components/icons.tsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CrudPage } from '../components/CrudPage.tsx';
-import { ExcelButtons } from '../components/ExcelButtons.tsx';
+import { useExcelDownload } from '../components/ExcelButtons.tsx';
+import { confirm } from '../components/confirm.tsx';
+import { MoreMenu, type MenuItem } from '../components/platformUi.tsx';
 import { ExcelImportDialog, NewTeachersOption, type ImportPreview } from '../components/ExcelImportDialog.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Badge, Card, Field, Input, Select } from '../components/ui.tsx';
+import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
-import { nameMap, useList, useSchool, useSchoolPath, type Duty, type Teacher } from '../lib/data.ts';
+import { nameMap, useList, useResource, useSchool, useSchoolPath, type Duty, type Teacher } from '../lib/data.ts';
 import { TransportImport, TransportView, useTransportMonth } from './Transport.tsx';
 import { ClearMonthButton, currentMonth, filledCount, MonthNav, monthLabel, SupervisorCalendar, type DutySupervisor } from './duties/calendar.tsx';
 import { MonthChoice, type MonthResolution } from './duties/MonthChoice.tsx';
 import { AreasModal } from './duties/AreasModal.tsx';
+import { WeekGrid } from './duties/WeekGrid.tsx';
 
 type Form = { month: string; weekday: number; area: string; teacherId: string; sortOrder: number };
 
 const todayWeekday = () => ((new Date().getDay() + 6) % 7) + 1;
 const WEEKDAYS = [1, 2, 3, 4, 5];
-
-/** Gün seçici: her gün bir kart; nöbetçi sayısı ve bugünün işareti */
-function DayBar({ value, onChange, counts }: { value: number; onChange: (d: number) => void; counts: Record<number, number> }) {
-  const today = todayWeekday();
-  const max = Math.max(1, ...WEEKDAYS.map((d) => counts[d] ?? 0));
-  return (
-    <div className="grid grid-cols-5 gap-1.5 sm:gap-2" role="tablist" aria-label="Gün">
-      {WEEKDAYS.map((d) => {
-        const active = d === value;
-        const n = counts[d] ?? 0;
-        return (
-          <button
-            key={d}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(d)}
-            className={clsx(
-              'group relative overflow-hidden rounded-2xl px-2 py-2.5 text-left transition-all sm:px-3.5 sm:py-3',
-              active
-                ? 'bg-brand-600 text-white'
-                : 'bg-slate-50 text-slate-700 ring-1 ring-slate-200/80 hover:bg-surface hover:ring-brand-200',
-            )}
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-xs-plus font-semibold sm:text-sm">
-                <span className="sm:hidden">{WEEKDAY_SHORT[d]}</span>
-                <span className="hidden sm:inline">{WEEKDAY_NAMES[d]}</span>
-              </span>
-              {d === today && (
-                <span className={clsx('size-1.5 shrink-0 rounded-full', active ? 'bg-surface' : 'bg-emerald-500')} title="Bugün" />
-              )}
-            </div>
-            <div className={clsx('mt-0.5 text-xs tabular-nums', active ? 'text-white/80' : 'text-slate-500')}>
-              <span className="sm:hidden">{n || '—'}</span>
-              <span className="hidden sm:inline">{n ? `${n} nöbetçi` : 'Nöbet yok'}</span>
-            </div>
-            <div className={clsx('mt-2 h-1 overflow-hidden rounded-full', active ? 'bg-white/25' : 'bg-slate-200/80')}>
-              <div className={clsx('h-full rounded-full', active ? 'bg-surface' : 'bg-brand-400')} style={{ width: `${(n / max) * 100}%` }} />
-            </div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 type View = 'duties' | 'supervisor' | 'transport';
 /** Adresteki ?bolum= ile açılacak sekme (eski /tasimali adresi buraya yönlenir) */
@@ -273,7 +230,6 @@ function DutyExcelImport({ file, onClose, onSaved }: { file: File | null; onClos
 }
 
 export function Duties() {
-  const [day, setDay] = useState(() => Math.min(todayWeekday(), 5));
   const [excelFile, setExcelFile] = useState<File | null>(null);
   const [month, setMonth] = useState(currentMonth);
   const [params, setParams] = useSearchParams();
@@ -284,6 +240,7 @@ export function Duties() {
   };
   const [transportFile, setTransportFile] = useState<File | null>(null);
   const { can, schoolId } = useAuth();
+  const manage = can('duties.manage');
   const school = useSchool();
   const hasTransport = Boolean(school.data?.settings.hasTransport);
   const transport = useTransportMonth(month);
@@ -299,19 +256,37 @@ export function Duties() {
   const dutiesPath = useSchoolPath('duties');
   const teachers = useList<Teacher>('teachers');
   const duties = useList<Duty>('duties');
+  const ops = useResource<Duty>('duties', 'Nöbet');
   const qc = useQueryClient();
   const toast = useToast();
   const names = nameMap(teachers.data, (t) => t.fullName);
   const areas = [...new Set((duties.data ?? []).map((d) => d.area))].sort((a, b) => a.localeCompare(b, 'tr'));
-  const [areasOpen, setAreasOpen] = useState(false);
+  const [areasOpen, setAreasOpen] = useState<{ initial: string | null } | null>(null);
+  const [openRequest, setOpenRequest] = useState<{ values: Form; key: number } | null>(null);
+  const [editRequest, setEditRequest] = useState<{ id: string; key: number } | null>(null);
+  const dutyFile = useRef<HTMLInputElement>(null);
+  const transportInput = useRef<HTMLInputElement>(null);
+  const dutyExcel = useExcelDownload({ basePath: dutiesPath, module: 'Nöbet Çizelgesi', period: monthLabel(month), query: `month=${month}` });
+  const transportExcel = useExcelDownload({ basePath: transportPath, module: 'Servis Nöbet Çizelgesi', period: monthLabel(month), query: `month=${month}` });
   // Nöbet listesi aya bağlıdır: seçili ayın listesi gösterilir
   const monthDuties = (duties.data ?? []).filter((d) => d.month === month);
-  const counts = monthDuties.reduce<Record<number, number>>((acc, d) => ({ ...acc, [d.weekday]: (acc[d.weekday] ?? 0) + 1 }), {});
   const otherMonths = [...new Set((duties.data ?? []).map((d) => d.month))].filter((m) => m !== month).sort();
   // Kopyalamak için en yakın ay: önceki aylardan en sonuncusu, yoksa sonraki ilk ay
   const copySource = otherMonths.filter((m) => m < month).pop() ?? otherMonths[0] ?? null;
   const refresh = () => qc.invalidateQueries({ queryKey: [schoolId, 'duties'] });
   const copyFrom = async (from: string) => {
+    if (
+      monthDuties.length &&
+      !(await confirm({
+        title: `${monthLabel(from)} listesi kopyalansın mı?`,
+        message: `${monthLabel(month)} listesindeki ${monthDuties.length} nöbet silinir, yerine ${monthLabel(from)} listesi gelir.`,
+        tone: 'danger',
+        confirmLabel: 'Kopyala',
+        hold: true,
+        holdLabel: 'Kopyalamak için basılı tutun',
+      }))
+    )
+      return;
     try {
       const res = await api<{ copied: number }>(`${dutiesPath}/copy`, { method: 'POST', body: { from, to: month } });
       await refresh();
@@ -320,6 +295,62 @@ export function Duties() {
       toast.error(errorText(err, 'Kopyalanamadı'));
     }
   };
+  const clearMonth = async () => {
+    const ok = await confirm({
+      title: `${monthLabel(month)} nöbet listesi silinsin mi?`,
+      message: `${monthDuties.length} nöbet silinir. Bu işlem geri alınamaz.`,
+      tone: 'danger',
+      confirmLabel: 'Temizle',
+      hold: true,
+      holdLabel: 'Temizlemek için basılı tutun',
+    });
+    if (!ok) return;
+    try {
+      const res = await api<{ removed: number }>(`${dutiesPath}/clear`, { method: 'POST', body: { month } });
+      await refresh();
+      toast.success(`${res.removed} nöbet silindi`);
+    } catch (err) {
+      toast.error(errorText(err, 'Silinemedi'));
+    }
+  };
+  // Yeni nöbetin sırası: aynı yer başka günde varsa onun sırası (panoda yerler hep aynı sırada çıkar), yoksa en sona
+  const orderFor = (area: string) =>
+    monthDuties.find((d) => d.area === area)?.sortOrder ?? Math.max(0, ...monthDuties.map((d) => d.sortOrder)) + 1;
+  const add = (weekday = Math.min(todayWeekday(), 5), area = '') =>
+    setOpenRequest({ values: { month, weekday, area, teacherId: '', sortOrder: area ? orderFor(area) : Math.max(0, ...monthDuties.map((d) => d.sortOrder)) + 1 }, key: Date.now() });
+
+  const dutyMenu: MenuItem[] = [
+    { label: 'Nöbet yerleri', icon: <MapPin className="size-4" />, onClick: () => setAreasOpen({ initial: null }), hidden: !manage || !areas.length },
+    {
+      label: copySource ? `${monthLabel(copySource)} listesini kopyala` : '',
+      icon: <CopyPlus className="size-4" />,
+      onClick: () => copySource && void copyFrom(copySource),
+      hidden: !manage || !copySource,
+    },
+    { label: "Excel'den yükle", icon: <Upload className="size-4" />, onClick: () => dutyFile.current?.click(), hidden: !manage },
+    { label: "Excel'e aktar", icon: <FileDown className="size-4" />, onClick: () => void dutyExcel.download('export') },
+    { label: 'Örnek şablon', icon: <FileSpreadsheet className="size-4" />, onClick: () => void dutyExcel.download('template'), hidden: !manage },
+    { label: 'Bu ayı temizle', icon: <Eraser className="size-4" />, onClick: () => void clearMonth(), danger: true, hidden: !manage || !monthDuties.length },
+  ];
+  const transportMenu: MenuItem[] = [
+    { label: "Excel'den yükle", icon: <Upload className="size-4" />, onClick: () => transportInput.current?.click(), hidden: !manage },
+    { label: "Excel'e aktar", icon: <FileDown className="size-4" />, onClick: () => void transportExcel.download('export') },
+    { label: 'Örnek şablon', icon: <FileSpreadsheet className="size-4" />, onClick: () => void transportExcel.download('template'), hidden: !manage },
+  ];
+  const fileInput = (ref: React.RefObject<HTMLInputElement | null>, onFile: (f: File) => void) => (
+    <input
+      ref={ref}
+      type="file"
+      accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      className="hidden"
+      aria-label="Excel dosyası seç"
+      onChange={(e) => {
+        const f = e.target.files?.[0];
+        if (f) onFile(f);
+        e.target.value = '';
+      }}
+    />
+  );
 
   return (
     <>
@@ -327,7 +358,7 @@ export function Duties() {
         resource="duties"
         label="Nöbet"
         title="Nöbet Çizelgesi"
-        description="Nöbet yerleri ve öğretmenler, nöbetçi müdür yardımcısı ve taşımalı eğitim görevlileri tek sayfada. Excel düğmeleri açık olan sekmenin çizelgesiyle çalışır; ayı sağdan seçin."
+        description="Nöbet yerleri, nöbetçi müdür yardımcısı ve taşımalı eğitim görevlileri"
         tabs={
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <ViewTabs
@@ -360,7 +391,7 @@ export function Duties() {
                   <h2 className="text-sm font-semibold text-ink">{monthLabel(month)} · {labelOf(school.data?.settings.labels, 'supervisor')}</h2>
                   <p className="text-xs text-slate-500">İsmi yazıp çıkın, kendiliğinden kaydedilir. Panoda o günün ismi nöbetçi öğretmenler kartında görünür.</p>
                 </div>
-                {can('duties.manage') && (supervisors.data?.length ?? 0) > 0 && (
+                {manage && (supervisors.data?.length ?? 0) > 0 && (
                   <div className="ml-auto">
                     <ClearMonthButton
                       month={month}
@@ -374,92 +405,90 @@ export function Duties() {
                   </div>
                 )}
               </div>
-              <SupervisorCalendar month={month} editable={can('duties.manage')} />
+              <SupervisorCalendar month={month} editable={manage} />
             </Card>
-          ) : undefined
+          ) : (
+            <Card className="overflow-hidden">
+              {duties.isLoading ? (
+                <Spinner />
+              ) : monthDuties.length === 0 ? (
+                <EmptyState
+                  icon={<ShieldCheck className="size-6" />}
+                  title={`${monthLabel(month)} için nöbet listesi yok`}
+                  description="Bu ayın çizelgesini Excel'den yükleyin, başka bir aydan kopyalayın ya da tek tek ekleyin. Pano, bu ayın listesi gelene kadar en son ayın listesini gösterir."
+                  action={
+                    manage && (
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button icon={<Plus className="size-4" />} onClick={() => add()}>
+                          Nöbet ekle
+                        </Button>
+                        {copySource && (
+                          <Button variant="secondary" icon={<CopyPlus className="size-4" />} onClick={() => void copyFrom(copySource)}>
+                            {monthLabel(copySource)} listesini kopyala
+                          </Button>
+                        )}
+                      </div>
+                    )
+                  }
+                />
+              ) : (
+                <WeekGrid
+                  duties={monthDuties}
+                  names={names}
+                  editable={manage}
+                  onEdit={(id) => setEditRequest({ id, key: Date.now() })}
+                  onAdd={(weekday, area) => add(weekday, area)}
+                  onRename={(area) => setAreasOpen({ initial: area })}
+                />
+              )}
+            </Card>
+          )
         }
         permission="duties.manage"
         icon={<ShieldCheck className="size-6" />}
-        emptyTitle={monthDuties.length ? `${WEEKDAY_NAMES[day]} için nöbet girilmemiş` : `${monthLabel(month)} için nöbet listesi yok`}
-        emptyText={
-          monthDuties.length
-            ? 'Nöbet yerlerini (Zemin Kat, Bahçe, Kantin…) ve öğretmenleri ekleyin.'
-            : "Bu ayın çizelgesini Excel'den yükleyin, başka bir aydan kopyalayın ya da tek tek ekleyin. Pano, bu ayın listesi gelene kadar en son ayın listesini gösterir."
-        }
+        emptyTitle={`${monthLabel(month)} için nöbet listesi yok`}
+        emptyText=""
         addLabel="Nöbet ekle"
-        reorderable
+        openRequest={openRequest}
+        editRequest={editRequest}
+        modalFooterStart={(editing, close) =>
+          editing && (
+            <Button
+              variant="delete"
+              onClick={async () => {
+                const ok = await confirm({ title: 'Bu nöbet silinsin mi?', message: 'Bu işlem geri alınamaz.', tone: 'danger', confirmLabel: 'Sil' });
+                if (!ok) return;
+                close();
+                ops.remove.mutate(editing.id);
+              }}
+            >
+              Sil
+            </Button>
+          )
+        }
         headerActions={
           view === 'transport' && showTransport ? (
             hasTransport && (
-              <ExcelButtons
-                basePath={transportPath}
-                module="Servis Nöbet Çizelgesi"
-                period={monthLabel(month)}
-                canImport={can('duties.manage')}
-                onFile={setTransportFile}
-                query={`month=${month}`}
-              />
+              <>
+                <MoreMenu text="Diğer" label="Diğer işlemler" items={transportMenu} />
+                {fileInput(transportInput, setTransportFile)}
+              </>
             )
-          ) : (
-            <ExcelButtons
-              basePath={dutiesPath}
-              module="Nöbet Çizelgesi"
-              period={monthLabel(month)}
-              canImport={can('duties.manage')}
-              onFile={setExcelFile}
-              query={`month=${month}`}
-            />
-          )
+          ) : view === 'duties' ? (
+            <>
+              <MoreMenu text="Diğer" label="Diğer işlemler" items={dutyMenu} width={260} />
+              {fileInput(dutyFile, setExcelFile)}
+              {manage && (
+                <Button icon={<Plus className="size-4" />} onClick={() => add()}>
+                  Nöbet ekle
+                </Button>
+              )}
+            </>
+          ) : undefined
         }
         schema={dutySchema}
-        toolbar={
-          <div className="space-y-3">
-            <DayBar value={day} onChange={setDay} counts={counts} />
-            {can('duties.manage') && (monthDuties.length > 0 || copySource) && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  {copySource && (
-                    <button
-                      type="button"
-                      onClick={() => void copyFrom(copySource)}
-                      className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
-                    >
-                      <CopyPlus className="size-3.5" />
-                      {monthLabel(copySource)} listesini {monthDuties.length ? 'bu ayın yerine ' : ''}kopyala
-                    </button>
-                  )}
-                  {areas.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setAreasOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
-                    >
-                      <MapPin className="size-3.5" />
-                      Nöbet yerleri
-                    </button>
-                  )}
-                </div>
-                {monthDuties.length > 0 && (
-                  <ClearMonthButton
-                    month={month}
-                    what="nöbet listesi"
-                    onConfirm={async () => {
-                      const res = await api<{ removed: number }>(`${dutiesPath}/clear`, { method: 'POST', body: { month } });
-                      await refresh();
-                      toast.success(`${res.removed} nöbet silindi`);
-                    }}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        }
-        select={(rows) => rows.filter((r) => r.month === month && r.weekday === day)}
-        columns={[
-          { header: 'Nöbet yeri', cell: (r) => <span className="font-medium text-slate-600">{r.area}</span> },
-          { header: 'Öğretmen', cell: (r) => <span className="font-semibold text-ink">{names.get(r.teacherId) ?? '—'}</span> },
-        ]}
-        emptyForm={() => ({ month, weekday: day, area: '', teacherId: '', sortOrder: (counts[day] ?? 0) + 1 })}
+        columns={[]}
+        emptyForm={() => ({ month, weekday: Math.min(todayWeekday(), 5), area: '', teacherId: '', sortOrder: 1 })}
         toForm={(r) => ({ month: r.month, weekday: r.weekday, area: r.area, teacherId: r.teacherId, sortOrder: r.sortOrder })}
         toPayload={(f) => f}
         renderForm={({ values: v, set, errors }) => (
@@ -507,7 +536,7 @@ export function Duties() {
       />
       <DutyExcelImport file={excelFile} onClose={() => setExcelFile(null)} onSaved={setMonth} />
       <TransportImport file={transportFile} onClose={() => setTransportFile(null)} onSaved={setMonth} />
-      <AreasModal open={areasOpen} onClose={() => setAreasOpen(false)} />
+      <AreasModal open={Boolean(areasOpen)} initial={areasOpen?.initial} onClose={() => setAreasOpen(null)} />
     </>
   );
 }

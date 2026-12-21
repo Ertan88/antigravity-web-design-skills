@@ -1,6 +1,6 @@
 import { errorText } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pencil } from '../../components/icons.tsx';
 import { useToast } from '../../components/Toast.tsx';
 import { Alert, Button, IconButton, Input, Modal } from '../../components/ui.tsx';
@@ -18,7 +18,7 @@ const key = (s: string) => s.toLocaleUpperCase('tr').replace(/\s+/g, '');
  * Nöbet yerleri: geçerli aydan başlayarak bütün yerler ve kaç nöbette geçtikleri. Kalemle yerin adı değiştirilir;
  * aynı adlı kattaki sınıf tahtaları ve kat planı da yeni adı alır (sunucu: duties/areas/rename).
  */
-export function AreasModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AreasModal({ open, onClose, initial }: { open: boolean; onClose: () => void; /** Açılınca doğrudan adı düzenlenecek yer (tablodaki kalem) */ initial?: string | null }) {
   const path = useSchoolPath('duties');
   const { schoolId } = useAuth();
   const qc = useQueryClient();
@@ -36,6 +36,9 @@ export function AreasModal({ open, onClose }: { open: boolean; onClose: () => vo
     setName(n);
     setError(null);
   };
+  useEffect(() => {
+    if (open && initial) start(initial);
+  }, [open, initial]);
   const close = () => {
     setEditing(null);
     setError(null);

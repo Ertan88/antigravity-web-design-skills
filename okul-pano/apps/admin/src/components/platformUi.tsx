@@ -52,8 +52,8 @@ export interface MenuItem {
   hidden?: boolean;
 }
 
-/** ⋯ düğmesi ve açılır işlem menüsü */
-export function MoreMenu({ label, items, width = 240 }: { label: string; items: MenuItem[]; width?: number }) {
+/** ⋯ düğmesi ve açılır işlem menüsü; `text` verilirse yazılı düğme olur (ör. sayfa başlığında "⋯ Diğer") */
+export function MoreMenu({ label, items, width = 240, text }: { label: string; items: MenuItem[]; width?: number; text?: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const shown = items.filter((x) => !x.hidden);
@@ -62,13 +62,19 @@ export function MoreMenu({ label, items, width = 240 }: { label: string; items: 
       <button
         ref={ref}
         type="button"
-        aria-label={label}
+        aria-label={text ? undefined : label}
+        title={text ? label : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-100 hover:text-ink dark:hover:bg-white/10"
+        className={
+          text
+            ? 'inline-flex h-10 items-center gap-2 rounded-full bg-surface px-5 text-sm font-bold whitespace-nowrap text-ink ring-1 ring-slate-200 transition hover:bg-slate-100 hover:ring-slate-300'
+            : 'inline-flex size-8 shrink-0 items-center justify-center rounded-full text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-100 hover:text-ink dark:hover:bg-white/10'
+        }
       >
         <Dots className="size-4" />
+        {text}
       </button>
       <Popover anchor={ref.current} open={open} onClose={() => setOpen(false)} width={width}>
         <div role="menu" className="grid gap-0.5">

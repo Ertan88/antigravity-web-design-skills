@@ -3,6 +3,18 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 21 Aralık 2026 (Nöbet Çizelgesi sayfası yeni düzen: haftalık tablo)
+
+- [ ] Panel › Nöbet Çizelgesi: sağ üstte yalnızca "⋯ Diğer" ve "Nöbet ekle" var; açıklama tek satır.
+- [ ] "⋯ Diğer" menüsünde Nöbet yerleri, önceki ayın listesini kopyalama, Excel'den yükle, Excel'e aktar, Örnek şablon ve kırmızı "Bu ayı temizle" var. Yetkisi olmayan yalnızca "Excel'e aktar"ı görüyor.
+- [ ] Gün sekmeleri yerine haftalık tablo çıkıyor: satırlar nöbet yerleri, sütunlar Pazartesi–Cuma. Hafta sonuna nöbet girilmişse o gün de sütun oluyor.
+- [ ] Öğretmenin adına basınca düzenleme penceresi açılıyor; pencerede "Sil" onay sorarak siliyor.
+- [ ] Boş hücredeki "+ ekle" gün ve yer dolu olarak ekleme penceresini açıyor.
+- [ ] Yer adının yanındaki kalem "Nöbet yerleri" penceresini o yerin adı düzenlenir hâlde açıyor.
+- [ ] "Bu ayı temizle" ve dolu aya kopyalama basılı tutarak onaylanıyor.
+- [ ] Taşıma sekmesinde "⋯ Diğer" menüsü servis çizelgesinin Excel işlerini gösteriyor; Müdür Yrd. sekmesinde sağ üstte düğme yok.
+- [ ] Telefon genişliğinde tablo yana kayıyor, nöbet yeri sütunu sabit kalıyor. Açık ve koyu temada okunuyor.
+
 ## 21 Aralık 2026 (Nöbet yerinin adı, izinde boş nöbet yeri, "Nöbetiniz düştü"; mobil 1.54.61)
 
 - [ ] Panel › Nöbet Çizelgesi › "Nöbet yerleri": bu ay ve sonrasındaki yerler, nöbet sayılarıyla listeleniyor; kalemle ad değişiyor, bildirimde nöbet ve tahta sayısı yazıyor.

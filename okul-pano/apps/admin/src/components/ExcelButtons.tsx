@@ -6,6 +6,27 @@ import { useSchool } from '../lib/data.ts';
 import { useToast } from './Toast.tsx';
 import { Button } from './ui.tsx';
 
+/** Excel şablonunu ve dışa aktarımı indirir (ExcelButtons ve menüdeki Excel işleri ortak kullanır) */
+export function useExcelDownload({ basePath, module, period, query }: { basePath: string; module: string; period?: string; query?: string }) {
+  const toast = useToast();
+  const school = useSchool();
+  const [busy, setBusy] = useState<'template' | 'export' | null>(null);
+  const download = async (kind: 'template' | 'export') => {
+    setBusy(kind);
+    try {
+      await downloadFile(
+        `${basePath}/${kind}${query ? `?${query}` : ''}`,
+        excelFileName(kind === 'template' ? undefined : school.data?.name, `${module}${kind === 'template' ? ' Şablonu' : ''}${period ? ` (${period})` : ''}`),
+      );
+    } catch (err) {
+      toast.error(errorText(err, 'İndirilemedi'));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return { busy, download };
+}
+
 /**
  * Sayfa başlığındaki Excel düğmeleri: yükle, dışa aktar, örnek şablon.
  * `basePath` altında /template, /export ve /import/preview uç noktaları beklenir.
@@ -31,24 +52,8 @@ export function ExcelButtons({
   /** Liste üstündeki araç çubuğunda küçük düğmeler */
   size?: 'sm';
 }) {
-  const toast = useToast();
-  const school = useSchool();
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<'template' | 'export' | null>(null);
-
-  const download = async (kind: 'template' | 'export') => {
-    setBusy(kind);
-    try {
-      await downloadFile(
-        `${basePath}/${kind}${query ? `?${query}` : ''}`,
-        excelFileName(kind === 'template' ? undefined : school.data?.name, `${module}${kind === 'template' ? ' Şablonu' : ''}${period ? ` (${period})` : ''}`),
-      );
-    } catch (err) {
-      toast.error(errorText(err, 'İndirilemedi'));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const { busy, download } = useExcelDownload({ basePath, module, period, query });
 
   return (
     <>

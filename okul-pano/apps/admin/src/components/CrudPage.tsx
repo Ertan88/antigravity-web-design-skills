@@ -72,6 +72,10 @@ export interface CrudPageProps<T extends { id: string }, F extends Record<string
   renderModal?: (api: ModalApi<T, F>) => ReactNode;
   /** Dışarıdan yeni kayıt penceresini hazır değerlerle açar (ör. taslaktan devam); `key` her istekte değişir */
   openRequest?: { values: F; key: number } | null;
+  /** Dışarıdan bir kaydın düzenleme penceresini açar (ör. haftalık tablodaki öğretmen); `key` her istekte değişir */
+  editRequest?: { id: string; key: number } | null;
+  /** Düzenleme penceresinin alt satırında solda (ör. Sil); `close` pencereyi kapatır */
+  modalFooterStart?: (editing: T | null, close: () => void) => ReactNode;
   /** Satır değiştirilebilir mi (düzenle, sil, yayın anahtarı); false ise yerine `lockedReason` ipucu görünür */
   rowEditable?: (row: T) => boolean;
   lockedReason?: string;
@@ -127,6 +131,12 @@ export function CrudPage<T extends { id: string; isActive?: boolean }, F extends
     setOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.openRequest?.key]);
+  useEffect(() => {
+    if (!p.editRequest) return;
+    const row = list.data?.find((r) => r.id === p.editRequest?.id);
+    if (row && rowOk(row)) openEdit(row);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.editRequest?.key]);
   const openEdit = (row: T) => {
     setEditing(row);
     form.reset(p.toForm(row));
@@ -320,6 +330,7 @@ export function CrudPage<T extends { id: string; isActive?: boolean }, F extends
         size={p.modalSize}
         footer={
           <>
+            {p.modalFooterStart && <div className="mr-auto">{p.modalFooterStart(editing, () => setOpen(false))}</div>}
             <Button variant="secondary" onClick={() => setOpen(false)}>
               Vazgeç
             </Button>
