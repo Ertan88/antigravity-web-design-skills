@@ -40,8 +40,8 @@ export default function Nobet() {
 
 const monthName = (m: string) => new Intl.DateTimeFormat('tr-TR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${m}-15T12:00:00Z`));
 const WEEKDAY_LONG_TR = WEEKDAY_NAMES;
-/** Nöbet yerlerinin renk sırası (sarı "sizin nöbetiniz" vurgusuna, kırmızı uyarıya ayrıldığı için yok) */
-const AREA_TONES = ['sky', 'mint', 'peach', 'lilac'] as const;
+/** Nöbet yerlerinin renk sırası (sarı "sizin nöbetiniz" vurgusuna ayrıldığı için yok) */
+const AREA_TONES = ['sky', 'mint', 'peach', 'lilac', 'rose'] as const;
 const WEEKDAY_SHORT_TR = ['', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 /** Ayın çizelgesi girilmemişse son girilen ayınki gösterilir: kullanıcı bilsin */
