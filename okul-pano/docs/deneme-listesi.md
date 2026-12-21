@@ -3,6 +3,17 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 21 Aralık 2026 (Tahta güncelleme ve uzaktan kapatma düzeltmeleri; tahta 0.30.1)
+
+- [ ] Daha önce "güncelleme kuruluyor" diyerek kapanmayan tahtaya (0.30.1 kurulduktan sonra) Kapat gönderilince tahta kapanıyor.
+- [ ] Gerçekten Pardus güncellemesi kurulurken Kapat gönderilince yine "güncelleme kuruluyor" deniyor ve tahta kapanmıyor.
+- [ ] "Yeniden başlatma bekliyor" görünen tahta kapatılıp açılınca gösterge ve öğretmen bildirimi kalkıyor; panel kartında da "yeniden başlatılacak" yazmıyor.
+- [ ] Pardus güncellemesinden sonra kilitli tahta ilk uygun teneffüste (en az 4 dakika kalmışken) ya da ders bitince yeniden başlıyor.
+- [ ] Kilidi olmayan tahta teneffüste yeniden başlamıyor; derslerden önce ya da sonra yeniden başlıyor.
+- [ ] Güncel tahtada kart menüsünden "Şimdi güncelle": "10-A tahtası güncel (sürüm …). Güncelleme gerekmiyor." gibi tahtanın adıyla yazıyor.
+- [ ] Eski sürümdeki bağlı tahtada: "… tahtasına güncelleme isteği gönderildi. Tahta uygun anda kendisi kurar."; kapalı tahtada "… tahtası çevrimdışı. Açılınca kendisi güncellenir."
+- [ ] "Hepsini güncelle": hepsi güncelse "Bütün tahtalar güncel."; değilse gönderilen, zaten güncel ve çevrimdışı sayıları ayrı cümlelerle yazıyor.
+
 ## 21 Aralık 2026 (Telefonda daha kısa ve zıplamasız açılış; mobil 1.54.64)
 
 - [ ] Uygulama açılırken logo Android'in açılış ekranındaki yerinde ve boyutunda kalıyor; kaybolup yeniden çizilmiyor, yer değiştirmiyor. Altına yazı ve "Yükleniyor…" çubuğu geliyor.

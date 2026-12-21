@@ -9,7 +9,7 @@ import { accessFor, activeExam, boardCondition, inSchoolHours, boardDay, boardHu
 import { setupView } from '../../lib/boardSetup.ts';
 import { decryptSecret, sha256 } from '../../lib/crypto.ts';
 import { forbidden, notFound, unauthorized } from '../../lib/errors.ts';
-import { BOARD_TOKEN_PREFIX, EVENT_KEEP_DAYS, boardSchema, versionLess, latestRelease, boardInvalid } from './common.ts';
+import { BOARD_TOKEN_PREFIX, EVENT_KEEP_DAYS, boardSchema, versionLess, latestRelease, latestCache, boardInvalid } from './common.ts';
 
 /** boardRoutes bölümlerinin ortak yardımcıları */
 export function makeCtx(app: FastifyInstance) {
@@ -83,6 +83,27 @@ export function makeCtx(app: FastifyInstance) {
     return { lessons, names: new Map(cls.map((c) => [c.id, c.name])) };
   }
 
+  /** Kanal başına son sürüm: yayım bildirimi (testte ağa çıkılmaz, yalnızca önbellek). Bildirim okunamadıysa son
+   * sürüm bilinmez (null): tahtaların eskiden bildirdiği sürüm "güncel" sayılmaz. Yeni yayımdan hemen sonra
+   * (önbellek) tahtanın gördüğü daha yeni sürüm alınır. */
+  async function latestVersions(rows: Pick<Board, 'channel' | 'health'>[]) {
+    const latest = new Map<string, string | null>();
+    for (const ch of new Set(rows.map((r) => r.channel))) {
+      const url = manifestUrl(await effectiveChannel({ db, env }, ch));
+      let v = env.NODE_ENV === 'test' ? (latestCache.get(url)?.version ?? null) : await latestRelease(url);
+      if (!v) {
+        latest.set(ch, null);
+        continue;
+      }
+      for (const r of rows) {
+        const seen = ((r.health as { update?: { latest?: unknown } } | null)?.update?.latest ?? null) as string | null;
+        if (r.channel === ch && typeof seen === 'string' && versionLess(v, seen)) v = seen;
+      }
+      latest.set(ch, v);
+    }
+    return latest;
+  }
+
   async function toPublic(rows: Board[], req: FastifyRequest) {
     const names = await classNames(db, rows.map((r) => r.classGroupId).filter((x): x is string => Boolean(x)));
     const now = nowFor(req);
@@ -91,19 +112,7 @@ export function makeCtx(app: FastifyInstance) {
     const showWho = req.ctx.boardManager;
     // Son sürüm: yayım bildirimi (testte ağa çıkılmaz). Bildirim okunamadıysa son sürüm bilinmez: tahtaların eskiden
     // bildirdiği sürüm "güncel" sayılmaz. Yeni yayımdan hemen sonra (önbellek) tahtanın gördüğü daha yeni sürüm alınır.
-    const latest = new Map<string, string | null>();
-    for (const ch of new Set(rows.map((r) => r.channel))) {
-      let v = env.NODE_ENV === 'test' ? null : await latestRelease(manifestUrl(await effectiveChannel({ db, env }, ch)));
-      if (!v) {
-        latest.set(ch, null);
-        continue;
-      }
-      for (const r of rows) {
-        const seen = ((r.health as { update?: { latest?: unknown } } | null)?.update?.latest ?? null) as string | null;
-        if (r.channel === ch && typeof seen === 'string' && (!v || versionLess(v, seen))) v = seen;
-      }
-      latest.set(ch, v);
-    }
+    const latest = await latestVersions(rows);
     const openerIds = [...new Set(rows.map((r) => r.unlockedBy).filter((x): x is string => Boolean(x)))];
     const openers = new Map<string, string>();
     for (const id of openerIds) {
@@ -247,7 +256,7 @@ export function makeCtx(app: FastifyInstance) {
     return rows.length;
   }
 
-  return { db, env, voiceClips, manifestUrl, secretOf, nowFor, lockedNow, resolveBoard, base, member, boardManagerGuard, manage, boardAdmin, isAdmin, actorOf, loadBoard, purge, toPublic, roomTimetable, jobKey, forgetSecret, forgetDeb, canStartExam, placeOf, sendPreps };
+  return { db, env, voiceClips, manifestUrl, secretOf, nowFor, lockedNow, resolveBoard, base, member, boardManagerGuard, manage, boardAdmin, isAdmin, actorOf, loadBoard, purge, toPublic, latestVersions, roomTimetable, jobKey, forgetSecret, forgetDeb, canStartExam, placeOf, sendPreps };
 }
 
 export type Ctx = ReturnType<typeof makeCtx>;

@@ -156,7 +156,42 @@ class PlannerTest(unittest.TestCase):
         self.assertFalse(planner.os_reboot_allowed(st("09:27"), False, False))
         self.assertFalse(planner.os_reboot_allowed(st("09:45"), False, False))
         self.assertFalse(planner.os_reboot_allowed(st("09:12"), True, False))
+        # Kilidi olmayan tahta (hep açık görünür): yalnızca okul saatleri dışında, teneffüste değil (0.30.1)
+        self.assertTrue(planner.os_reboot_allowed(st("08:00"), True, False, True))
+        self.assertFalse(planner.os_reboot_allowed(st("09:12"), True, False, True))
+        self.assertFalse(planner.os_reboot_allowed(st("09:45"), True, False, True))
+        self.assertFalse(planner.os_reboot_allowed(st("08:00"), True, True, True))
         self.assertIn("Pardus", lifecycle.stop_event("reboot-update", False, self.NOW if hasattr(self, "NOW") else 0)["note"])
+
+    def test_os_reboot_done(self):
+        """0.30.1: bilgisayar kapanıp açılınca bekleyen yeniden başlatma yapılmış sayılır"""
+        self.assertFalse(planner.os_reboot_done({}, "b2", 1000))
+        self.assertFalse(planner.os_reboot_done({"reboot": True, "rebootBoot": "b1"}, "b1", 1000))  # aynı açılış
+        self.assertTrue(planner.os_reboot_done({"reboot": True, "rebootBoot": "b1"}, "b2", 1000))  # yeniden açılmış
+        self.assertFalse(planner.os_reboot_done({"reboot": True, "rebootBoot": "b1"}, None, 1000))  # kimlik okunamadı
+        # Eski kayıt (kimlik yok): güncelleme bu açılıştan önce bittiyse yapılmış sayılır
+        done = planner.parse_stamp("2026-12-19T10:00:00Z")
+        self.assertTrue(planner.os_reboot_done({"reboot": True, "checkedAt": "2026-12-19T10:00:00Z"}, "b2", done + 3600))
+        self.assertFalse(planner.os_reboot_done({"reboot": True, "checkedAt": "2026-12-19T10:00:00Z"}, "b2", done - 3600))
+        self.assertFalse(planner.os_reboot_done({"reboot": True, "checkedAt": "bozuk"}, "b2", done))
+
+    def test_dpkg_running_ignores_shutdown_helper(self):
+        """0.30.1: unattended-upgrades kapanış yardımcısı sürekli çalışır; kurulum sayılmaz"""
+        with tempfile.TemporaryDirectory() as d:
+            def proc(pid, comm, cmd):
+                os.makedirs(os.path.join(d, pid))
+                with open(os.path.join(d, pid, "comm"), "w") as f:
+                    f.write(comm + "\n")
+                with open(os.path.join(d, pid, "cmdline"), "wb") as f:
+                    f.write(cmd)
+            proc("10", "unattended-upgr", b"/usr/bin/python3\0/usr/share/unattended-upgrades/unattended-upgrade-shutdown\0--wait-for-signal\0")
+            proc("11", "bash", b"bash\0")
+            self.assertFalse(lifecycle.dpkg_running(d))
+            proc("12", "unattended-upgr", b"/usr/bin/python3\0/usr/bin/unattended-upgrade\0")
+            self.assertTrue(lifecycle.dpkg_running(d))
+            shutil.rmtree(os.path.join(d, "12"))
+            proc("13", "dpkg", b"dpkg\0-i\0x.deb\0")
+            self.assertTrue(lifecycle.dpkg_running(d))
 
     def test_open_update_safe(self):
         self.assertTrue(planner.open_update_safe(11 * 60, False, False))

@@ -6,6 +6,7 @@ import { boards } from '../src/db/schema.ts';
 import { runBoardUsage } from '../src/lib/boardUsage.ts';
 import { boardCondition, boardHub } from '../src/lib/boards.ts';
 import { boardLink } from '../src/routes/boards.ts';
+import { latestCache } from '../src/routes/boards/common.ts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { offlineCode, signQr } from '../src/lib/boards.ts';
 import { client, createTestApp, expectStatus, login, multipartBody, SUPER, type TestCtx } from './helpers.ts';
@@ -989,6 +990,22 @@ describe('akıllı tahta', () => {
     expectStatus(await as('Ayşe', 'POST', path('boards/files/send'), LESSON, { ids: [draftId] }), 403);
     expect((await owner.post(path('boards/update'), {})).json()).toMatchObject({ ok: true, count: 1 });
     expectStatus(await as('Ayşe', 'POST', path('boards/update'), LESSON, {}), 403);
+    // Son sürüm bilinirse güncel tahtaya istek gitmez; tek tahtada ad ve sürüm döner
+    const rel = 'https://github.com/Ertan88/antigravity-web-design-skills/releases/download';
+    for (const u of [`${rel}/okul-pano-tahta/tahta.json`, `${rel}/okul-pano-tahta-beta/tahta.json`]) latestCache.set(u, { version: '0.30.1', at: Date.now() });
+    try {
+      expectStatus(await t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}` }, payload: { version: '0.30.1', locked: true } }), 200);
+      const one = (await owner.post(path('boards/update'), { boardId })).json();
+      expect(one).toMatchObject({ ok: true, count: 1, upToDate: 1, sent: 0, offline: 0, version: '0.30.1' });
+      expect(typeof one.name).toBe('string');
+      expect((await owner.post(path('boards/update'), {})).json()).toMatchObject({ count: 1, upToDate: 1, sent: 0 });
+      // Eski sürüm: bağlı değilse çevrimdışı sayılır, "güncel" denmez
+      expectStatus(await t.app.inject({ method: 'POST', url: '/api/board/status', headers: { authorization: `Bearer ${boardToken}` }, payload: { version: '0.29.0', locked: true } }), 200);
+      expect((await owner.post(path('boards/update'), { boardId })).json()).toMatchObject({ upToDate: 0, sent: 0, offline: 1 });
+    } finally {
+      latestCache.clear();
+    }
+    expectStatus(await owner.post(path('boards/update'), { boardId: '00000000-0000-4000-8000-000000000000' }), 404);
   });
 
   it('kayıtlar yalnızca idarede; tahta internetsiz açılışı bildirir', async () => {

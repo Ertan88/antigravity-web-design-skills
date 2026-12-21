@@ -175,6 +175,15 @@ class Agent:
         # Kurulum sürerken hizmet yeniden başladıysa yarıda kalan "güncelleniyor" göstergesi silinir
         self.os_update.pop("running", None)
         self.os_update.pop("progress", None)
+        # Bilgisayar kapanıp açıldıysa güncelleme uygulanmıştır: "yeniden başlatma bekliyor" kalmaz
+        if planner.os_reboot_done(self.os_update, lifecycle.boot_id(), time.time() - uptime_sec()):
+            log("Pardus güncellemesi bilgisayar yeniden açılınca uygulanmış; yeniden başlatma beklenmiyor")
+            self.os_update.pop("reboot", None)
+            self.os_update.pop("rebootBoot", None)
+            try:
+                save_json(OS_UPDATE_PATH, self.os_update)
+            except OSError as e:
+                log("güncelleme durumu kaydedilemedi:", e)
         self.qr = None
         self.stop = False
 
@@ -1201,7 +1210,7 @@ class Agent:
                     self.report_job(job, result)
                     if r.get("reboot"):
                         # Tahta açılınca bir kez "Pardus güncellemesi kuruldu" bildirimi
-                        self.save_os_update(reboot=True, noticed=False)
+                        self.save_os_update(reboot=True, noticed=False, rebootBoot=lifecycle.boot_id())
                     continue
                 else:
                     jobs.run(job.get("kind"), job.get("params"))
@@ -1214,8 +1223,6 @@ class Agent:
                 result = {"ok": False, "error": "Beklenmeyen hata."}
                 log("kurulum olmadı:", job.get("kind"), e)
             self.report_job(job, result)
-        # Güncellemeden sonra yeniden başlatma bekliyorsa ve an uygunsa
-        self.maybe_os_reboot(plan)
         return "blocked" if waiting else None
 
     def report_job(self, job, result):
@@ -1281,20 +1288,32 @@ class Agent:
         threading.Thread(target=self.post_status, daemon=True).start()
         return r
 
+    def os_reboot_loop(self):
+        """Güncellemeden sonra yeniden başlatma bekliyorsa dakikada bir uygun an aranır (kurulum listesinden ayrı:
+        sunucuya ulaşılamasa da kısa teneffüs kaçırılmasın)"""
+        time.sleep(240)
+        while not self.stop:
+            plan = self.plan or {}
+            if plan and self.os_update.get("reboot"):
+                try:
+                    self.maybe_os_reboot(plan)
+                except Exception as e:
+                    log("yeniden başlatma denetlenemedi:", e)
+            time.sleep(60)
+
     def maybe_os_reboot(self, plan):
-        if not self.os_update.get("reboot"):
+        if not self.os_update.get("reboot") or self.powering_off:
             return
-        # Kurulum uzun sürmüş olabilir: an yeniden hesaplanır
         sec = planner.school_seconds(self.now(), plan.get("utcOffsetMin", 180))
         st = planner.bell_status(plan.get("periods"), sec)
-        busy = self.in_exam() or bool(plan.get("emergency"))
-        if not planner.os_reboot_allowed(st, self.is_open(), busy):
+        busy = self.in_exam() or bool(plan.get("emergency")) or uptime_sec() < planner.BOOT_UPDATE_MIN_SEC
+        if not planner.os_reboot_allowed(st, self.is_open(), busy, self.lock_off()):
             return
         log("Pardus güncellemesinden sonra yeniden başlatılıyor")
         self.os_reboot()
 
     def os_reboot(self):
-        self.save_os_update(reboot=False)
+        self.save_os_update(reboot=False, rebootBoot=None)
         if os.environ.get("OYT_NO_POWEROFF"):
             return
         self.own_stop = "reboot-update"
@@ -1918,7 +1937,7 @@ def main():
     srv.agent = agent
     # Kilit ekranı oturum kullanıcısıyla çalışır: sokete herkes bağlanabilir, gizli bilgi verilmez
     os.chmod(SOCKET_PATH, 0o666)
-    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.jobs_loop, agent.os_count_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop, agent.panel_keys_loop):
+    for target in (agent.stream_loop, agent.status_loop, agent.update_loop, agent.jobs_loop, agent.os_count_loop, agent.os_reboot_loop, agent.watch_loop, agent.plan_loop, agent.shutdown_loop, agent.usb_loop, agent.panel_keys_loop):
         threading.Thread(target=target, daemon=True).start()
     updater.mark_healthy(STATE_DIR)
     log("başladı, sürüm", VERSION, "sunucu", agent.server)

@@ -6,19 +6,37 @@ import { audit, UUID_RE } from '../../context.ts';
 import { boardEvents, boards, users } from '../../db/schema.ts';
 import { boardHub } from '../../lib/boards.ts';
 import { badRequest, forbidden, notFound, parse } from '../../lib/errors.ts';
-import { EVENT_KEEP_DAYS } from './common.ts';
+import { EVENT_KEEP_DAYS, versionLess } from './common.ts';
 import type { Ctx } from './context.ts';
 
 export function miscRoutes(app: FastifyInstance, ctx: Ctx) {
-  const { db, voiceClips, resolveBoard, base, member, manage, boardAdmin, isAdmin, purge } = ctx;
+  const { db, voiceClips, resolveBoard, base, member, manage, boardAdmin, isAdmin, purge, latestVersions } = ctx;
 
-  /** "Şimdi güncelle": tahta ders dışında ve kilitliyken ilk uygun anda yeni sürümü kurar */
+  /** "Şimdi güncelle": güncel olmayan bağlı tahtalar ilk uygun anda yeni sürümü kurar. Son sürümde olan tahtaya istek
+   * gönderilmez ("güncel" sayılır); son sürüm öğrenilemezse güncel denmez, istek gönderilir. Bağlı olmayan tahta
+   * açılınca kendisi güncellenir (ayrı sayılır). Tek tahtada adı ve sürümü döner (panel mesajı). */
   app.post(`${base}/update`, manage, async (req) => {
     const { boardId } = parse(z.object({ boardId: z.uuid().nullable().optional() }), req.body ?? {});
-    const rows = await db.select({ id: boards.id }).from(boards).where(and(eq(boards.schoolId, req.ctx.schoolId), ...(boardId ? [eq(boards.id, boardId)] : [])));
-    for (const b of rows) boardHub.send(b.id, { type: 'update' });
-    await audit(req, 'update', 'Akıllı tahta güncellemesi', req.ctx.schoolId, boardId ? '1 tahta' : 'bütün tahtalar');
-    return { ok: true, count: rows.length, online: rows.filter((b) => boardHub.isOnline(b.id)).length };
+    const rows = await db
+      .select({ id: boards.id, name: boards.name, channel: boards.channel, health: boards.health, agentVersion: boards.agentVersion })
+      .from(boards)
+      .where(and(eq(boards.schoolId, req.ctx.schoolId), ...(boardId ? [eq(boards.id, boardId)] : [])));
+    if (boardId && !rows.length) throw notFound('Tahta bulunamadı.');
+    const latest = await latestVersions(rows);
+    let sent = 0;
+    let upToDate = 0;
+    let offline = 0;
+    for (const b of rows) {
+      const v = latest.get(b.channel) ?? null;
+      if (v && b.agentVersion && !versionLess(b.agentVersion, v)) upToDate++;
+      else if (boardHub.isOnline(b.id)) {
+        boardHub.send(b.id, { type: 'update' });
+        sent++;
+      } else offline++;
+    }
+    await audit(req, 'update', 'Akıllı tahta güncellemesi', req.ctx.schoolId, boardId ? rows[0]!.name : 'bütün tahtalar');
+    const one = boardId ? rows[0]! : null;
+    return { ok: true, count: rows.length, sent, upToDate, offline, online: sent, name: one?.name ?? null, version: one?.agentVersion ?? null };
   });
 
   /* ---------- İdareden anons ---------- */

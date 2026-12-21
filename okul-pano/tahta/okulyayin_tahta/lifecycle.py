@@ -39,11 +39,24 @@ def dpkg_running(proc="/proc"):
     for p in pids:
         try:
             with open(os.path.join(proc, p, "comm"), "r") as f:
-                if f.read().strip() in ("dpkg", "apt-get", "apt", "unattended-upgr"):
-                    return True
+                comm = f.read().strip()
+            if comm in ("dpkg", "apt-get", "apt"):
+                return True
+            if comm == "unattended-upgr" and not _shutdown_helper(proc, p):
+                return True
         except OSError:
             continue
     return False
+
+
+def _shutdown_helper(proc, pid):
+    """unattended-upgrades paketinin kapanış yardımcısı (unattended-upgrade-shutdown) güncelleme olmasa da sürekli
+    çalışır ve adı da "unattended-upgr" görünür: kurulum sayılmaz (sayılırsa tahta hep "güncelleme kuruluyor" der)"""
+    try:
+        with open(os.path.join(proc, pid, "cmdline"), "rb") as f:
+            return b"unattended-upgrade-shutdown" in f.read()
+    except OSError:
+        return False
 
 
 def stop_reason(system_state, jobs_text, packaging, own=None):

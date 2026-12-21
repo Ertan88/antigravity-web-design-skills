@@ -267,6 +267,16 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   kilitli ve ders dışındayken (teneffüste en az 4 dakika kalmışsa) kendini yeniden başlatır; açıksa kilitlenmesi
   beklenir. Sonuç tahta tahta görünür ("143 paket güncellendi · 12 dk · yeniden başlatılacak"). Tahta programı
   0.25.0'dan eski tahtalara gönderilmez.
+  - **0.30.1:** Uygun an kurulum listesinden ayrı olarak dakikada bir aranır (sunucuya ulaşılamasa da). Bilgisayar
+    bu arada kapatılıp açıldıysa güncelleme uygulanmış sayılır ve "yeniden başlatma bekliyor" kalkar (açılış kimliği
+    karşılaştırılır; eski kayıtta güncellemenin bittiği an). Kilidi olmayan tahta yalnızca okul saatleri dışında,
+    teneffüste değil, yeniden başlar.
+  - **Kurulum sürüyor mu (0.30.1):** `dpkg`, `apt-get`, `apt` ya da gerçek `unattended-upgrade` çalışıyorsa.
+    unattended-upgrades paketinin sürekli çalışan kapanış yardımcısı (`unattended-upgrade-shutdown`) sayılmaz;
+    sayılınca o tahtalar uzaktan kapatmayı hep "güncelleme kuruluyor" diye reddediyordu.
+- **"Şimdi güncelle" sonucu:** Sunucu her tahtanın sürümünü kanalın son sürümüyle karşılaştırır. Güncel tahtaya istek
+  gönderilmez ve "güncel" denir; bağlı olmayan tahta ayrı sayılır ("açılınca kendisi güncellenir"). Son sürüm
+  öğrenilemezse güncel denmez, istek gönderilir. Tek tahtada mesajda tahtanın adı yazılır.
 - **Ön panel tuşları, uyku düğmesi, klavye (0.26.0, 0.26.1):** Akıllı tahtalar › Ayarlar › Güvenlik › "Kilitliyken
   tuşları ve klavyeyi kapat" (varsayılan açık). Ses, parlaklık, kaynak, menü tuşları, uyku düğmesi ve klavye Linux'ta
   giriş aygıtlarından gelir; hizmet tahta kilitliyken bu aygıtları `EVIOCGRAB` ile kendine ayırır, basışlar başka

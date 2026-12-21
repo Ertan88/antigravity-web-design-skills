@@ -94,6 +94,25 @@ function remoteProblem(op: 'unlock' | 'lock', r: RemoteResult): string | null {
 }
 
 /** Aç-kilitle denemesinin yazısı: "açıldı" yalnızca tahta açık olduğunu kendisi bildirdiyse */
+type UpdateResult = { count: number; sent: number; upToDate: number; offline: number; name: string | null; version: string | null };
+
+/** "Şimdi güncelle" sonucu: güncel tahtaya istek gitmez; tek tahtada adı yazılır (KURALLAR 3.8) */
+function updateMessage(r: UpdateResult, single: boolean): string {
+  if (single) {
+    const name = r.name ?? 'Tahta';
+    if (r.upToDate) return `${name} tahtası güncel${r.version ? ` (sürüm ${r.version})` : ''}. Güncelleme gerekmiyor.`;
+    if (r.sent) return `${name} tahtasına güncelleme isteği gönderildi. Tahta uygun anda kendisi kurar.`;
+    return `${name} tahtası çevrimdışı. Açılınca kendisi güncellenir.`;
+  }
+  if (!r.count) return 'Bu okulda tahta yok.';
+  if (r.upToDate === r.count) return 'Bütün tahtalar güncel.';
+  const parts: string[] = [];
+  if (r.sent) parts.push(`${r.sent} tahtaya güncelleme isteği gönderildi.`);
+  if (r.upToDate) parts.push(`${r.upToDate} tahta zaten güncel.`);
+  if (r.offline) parts.push(`${r.offline} çevrimdışı tahta açılınca kendisi güncellenir.`);
+  return parts.join(' ');
+}
+
 function openText(b: Board): string {
   if (!b.unlocked) return 'Tahta uzaktan açılır, sonra kilitlenir.';
   return (b.health as { locked?: boolean } | undefined)?.locked === false ? 'Tahta açıldı. Şimdi kilitleyin.' : 'Açma komutu gitti; tahta henüz açıldığını bildirmedi.';
@@ -1713,10 +1732,10 @@ export function BoardsPage() {
 
   const update = async (b: Board | null) => {
     try {
-      const r = await api<{ count: number; online: number }>(`${path}/update`, { method: 'POST', body: { boardId: b?.id ?? null } });
-      toast.success(r.online ? `${r.online} tahtaya güncelleme istendi; sonuç birkaç saniye içinde listede görünür` : 'Tahta çevrimdışı; açılınca kendisi güncellenir');
+      const r = await api<UpdateResult>(`${path}/update`, { method: 'POST', body: { boardId: b?.id ?? null } });
+      toast.success(updateMessage(r, Boolean(b)));
       // Tahtalar denetimi yapıp durumlarını bildirir: kutular kısa süre sonra yenilenir
-      for (const ms of [4000, 12000, 30000]) setTimeout(() => void refresh(), ms);
+      if (r.sent) for (const ms of [4000, 12000, 30000]) setTimeout(() => void refresh(), ms);
     } catch (e) {
       toast.error(errorText(e, 'Olmadı'));
     }

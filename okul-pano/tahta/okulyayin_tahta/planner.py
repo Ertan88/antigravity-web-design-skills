@@ -434,13 +434,40 @@ def os_update_chip(u):
     return None
 
 
-def os_reboot_allowed(st, is_open, busy):
-    """Güncellemeden sonra kendiliğinden yeniden başlatma: kilitli, sınav ve acil durum yok, ders dışında"""
-    if busy or is_open:
+def os_reboot_allowed(st, is_open, busy, lock_off=False):
+    """Güncellemeden sonra kendiliğinden yeniden başlatma: kilitli, sınav ve acil durum yok, ders dışında. Kilidi
+    olmayan tahta hep açık görünür: yalnızca okul saatleri dışında (derslerden önce ya da sonra) yeniden başlar;
+    teneffüste biri tahtayı kullanıyor olabilir."""
+    if busy:
+        return False
+    if lock_off:
+        return st["kind"] in ("after", "off", "before")
+    if is_open:
         return False
     if st["kind"] in ("after", "off", "before"):
         return True
     return st["kind"] in ("break", "lunch") and st.get("remaining", 0) >= OS_REBOOT_BREAK_MIN_SEC
+
+
+def os_reboot_done(u, boot, booted_at):
+    """Bekleyen yeniden başlatma, bilgisayar kapanıp açıldığı için zaten yapılmış mı (güncelleme uygulanmıştır).
+    Kayıtta güncellemenin bittiği açılışın kimliği varsa o karşılaştırılır. Eski kayıtta (0.30.1 öncesi) kimlik
+    yoksa güncellemenin bittiği an (checkedAt) bu açılıştan önceyse yapılmış sayılır."""
+    u = u or {}
+    if not u.get("reboot"):
+        return False
+    if u.get("rebootBoot"):
+        return bool(boot) and u["rebootBoot"] != boot
+    at = parse_stamp(u.get("checkedAt"))
+    return at is not None and booted_at is not None and at < booted_at
+
+
+def parse_stamp(s):
+    """"2026-12-21T09:15:00Z" → UTC saniye; okunamazsa None"""
+    try:
+        return calendar.timegm(time.strptime(str(s), "%Y-%m-%dT%H:%M:%SZ"))
+    except (TypeError, ValueError):
+        return None
 
 
 def remote_off_refusal(bulk, is_open, exam, emergency, updating):
