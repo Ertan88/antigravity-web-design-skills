@@ -22,19 +22,21 @@ import { SwitchingOverlay } from '../src/accountsSheet.tsx';
 import { restored } from '../src/persist.ts';
 import { registerForPush } from '../src/push.ts';
 import { colors } from '../src/theme.ts';
-import { BrandSplash, SPLASH_INTRO_MS } from '../src/BrandSplash.tsx';
+import { BrandSplash, SPLASH_MIN_INTRO_MS, SPLASH_MIN_QUICK_MS, splashIntro } from '../src/BrandSplash.tsx';
 import { ThemeProvider, useThemeMode } from '../src/themeMode.tsx';
 
-/** Açılış ekranı en az bu kadar görünür: ekran çerçevesi çizilip logo tamamlanır (src/BrandSplash.tsx) */
-// Web sürümünde (/app) logo hareketsizdir: uzun beklemeye gerek yok
-const SPLASH_MIN_MS = Platform.OS === 'web' ? 900 : SPLASH_INTRO_MS;
+/**
+ * Açılış ekranının en kısa süresi (src/BrandSplash.tsx): günün ilk açılışında yayın dalgası tamamlanır, sonraki
+ * açılışlarda kısa bir an. Web sürümünde (/app) logo hareketsizdir.
+ */
+const splashMinMs = (intro: boolean) => (Platform.OS === 'web' ? SPLASH_MIN_QUICK_MS : intro ? SPLASH_MIN_INTRO_MS : SPLASH_MIN_QUICK_MS);
 /** İlk ekranın verisi bundan uzun sürerse açılış ekranı yine kapanır */
 const SPLASH_MAX_MS = 3500;
 
 // Sistemin açılış ekranı yazı tipleri yüklenene kadar kalır: marka ekranı ilk karede doğru yazı tipiyle çizilir
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
-// Sistem ekranı solarak kapanmaz: logosu ortada, marka ekranınınki yukarıda olduğundan solarken ikinci, soluk bir logo
-// görünüyordu. Marka ekranı aynı renkte olduğu için anında geçiş fark edilmez.
+// Sistem ekranı solarak kapanmaz: marka ekranı aynı renkte ve logo aynı yerde, aynı boyutta olduğu için anında geçiş
+// fark edilmez.
 SplashScreen.setOptions({ fade: false, duration: 0 });
 
 /** Oturum yoksa giriş ekranına, varsa uygulamaya yönlendirir; telefon bildirimlerini kaydeder */
@@ -58,9 +60,14 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   // Süre, marka ekranı (ve animasyonu) yazı tipleri yüklenince başladığı için o andan sayılır
   useEffect(() => {
     if (!fontsReady) return;
-    const a = setTimeout(() => setMinDone(true), SPLASH_MIN_MS);
+    let a: ReturnType<typeof setTimeout> | undefined;
+    let alive = true;
+    void splashIntro.then((intro) => {
+      if (alive) a = setTimeout(() => setMinDone(true), splashMinMs(intro));
+    });
     const b = setTimeout(() => setMaxDone(true), SPLASH_MAX_MS);
     return () => {
+      alive = false;
       clearTimeout(a);
       clearTimeout(b);
     };

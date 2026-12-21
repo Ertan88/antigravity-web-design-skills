@@ -3,6 +3,14 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 21 Aralık 2026 (Telefonda daha kısa ve zıplamasız açılış; mobil 1.54.64)
+
+- [ ] Uygulama açılırken logo Android'in açılış ekranındaki yerinde ve boyutunda kalıyor; kaybolup yeniden çizilmiyor, yer değiştirmiyor. Altına yazı ve "Yükleniyor…" çubuğu geliyor.
+- [ ] Günün ilk açılışında sarı noktadan yayın dalgaları çıkıyor ve yazı beliriyor; açılış ekranı en az 1,5 sn kalıyor.
+- [ ] Aynı gün sonraki açılışlarda logo hareketsiz; veriler hazırsa açılış ekranı yaklaşık 0,7 sn sonra kapanıyor.
+- [ ] İnternet yavaşken açılış ekranı en fazla 3,5 sn kalıyor, sonra uygulama açılıyor.
+- [ ] Telefonda "animasyonları kaldır" açıkken açılış ekranı hareketsiz.
+
 ## 21 Aralık 2026 (Telefonda nöbet yerlerine beşinci renk; mobil 1.54.63)
 
 - [ ] Telefon › Nöbet çizelgesi: beş nöbet yeri olan okulda her yer ayrı renkte (beşincisi pembe); altıncı yer yeniden maviden başlıyor. Açık ve koyu temada okunuyor.
