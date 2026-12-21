@@ -165,7 +165,10 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
 
   // Nöbet yerine görevlendirme: o gün nöbeti başka öğretmen tutuyorsa onun adı görünür
   const substitutes = new Map((state.dutySubstitutions ?? []).filter((x) => x.date === today.isoDate).map((x) => [x.dutyId, x.teacherName]));
-  const duties = state.duties.filter((d) => d.weekday === today.weekday).map((d) => (substitutes.has(d.id) ? { ...d, teacherName: substitutes.get(d.id)! } : d));
+  // Yerine atanan varsa onun adı; öğretmen onaylı izinliyse ve kimse atanmadıysa yer adı kalır, ad boş kalır
+  const duties = state.duties
+    .filter((d) => d.weekday === today.weekday)
+    .map((d) => (substitutes.has(d.id) ? { ...d, teacherName: substitutes.get(d.id)! } : d.leaveDates?.includes(today.isoDate) ? { ...d, teacherName: '' } : d));
   const leaves = state.leaves.filter((l) => l.startDate <= today.isoDate && l.endDate >= today.isoDate);
   // Panoda kısa sınıf adı: "9/B"; okulda başka program varsa onunkiler önekiyle ("ATP 9/A")
   const shortClass = shortClassLabeler(

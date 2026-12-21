@@ -38,7 +38,11 @@ export interface DisplayState {
   exams: { id: string; title: string; examAt: string }[];
   /** Sınav takvimi: bugünün (ve yarının) sınavları; saatler o sınıfın zilinden hesaplanmış */
   scheduledExams?: { id: string; date: string; periodNo: number; classId: string; className: string; classLabel?: string; subject: string; kind: 'written' | 'practical' | 'common'; start: string | null; end: string | null }[];
-  duties: { id: string; weekday: number; area: string; teacherName: string }[];
+  /**
+   * Nöbetler. `leaveDates`: öğretmenin onaylı izinli olduğu günler (bugünden bir hafta); o gün yerine kimse atanmadıysa
+   * panoda yer adı yazar, öğretmen adı boş kalır.
+   */
+  duties: { id: string; weekday: number; area: string; teacherName: string; leaveDates?: string[] }[];
   /** Tarihe bağlı nöbetçi müdür yardımcıları (bugünden itibaren bir hafta) */
   dutySupervisors: { date: string; name: string }[];
   /** Tam gün tatiller: resmi / dini ve okulun tatilleri (bugünden itibaren üç hafta) */

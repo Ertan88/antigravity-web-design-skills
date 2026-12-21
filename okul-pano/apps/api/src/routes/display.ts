@@ -147,7 +147,7 @@ export async function buildDisplayState(db: DB, auth: DisplayAuth, now = new Dat
       .orderBy(asc(exams.examAt), asc(exams.sortOrder))
       .limit(5),
     db
-      .select({ id: duties.id, weekday: duties.weekday, area: duties.area, teacherName: teachers.fullName })
+      .select({ id: duties.id, weekday: duties.weekday, area: duties.area, teacherName: teachers.fullName, teacherId: duties.teacherId })
       .from(duties)
       .innerJoin(teachers, eq(teachers.id, duties.teacherId))
       // Bu ayın çizelgesi; yoksa en son yüklenen ayınki (yeni ay listesi gelene kadar pano boş kalmasın)
@@ -175,7 +175,7 @@ export async function buildDisplayState(db: DB, auth: DisplayAuth, now = new Dat
       .where(and(eq(transportDuties.schoolId, id), gte(transportDuties.date, today), lte(transportDuties.date, weekAheadDate)))
       .orderBy(asc(transportDuties.date), asc(transportDuties.sortOrder)),
     db
-      .select({ id: teacherLeaves.id, teacherName: teachers.fullName, startDate: teacherLeaves.startDate, endDate: teacherLeaves.endDate })
+      .select({ id: teacherLeaves.id, teacherId: teacherLeaves.teacherId, teacherName: teachers.fullName, startDate: teacherLeaves.startDate, endDate: teacherLeaves.endDate })
       .from(teacherLeaves)
       .innerJoin(teachers, eq(teachers.id, teacherLeaves.teacherId))
       // Onay bekleyen izin bildirimleri panoda görünmez
@@ -304,14 +304,20 @@ export async function buildDisplayState(db: DB, auth: DisplayAuth, now = new Dat
     emergency: school.emergency ? { type: school.emergency.type, message: school.emergency.message, sound: school.emergency.sound, startedAt: school.emergency.startedAt } : null,
     exams: examRows.map((e) => ({ ...e, examAt: e.examAt.toISOString() })),
     scheduledExams: scheduled.map((e) => ({ id: e.id, date: e.date, periodNo: e.periodNo, classId: e.classGroupId, className: e.className, classLabel: e.classLabel, subject: e.subject, kind: e.kind, start: e.start, end: e.end })),
-    duties: dutyRows,
+    // Öğretmen kimliği panoya gönderilmez; yalnızca izinli olduğu günler
+    duties: dutyRows.map(({ teacherId, ...d }) => {
+      const mine = leaveRows.filter((l) => l.teacherId === teacherId);
+      const leaveDates: string[] = [];
+      if (mine.length) for (let d = today; d <= weekAheadDate; d = addDays(d, 1)) if (mine.some((l) => l.startDate <= d && l.endDate >= d)) leaveDates.push(d);
+      return leaveDates.length ? { ...d, leaveDates } : d;
+    }),
     // Müdür yardımcısının adı kadrodaki yazımla
     dutySupervisors: supervisorRows.map((r) => ({ ...r, name: spell(r.name) })),
     holidays: holidayRows.holidays,
     halfDays: holidayRows.halfDays,
     // Tatil günlerinde taşımalı görevli gösterilmez (eskiden kalmış kayıt olsa da)
     transportDuties: settings.hasTransport ? groupTransport(transportRows).filter((d) => !holidays.has(d.date)) : [],
-    leaves: leaveRows,
+    leaves: leaveRows.map(({ teacherId: _t, ...l }) => l),
     birthdays: birthdayRows,
     announcements: annRows
       // Panoya özel duyurular: yalnızca seçilen panolarda (önizlemede pano seçilmemişse hepsi)

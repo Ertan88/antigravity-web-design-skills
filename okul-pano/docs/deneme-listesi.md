@@ -3,6 +3,17 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 21 Aralık 2026 (Nöbet yerinin adı, izinde boş nöbet yeri, "Nöbetiniz düştü"; mobil 1.54.61)
+
+- [ ] Panel › Nöbet Çizelgesi › "Nöbet yerleri": bu ay ve sonrasındaki yerler, nöbet sayılarıyla listeleniyor; kalemle ad değişiyor, bildirimde nöbet ve tahta sayısı yazıyor.
+- [ ] Ad değişince aynı adlı kattaki sınıf tahtalarının katı, kat planındaki alan ve tahta formundaki kat listesi de yeni adı gösteriyor; geçen ayın çizelgesi eski adla kalıyor.
+- [ ] Başka bir yerin adı yazılınca "iki yer birleşir" uyarısı çıkıyor; kaydedince nöbetler o yere geçiyor.
+- [ ] Telefon (idare) › Nöbet › Okul listesi: yer adının yanında kalem var, ad değiştiriliyor. Öğretmende kalem yok.
+- [ ] Öğretmen izin bildiriyor, idare onaylıyor: panoda o günün nöbet kartında yer adı yazıyor, altı boş kalıyor. Yerine öğretmen atanınca onun adı çıkıyor.
+- [ ] Onay bildiriminde "Şu nöbetiniz düştü: … · 1. Kat" yazıyor; idarenin girdiği izinde öğretmene ayrı "Nöbetiniz düştü" bildirimi geliyor.
+- [ ] İzinli öğretmenin telefonunda o günün nöbeti listede görünmüyor ve sabah nöbet hatırlatması/alarmı çalmıyor (uygulama kapalıyken de).
+- [ ] Onay bekleyen izinde nöbet düşmüyor; pano ve hatırlatma eskisi gibi.
+
 ## 16 Aralık 2026 (Karekod ekranında yuvarlak açıklık; mobil 1.54.60)
 
 - [ ] Telefon › Tahtayı aç: ortadaki açıklığın köşeleri beyaz köşe çizgileriyle aynı yuvarlaklıkta; köşelerin dışında karartılmamış kare kenar kalmıyor.

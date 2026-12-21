@@ -201,7 +201,8 @@ export async function teacherDutyDays(
         const sub = daySubs.get(r.dutyId);
         return { ...r, sub, onDuty: sub ? { id: sub.teacherId, name: sub.teacherName } : onLeave(r.teacherId) ? null : { id: r.teacherId, name: r.teacherName } };
       });
-    const mine = entries.filter((e) => e.teacherId === teacherId || e.sub?.teacherId === teacherId);
+    // Onaylı izinde ve yerine kimse atanmamış nöbet bu gün için düşer (hatırlatıcı da çalmaz)
+    const mine = entries.filter((e) => (e.teacherId === teacherId && (e.sub || !onLeave(e.teacherId))) || e.sub?.teacherId === teacherId);
     const dayTransport = transport.filter((t) => t.date === date);
     const transportMine = dayTransport.some((t) => t.teacherId === teacherId);
     const supName = supervisorOf.get(date) ?? null;

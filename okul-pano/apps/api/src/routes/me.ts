@@ -10,6 +10,7 @@ import { badRequest, notFound, parse } from '../lib/errors.ts';
 import { notifyUsers, usersWithPermission } from '../lib/push.ts';
 import { teacherCovers } from './covers.ts';
 import { tell } from './issues.ts';
+import { notifyDutiesDropped } from '../lib/dutyLeave.ts';
 import { notifyCoverNeed } from '../lib/responsibility.ts';
 
 /**
@@ -83,8 +84,10 @@ export async function meToday(db: DB, school: School, teacherId: string | null |
           const own = e.teacherId === teacher!.id;
           const covering = e.substitute?.teacherId === teacher!.id;
           if (!own && !covering) return [];
+          // Onaylı izinde ve yerine kimse atanmamış: nöbet bu gün için düşer (listede görünmez, hatırlatıcı çalmaz)
+          if (own && e.onLeave && !e.substitute) return [];
           const partners = day.entries
-            .filter((o) => o.dutyId !== e.dutyId && normalizeName(o.area) === normalizeName(e.area))
+            .filter((o) => o.dutyId !== e.dutyId && normalizeName(o.area) === normalizeName(e.area) && (o.substitute || !o.onLeave))
             .map((o) => o.substitute?.teacherName ?? o.teacherName);
           return [
             {
@@ -220,6 +223,8 @@ export async function meRoutes(app: FastifyInstance) {
     if (autoApprove) {
       bus.contentChanged(schoolId);
       await releaseTransportForLeave(app.deps, schoolId, row!);
+      // Kendi izni: bildirim gitmez (kendisi girdi); telefondaki o günlerin nöbet hatırlatmaları silinir
+      await notifyDutiesDropped(app.deps, schoolId, req.ctx.school.timezone, row!, [userId]);
       await notifyCoverNeed(app.deps, schoolId, req.ctx.school.settings, zonedParts(new Date(), req.ctx.school.timezone).isoDate, { teacherName: t?.fullName ?? '', startDate: body.startDate, endDate: body.endDate }, (ids, n) => tell(app.deps, ids, n));
     } else {
       // Bildirim kutusunda onay bekleyen izin olarak görünür (notifications.ts); telefona da gönderilir

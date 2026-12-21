@@ -19,6 +19,7 @@ export const ROUTES: Record<string, string> = {
   bell: '/programim',
   conduct: '/rehberlik',
   'duty-assign': '/nobet',
+  'duty-dropped': '/nobet',
   emergency: '/acil',
   'screen-security': '/panolar',
   // Görev dersi ana ekranda ve ders programında "GÖREV" etiketiyle görünür

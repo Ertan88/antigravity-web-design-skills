@@ -1,6 +1,6 @@
 import { dutySchema, holidayFullName, labelOf, WEEKDAY_NAMES, WEEKDAY_SHORT, type Labels, errorText } from '@okulpano/shared';
 import clsx from 'clsx';
-import { Bus, CalendarDays, CopyPlus, ShieldCheck, UserCog } from '../components/icons.tsx';
+import { Bus, CalendarDays, CopyPlus, MapPin, ShieldCheck, UserCog } from '../components/icons.tsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -15,6 +15,7 @@ import { nameMap, useList, useSchool, useSchoolPath, type Duty, type Teacher } f
 import { TransportImport, TransportView, useTransportMonth } from './Transport.tsx';
 import { ClearMonthButton, currentMonth, filledCount, MonthNav, monthLabel, SupervisorCalendar, type DutySupervisor } from './duties/calendar.tsx';
 import { MonthChoice, type MonthResolution } from './duties/MonthChoice.tsx';
+import { AreasModal } from './duties/AreasModal.tsx';
 
 type Form = { month: string; weekday: number; area: string; teacherId: string; sortOrder: number };
 
@@ -302,6 +303,7 @@ export function Duties() {
   const toast = useToast();
   const names = nameMap(teachers.data, (t) => t.fullName);
   const areas = [...new Set((duties.data ?? []).map((d) => d.area))].sort((a, b) => a.localeCompare(b, 'tr'));
+  const [areasOpen, setAreasOpen] = useState(false);
   // Nöbet listesi aya bağlıdır: seçili ayın listesi gösterilir
   const monthDuties = (duties.data ?? []).filter((d) => d.month === month);
   const counts = monthDuties.reduce<Record<number, number>>((acc, d) => ({ ...acc, [d.weekday]: (acc[d.weekday] ?? 0) + 1 }), {});
@@ -415,18 +417,28 @@ export function Duties() {
             <DayBar value={day} onChange={setDay} counts={counts} />
             {can('duties.manage') && (monthDuties.length > 0 || copySource) && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                {copySource ? (
-                  <button
-                    type="button"
-                    onClick={() => void copyFrom(copySource)}
-                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
-                  >
-                    <CopyPlus className="size-3.5" />
-                    {monthLabel(copySource)} listesini {monthDuties.length ? 'bu ayın yerine ' : ''}kopyala
-                  </button>
-                ) : (
-                  <span />
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {copySource && (
+                    <button
+                      type="button"
+                      onClick={() => void copyFrom(copySource)}
+                      className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
+                    >
+                      <CopyPlus className="size-3.5" />
+                      {monthLabel(copySource)} listesini {monthDuties.length ? 'bu ayın yerine ' : ''}kopyala
+                    </button>
+                  )}
+                  {areas.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAreasOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50"
+                    >
+                      <MapPin className="size-3.5" />
+                      Nöbet yerleri
+                    </button>
+                  )}
+                </div>
                 {monthDuties.length > 0 && (
                   <ClearMonthButton
                     month={month}
@@ -495,6 +507,7 @@ export function Duties() {
       />
       <DutyExcelImport file={excelFile} onClose={() => setExcelFile(null)} onSaved={setMonth} />
       <TransportImport file={transportFile} onClose={() => setTransportFile(null)} onSaved={setMonth} />
+      <AreasModal open={areasOpen} onClose={() => setAreasOpen(false)} />
     </>
   );
 }

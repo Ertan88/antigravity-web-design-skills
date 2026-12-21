@@ -558,6 +558,8 @@ p {
 }
 
 .duty-teacher {
+  /* İzinli öğretmenin satırında ad boş kalır; yer adı yine üstte durur */
+  min-height: 1.2em;
   font-size: 23px;
   font-weight: 650;
   white-space: nowrap;

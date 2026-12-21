@@ -29,6 +29,7 @@ const ICONS: Record<string, { icon: IconName; tone: 'primary' | 'warning' | 'dan
   bell: { icon: 'notifications-outline', tone: 'warning' },
   conduct: { icon: 'heart-outline', tone: 'warning' },
   'duty-assign': { icon: 'shield-checkmark-outline', tone: 'primary' },
+  'duty-dropped': { icon: 'shield-outline', tone: 'muted' },
   emergency: { icon: 'alert-triangle', tone: 'danger' },
   'screen-security': { icon: 'tv-outline', tone: 'warning' },
   'lesson-cover': { icon: 'school-outline', tone: 'primary' },

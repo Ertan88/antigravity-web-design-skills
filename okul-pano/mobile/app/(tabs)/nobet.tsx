@@ -11,6 +11,7 @@ import { addDays, dayTitle } from '../../src/day.ts';
 import { colors, tiles, font } from '../../src/theme.ts';
 import { Badge, Banner, Card, Empty, ErrorNote, heroTop, HolidayCard, Icon, Label, Loading, Screen, Segmented, T } from '../../src/ui.tsx';
 import { useTabBack } from '../../src/tabs.ts';
+import { DutyAreaRenameSheet } from '../../src/dutyAreaRename.tsx';
 
 /** Nöbet (tasarım 2 ve 10): kendi nöbetlerim ve bugün kim nerede; yetkisi olan boş yere görevlendirir */
 export default function Nobet() {
@@ -333,7 +334,10 @@ const workdayOf = (iso: string) => {
  * arasında geçilir. Tatil günleri lila; kullanıcının kendi satırı vurgulu.
  */
 function AllDuties() {
-  const { school } = useAuth();
+  const { school, can } = useAuth();
+  const canRename = can('duties.manage');
+  const [renameArea, setRenameArea] = useState<string | null>(null);
+  const [renameNote, setRenameNote] = useState<string | null>(null);
   const today = useMeToday();
   const start = today.data ? workdayOf(today.data.today) : undefined;
   const [weekOffset, setWeekOffset] = useState(0);
@@ -450,9 +454,20 @@ function AllDuties() {
                       </T>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                         <Icon name="location-outline" size={14} color={mine ? tiles.sun.fg : colors.muted} />
-                        <T size={font.md} weight="600" color={mine ? tiles.sun.sub : colors.muted}>
+                        <T size={font.md} weight="600" color={mine ? tiles.sun.sub : colors.muted} style={{ flexShrink: 1 }}>
                           {list[0]!.area}
                         </T>
+                        {canRename && (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`${list[0]!.area} adını değiştir`}
+                            hitSlop={10}
+                            onPress={() => setRenameArea(list[0]!.area)}
+                            style={{ marginLeft: 4, width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderStrong }}
+                          >
+                            <Icon name="create-outline" size={14} color={colors.primary} />
+                          </Pressable>
+                        )}
                       </View>
                     </View>
                   );
@@ -462,6 +477,12 @@ function AllDuties() {
           )}
         </>
       )}
+      {renameNote && (
+        <T size={font.sm} color={colors.success}>
+          {renameNote}
+        </T>
+      )}
+      <DutyAreaRenameSheet from={renameArea} onClose={() => setRenameArea(null)} onDone={setRenameNote} />
     </>
   );
 }

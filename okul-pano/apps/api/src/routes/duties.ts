@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { audit, schoolGuard } from '../context.ts';
-import { duties, dutySupervisors, teachers } from '../db/schema.ts';
+import { boardPlanAreas, boards, duties, dutySupervisors, schools, teachers } from '../db/schema.ts';
 import { badRequest, conflict, parse } from '../lib/errors.ts';
 import { exportFileName, readXlsxUpload, sendXlsx } from '../lib/excel.ts';
 import { buildDutiesWorkbook, parseDutiesWorkbook, trDate } from '../lib/sheets/duties.ts';
@@ -29,6 +29,8 @@ import { addTeachersToRoster, isNewTeacher, loadRoster } from '../lib/roster.ts'
 import { saveHolidays } from './holidays.ts';
 
 const dutyKey = (weekday: number, area: string, teacherId: string) => `${weekday}|${normalizeName(area)}|${teacherId}`;
+/** Nöbet yeri ve kat adı karşılaştırması: büyük/küçük harf ve boşluklar önemsiz ("1.Kat" = "1. kat") */
+const areaKey = (s: string) => normalizeName(s).replace(/\s+/g, '');
 
 
 export async function dutyRoutes(app: FastifyInstance) {
@@ -348,6 +350,88 @@ export async function dutyRoutes(app: FastifyInstance) {
     );
     bus.contentChanged(schoolId);
     return result;
+  });
+
+  /**
+   * Geçerli nöbet ayı: bu ayın listesi yoksa önceki son ay (panodaki ve nöbetteki kuralla aynı). Nöbet yerlerinin
+   * adı bu aydan başlayarak değişir; geçmiş aylar kayıt olarak kalır.
+   */
+  async function currentDutyMonth(schoolId: string, tz: string) {
+    const month = zonedParts(new Date(), tz).isoDate.slice(0, 7);
+    const rows = await db.selectDistinct({ month: duties.month }).from(duties).where(eq(duties.schoolId, schoolId));
+    const months = rows.map((r) => r.month).sort();
+    return months.filter((m) => m <= month).pop() ?? months[0] ?? month;
+  }
+
+  /** Nöbet yerleri: geçerli aydan başlayarak, kaç nöbette geçtiğiyle (ad değiştirme penceresi) */
+  app.get(`${base}/areas`, read, async (req) => {
+    const schoolId = req.ctx.schoolId;
+    const from = await currentDutyMonth(schoolId, req.ctx.school.timezone);
+    const rows = await db.select({ area: duties.area }).from(duties).where(and(eq(duties.schoolId, schoolId), gte(duties.month, from)));
+    const byKey = new Map<string, { name: string; count: number }>();
+    for (const r of rows) {
+      const name = r.area.trim().replace(/\s+/g, ' ');
+      if (!name) continue;
+      const cur = byKey.get(areaKey(name)) ?? { name, count: 0 };
+      cur.count++;
+      byKey.set(areaKey(name), cur);
+    }
+    return { from, areas: [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true })) };
+  });
+
+  /**
+   * Nöbet yerinin adını değiştirir (geçerli ay ve sonrası). Aynı adı taşıyan sınıf tahtalarının katı, kat planındaki
+   * alan ve "bina dışı" listesi de yeni adı alır; yoksa o kattaki nöbetçi tahtaları açamaz. Yeni ad başka bir yerin
+   * adıysa iki yer birleşir ve var olan yazım korunur.
+   */
+  app.post(`${base}/areas/rename`, write, async (req) => {
+    const body = parse(z.object({ from: z.string().trim().min(1).max(60), to: z.string().trim().min(1).max(60) }), req.body);
+    const schoolId = req.ctx.schoolId;
+    const to = body.to.replace(/\s+/g, ' ');
+    const fromMonth = await currentDutyMonth(schoolId, req.ctx.school.timezone);
+    const rows = await db.select({ id: duties.id, area: duties.area }).from(duties).where(and(eq(duties.schoolId, schoolId), gte(duties.month, fromMonth)));
+    const hit = rows.filter((r) => areaKey(r.area) === areaKey(body.from));
+    if (!hit.length) throw badRequest('Bu adda bir nöbet yeri bulunamadı.');
+    const same = areaKey(to) === areaKey(body.from);
+    // Birleşmede var olan yerin yazımı korunur
+    const other = same ? undefined : rows.find((r) => areaKey(r.area) === areaKey(to))?.area.trim().replace(/\s+/g, ' ');
+    const name = other ?? to;
+    const school = req.ctx.school as typeof schools.$inferSelect;
+    const result = await db.transaction(async (tx) => {
+      await tx.update(duties).set({ area: name }).where(inArray(duties.id, hit.map((r) => r.id)));
+      // Sınıf tahtalarının katı
+      const classBoards = await tx.select({ id: boards.id, floor: boards.floor, plan: boards.plan }).from(boards).where(and(eq(boards.schoolId, schoolId), eq(boards.kind, 'class')));
+      const onFloor = classBoards.filter((b) => b.floor && areaKey(b.floor) === areaKey(body.from));
+      // Kat planı: eski adlı alan yeni adı alır; birleşmede tahtalar var olan alana taşınır, çizimi olmayan eski alan silinir
+      const planAreas = await tx.select({ id: boardPlanAreas.id, name: boardPlanAreas.name, items: boardPlanAreas.items, imageUrl: boardPlanAreas.imageUrl }).from(boardPlanAreas).where(eq(boardPlanAreas.schoolId, schoolId));
+      const fromAreas = planAreas.filter((a) => areaKey(a.name) === areaKey(body.from));
+      const target = same ? undefined : planAreas.find((a) => areaKey(a.name) === areaKey(to));
+      for (const b of onFloor) {
+        const moved = target && b.plan && fromAreas.some((a) => a.id === b.plan!.areaId) ? { ...b.plan, areaId: target.id } : b.plan;
+        await tx.update(boards).set({ floor: name, plan: moved }).where(eq(boards.id, b.id));
+      }
+      for (const a of fromAreas) {
+        if (target) {
+          if (!a.items.length && !a.imageUrl) {
+            await tx
+              .update(boards)
+              .set({ plan: sql`jsonb_set(${boards.plan}, '{areaId}', to_jsonb(${target.id}::text))` })
+              .where(and(eq(boards.schoolId, schoolId), sql`${boards.plan}->>'areaId' = ${a.id}`));
+            await tx.delete(boardPlanAreas).where(eq(boardPlanAreas.id, a.id));
+          } else await tx.update(boardPlanAreas).set({ name }).where(eq(boardPlanAreas.id, a.id));
+        } else await tx.update(boardPlanAreas).set({ name }).where(eq(boardPlanAreas.id, a.id));
+      }
+      // Bina dışı yerler (kat listesinde görünmeyenler)
+      const outdoor = school.settings?.boardOutdoorAreas ?? [];
+      if (outdoor.some((a) => areaKey(a) === areaKey(body.from))) {
+        const next = [...new Map(outdoor.map((a) => (areaKey(a) === areaKey(body.from) ? name : a)).map((a) => [areaKey(a), a])).values()];
+        await tx.update(schools).set({ settings: { ...school.settings, boardOutdoorAreas: next } }).where(eq(schools.id, schoolId));
+      }
+      return { boards: onFloor.length };
+    });
+    await audit(req, 'update', 'Nöbet yeri', null, `${body.from} → ${name}`);
+    bus.contentChanged(schoolId);
+    return { duties: hit.length, boards: result.boards, name, merged: Boolean(other), from: fromMonth };
   });
 
   /** Bir ayın nöbet listesini başka aydan kopyalar (yeni ay için hazır başlangıç) */

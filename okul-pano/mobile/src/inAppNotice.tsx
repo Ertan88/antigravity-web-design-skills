@@ -35,6 +35,7 @@ const ICONS: Record<string, IconName> = {
   'leave-request': 'calendar-outline',
   'duty-gap': 'shield-checkmark-outline',
   'duty-assign': 'shield-checkmark-outline',
+  'duty-dropped': 'shield-outline',
   'lesson-cover': 'people-outline',
   exam: 'school-outline',
   'screen-security': 'tv-outline',

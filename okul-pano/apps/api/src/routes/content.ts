@@ -37,6 +37,7 @@ import { notifyUsers, tell as tellUser, usersWithPermission } from '../lib/push.
 import { registerResource } from './crud.ts';
 import { tell } from './issues.ts';
 import { notifyCoverNeed } from '../lib/responsibility.ts';
+import { droppedText, notifyDutiesDropped } from '../lib/dutyLeave.ts';
 
 /**
  * Onay akışı açıksa onay yetkisi olmayanın eklediği / değiştirdiği duyuru onay bekler. Onay akışı kapalı olsa da
@@ -228,7 +229,11 @@ export async function contentRoutes(app: FastifyInstance) {
     summary: (r) => `${r.startDate} – ${r.endDate}`,
     // Yöneticinin girdiği izin hemen geçerlidir: o günlerin nöbetçi müdür yardımcısına ders görevlendirme bildirimi
     afterWrite: async (req, row, op) => {
-      if (op === 'create' && row.approvalStatus !== 'pending') await coverNeed(req, row as typeof teacherLeaves.$inferSelect);
+      if (op === 'create' && row.approvalStatus !== 'pending') {
+        await coverNeed(req, row as typeof teacherLeaves.$inferSelect);
+        // İzinli günlerdeki okul nöbetleri düşer: öğretmene bilgi (izni giren yöneticinin kendisi değilse)
+        await notifyDutiesDropped(app.deps, req.ctx.schoolId, req.ctx.school.timezone, row as typeof teacherLeaves.$inferSelect, [req.ctx.userId]);
+      }
       // Geçerli izin: öğretmen izin günlerindeki servis nöbetlerinden çıkarılır (istatistik doğru kalır)
       if ((op === 'create' || op === 'update') && row.approvalStatus === 'approved') await releaseTransportForLeave(app.deps, req.ctx.schoolId, row as typeof teacherLeaves.$inferSelect);
     },
@@ -262,6 +267,9 @@ export async function contentRoutes(app: FastifyInstance) {
     if (!updated) throw notFound();
     await audit(req, status === 'approved' ? 'approve' : 'reject', 'İzin', id, `${updated.startDate} – ${updated.endDate}`);
     app.deps.bus.contentChanged(req.ctx.schoolId);
+    // İzin sahibi onay bildirimini zaten alır: düşen nöbetler o bildirimde yazılır, ayrıca gönderilmez
+    const dropped =
+      status === 'approved' ? await notifyDutiesDropped(app.deps, req.ctx.schoolId, req.ctx.school.timezone, updated, [req.ctx.userId, ...(updated.requestedBy ? [updated.requestedBy] : [])]) : [];
     if (status === 'approved') {
       await coverNeed(req, updated);
       await releaseTransportForLeave(app.deps, req.ctx.schoolId, updated);
@@ -275,7 +283,10 @@ export async function contentRoutes(app: FastifyInstance) {
       await tellUser(app.deps, req.ctx.schoolId, [updated.requestedBy], {
         kind: 'leave-reviewed',
         title: status === 'approved' ? 'İzniniz onaylandı' : 'İzin talebiniz onaylanmadı',
-        body: status === 'approved' ? `${range} izniniz${reason} onaylandı.` : `${range} izin talebiniz${reason} onaylanmadı.${why}`,
+        body:
+          status === 'approved'
+            ? `${range} izniniz${reason} onaylandı.${dropped.length ? ` ${dropped.length === 1 ? 'Şu nöbetiniz' : `${dropped.length} nöbetiniz`} düştü: ${droppedText(dropped)}.` : ''}`
+            : `${range} izin talebiniz${reason} onaylanmadı.${why}`,
         to: '/',
         url: '/izin',
       });

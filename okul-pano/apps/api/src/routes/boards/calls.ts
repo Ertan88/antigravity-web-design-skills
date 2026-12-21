@@ -1,4 +1,4 @@
-import { BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, classDisplayName, mainClassProgram, normalizeName, zoneNames } from '@okulpano/shared';
+import { BOARD_FAULT_KINDS, BOARD_FAULT_LABELS, faultCause, branchIsVocational, classDisplayName, mainClassProgram, normalizeName, zonedParts, zoneNames } from '@okulpano/shared';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -234,7 +234,12 @@ export function callsRoutes(app: FastifyInstance, ctx: Ctx) {
   /** Tahta formu için: kat listesi (nöbet yerleri, bina dışındakiler hariç), sınıflar, dersler */
   app.get(`${base}/options`, member, async (req) => {
     const school = req.ctx.school as typeof schools.$inferSelect;
-    const areaRows = await db.selectDistinct({ area: duties.area }).from(duties).where(eq(duties.schoolId, school.id));
+    // Geçerli nöbet ayı ve sonrası: eski aylarda kalan (adı değiştirilmiş) yerler listeye girmez
+    const monthRows = await db.selectDistinct({ month: duties.month }).from(duties).where(eq(duties.schoolId, school.id));
+    const months = monthRows.map((r) => r.month).sort();
+    const thisMonth = zonedParts(nowFor(req), school.timezone).isoDate.slice(0, 7);
+    const fromMonth = months.filter((m) => m <= thisMonth).pop() ?? months[0] ?? thisMonth;
+    const areaRows = await db.selectDistinct({ area: duties.area }).from(duties).where(and(eq(duties.schoolId, school.id), gte(duties.month, fromMonth)));
     const outdoor = new Set((school.settings?.boardOutdoorAreas ?? []).map((a) => normalizeName(a)));
     // Aynı yer farklı yazılmış olabilir ("Bahçe" / "BAHÇE", fazladan boşluk): bir kez listelenir
     const byKey = new Map<string, string>();

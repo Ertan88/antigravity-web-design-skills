@@ -23,6 +23,7 @@ export const PUSH_CATEGORY_INFO: Record<PushCategory, { name: string; color: str
 const KIND_CATEGORY: Record<string, PushCategory> = {
   emergency: 'acil',
   'duty-assign': 'nobet',
+  'duty-dropped': 'nobet',
   'duty-gap': 'nobet',
   'lesson-cover': 'nobet',
   'cover-needed': 'nobet',
