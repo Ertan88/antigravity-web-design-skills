@@ -17,7 +17,7 @@ import { View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
 import { useTeachers } from '../../src/data.ts';
-import { timeAgo } from '../../src/day.ts';
+import { monthsOrAgo } from '../../src/day.ts';
 import { AccessResult, TeacherPicker } from '../../src/members.tsx';
 import { ROLE_BADGE, STATUS_BADGE, usePeople } from '../../src/people.ts';
 import { colors, font } from '../../src/theme.ts';
@@ -76,6 +76,8 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
   const partial = partialDutyPermissions(perms);
   const roleChoices: PersonRole[] = [...(!limited && (iAmOwner || p.role === 'admin') ? (['admin'] as const) : []), 'counselor', p.teacherId ? 'teacher' : 'staff'];
   const st = PERSON_STATUS[p.status];
+  // Telefonda saklı eski listede son kullanım yoksa son girişe bakılır
+  const seenAt = m?.lastSeenAt ?? m?.lastLoginAt;
   const r = p.roster;
 
   const run = async (tag: string, fn: () => Promise<unknown>) => {
@@ -117,9 +119,9 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
           <Badge tone={STATUS_BADGE[st.tone]}>{st.label}</Badge>
           <T size={font.sm} color={colors.muted} style={{ flex: 1 }}>
             {p.status === 'account' && m
-              ? m.lastLoginAt
-                ? `son giriş ${timeAgo(m.lastLoginAt)}`
-                : 'henüz giriş yapmadı'
+              ? seenAt
+                ? `son kullanım ${monthsOrAgo(seenAt)}`
+                : 'hiç kullanmadı'
               : p.status === 'invited'
                 ? 'bağlantı henüz açılmadı'
                 : p.status === 'code'

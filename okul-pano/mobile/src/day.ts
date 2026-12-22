@@ -224,6 +224,14 @@ export function timeAgo(iso: string | null | undefined): string {
   return `${Math.round(h / 24)} gün önce`;
 }
 
+/** İki aydan eskiyse ay ya da yıl olarak ("7 ay önce"); paneldeki yazımla aynı */
+export function monthsOrAgo(iso: string): string {
+  const days = (Date.now() - Date.parse(iso)) / 86_400_000;
+  if (days <= 60) return timeAgo(iso);
+  const months = Math.round(days / 30.44);
+  return months < 12 ? `${months} ay önce` : `${Math.floor(months / 12)} yıl önce`;
+}
+
 export const clock = (iso: string) => new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 /** Kısaltmasız, yıl ve gün adıyla: "16 Kasım 2026 Pazartesi" (tarih ya da tarih-saat) */

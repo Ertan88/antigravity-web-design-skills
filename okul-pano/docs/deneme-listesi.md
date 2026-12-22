@@ -8,6 +8,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Panel, Kişiler ve Yetkiler: "Kullanılmayan" süzgeci 6 aydır kullanılmayan hesapları "Son kullanım … ay önce" ya da "Hiç kullanmadı" etiketiyle gösteriyor.
 - [ ] Telefonda oturumu açık olup uygulamayı kullanan öğretmen bu listede çıkmıyor.
 - [ ] Yeni açılan ve henüz kullanılmamış hesap 6 ay dolmadan listeye düşmüyor.
+- [ ] Telefonda (1.54.66) Kişiler ve Yetkiler › kişi kartında "son giriş" yerine "son kullanım …" ya da "hiç kullanmadı" yazıyor.
 - [ ] Kalemle açılan karttan "Erişimi kaldır" çalışıyor; kişi listeden düşüyor.
 
 ## 22 Aralık 2026 (Güvenlik: dosya içeriği, giriş kayıtları, günlük yedek)
