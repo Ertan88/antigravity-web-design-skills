@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App.tsx';
 import { ToastProvider } from './components/Toast.tsx';
 import { ConfirmHost } from './components/confirm.tsx';
+import { IdleLock } from './components/IdleLock.tsx';
 import { ErrorBoundary, reloadOnce } from './components/ErrorBoundary.tsx';
 import { ApiError } from './lib/api.ts';
 import { AuthProvider } from './lib/auth.tsx';
@@ -43,6 +44,7 @@ createRoot(document.getElementById('root')!).render(
               <App />
             </ErrorBoundary>
             <ConfirmHost />
+            <IdleLock />
           </BrowserRouter>
         </AuthProvider>
       </ToastProvider>

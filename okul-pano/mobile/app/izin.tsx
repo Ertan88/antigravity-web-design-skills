@@ -268,8 +268,10 @@ export default function Izin() {
               onChangeText={setNote}
               maxLength={90}
               placeholder="ör. il millî eğitim toplantısı"
-              help="Hastalık, tanı ya da rapor içeriği gibi sağlık bilgisi yazmayın."
             />
+            <Text style={{ paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, overflow: 'hidden', fontSize: font.sm, lineHeight: 18, fontWeight: '600', color: tiles.sun.fg, backgroundColor: tiles.sun.bg }}>
+              Hastalık, tanı ya da rapor içeriği gibi sağlık bilgisi yazmayın.
+            </Text>
           </Step>
         </>
       ) : (

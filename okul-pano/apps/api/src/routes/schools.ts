@@ -1,3 +1,4 @@
+import { checkPassword } from '../lib/passwordRule.ts';
 import { adminUpdateSchoolSchema, DPA_VERSION, FEATURE_KEYS, FEATURES, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
 import { schoolOwners, transferOwnership } from '../lib/ownership.ts';
 import { and, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
@@ -403,6 +404,7 @@ export async function schoolRoutes(app: FastifyInstance) {
       let [owner] = await tx.select().from(users).where(eq(users.email, email));
       if (!owner) {
         if (!body.ownerPassword) throw badRequest('Yeni okul müdürü için bir şifre belirleyin.');
+        checkPassword(body.ownerPassword, [body.ownerName, email, body.name]);
         [owner] = await tx
           .insert(users)
           .values({ email, fullName: body.ownerName, passwordHash: await hashPassword(body.ownerPassword), mustChangePassword: true })

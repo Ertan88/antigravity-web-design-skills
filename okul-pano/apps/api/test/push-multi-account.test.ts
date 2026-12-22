@@ -21,10 +21,10 @@ const mobileLogin = async (email: string, password: string) => {
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  expectStatus(await root.post('/api/platform/schools', { name: 'Bildirim Lisesi', slug: 'bildirim-lisesi', ownerEmail: 'okul@bildirim.test', ownerName: 'Okul Hesabı', ownerPassword: 'OkulSifre42' }), 201);
+  expectStatus(await root.post('/api/platform/schools', { name: 'Bildirim Lisesi', slug: 'bildirim-lisesi', ownerEmail: 'okul@bildirim.test', ownerName: 'Okul Hesabı', ownerPassword: 'OkulSifre42-Kx7vq' }), 201);
   // Platformun verdiği şifre geçicidir; bu test kalıcı şifreli hesapla çalışır
   await t.app.deps.db.update(users).set({ mustChangePassword: false }).where(eq(users.email, 'okul@bildirim.test'));
-  const s = await mobileLogin('okul@bildirim.test', 'OkulSifre42');
+  const s = await mobileLogin('okul@bildirim.test', 'OkulSifre42-Kx7vq');
   const c = client(t.app, s.accessToken);
   schoolUser = { id: (await c.get('/api/me')).json().user.id, refresh: s.refreshToken, c };
   const p = await mobileLogin(SUPER.email, SUPER.password);

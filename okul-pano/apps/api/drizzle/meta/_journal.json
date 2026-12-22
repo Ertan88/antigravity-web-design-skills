@@ -687,6 +687,13 @@
       "when": 1800326400000,
       "tag": "0097_login_events",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1800412800000,
+      "tag": "0098_session_lock",
+      "breakpoints": true
     }
   ]
 }

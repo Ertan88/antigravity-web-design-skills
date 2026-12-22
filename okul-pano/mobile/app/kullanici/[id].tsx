@@ -1,3 +1,4 @@
+import { PasswordRules } from '../../src/passwordRules.tsx';
 import {
   applyPersonRole,
   DUTY_PACKAGES,
@@ -9,8 +10,7 @@ import {
   PERSON_STATUS,
   toggleDuty,
   type Person,
-  type PersonRole,
-} from '@okulpano/shared';
+  type PersonRole, passwordProblem } from '@okulpano/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -324,13 +324,18 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
                 ) : (
                   <View style={{ gap: 6 }}>
                     <ToggleRow label="Şifreyi ben belirleyeceğim" description="Kapalıyken okunaklı, güçlü bir şifre üretilir." value={own} onChange={setOwn} />
-                    {own && <Field label="Yeni şifre" help="En az 8 karakter" value={password} onChangeText={setPassword} autoCapitalize="none" autoComplete="new-password" />}
+                    {own && (
+                      <>
+                        <Field label="Yeni şifre" value={password} onChangeText={setPassword} autoCapitalize="none" autoComplete="new-password" />
+                        <PasswordRules password={password} context={[m.fullName, m.email]} />
+                      </>
+                    )}
                     <ToggleRow label="Kişiye e-postayla gönder" description="Sunucuda e-posta ayarlı değilse bilgiler ekranda gösterilir; oradan paylaşabilirsiniz." value={sendEmail} onChange={setSendEmail} />
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
                       <Button
                         icon="key-outline"
                         loading={busy === 'reset'}
-                        disabled={own && password.length < 8}
+                        disabled={own && Boolean(passwordProblem(password, [m.fullName, m.email]))}
                         style={{ flex: 1 }}
                         onPress={() =>
                           void run('reset', async () => {

@@ -1,20 +1,11 @@
-import { errorText } from '@okulpano/shared';
+import { errorText, passwordProblem } from '@okulpano/shared';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 import { loginPasswordHint, setInitialPassword } from '../src/api.ts';
 import { useAuth } from '../src/auth.tsx';
+import { PasswordRules, passwordContext } from '../src/passwordRules.tsx';
 import { colors, font } from '../src/theme.ts';
-import { Button, Field, Icon, Screen, T } from '../src/ui.tsx';
-
-/** Şifre kuralları (sunucudaki initialPasswordSchema ile aynı) */
-function rules(password: string, temp: string | null) {
-  return [
-    { label: 'En az 8 karakter', ok: password.length >= 8 },
-    { label: 'Rakam var', ok: /\d/.test(password) },
-    // Geçici şifre bilinmiyorsa (uygulama yeniden açıldı) bu madde kaydederken sunucuda denetlenir
-    { label: 'Geçici şifreden farklı', ok: temp === null ? null : password.length > 0 && password !== temp },
-  ];
-}
+import { Button, Field, Screen, T } from '../src/ui.tsx';
 
 /**
  * Geçici şifreyle (idarenin verdiği ya da sıfırladığı şifreyle) giriş yapan kişi, uygulama açılmadan önce yalnızca
@@ -26,12 +17,15 @@ export default function SifreBelirle() {
   const [repeat, setRepeat] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const list = rules(password, loginPasswordHint());
+  // Geçici şifre bilinmiyorsa (uygulama yeniden açıldı) bu madde kaydederken sunucuda denetlenir
+  const temp = loginPasswordHint();
+  const differs = temp === null ? null : password.length > 0 && password !== temp;
+  const context = passwordContext(me);
   const mismatch = repeat.length > 0 && repeat !== password;
 
   const save = async () => {
     setError(null);
-    if (list.some((r) => r.ok === false)) return setError('Şifre aşağıdaki kurallara uymuyor.');
+    if (passwordProblem(password, context) || differs === false) return setError('Şifre aşağıdaki kurallara uymuyor.');
     if (password !== repeat) return setError('İki şifre aynı değil.');
     setBusy(true);
     try {
@@ -73,16 +67,7 @@ export default function SifreBelirle() {
       )}
       <Field label="Yeni şifre" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" autoFocus />
       <Field label="Yeni şifre (tekrar)" value={repeat} onChangeText={setRepeat} secureTextEntry autoComplete="new-password" error={mismatch ? 'İki şifre aynı değil.' : undefined} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }} accessibilityLabel="Şifre kuralları">
-        {list.map((r) => (
-          <View key={r.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {r.ok ? <Icon name="checkmark" size={15} color={colors.success} /> : <View style={{ width: 6, height: 6, borderRadius: 3, marginHorizontal: 4, backgroundColor: colors.muted }} />}
-            <T size={font.sm} weight="700" color={r.ok ? colors.success : colors.muted}>
-              {r.label}
-            </T>
-          </View>
-        ))}
-      </View>
+      <PasswordRules password={password} context={context} extra={[{ label: 'Geçici şifreden farklı', ok: differs }]} />
     </Screen>
   );
 }

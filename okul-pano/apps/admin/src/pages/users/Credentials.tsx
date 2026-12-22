@@ -1,7 +1,8 @@
-import { schoolFullName } from '@okulpano/shared';
+import { passwordProblem, schoolFullName } from '@okulpano/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Check, Copy, KeyRound, Mail } from '../../components/icons.tsx';
 import { useState } from 'react';
+import { PasswordRules } from '../../components/PasswordRules.tsx';
 import { useToast } from '../../components/Toast.tsx';
 import { Alert, Button, Field, Modal, PasswordInput, Toggle } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
@@ -106,7 +107,7 @@ export function ResetPasswordDialog({
           <Button variant="secondary" onClick={onClose}>
             Vazgeç
           </Button>
-          <Button icon={<KeyRound className="size-4" />} loading={reset.isPending} disabled={own && password.length < 8} onClick={() => reset.mutate()}>
+          <Button icon={<KeyRound className="size-4" />} loading={reset.isPending} disabled={own && Boolean(passwordProblem(password, [member.fullName, member.email]))} onClick={() => reset.mutate()}>
             Şifreyi sıfırla
           </Button>
         </>
@@ -115,9 +116,12 @@ export function ResetPasswordDialog({
       <div className="space-y-4">
         <Toggle checked={own} onChange={setOwn} label="Şifreyi ben belirleyeceğim" description="Kapalıyken okunaklı, güçlü bir şifre üretilir." />
         {own && (
-          <Field label="Yeni şifre" help="En az 8 karakter">
-            {(id) => <PasswordInput id={id} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
-          </Field>
+          <div className="space-y-3">
+            <Field label="Yeni şifre">
+              {(id) => <PasswordInput id={id} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+            </Field>
+            <PasswordRules password={password} context={[member.fullName, member.email]} />
+          </div>
         )}
         <Toggle
           checked={sendEmail}

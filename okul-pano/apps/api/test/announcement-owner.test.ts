@@ -13,13 +13,13 @@ const body = (title: string) => ({ kind: 'text', title, body: 'Örnek metin' });
 beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Duyuru Okulu', slug: 'duyuru-okulu', ownerEmail: 'mudur@duyuru.test', ownerName: 'Müdür', ownerPassword: 'MudurDY123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Duyuru Okulu', slug: 'duyuru-okulu', ownerEmail: 'mudur@duyuru.test', ownerName: 'Müdür', ownerPassword: 'MudurDY123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  const owner = client(t.app, (await login(t.app, 'mudur@duyuru.test', 'MudurDY123!')).token);
+  const owner = client(t.app, (await login(t.app, 'mudur@duyuru.test', 'MudurDY123!-Kx7vq')).token);
   const member = async (email: string, permissions: string[]) => {
-    expectStatus(await owner.post(`/api/schools/${schoolId}/members`, { email, fullName: `Örnek ${email.split('@')[0]}`, password: 'GizliSifre42', role: 'editor', permissions }), 201);
-    return client(t.app, (await login(t.app, email, 'GizliSifre42')).token);
+    expectStatus(await owner.post(`/api/schools/${schoolId}/members`, { email, fullName: `Örnek ${email.split('@')[0]}`, password: 'GizliSifre42-Kx7vq', role: 'editor', permissions }), 201);
+    return client(t.app, (await login(t.app, email, 'GizliSifre42-Kx7vq')).token);
   };
   a = await member('a@duyuru.test', ['announcements.manage']);
   b = await member('b@duyuru.test', ['announcements.manage']);

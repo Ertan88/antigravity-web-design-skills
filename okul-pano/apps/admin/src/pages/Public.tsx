@@ -1,10 +1,11 @@
-import { DPA_PATH, SCHOOL_TYPE_OPTIONS, errorText } from '@okulpano/shared';
+import { passwordProblem, DPA_PATH, SCHOOL_TYPE_OPTIONS, errorText } from '@okulpano/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, MailCheck } from '../components/icons.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BrandMark, BrandName } from '../components/Brand.tsx';
 import { PlaceSelect } from '../components/PlaceSelect.tsx';
+import { PasswordRules } from '../components/PasswordRules.tsx';
 import { Alert, Button, Field, Input, PasswordInput, Select, Spinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -204,9 +205,10 @@ export function Signup() {
             <Field label="E-posta">{(id) => <Input id={id} type="email" required value={form.email} onChange={set('email')} autoComplete="email" />}</Field>
             <Field label="Telefon">{(id) => <Input id={id} type="tel" required value={form.phone} onChange={set('phone')} autoComplete="tel" placeholder="05xx xxx xx xx" />}</Field>
           </div>
-          <Field label="Şifre" help="En az 8 karakter. Mobil uygulamaya da bu şifreyle girersiniz.">
+          <Field label="Şifre" help="Mobil uygulamaya da bu şifreyle girersiniz.">
             {(id) => <PasswordInput id={id} required minLength={8} value={form.password} onChange={set('password')} autoComplete="new-password" />}
           </Field>
+          <PasswordRules password={form.password} context={[form.ownerName, form.email, form.schoolName]} />
         </Step>
 
         {/* Bot tuzağı: ekran okuyucudan ve klavyeden gizli */}
@@ -317,6 +319,7 @@ export function AcceptInvite() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (passwordProblem(password, [invite.data?.fullName, invite.data?.email, invite.data?.schoolName])) return setError('Şifre aşağıdaki kurallara uymuyor.');
     if (password !== again) return setError('Şifreler aynı değil.');
     setBusy(true);
     setError(null);
@@ -350,12 +353,13 @@ export function AcceptInvite() {
             </p>
           </div>
           {error && <Alert tone="red">{error}</Alert>}
-          <Field label="Şifre" help="En az 8 karakter">
+          <Field label="Şifre">
             {(id) => <PasswordInput id={id} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />}
           </Field>
           <Field label="Şifre (tekrar)">
             {(id) => <PasswordInput id={id} required minLength={8} value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" />}
           </Field>
+          <PasswordRules password={password} context={[invite.data!.fullName, invite.data!.email, invite.data!.schoolName]} />
           <Button type="submit" loading={busy} className="w-full">
             Şifremi kaydet ve giriş yap
           </Button>

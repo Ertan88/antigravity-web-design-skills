@@ -18,10 +18,10 @@ const titles = async () => {
 beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Güvenlik Ortaokulu', slug: 'guvenlik', ownerEmail: 'mudur@guvenlik.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Güvenlik Ortaokulu', slug: 'guvenlik', ownerEmail: 'mudur@guvenlik.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42-Kx7vq' });
   expectStatus(res, 201);
   base = `/api/schools/${res.json().id}`;
-  owner = client(t.app, (await login(t.app, 'mudur@guvenlik.test', 'MudurSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@guvenlik.test', 'MudurSifre42-Kx7vq')).token);
 });
 afterAll(async () => {
   await t.app.close();

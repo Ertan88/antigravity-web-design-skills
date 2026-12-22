@@ -7,7 +7,7 @@ import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from 
 /* İki adımlı doğrulama (doğrulayıcı uygulama, yedek kod, cihazı hatırla) ve Oturumlarım */
 let t: TestCtx;
 let root: ReturnType<typeof client>;
-const OWNER = { email: 'mudur@mfa.local', password: 'MudurMF123!' };
+const OWNER = { email: 'mudur@mfa.local', password: 'MudurMF123!-Kx7vq' };
 
 beforeAll(async () => {
   t = await createTestApp();

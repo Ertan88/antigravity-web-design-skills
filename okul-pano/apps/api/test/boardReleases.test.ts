@@ -60,8 +60,8 @@ describe('platform ayarı', () => {
   });
 
   it('okul yöneticisi göremez', async () => {
-    expectStatus(await root.post('/api/platform/schools', { name: 'Sürüm Lisesi', slug: 'surum-lisesi', ownerEmail: 'mudur@surum.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42' }), 201);
-    const owner = client(t.app, (await login(t.app, 'mudur@surum.test', 'MudurSifre42')).token);
+    expectStatus(await root.post('/api/platform/schools', { name: 'Sürüm Lisesi', slug: 'surum-lisesi', ownerEmail: 'mudur@surum.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42-Kx7vq' }), 201);
+    const owner = client(t.app, (await login(t.app, 'mudur@surum.test', 'MudurSifre42-Kx7vq')).token);
     expectStatus(await owner.get('/api/platform/board-release'), 403);
     expectStatus(await owner.put('/api/platform/board-release', { promoteDays: 2 }), 403);
   });

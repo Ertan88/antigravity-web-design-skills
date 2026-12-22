@@ -9,10 +9,10 @@ const path = (p: string) => `/api/schools/${schoolId}/${p}`;
 beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Şifre Ortaokulu', slug: 'sifre', ownerEmail: 'mudur@sifre.local', ownerName: 'Müdür', ownerPassword: 'SifreMudur2026!' });
+  const res = await root.post('/api/platform/schools', { name: 'Şifre Ortaokulu', slug: 'sifre', ownerEmail: 'mudur@sifre.local', ownerName: 'Müdür', ownerPassword: 'SifreMudur2026!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@sifre.local', 'SifreMudur2026!', { keepTemp: true })).token);
+  owner = client(t.app, (await login(t.app, 'mudur@sifre.local', 'SifreMudur2026!-Kx7vq', { keepTemp: true })).token);
 });
 
 afterAll(async () => {
@@ -29,7 +29,7 @@ describe('geçici şifreden sonra kendi şifresini belirleme', () => {
     expect(blocked.statusCode).toBe(403);
     expect(blocked.json().error).toBe('password_change');
     expectStatus(await owner.get(path('members')), 403);
-    const ownerOk = await owner.post('/api/me/initial-password', { newPassword: 'MudurKendi2026' });
+    const ownerOk = await owner.post('/api/me/initial-password', { newPassword: 'MudurKendi2026-Kx7vq' });
     expectStatus(ownerOk, 200);
     owner = client(t.app, ownerOk.json().accessToken);
 
@@ -48,15 +48,15 @@ describe('geçici şifreden sonra kendi şifresini belirleme', () => {
     // Geçici şifrede rakam olmayabilir: ya rakam kuralına ya da "farklı olmalı" kuralına takılır
     expect(same.statusCode).toBe(400);
 
-    const ok = await me.post('/api/me/initial-password', { newPassword: 'KendiSifrem2026' });
+    const ok = await me.post('/api/me/initial-password', { newPassword: 'KendiSifrem2026-Kx7vq' });
     expectStatus(ok, 200);
     const fresh = client(t.app, ok.json().accessToken);
     expect((await fresh.get('/api/me')).json().user.mustChangePassword).toBe(false);
     // Geçici şifre artık geçmez, yenisi geçer
     await expect(login(t.app, 'ogretmen@sifre.local', temp)).rejects.toThrow();
-    expect((await login(t.app, 'ogretmen@sifre.local', 'KendiSifrem2026')).token).toBeTruthy();
+    expect((await login(t.app, 'ogretmen@sifre.local', 'KendiSifrem2026-Kx7vq')).token).toBeTruthy();
     // İkinci kez bu uçla değiştirilemez (Hesabım › Güvenlik kullanılır)
-    expect((await fresh.post('/api/me/initial-password', { newPassword: 'BaskaSifre2026' })).statusCode).toBe(400);
+    expect((await fresh.post('/api/me/initial-password', { newPassword: 'BaskaSifre2026-Kx7vq' })).statusCode).toBe(400);
   });
 
   it('yönetici şifreyi sıfırlayınca kişi yine kendi şifresini belirler; davetle gelen kişi belirlemez', async () => {
@@ -68,8 +68,8 @@ describe('geçici şifreden sonra kendi şifresini belirleme', () => {
     expect((await me.get('/api/me')).json().user.mustChangePassword).toBe(true);
 
     // Kendi şifresini Hesabım'dan değiştiren kişide de bayrak kalkar
-    expectStatus(await me.post('/api/me/password', { currentPassword: reset.json().password, newPassword: 'Degisti2026x' }), 200);
-    const again = client(t.app, (await login(t.app, 'ogretmen@sifre.local', 'Degisti2026x')).token);
+    expectStatus(await me.post('/api/me/password', { currentPassword: reset.json().password, newPassword: 'Degisti2026x-Kx7vq' }), 200);
+    const again = client(t.app, (await login(t.app, 'ogretmen@sifre.local', 'Degisti2026x-Kx7vq')).token);
     expect((await again.get('/api/me')).json().user.mustChangePassword).toBe(false);
   });
 });

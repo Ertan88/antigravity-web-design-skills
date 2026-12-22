@@ -20,7 +20,7 @@ beforeAll(async () => {
     slug: 'ataturk-ortaokulu',
     ownerEmail: 'mudur@a.local',
     ownerName: 'Müdür A',
-    ownerPassword: 'MudurA123!',
+    ownerPassword: 'MudurA123!-Kx7vq',
     maxScreens: 2,
   });
   expectStatus(a, 201);
@@ -31,12 +31,12 @@ beforeAll(async () => {
     slug: 'fatih-ilkokulu',
     ownerEmail: 'mudur@b.local',
     ownerName: 'Müdür B',
-    ownerPassword: 'MudurB123!',
+    ownerPassword: 'MudurB123!-Kx7vq',
   });
   expectStatus(b, 201);
   schoolB = b.json().id;
 
-  ownerToken = (await login(t.app, 'mudur@a.local', 'MudurA123!')).token;
+  ownerToken = (await login(t.app, 'mudur@a.local', 'MudurA123!-Kx7vq')).token;
 });
 
 afterAll(async () => {
@@ -65,7 +65,7 @@ describe('kimlik doğrulama', () => {
   });
 
   it('yenileme anahtarı tek kullanımlıktır (rotation)', async () => {
-    const { refreshCookie } = await login(t.app, 'mudur@a.local', 'MudurA123!');
+    const { refreshCookie } = await login(t.app, 'mudur@a.local', 'MudurA123!-Kx7vq');
     const first = await t.app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { op_refresh: refreshCookie } });
     expectStatus(first, 200);
     expect(first.json().accessToken).toBeTruthy();
@@ -77,7 +77,7 @@ describe('kimlik doğrulama', () => {
     const res = await t.app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { email: 'mudur@a.local', password: 'MudurA123!', client: 'mobile' },
+      payload: { email: 'mudur@a.local', password: 'MudurA123!-Kx7vq', client: 'mobile' },
     });
     const { refreshToken } = res.json();
     expect(refreshToken).toMatch(/^rt_/);
@@ -98,12 +98,12 @@ describe('yetkiler ve okul izolasyonu', () => {
     const res = await client(t.app, ownerToken).post(`/api/schools/${schoolA}/members`, {
       email: 'editor@a.local',
       fullName: 'Editör Öğretmen',
-      password: 'Editor123!',
+      password: 'Editor123!-Kx7vq',
       role: 'editor',
       permissions: ['announcements.manage', 'users.manage'],
     });
     expectStatus(res, 201);
-    editorToken = (await login(t.app, 'editor@a.local', 'Editor123!')).token;
+    editorToken = (await login(t.app, 'editor@a.local', 'Editor123!-Kx7vq')).token;
   });
 
   it('editör verilen yetkiyle duyuru ekleyebilir', async () => {
@@ -132,7 +132,7 @@ describe('yetkiler ve okul izolasyonu', () => {
   });
 
   it('başka okulun öğretmeni nöbete atanamaz', async () => {
-    const ownerB = (await login(t.app, 'mudur@b.local', 'MudurB123!')).token;
+    const ownerB = (await login(t.app, 'mudur@b.local', 'MudurB123!-Kx7vq')).token;
     const teacherB = await client(t.app, ownerB).post(`/api/schools/${schoolB}/teachers`, { fullName: 'B Öğretmeni' });
     expectStatus(teacherB, 201);
     const res = await client(t.app, ownerToken).post(`/api/schools/${schoolA}/duties`, {
@@ -144,7 +144,7 @@ describe('yetkiler ve okul izolasyonu', () => {
   });
 
   it('başka okulun kaydı kimlik bilinse bile güncellenemez', async () => {
-    const ownerB = (await login(t.app, 'mudur@b.local', 'MudurB123!')).token;
+    const ownerB = (await login(t.app, 'mudur@b.local', 'MudurB123!-Kx7vq')).token;
     const exam = await client(t.app, ownerB).post(`/api/schools/${schoolB}/exams`, {
       title: 'LGS',
       examAt: '2027-06-13T09:30:00+03:00',

@@ -11,10 +11,10 @@ let schoolId: string;
 beforeAll(async () => {
   t = await createTestApp();
   root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Sözleşme Lisesi', slug: 'vis-okulu', ownerEmail: 'mudur@vis.local', ownerName: 'Müdür', ownerPassword: 'MudurVS123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Sözleşme Lisesi', slug: 'vis-okulu', ownerEmail: 'mudur@vis.local', ownerName: 'Müdür', ownerPassword: 'MudurVS123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@vis.local', 'MudurVS123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@vis.local', 'MudurVS123!-Kx7vq')).token);
 });
 
 afterAll(async () => {

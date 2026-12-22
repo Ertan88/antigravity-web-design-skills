@@ -48,3 +48,4 @@ export * from './boardJobs.ts';
 export * from './boardPlan.ts';
 export * from './dpa.ts';
 export * from './faq.ts';
+export * from './password.ts';

@@ -1,3 +1,4 @@
+import { checkUserPassword } from '../lib/passwordRule.ts';
 import { branchIsVocational, changePasswordSchema, initialPasswordSchema, effectivePermissions, schoolFullName, isInternshipSubject, loginSchema, pushTokenSchema, updateProfileSchema } from '@okulpano/shared';
 import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -42,11 +43,12 @@ export async function authRoutes(app: FastifyInstance) {
     });
   }
 
-  async function issueSession(req: FastifyRequest, userId: string, viaUserId: string | null = null) {
+  async function issueSession(req: FastifyRequest, userId: string, viaUserId: string | null = null, lockedAt: Date | null = null) {
     const refreshToken = randomToken('rt');
     const [row] = await db.insert(sessions).values({
       userId,
       viaUserId,
+      lockedAt,
       tokenHash: sha256(refreshToken),
       userAgent: req.headers['user-agent']?.slice(0, 200) ?? null,
       expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
@@ -125,24 +127,80 @@ export async function authRoutes(app: FastifyInstance) {
     },
   );
 
+  /*
+   * Panel kilidi: 30 dakika işlem yapılmazsa panel ekranı kilitlenir ve oturum burada da kilitli işaretlenir; şifre
+   * girilmeden yeni erişim anahtarı verilmez (sayfayı yenilemek ya da tarayıcı ayarıyla oynamak kilidi açmaz).
+   * Açık panel çalışırken en geç 10-15 dakikada bir yenilenir; bundan uzun süre hiç yenilenmemiş oturumda sekme kapatılmış
+   * ya da bilgisayar uyumuştur: panel haber vermese de kilitli sayılır. Telefon uygulaması (gövdeyle yenileyen) etkilenmez.
+   */
+  const PANEL_STALE_MS = 45 * 60_000;
+  const isLocked = (s: typeof sessions.$inferSelect) => Boolean(s.lockedAt) || Date.now() - s.createdAt.getTime() > PANEL_STALE_MS;
+  const lockedBody = (user: { fullName: string }) => ({ error: 'locked', message: 'Ekran kilitli. Devam etmek için şifrenizi girin.', name: user.fullName });
+
+  async function panelSession(req: FastifyRequest) {
+    const token = req.cookies[COOKIE];
+    if (!token) return null;
+    const [row] = await db
+      .select({ session: sessions, user: users })
+      .from(sessions)
+      .innerJoin(users, eq(users.id, sessions.userId))
+      .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, new Date())));
+    return row ?? null;
+  }
+
+  app.post('/api/auth/lock', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+    const held = await panelSession(req);
+    if (!held) throw unauthorized('Oturumun süresi doldu, lütfen yeniden giriş yapın.');
+    await db.update(sessions).set({ lockedAt: new Date() }).where(eq(sessions.id, held.session.id));
+    return { name: held.user.fullName };
+  });
+
+  app.post('/api/auth/unlock', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const body = parse(z.object({ password: z.string().min(1, 'Şifrenizi yazın').max(200) }), req.body);
+    const held = await panelSession(req);
+    if (!held) throw unauthorized('Oturumun süresi doldu, lütfen yeniden giriş yapın.');
+    const { session, user } = held;
+    const wait = await lockedFor(db, user.email);
+    if (wait > 0) {
+      await noteLogin(app.deps, req, { result: 'locked', method: 'password', userId: user.id });
+      throw new HttpError(429, `Çok sayıda hatalı şifre denendi. ${Math.ceil(wait / 60)} dakika sonra yeniden deneyin.`, 'too_many');
+    }
+    if (!(await verifyPassword(body.password, user.passwordHash))) {
+      await noteFailure(db, user.email);
+      await noteLogin(app.deps, req, { result: 'bad_password', method: 'password', userId: user.id });
+      throw badRequest('Şifre hatalı.');
+    }
+    await clearFailures(db, user.email);
+    await db.delete(sessions).where(eq(sessions.id, session.id));
+    const s = await issueSession(req, user.id, session.viaUserId);
+    setRefreshCookie(reply, s.token);
+    return { accessToken: accessToken(user, s.id) };
+  });
+
   /** Yenileme anahtarı her kullanımda döndürülür (rotation); çalınan eski anahtar işe yaramaz. */
   app.post('/api/auth/refresh', async (req, reply) => {
     const fromBody = (req.body as { refreshToken?: unknown } | undefined)?.refreshToken;
     const token = typeof fromBody === 'string' ? fromBody : req.cookies[COOKIE];
     if (!token) throw unauthorized();
+    if (typeof fromBody !== 'string') {
+      const held = await panelSession(req);
+      if (held && isLocked(held.session)) return reply.status(423).send(lockedBody(held.user));
+    }
     const [session] = await db
       .delete(sessions)
       .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, new Date())))
       .returning();
     if (!session) {
-      reply.clearCookie(COOKIE, { path: '/api/auth' });
+      if (typeof fromBody !== 'string') reply.clearCookie(COOKIE, { path: '/api/auth' });
       throw unauthorized('Oturumun süresi doldu, lütfen yeniden giriş yapın.');
     }
     const [user] = await db.select().from(users).where(eq(users.id, session.userId));
     if (!user) throw unauthorized();
     // Hesap geçişiyle açılmış oturum yenilenince de "Platform hesabına dön" bilgisi korunur
-    const s = await issueSession(req, user.id, session.viaUserId);
-    setRefreshCookie(reply, s.token);
+    const s = await issueSession(req, user.id, session.viaUserId, session.lockedAt);
+    // Uygulama (/app) kendi anahtarını yenilerken aynı tarayıcıdaki panelin çerezine dokunmaz: yoksa kilitli panelin
+    // yerine açık bir oturum geçerdi. Çerez zaten aynı oturumunsa (uygulamadan giriş yapılmışsa) birlikte yenilenir.
+    if (typeof fromBody !== 'string' || req.cookies[COOKIE] === fromBody) setRefreshCookie(reply, s.token);
     return {
       accessToken: accessToken(user, s.id),
       ...(typeof fromBody === 'string' ? { refreshToken: s.token } : {}),
@@ -166,6 +224,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (!session) throw unauthorized('Oturumun süresi doldu, lütfen yeniden giriş yapın.');
     const [user] = await db.select().from(users).where(eq(users.id, session.userId));
     if (!user) throw unauthorized();
+    if (isLocked(session)) throw new HttpError(423, lockedBody(user).message, 'locked');
     return { userId: user.id, refreshToken: (await issueSession(req, user.id)).token };
   });
 
@@ -228,6 +287,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (!session) throw unauthorized('Oturumun süresi doldu, lütfen yeniden giriş yapın.');
     const [user] = await db.select().from(users).where(eq(users.id, session.userId));
     if (!user) throw unauthorized();
+    if (isLocked(session)) throw new HttpError(423, lockedBody(user).message, 'locked');
     return { session, user };
   }
 
@@ -553,6 +613,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (!user || !(await verifyPassword(body.currentPassword, user.passwordHash))) {
       throw badRequest('Mevcut şifre hatalı.');
     }
+    await checkUserPassword(db, user, body.newPassword);
     await db
       .update(users)
       .set({ passwordHash: await hashPassword(body.newPassword), mustChangePassword: false })
@@ -583,6 +644,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (!user) throw unauthorized();
     if (!user.mustChangePassword) throw badRequest('Şifreniz zaten belirlenmiş. Değiştirmek için Hesabım › Güvenlik bölümünü kullanın.');
     if (await verifyPassword(body.newPassword, user.passwordHash)) throw badRequest('Yeni şifre geçici şifreden farklı olmalı.');
+    await checkUserPassword(db, user, body.newPassword);
     await db.update(users).set({ passwordHash: await hashPassword(body.newPassword), mustChangePassword: false }).where(eq(users.id, sub));
     await db.delete(sessions).where(eq(sessions.userId, sub));
     await dropLinksTo(db, sub);

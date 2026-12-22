@@ -16,10 +16,10 @@ const summary = (token: string) => t.app.inject({ method: 'GET', url: '/api/widg
 beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Widget Okulu', slug: 'widget-okulu', ownerEmail: 'mudur@widget.test', ownerName: 'Müdür', ownerPassword: 'MudurWG123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Widget Okulu', slug: 'widget-okulu', ownerEmail: 'mudur@widget.test', ownerName: 'Müdür', ownerPassword: 'MudurWG123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  const l = await login(t.app, 'mudur@widget.test', 'MudurWG123!');
+  const l = await login(t.app, 'mudur@widget.test', 'MudurWG123!-Kx7vq');
   owner = client(t.app, l.token);
   ownerRefresh = l.refreshCookie;
   const teacherId = (await owner.post(path('teachers'), { fullName: 'Ayşe Yılmaz' })).json().id;
@@ -29,7 +29,7 @@ beforeAll(async () => {
   const classId = (await owner.post(path('classes'), { name: '10-A' })).json().id;
   for (const weekday of [1, 2, 3, 4, 5])
     for (const periodNo of [2, 3]) expectStatus(await owner.put(path('timetable/cell'), { weekday, periodNo, classGroupId: classId, teacherId, subject: 'Matematik' }), 200);
-  expectStatus(await owner.post(path('members'), { email: 'ayse@widget.test', fullName: 'Ayşe Yılmaz', password: 'GizliSifre42', role: 'editor', permissions: [], teacherId }), 201);
+  expectStatus(await owner.post(path('members'), { email: 'ayse@widget.test', fullName: 'Ayşe Yılmaz', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [], teacherId }), 201);
 });
 
 afterAll(async () => {
@@ -62,7 +62,7 @@ describe('Okul durumu widget\'ı', () => {
   });
 
   it('öğretmen (editör) anahtar alamaz', async () => {
-    const teacher = client(t.app, (await login(t.app, 'ayse@widget.test', 'GizliSifre42')).token);
+    const teacher = client(t.app, (await login(t.app, 'ayse@widget.test', 'GizliSifre42-Kx7vq')).token);
     expectStatus(await teacher.post(path('widget-token'), {}), 403);
   });
 
@@ -84,7 +84,7 @@ describe('Okul durumu widget\'ı', () => {
 
 describe('Derslerim widget\'ı', () => {
   it('öğretmen anahtar alır; günler art arda aynı dersi tek blok verir, ad içermez', async () => {
-    const teacher = client(t.app, (await login(t.app, 'ayse@widget.test', 'GizliSifre42')).token);
+    const teacher = client(t.app, (await login(t.app, 'ayse@widget.test', 'GizliSifre42-Kx7vq')).token);
     const res = await teacher.post(path('widget-token'), { kind: 'lessons' });
     expectStatus(res, 200);
     const token = res.json().token as string;

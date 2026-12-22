@@ -20,16 +20,16 @@ beforeAll(async () => {
     slug: 'akis-okulu',
     ownerEmail: 'mudur@akis.local',
     ownerName: 'Müdür',
-    ownerPassword: 'MudurAK123!',
+    ownerPassword: 'MudurAK123!-Kx7vq',
   });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@akis.local', 'MudurAK123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@akis.local', 'MudurAK123!-Kx7vq')).token);
   expectStatus(
-    await owner.post(path('members'), { email: 'ogretmen@akis.local', fullName: 'Öğretmen', password: 'Ogretmen123!', role: 'editor', permissions: ['announcements.manage'] }),
+    await owner.post(path('members'), { email: 'ogretmen@akis.local', fullName: 'Öğretmen', password: 'Ogretmen123!-Kx7vq', role: 'editor', permissions: ['announcements.manage'] }),
     201,
   );
-  editor = client(t.app, (await login(t.app, 'ogretmen@akis.local', 'Ogretmen123!')).token);
+  editor = client(t.app, (await login(t.app, 'ogretmen@akis.local', 'Ogretmen123!-Kx7vq')).token);
   for (const name of ['Kantin', 'Hol']) {
     const r = (await owner.post(path('screens'), { name })).json() as { screen: { id: string }; token: string };
     if (name === 'Kantin') kantin = { id: r.screen.id, token: r.token };
@@ -115,10 +115,10 @@ describe('onay akışı', () => {
 
   it('duyuru yetkisi olmayan kullanıcı yalnızca yayımlanmış duyuruları görür', async () => {
     expectStatus(
-      await owner.post(path('members'), { email: 'okur@akis.local', fullName: 'Okuyan Öğretmen', password: 'Okuyan123!', role: 'editor', permissions: [] }),
+      await owner.post(path('members'), { email: 'okur@akis.local', fullName: 'Okuyan Öğretmen', password: 'Okuyan123!-Kx7vq', role: 'editor', permissions: [] }),
       201,
     );
-    const reader = client(t.app, (await login(t.app, 'okur@akis.local', 'Okuyan123!')).token);
+    const reader = client(t.app, (await login(t.app, 'okur@akis.local', 'Okuyan123!-Kx7vq')).token);
     expectStatus(await owner.post(path('announcements'), { kind: 'text', title: 'Kapalı duyuru', isActive: false }), 201);
     const all = ((await owner.get(path('announcements'))).json() as { title: string }[]).map((a) => a.title);
     const seen = ((await reader.get(path('announcements'))).json() as { title: string; approvalStatus: string }[]);

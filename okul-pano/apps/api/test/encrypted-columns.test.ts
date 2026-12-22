@@ -16,10 +16,10 @@ const raw = async (id: string) => {
 beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Gizli Ortaokulu', slug: 'gizli', ownerEmail: 'mudur@gizli.local', ownerName: 'Müdür', ownerPassword: 'Gizli2026!x' });
+  const res = await root.post('/api/platform/schools', { name: 'Gizli Ortaokulu', slug: 'gizli', ownerEmail: 'mudur@gizli.local', ownerName: 'Müdür', ownerPassword: 'Gizli2026!x-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@gizli.local', 'Gizli2026!x')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@gizli.local', 'Gizli2026!x-Kx7vq')).token);
 });
 
 afterAll(async () => {

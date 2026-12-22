@@ -41,9 +41,9 @@ describe('sunucu güncellemesi', () => {
   });
 
   it('okul yöneticisi göremez', async () => {
-    const created = await root.post('/api/platform/schools', { name: 'Sunucu Lisesi', slug: 'sunucu-lisesi', ownerEmail: 'mudur@sunucu.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42' });
+    const created = await root.post('/api/platform/schools', { name: 'Sunucu Lisesi', slug: 'sunucu-lisesi', ownerEmail: 'mudur@sunucu.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42-Kx7vq' });
     expectStatus(created, 201);
-    const owner = client(t.app, (await login(t.app, 'mudur@sunucu.test', 'MudurSifre42')).token);
+    const owner = client(t.app, (await login(t.app, 'mudur@sunucu.test', 'MudurSifre42-Kx7vq')).token);
     expectStatus(await owner.get('/api/platform/server'), 403);
     expectStatus(await owner.post('/api/platform/server/update', {}), 403);
   });

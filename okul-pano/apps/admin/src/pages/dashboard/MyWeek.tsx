@@ -155,7 +155,11 @@ export function LeaveDialog({ open, onClose, path }: { open: boolean; onClose: (
             </Select>
           )}
         </Field>
-        <Field label="Açıklama (isteğe bağlı)">{(id) => <Textarea id={id} rows={2} maxLength={160} value={detail} onChange={(e) => setDetail(e.target.value)} />}</Field>
+        <div>
+          {/* Kayıtta izin türü açıklamanın başına yazılır; sunucu toplam 120 karakter kabul eder */}
+          <Field label="Açıklama (isteğe bağlı)">{(id) => <Textarea id={id} rows={2} maxLength={90} value={detail} onChange={(e) => setDetail(e.target.value)} />}</Field>
+          <p className="mt-2.5 rounded-xl bg-tile-sun px-3 py-2.5 text-xs-plus font-semibold text-tile-sun-ink">Hastalık, tanı ya da rapor içeriği gibi sağlık bilgisi yazmayın.</p>
+        </div>
       </div>
     </Modal>
   );

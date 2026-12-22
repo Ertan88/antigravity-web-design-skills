@@ -18,14 +18,14 @@ beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
   expectStatus(await root.post('/api/me/push-tokens', { token: TOK.root, platform: 'android' }), 204);
-  const res = await root.post('/api/platform/schools', { name: 'Sorun Lisesi', slug: 'sorun-lisesi', ownerEmail: 'mudur@sorun.test', ownerName: 'Müdür Bey', ownerPassword: 'MudurSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Sorun Lisesi', slug: 'sorun-lisesi', ownerEmail: 'mudur@sorun.test', ownerName: 'Müdür Bey', ownerPassword: 'MudurSifre42-Kx7vq' });
   base = `/api/schools/${res.json().id}`;
-  owner = client(t.app, (await login(t.app, 'mudur@sorun.test', 'MudurSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@sorun.test', 'MudurSifre42-Kx7vq')).token);
   expectStatus(await owner.post('/api/me/push-tokens', { token: TOK.owner, platform: 'android' }), 204);
-  expectStatus(await owner.post(`${base}/members`, { email: 'mdy@sorun.test', fullName: 'Müdür Yardımcısı', password: 'GizliSifre42', role: 'admin', permissions: [] }), 201);
-  expectStatus(await owner.post(`${base}/members`, { email: 'ogr@sorun.test', fullName: 'Ayşe Öğretmen', password: 'GizliSifre42', role: 'editor', permissions: [] }), 201);
-  vp = client(t.app, (await login(t.app, 'mdy@sorun.test', 'GizliSifre42')).token);
-  teacher = client(t.app, (await login(t.app, 'ogr@sorun.test', 'GizliSifre42')).token);
+  expectStatus(await owner.post(`${base}/members`, { email: 'mdy@sorun.test', fullName: 'Müdür Yardımcısı', password: 'GizliSifre42-Kx7vq', role: 'admin', permissions: [] }), 201);
+  expectStatus(await owner.post(`${base}/members`, { email: 'ogr@sorun.test', fullName: 'Ayşe Öğretmen', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [] }), 201);
+  vp = client(t.app, (await login(t.app, 'mdy@sorun.test', 'GizliSifre42-Kx7vq')).token);
+  teacher = client(t.app, (await login(t.app, 'ogr@sorun.test', 'GizliSifre42-Kx7vq')).token);
   expectStatus(await vp.post('/api/me/push-tokens', { token: TOK.vp, platform: 'android' }), 204);
   expectStatus(await teacher.post('/api/me/push-tokens', { token: TOK.teacher, platform: 'android' }), 204);
   vpId = (await vp.get('/api/me')).json().user.id;
@@ -94,8 +94,8 @@ describe('destek talepleri', () => {
     const mine = await teacher.post(`${base}/support`, { kind: 'complaint', subject: 'Deneme konu', body: 'Açıklama metni' });
     expectStatus(mine, 201);
     expect(mine.json().kind).toBe('complaint');
-    expectStatus(await owner.post(`${base}/members`, { email: 'yetkili@sorun.test', fullName: 'Yetkili Öğretmen', password: 'GizliSifre42', role: 'editor', permissions: ['support.contact'] }), 201);
-    const allowed = client(t.app, (await login(t.app, 'yetkili@sorun.test', 'GizliSifre42')).token);
+    expectStatus(await owner.post(`${base}/members`, { email: 'yetkili@sorun.test', fullName: 'Yetkili Öğretmen', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: ['support.contact'] }), 201);
+    const allowed = client(t.app, (await login(t.app, 'yetkili@sorun.test', 'GizliSifre42-Kx7vq')).token);
     const other = await allowed.post(`${base}/support`, { kind: 'question', subject: 'Yetkili sorusu', body: 'Açıklama metni' });
     expectStatus(other, 201);
     // Öğretmen başkasının talebini görmez, yazamaz

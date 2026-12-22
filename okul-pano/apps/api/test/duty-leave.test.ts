@@ -35,17 +35,17 @@ const thisMonth = iso(new Date()).slice(0, 7);
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Nöbet Okulu', slug: 'nobet-okulu', ownerEmail: 'mudur@nobet.test', ownerName: 'Müdür', ownerPassword: 'MudurNB123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Nöbet Okulu', slug: 'nobet-okulu', ownerEmail: 'mudur@nobet.test', ownerName: 'Müdür', ownerPassword: 'MudurNB123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@nobet.test', 'MudurNB123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@nobet.test', 'MudurNB123!-Kx7vq')).token);
   for (const name of ['Ayşe Deneme', 'Can Örnek']) {
     const r = await owner.post(path('teachers'), { fullName: name });
     expectStatus(r, 201);
     T[name] = r.json().id;
   }
-  expectStatus(await owner.post(path('members'), { email: 'ayse@nobet.test', fullName: 'Ayşe Deneme', password: 'GizliSifre42', role: 'editor', permissions: [], teacherId: T['Ayşe Deneme'] }), 201);
-  teacher = client(t.app, (await login(t.app, 'ayse@nobet.test', 'GizliSifre42')).token);
+  expectStatus(await owner.post(path('members'), { email: 'ayse@nobet.test', fullName: 'Ayşe Deneme', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [], teacherId: T['Ayşe Deneme'] }), 201);
+  teacher = client(t.app, (await login(t.app, 'ayse@nobet.test', 'GizliSifre42-Kx7vq')).token);
   const wd = weekdayOf(leaveDay);
   for (const month of [shiftMonth(thisMonth, -1), thisMonth, shiftMonth(thisMonth, 1)]) {
     expectStatus(await owner.post(path('duties'), { month, weekday: wd, area: '1.Kat', teacherId: T['Ayşe Deneme'] }), 201);

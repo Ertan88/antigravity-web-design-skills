@@ -1,3 +1,4 @@
+import { passwordProblem } from './password.ts';
 import { BOARD_MODULES } from './layout.ts';
 import { isDistrictOf, isProvince } from './turkeyPlaces.ts';
 import { LABEL_KEYS, type LabelKey as LabelKeyT } from './labels.ts';
@@ -337,6 +338,18 @@ const slug = z
   .max(60)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Kısa ad yalnızca küçük harf, rakam ve tire içerebilir');
 
+/**
+ * Yeni belirlenen hesap şifresi. Kişinin adı, e-postası ve okul adı burada bilinmez; sunucu onları ayrıca denetler
+ * (apps/api/src/lib/passwordRule.ts). Girişte uygulanmaz: eski şifreler çalışmaya devam eder.
+ */
+export const accountPassword = z
+  .string()
+  .max(200)
+  .superRefine((v, ctx) => {
+    const message = passwordProblem(v);
+    if (message) ctx.addIssue({ code: 'custom', message });
+  });
+
 export const createSchoolSchema = z.object({
   name: required('Okul adı', 120, 2),
   slug,
@@ -344,7 +357,7 @@ export const createSchoolSchema = z.object({
   maxScreens: z.number().int().min(1).max(500).default(3),
   ownerEmail: z.email('Geçerli bir e-posta girin'),
   ownerName: required('Müdür adı', 80, 2),
-  ownerPassword: z.string().min(8, 'Şifre en az 8 karakter olmalı').max(200).optional(),
+  ownerPassword: accountPassword.optional(),
 });
 export type CreateSchoolInput = z.infer<typeof createSchoolSchema>;
 
@@ -383,17 +396,11 @@ export const updateProfileSchema = z.object({
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(200),
-  newPassword: z.string().min(8, 'Yeni şifre en az 8 karakter olmalı').max(200),
+  newPassword: accountPassword,
 });
 
-/** Geçici şifreyle girişten sonra kendi şifresini belirleme: en az 8 karakter ve en az bir rakam */
-export const initialPasswordSchema = z.object({
-  newPassword: z
-    .string()
-    .min(8, 'Şifre en az 8 karakter olmalı')
-    .max(200)
-    .regex(/\d/, 'Şifrede en az bir rakam olmalı'),
-});
+/** Geçici şifreyle girişten sonra kendi şifresini belirleme */
+export const initialPasswordSchema = z.object({ newPassword: accountPassword });
 
 const permissionList = z.array(z.enum(PERMISSION_KEYS as [string, ...string[]])).max(PERMISSION_KEYS.length);
 
@@ -401,7 +408,7 @@ export const createMemberSchema = z.object({
   email: z.email('Geçerli bir e-posta girin'),
   fullName: required('Ad soyad', 80, 2),
   /** Yeni kullanıcının geçici şifresi (davet yoksa; verilmezse sunucu üretir). E-posta sistemde varsa yok sayılır. */
-  password: z.string().min(8, 'Şifre en az 8 karakter olmalı').max(200).optional(),
+  password: accountPassword.optional(),
   role: z.enum(['admin', 'editor']),
   permissions: permissionList.default([]),
   /** Kullanıcı bir öğretmense: mobil uygulamada kendi nöbetleri ve ders programı görünür */
@@ -411,8 +418,6 @@ export const createMemberSchema = z.object({
 });
 
 /* ---------- Web'den kayıt ve davet ---------- */
-
-const newPassword = z.string().min(8, 'Şifre en az 8 karakter olmalı').max(200);
 
 /** Okul için deneme kaydı (yalnızca web) */
 export const signupSchema = z
@@ -429,7 +434,7 @@ export const signupSchema = z
       .trim()
       .transform((v) => v.replace(/[^\d+]/g, ''))
       .pipe(z.string().regex(/^\+?\d{10,13}$/, 'Geçerli bir telefon numarası girin')),
-    password: newPassword,
+    password: accountPassword,
     kvkk: z.literal(true, { error: 'Aydınlatma metnini onaylayın' }),
     /** Veri İşleme Sözleşmesi okul adına kabul edilir (sürümü sunucu yazar) */
     dpa: z.literal(true, { error: 'Veri İşleme Sözleşmesini onaylayın' }),
@@ -444,11 +449,11 @@ export type SignupInput = z.infer<typeof signupSchema>;
 
 export const tokenSchema = z.object({ token: z.string().min(20).max(200) });
 
-export const acceptInviteSchema = z.object({ token: z.string().min(20).max(200), password: newPassword });
+export const acceptInviteSchema = z.object({ token: z.string().min(20).max(200), password: accountPassword });
 
 /** Yöneticinin bir kullanıcının şifresini sıfırlaması; şifre verilmezse üretilir */
 export const resetPasswordSchema = z.object({
-  password: z.string().min(8, 'Şifre en az 8 karakter olmalı').max(200).optional(),
+  password: accountPassword.optional(),
   sendEmail: z.boolean().default(false),
 });
 
@@ -997,7 +1002,7 @@ export const enrollFinishSchema = z.object({
   /** E-postaya giden 6 haneli kod (e-posta gönderimi ayarlıysa) */
   emailCode: z.string().trim().max(10).optional(),
   /** Yeni hesap için şifre */
-  password: z.string().min(8, 'Şifre en az 8 karakter olmalı').max(200).optional(),
+  password: accountPassword.optional(),
   /** E-posta başka okuldan kayıtlıysa o hesabın şifresi */
   existingPassword: z.string().max(200).optional(),
 });

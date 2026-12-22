@@ -17,11 +17,11 @@ beforeAll(async () => {
     slug: 'develi-lisesi',
     ownerEmail: 'mudur@develi.local',
     ownerName: 'Müdür',
-    ownerPassword: 'MudurDV123!',
+    ownerPassword: 'MudurDV123!-Kx7vq',
   });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  ownerToken = (await login(t.app, 'mudur@develi.local', 'MudurDV123!')).token;
+  ownerToken = (await login(t.app, 'mudur@develi.local', 'MudurDV123!-Kx7vq')).token;
   owner = client(t.app, ownerToken);
   for (const fullName of ['Ayşe Demir', 'Ali Kaya', 'Fatma Aydın', 'Mehmet Öztürk', 'Zeynep Arslan']) {
     const r = await owner.post(path('teachers'), { fullName });

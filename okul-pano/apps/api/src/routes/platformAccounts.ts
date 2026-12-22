@@ -1,3 +1,5 @@
+import { accountPassword } from '@okulpano/shared';
+import { checkPassword } from '../lib/passwordRule.ts';
 import { schoolFullName } from '@okulpano/shared';
 import { and, asc, count, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -73,7 +75,7 @@ export async function platformAccountsRoutes(app: FastifyInstance) {
    */
   const splitSchema = z.object({
     email: z.email('Geçerli bir e-posta girin').max(160),
-    password: z.string().min(8, 'Şifre en az 8 karakter olmalı').max(200),
+    password: accountPassword,
     currentPassword: z.string().min(1, 'Mevcut şifrenizi girin').max(200),
   });
   app.post('/api/platform/split', platform, async (req) => {
@@ -87,6 +89,7 @@ export async function platformAccountsRoutes(app: FastifyInstance) {
     const email = body.email.trim().toLowerCase();
     const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
     if (taken) throw conflict('Bu e-posta başka bir hesapta kullanılıyor.');
+    checkPassword(body.password, [user.fullName, email]);
     const [created] = await db.transaction(async (tx) => {
       const rows = await tx.insert(users).values({ email, fullName: user.fullName, passwordHash: await hashPassword(body.password), isSuperAdmin: true }).returning({ id: users.id, email: users.email });
       await tx.update(users).set({ isSuperAdmin: false }).where(eq(users.id, me));

@@ -23,9 +23,9 @@ beforeAll(async () => {
     return realFetch(input, init);
   });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Katılım Lisesi', slug: 'katilim-lisesi', ownerEmail: 'mudur@katilim.test', ownerName: 'Müdür Bey', ownerPassword: 'MudurSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Katılım Lisesi', slug: 'katilim-lisesi', ownerEmail: 'mudur@katilim.test', ownerName: 'Müdür Bey', ownerPassword: 'MudurSifre42-Kx7vq' });
   base = `/api/schools/${res.json().id}`;
-  owner = client(t.app, (await login(t.app, 'mudur@katilim.test', 'MudurSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@katilim.test', 'MudurSifre42-Kx7vq')).token);
   anon = client(t.app, '');
   const title = (await owner.post(`${base}/teacher-titles`, { name: 'Müdür Yardımcısı Örnek' })).json();
   ids.title = title.id;
@@ -78,11 +78,11 @@ describe('A · kişi başı giriş kodu', () => {
     expect(em.json()).toMatchObject({ verify: true, existing: false });
     const real = lastCode('ayse.yeni@okul.test')!;
     expect(real).toMatch(/^\d{6}$/);
-    expectStatus(await anon.post('/api/enroll/finish', { token: ids.tokenA, emailCode: real === '000000' ? '111111' : '000000', password: 'YeniSifre42' }), 401);
-    const fin = await anon.post('/api/enroll/finish', { token: ids.tokenA, emailCode: real, password: 'YeniSifre42' });
+    expectStatus(await anon.post('/api/enroll/finish', { token: ids.tokenA, emailCode: real === '000000' ? '111111' : '000000', password: 'YeniSifre42-Kx7vq' }), 401);
+    const fin = await anon.post('/api/enroll/finish', { token: ids.tokenA, emailCode: real, password: 'YeniSifre42-Kx7vq' });
     expectStatus(fin, 200);
     expect(fin.json().status).toBe('done');
-    const me = client(t.app, (await login(t.app, 'ayse.yeni@okul.test', 'YeniSifre42')).token);
+    const me = client(t.app, (await login(t.app, 'ayse.yeni@okul.test', 'YeniSifre42-Kx7vq')).token);
     const meRes = (await me.get('/api/me')).json();
     expect(meRes.schools[0]).toMatchObject({ role: 'editor', teacherId: ids.ayse });
     // Kadro kartına doğrulanan e-posta yazılır
@@ -106,10 +106,10 @@ describe('B · toplantı QR’ı ve onay', () => {
     expectStatus(start, 200);
     const token = start.json().token;
     expectStatus(await anon.post('/api/enroll/email', { token, email: 'kerem@okul.test' }), 200);
-    const fin = await anon.post('/api/enroll/finish', { token, emailCode: lastCode('kerem@okul.test'), password: 'KeremSifre42' });
+    const fin = await anon.post('/api/enroll/finish', { token, emailCode: lastCode('kerem@okul.test'), password: 'KeremSifre42-Kx7vq' });
     expect(fin.json().status).toBe('pending');
     // Onaylanmadan giriş yapılamaz
-    expectStatus(await anon.post('/api/auth/login', { email: 'kerem@okul.test', password: 'KeremSifre42' }), 401);
+    expectStatus(await anon.post('/api/auth/login', { email: 'kerem@okul.test', password: 'KeremSifre42-Kx7vq' }), 401);
     // Onay bekleyen öğretmen QR listesinden düşer
     expect(((await anon.post('/api/enroll/meeting', { link })).json().teachers as { fullName: string }[]).map((x) => x.fullName)).toEqual(['Deniz Başka']);
   });
@@ -119,7 +119,7 @@ describe('B · toplantı QR’ı ve onay', () => {
     const p = pending.find((x) => x.status === 'pending')!;
     expect(p).toMatchObject({ email: 'kerem@okul.test', role: 'admin' });
     expectStatus(await owner.post(`${base}/enrollments/${p.id}/approve`, {}), 200);
-    const me = client(t.app, (await login(t.app, 'kerem@okul.test', 'KeremSifre42')).token);
+    const me = client(t.app, (await login(t.app, 'kerem@okul.test', 'KeremSifre42-Kx7vq')).token);
     expect((await me.get('/api/me')).json().schools[0]).toMatchObject({ role: 'admin', teacherId: ids.kerem });
   });
 
@@ -140,8 +140,8 @@ describe('B · toplantı QR’ı ve onay', () => {
 describe('dar yetki: Öğretmen hesabı açma', () => {
   let helper: ReturnType<typeof client>;
   beforeAll(async () => {
-    expectStatus(await owner.post(`${base}/members`, { email: 'bt@katilim.test', fullName: 'Bilişim Öğretmeni', password: 'GizliSifre42', role: 'editor', permissions: ['accounts.enroll'] }), 201);
-    helper = client(t.app, (await login(t.app, 'bt@katilim.test', 'GizliSifre42')).token);
+    expectStatus(await owner.post(`${base}/members`, { email: 'bt@katilim.test', fullName: 'Bilişim Öğretmeni', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: ['accounts.enroll'] }), 201);
+    helper = client(t.app, (await login(t.app, 'bt@katilim.test', 'GizliSifre42-Kx7vq')).token);
     for (const [key, body] of Object.entries({ emre: { fullName: 'Emre Dar', titleId: ids.title }, funda: { fullName: 'Funda Davet', email: 'funda@okul.test' } })) {
       const r = await owner.post(`${base}/teachers`, body);
       ids[key] = r.json().id;
@@ -175,12 +175,12 @@ describe('dar yetki: Öğretmen hesabı açma', () => {
     const start = await anon.post('/api/enroll/meeting/start', { link, teacherId: ids.emre });
     const token = start.json().token;
     await anon.post('/api/enroll/email', { token, email: 'emre@okul.test' });
-    await anon.post('/api/enroll/finish', { token, emailCode: lastCode('emre@okul.test'), password: 'EmreSifre42' });
+    await anon.post('/api/enroll/finish', { token, emailCode: lastCode('emre@okul.test'), password: 'EmreSifre42-Kx7vq' });
     const pending = ((await helper.get(`${base}/enrollments/roster`)).json().rows as { teacherId: string; enrollmentId: string; status: string }[]).find((r) => r.teacherId === ids.emre)!;
     expect(pending.status).toBe('pending');
     expectStatus(await helper.post(`${base}/enrollments/${pending.enrollmentId}/approve`, { role: 'admin' }), 403);
     expectStatus(await helper.post(`${base}/enrollments/${pending.enrollmentId}/approve`, {}), 200);
-    const me = client(t.app, (await login(t.app, 'emre@okul.test', 'EmreSifre42')).token);
+    const me = client(t.app, (await login(t.app, 'emre@okul.test', 'EmreSifre42-Kx7vq')).token);
     expect((await me.get('/api/me')).json().schools[0]).toMatchObject({ role: 'editor', teacherId: ids.emre });
   });
 });

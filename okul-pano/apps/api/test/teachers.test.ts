@@ -39,11 +39,11 @@ beforeAll(async () => {
     slug: 'gazi-ortaokulu',
     ownerEmail: 'mudur@gazi.local',
     ownerName: 'Müdür',
-    ownerPassword: 'MudurGazi1!',
+    ownerPassword: 'MudurGazi1!-Kx7vq',
   });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  ownerToken = (await login(t.app, 'mudur@gazi.local', 'MudurGazi1!')).token;
+  ownerToken = (await login(t.app, 'mudur@gazi.local', 'MudurGazi1!-Kx7vq')).token;
   owner = client(t.app, ownerToken);
 });
 
@@ -204,13 +204,13 @@ describe('Excel', () => {
       await owner.post(path('members'), {
         email: 'duyuru@gazi.local',
         fullName: 'Duyuru Editörü',
-        password: 'Duyuru123!',
+        password: 'Duyuru123!-Kx7vq',
         role: 'editor',
         permissions: ['announcements.manage'],
       }),
       201,
     );
-    const editor = client(t.app, (await login(t.app, 'duyuru@gazi.local', 'Duyuru123!')).token);
+    const editor = client(t.app, (await login(t.app, 'duyuru@gazi.local', 'Duyuru123!-Kx7vq')).token);
     expect((await editor.post(path('teachers/import'), { rows: [{ fullName: 'X Y' }] })).statusCode).toBe(403);
     expect((await editor.get(path('teachers/export'))).statusCode).toBe(200);
   });

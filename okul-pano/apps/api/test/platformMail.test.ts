@@ -37,9 +37,9 @@ describe('platform e-posta ayarı', () => {
     expectStatus(res, 200);
     expect(res.json()).toMatchObject({ source: null, keyMask: null });
     expect(mailConfigured(t.app.deps.env)).toBe(false);
-    const created = await root.post('/api/platform/schools', { name: 'Ayar Lisesi', slug: 'ayar-lisesi', ownerEmail: 'mudur@ayar.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42' });
+    const created = await root.post('/api/platform/schools', { name: 'Ayar Lisesi', slug: 'ayar-lisesi', ownerEmail: 'mudur@ayar.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42-Kx7vq' });
     expectStatus(created, 201);
-    const owner = client(t.app, (await login(t.app, 'mudur@ayar.test', 'MudurSifre42')).token);
+    const owner = client(t.app, (await login(t.app, 'mudur@ayar.test', 'MudurSifre42-Kx7vq')).token);
     expectStatus(await owner.get('/api/platform/mail'), 403);
   });
 

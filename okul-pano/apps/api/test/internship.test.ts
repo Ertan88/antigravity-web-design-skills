@@ -27,21 +27,21 @@ const sendAll = async (c = coord, note?: string) => {
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Meslek Lisesi', slug: 'meslek-lisesi', ownerEmail: 'mudur@meslek.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Meslek Lisesi', slug: 'meslek-lisesi', ownerEmail: 'mudur@meslek.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42-Kx7vq' });
   expectStatus(res, 201);
   base = `/api/schools/${res.json().id}`;
-  owner = client(t.app, (await login(t.app, 'mudur@meslek.test', 'MudurSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@meslek.test', 'MudurSifre42-Kx7vq')).token);
 
   const mk = async (email: string, name: string, extra: Record<string, unknown>) => {
-    expectStatus(await owner.post(`${base}/members`, { email, fullName: name, password: 'GizliSifre42', role: 'editor', permissions: [], ...extra }), 201);
-    return client(t.app, (await login(t.app, email, 'GizliSifre42')).token);
+    expectStatus(await owner.post(`${base}/members`, { email, fullName: name, password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [], ...extra }), 201);
+    return client(t.app, (await login(t.app, email, 'GizliSifre42-Kx7vq')).token);
   };
   coordTeacherId = (await owner.post(`${base}/teachers`, { fullName: 'Koordinatör Öğretmen' })).json().id;
   const otherTeacher = (await owner.post(`${base}/teachers`, { fullName: 'Başka Öğretmen' })).json().id;
   coord = await mk('koord@meslek.test', 'Koordinatör Öğretmen', { teacherId: coordTeacherId });
   other = await mk('baska@meslek.test', 'Başka Öğretmen', { teacherId: otherTeacher });
-  expectStatus(await owner.post(`${base}/members`, { email: 'mdy@meslek.test', fullName: 'Müdür Yardımcısı', password: 'GizliSifre42', role: 'admin', permissions: [] }), 201);
-  vp = client(t.app, (await login(t.app, 'mdy@meslek.test', 'GizliSifre42')).token);
+  expectStatus(await owner.post(`${base}/members`, { email: 'mdy@meslek.test', fullName: 'Müdür Yardımcısı', password: 'GizliSifre42-Kx7vq', role: 'admin', permissions: [] }), 201);
+  vp = client(t.app, (await login(t.app, 'mdy@meslek.test', 'GizliSifre42-Kx7vq')).token);
   vpId = (await vp.get('/api/me')).json().user?.id ?? (await vp.get('/api/me')).json().id;
   expectStatus(await vp.post('/api/me/push-tokens', { token: VP_TOKEN, platform: 'android' }), 204);
 
@@ -384,8 +384,8 @@ describe('işletmelerde mesleki eğitim', () => {
     const title = titles.find((x) => /Uzman/.test(x.name)) ?? titles[0];
     const tid = (await owner.post(`${base}/teachers`, { fullName: 'Kültür Öğretmeni', ...(title ? { titleId: title.id } : {}) })).json().id as string;
     const user = await (async () => {
-      expectStatus(await owner.post(`${base}/members`, { email: 'kultur@meslek.test', fullName: 'Kültür Öğretmeni', password: 'GizliSifre42', role: 'editor', permissions: [], teacherId: tid }), 201);
-      return client(t.app, (await login(t.app, 'kultur@meslek.test', 'GizliSifre42')).token);
+      expectStatus(await owner.post(`${base}/members`, { email: 'kultur@meslek.test', fullName: 'Kültür Öğretmeni', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [], teacherId: tid }), 201);
+      return client(t.app, (await login(t.app, 'kultur@meslek.test', 'GizliSifre42-Kx7vq')).token);
     })();
     expectStatus(await owner.put(`${base}/internship/teachers/${tid}/branch`, { newBranch: 'Tarih' }), 200);
     expect((await user.get(`${base}/internship/access`)).json().teacher).toBe(false);
@@ -404,10 +404,10 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
   let admin2Id: string;
   let admin2MemberId: string;
   beforeAll(async () => {
-    const r = await owner.post(`${base}/members`, { email: 'mdy2@meslek.test', fullName: 'İkinci Müdür Yardımcısı', password: 'GizliSifre42', role: 'admin', permissions: [] });
+    const r = await owner.post(`${base}/members`, { email: 'mdy2@meslek.test', fullName: 'İkinci Müdür Yardımcısı', password: 'GizliSifre42-Kx7vq', role: 'admin', permissions: [] });
     expectStatus(r, 201);
     admin2MemberId = r.json().id;
-    admin2 = client(t.app, (await login(t.app, 'mdy2@meslek.test', 'GizliSifre42')).token);
+    admin2 = client(t.app, (await login(t.app, 'mdy2@meslek.test', 'GizliSifre42-Kx7vq')).token);
     const me = (await admin2.get('/api/me')).json();
     admin2Id = me.user?.id ?? me.id;
   });
@@ -438,8 +438,8 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
 
   it('kültür dersi öğretmeni koordinatör işaretlenemez ve modülü görmez', async () => {
     const teacherId = (await owner.post(`${base}/teachers`, { fullName: 'Kültür Koordinatör' })).json().id;
-    expectStatus(await owner.post(`${base}/members`, { email: 'yeni-koord@meslek.test', fullName: 'Kültür Koordinatör', password: 'GizliSifre42', role: 'editor', permissions: [], teacherId }), 201);
-    const c = client(t.app, (await login(t.app, 'yeni-koord@meslek.test', 'GizliSifre42')).token);
+    expectStatus(await owner.post(`${base}/members`, { email: 'yeni-koord@meslek.test', fullName: 'Kültür Koordinatör', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [], teacherId }), 201);
+    const c = client(t.app, (await login(t.app, 'yeni-koord@meslek.test', 'GizliSifre42-Kx7vq')).token);
     expect((await owner.put(`${base}/internship/coordinators`, { teacherIds: [coordTeacherId, teacherId] })).statusCode).toBe(400);
     expect((await c.get(`${base}/internship/access`)).json()).toMatchObject({ teacher: false, coordinator: false, all: false, areaHead: false });
     expect((await c.get(`${base}/internship/businesses`)).statusCode).toBe(403);
@@ -453,8 +453,8 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
     if (!title) title = (await owner.post(`${base}/teacher-titles`, { name: 'Alan Şefi' })).json() as { id: string; name: string };
     const headId = (await owner.post(`${base}/teachers`, { fullName: 'Örnek Alan Şefi', titleId: title!.id })).json().id;
     expectStatus(await owner.put(`${base}/internship/teachers/${headId}/branch`, { newBranch: 'Mobilya ve İç Mekân Tasarımı' }), 200);
-    expectStatus(await owner.post(`${base}/members`, { email: 'alan-sefi@meslek.test', fullName: 'Örnek Alan Şefi', password: 'GizliSifre42', role: 'editor', permissions: [], teacherId: headId }), 201);
-    const head = client(t.app, (await login(t.app, 'alan-sefi@meslek.test', 'GizliSifre42')).token);
+    expectStatus(await owner.post(`${base}/members`, { email: 'alan-sefi@meslek.test', fullName: 'Örnek Alan Şefi', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [], teacherId: headId }), 201);
+    const head = client(t.app, (await login(t.app, 'alan-sefi@meslek.test', 'GizliSifre42-Kx7vq')).token);
     expect((await head.get(`${base}/internship/access`)).json()).toMatchObject({ areaHead: true, all: false, teacher: false });
     const list = (await head.get(`${base}/internship/businesses`)).json() as { name: string; canEdit: boolean }[];
     // Koordinatörü bu alandan olan "Usta Mobilya" görünür; koordinatörsüz ve alansız "Kent Dekorasyon" görünmez
@@ -471,7 +471,7 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
     const own = (await owner.post(`${base}/internship/businesses`, { name: 'Şef Atölyesi', coordinatorTeacherId: headId })).json().id as string;
     // Koordinatör listesinden çıkarıldı; işletme ona atanmış kalır
     expectStatus(await owner.put(`${base}/internship/coordinators`, { teacherIds: before }), 200);
-    const head = client(t.app, (await login(t.app, 'alan-sefi@meslek.test', 'GizliSifre42')).token);
+    const head = client(t.app, (await login(t.app, 'alan-sefi@meslek.test', 'GizliSifre42-Kx7vq')).token);
     const list = (await head.get(`${base}/internship/businesses`)).json() as { id: string; name: string; canEdit: boolean }[];
     expect(list.find((x) => x.id === own)).toMatchObject({ canEdit: true, mine: true });
     expect(list.filter((x) => x.id !== own).every((x) => !(x as { mine?: boolean }).mine)).toBe(true);
@@ -566,7 +566,7 @@ describe('mesleki eğitim yetkileri: yönetim, işaretli koordinatör, alan şef
 
 describe('dekontlar', () => {
   const upload = async (email: string, studentId: string, month: string, data: Buffer, type = 'image/png') => {
-    const token = (await login(t.app, email, 'GizliSifre42')).token;
+    const token = (await login(t.app, email, 'GizliSifre42-Kx7vq')).token;
     const body = multipartBody('file', 'dekont', data, type);
     return t.app.inject({ method: 'POST', url: `${base}/internship/receipts?studentId=${studentId}&month=${month}`, headers: { ...body.headers, authorization: `Bearer ${token}` }, payload: body.payload });
   };

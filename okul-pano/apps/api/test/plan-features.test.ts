@@ -12,10 +12,10 @@ const path = (p: string) => `/api/schools/${schoolId}/${p}`;
 beforeAll(async () => {
   t = await createTestApp();
   root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Paket Lisesi', slug: 'paket-okulu', ownerEmail: 'mudur@paket.local', ownerName: 'Müdür', ownerPassword: 'MudurPK123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Paket Lisesi', slug: 'paket-okulu', ownerEmail: 'mudur@paket.local', ownerName: 'Müdür', ownerPassword: 'MudurPK123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@paket.local', 'MudurPK123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@paket.local', 'MudurPK123!-Kx7vq')).token);
 });
 
 afterAll(async () => {

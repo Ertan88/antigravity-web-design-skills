@@ -17,10 +17,10 @@ const teacherOf = async (memberId: string) => (await t.database.db.select().from
 beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Bağ Lisesi', slug: 'bag-lisesi', ownerEmail: 'mudur@bag.test', ownerName: 'Kemal Öz', ownerPassword: 'MudurSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Bağ Lisesi', slug: 'bag-lisesi', ownerEmail: 'mudur@bag.test', ownerName: 'Kemal Öz', ownerPassword: 'MudurSifre42-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@bag.test', 'MudurSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@bag.test', 'MudurSifre42-Kx7vq')).token);
 });
 afterAll(async () => {
   await t.app.close();
@@ -30,7 +30,7 @@ afterAll(async () => {
 describe('kadrodaki öğretmen kaydıyla kendiliğinden bağlama', () => {
   it('müdür yardımcısı hesabı, adı kadroda tek kayıtla eşleşince bağlanır; kadro sonradan yüklenince de bağlanır', async () => {
     const ayse = (await owner.post(path('teachers'), { fullName: 'Ayşe YILMAZ' })).json().id as string;
-    const created = await owner.post(path('members'), { email: 'ayse@bag.test', fullName: 'Ayşe  Yılmaz', password: 'AyseSifre42', role: 'admin', permissions: [] });
+    const created = await owner.post(path('members'), { email: 'ayse@bag.test', fullName: 'Ayşe  Yılmaz', password: 'AyseSifre42-Kx7vq', role: 'admin', permissions: [] });
     expectStatus(created, 201);
     expect(await teacherOf(created.json().id)).toBe(ayse);
 
@@ -51,11 +51,11 @@ describe('kadrodaki öğretmen kaydıyla kendiliğinden bağlama', () => {
   it('kadroda aynı adda iki kayıt varsa bağlanmaz; yetkilinin kaldırdığı bağ yeniden kurulmaz', async () => {
     await owner.post(path('teachers'), { fullName: 'Ali Koç' });
     await owner.post(path('teachers'), { fullName: 'ALİ KOÇ' });
-    const ali = await owner.post(path('members'), { email: 'ali@bag.test', fullName: 'Ali Koç', password: 'AliSifre4242', role: 'editor', permissions: [] });
+    const ali = await owner.post(path('members'), { email: 'ali@bag.test', fullName: 'Ali Koç', password: 'AliSifre4242-Kx7vq', role: 'editor', permissions: [] });
     expect(await teacherOf(ali.json().id)).toBeNull();
 
     const zeynep = (await owner.post(path('teachers'), { fullName: 'Zeynep Demir' })).json().id as string;
-    const z = await owner.post(path('members'), { email: 'zeynep@bag.test', fullName: 'Zeynep Demir', password: 'ZeynepSifre42', role: 'editor', permissions: [] });
+    const z = await owner.post(path('members'), { email: 'zeynep@bag.test', fullName: 'Zeynep Demir', password: 'ZeynepSifre42-Kx7vq', role: 'editor', permissions: [] });
     expect(await teacherOf(z.json().id)).toBe(zeynep);
     expectStatus(await owner.put(path(`members/${z.json().id}/teacher`), { teacherId: null }), 200);
     await owner.post(path('teachers'), { fullName: 'Can Er' });
@@ -68,13 +68,13 @@ describe('Rol ve görev verir yetkisi', () => {
     const giver = await owner.post(path('members'), {
       email: 'veren@bag.test',
       fullName: 'Veren Kişi',
-      password: 'VerenSifre42',
+      password: 'VerenSifre42-Kx7vq',
       role: 'editor',
       permissions: ['roles.assign', 'announcements.manage', 'ticker.manage'],
     });
     expectStatus(giver, 201);
-    const target = await owner.post(path('members'), { email: 'hedef@bag.test', fullName: 'Hedef Kişi', password: 'HedefSifre42', role: 'editor', permissions: ['exams.manage'] });
-    const g = client(t.app, (await login(t.app, 'veren@bag.test', 'VerenSifre42')).token);
+    const target = await owner.post(path('members'), { email: 'hedef@bag.test', fullName: 'Hedef Kişi', password: 'HedefSifre42-Kx7vq', role: 'editor', permissions: ['exams.manage'] });
+    const g = client(t.app, (await login(t.app, 'veren@bag.test', 'VerenSifre42-Kx7vq')).token);
 
     const list = await g.get(path('members'));
     expectStatus(list, 200);
@@ -89,7 +89,7 @@ describe('Rol ve görev verir yetkisi', () => {
     expect((await g.patch(path(`members/${target.json().id}`), { role: 'admin' })).statusCode).toBe(403);
     expect((await g.patch(path(`members/${giver.json().id}`), { permissions: ['settings.manage'] })).statusCode).toBe(403);
     // Hesap açamaz, şifre sıfırlayamaz
-    expect((await g.post(path('members'), { email: 'yeni@bag.test', fullName: 'Yeni', password: 'YeniSifre4242', role: 'editor', permissions: [] })).statusCode).toBe(403);
+    expect((await g.post(path('members'), { email: 'yeni@bag.test', fullName: 'Yeni', password: 'YeniSifre4242-Kx7vq', role: 'editor', permissions: [] })).statusCode).toBe(403);
     expect((await g.post(path(`members/${target.json().id}/password`), {})).statusCode).toBe(403);
   });
 });

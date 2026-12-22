@@ -32,11 +32,11 @@ beforeAll(async () => {
     slug: 'kumanda-okulu',
     ownerEmail: 'mudur@kumanda.local',
     ownerName: 'Müdür',
-    ownerPassword: 'MudurKM123!',
+    ownerPassword: 'MudurKM123!-Kx7vq',
   });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@kumanda.local', 'MudurKM123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@kumanda.local', 'MudurKM123!-Kx7vq')).token);
 
   for (const name of ['Ayşe Demir', 'Mehmet Kaya', 'Selin Ak', 'Ali Can']) {
     const r = await owner.post(path('teachers'), { fullName: name });
@@ -53,15 +53,15 @@ beforeAll(async () => {
   const m = await owner.post(path('members'), {
     email: 'ayse@kumanda.local',
     fullName: 'Ayşe Demir',
-    password: 'Ayse12345!',
+    password: 'Ayse12345!-Kx7vq',
     role: 'editor',
     permissions: [],
     teacherId: teacherIds['Ayşe Demir'],
   });
   expectStatus(m, 201);
-  teacherUser = client(t.app, (await login(t.app, 'ayse@kumanda.local', 'Ayse12345!')).token);
-  expectStatus(await owner.post(path('members'), { email: 'editor@kumanda.local', fullName: 'Editör', password: 'Editor123!', role: 'editor', permissions: ['announcements.manage'] }), 201);
-  plain = client(t.app, (await login(t.app, 'editor@kumanda.local', 'Editor123!')).token);
+  teacherUser = client(t.app, (await login(t.app, 'ayse@kumanda.local', 'Ayse12345!-Kx7vq')).token);
+  expectStatus(await owner.post(path('members'), { email: 'editor@kumanda.local', fullName: 'Editör', password: 'Editor123!-Kx7vq', role: 'editor', permissions: ['announcements.manage'] }), 201);
+  plain = client(t.app, (await login(t.app, 'editor@kumanda.local', 'Editor123!-Kx7vq')).token);
 
   const s = (await owner.post(path('screens'), { name: 'Giriş holü' })).json() as { screen: { id: string }; token: string };
   screen = { id: s.screen.id, token: s.token };
@@ -192,8 +192,8 @@ describe('izin bildirimi ve boş nöbet', () => {
   });
 
   it('nöbetlerim: bu ay kalan nöbet yoksa girilmiş gelecek ayın nöbetleri gösterilir', async () => {
-    expectStatus(await owner.post(path('members'), { email: 'ali@kumanda.local', fullName: 'Ali Can', password: 'AliCan12345!', role: 'editor', permissions: [], teacherId: teacherIds['Ali Can'] }), 201);
-    const ali = client(t.app, (await login(t.app, 'ali@kumanda.local', 'AliCan12345!')).token);
+    expectStatus(await owner.post(path('members'), { email: 'ali@kumanda.local', fullName: 'Ali Can', password: 'AliCan12345!-Kx7vq', role: 'editor', permissions: [], teacherId: teacherIds['Ali Can'] }), 201);
+    const ali = client(t.app, (await login(t.app, 'ali@kumanda.local', 'AliCan12345!-Kx7vq')).token);
     // Önceki testteki taşımalı görev kaldırılır: Ali Can'ın bu ay kalan görevi yok
     expectStatus(await owner.put(path(`transport-duties/${today.isoDate}`), { teacherIds: [] }), 200);
     const before = (await ali.get(path('me/duties'))).json();

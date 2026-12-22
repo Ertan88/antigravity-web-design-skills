@@ -11,7 +11,7 @@ let otherSchoolId: string;
 const path = (p: string) => `/api/schools/${schoolId}/${p}`;
 
 async function createSchool(slug: string, ownerEmail: string) {
-  const res = await root.post('/api/platform/schools', { name: `${slug} Lisesi`, slug, ownerEmail, ownerName: 'Müdür', ownerPassword: 'MudurKV123!' });
+  const res = await root.post('/api/platform/schools', { name: `${slug} Lisesi`, slug, ownerEmail, ownerName: 'Müdür', ownerPassword: 'MudurKV123!-Kx7vq' });
   expectStatus(res, 201);
   return res.json().id as string;
 }
@@ -21,11 +21,11 @@ beforeAll(async () => {
   root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
   schoolId = await createSchool('kvkk-okulu', 'mudur@kvkk.local');
   otherSchoolId = await createSchool('diger-okul', 'mudur@diger.local');
-  owner = client(t.app, (await login(t.app, 'mudur@kvkk.local', 'MudurKV123!')).token);
-  expectStatus(await owner.post(path('members'), { email: 'editor@kvkk.local', fullName: 'Editör', password: 'EditorKV123!', role: 'editor', permissions: ['announcements.manage'] }), 201);
-  editor = client(t.app, (await login(t.app, 'editor@kvkk.local', 'EditorKV123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@kvkk.local', 'MudurKV123!-Kx7vq')).token);
+  expectStatus(await owner.post(path('members'), { email: 'editor@kvkk.local', fullName: 'Editör', password: 'EditorKV123!-Kx7vq', role: 'editor', permissions: ['announcements.manage'] }), 201);
+  editor = client(t.app, (await login(t.app, 'editor@kvkk.local', 'EditorKV123!-Kx7vq')).token);
   // Editör başka bir okulda da çalışıyor: o okul silinse de hesabı kalmalı
-  const other = client(t.app, (await login(t.app, 'mudur@diger.local', 'MudurKV123!')).token);
+  const other = client(t.app, (await login(t.app, 'mudur@diger.local', 'MudurKV123!-Kx7vq')).token);
   expectStatus(await other.post(`/api/schools/${otherSchoolId}/members`, { email: 'editor@kvkk.local', fullName: 'Editör', role: 'editor', permissions: [] }), 201);
   expectStatus(await owner.post(path('teachers'), { fullName: 'Ayşe Demir' }), 201);
 });
@@ -89,8 +89,8 @@ describe('okulu silme', () => {
     const list = (await root.get('/api/platform/schools')).json() as { id: string }[];
     expect(list.map((s) => s.id)).not.toContain(schoolId);
     // Okul müdürünün hesabı silindi; editör diğer okulda çalıştığı için hesabı duruyor
-    expectStatus(await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'mudur@kvkk.local', password: 'MudurKV123!' } }), 401);
-    const ed = await login(t.app, 'editor@kvkk.local', 'EditorKV123!');
+    expectStatus(await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'mudur@kvkk.local', password: 'MudurKV123!-Kx7vq' } }), 401);
+    const ed = await login(t.app, 'editor@kvkk.local', 'EditorKV123!-Kx7vq');
     const me = (await client(t.app, ed.token).get('/api/me')).json();
     expect(me.schools.map((s: { id: string }) => s.id)).toEqual([otherSchoolId]);
   });

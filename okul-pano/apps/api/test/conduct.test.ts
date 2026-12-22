@@ -17,21 +17,21 @@ const ids: Record<string, string> = {};
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Gözlem Lisesi', slug: 'gozlem-lisesi', ownerEmail: 'mudur@gozlem.test', ownerName: 'Müdür Bey', ownerPassword: 'MudurSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Gözlem Lisesi', slug: 'gozlem-lisesi', ownerEmail: 'mudur@gozlem.test', ownerName: 'Müdür Bey', ownerPassword: 'MudurSifre42-Kx7vq' });
   expectStatus(res, 201);
   base = `/api/schools/${res.json().id}`;
-  owner = client(t.app, (await login(t.app, 'mudur@gozlem.test', 'MudurSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@gozlem.test', 'MudurSifre42-Kx7vq')).token);
 
   // Üç öğretmen (öğretmen kaydına bağlı editörler), öğretmen kaydı olmayan bir editör, bir rehber öğretmen
   for (let i = 1; i <= 3; i++) {
     const teacher = (await owner.post(`${base}/teachers`, { fullName: `Öğretmen ${i}` })).json();
-    expectStatus(await owner.post(`${base}/members`, { email: `ogr${i}@gozlem.test`, fullName: `Öğretmen ${i}`, password: 'OgretmenSifre42', role: 'editor', permissions: [], teacherId: teacher.id }), 201);
-    teachers.push(client(t.app, (await login(t.app, `ogr${i}@gozlem.test`, 'OgretmenSifre42')).token));
+    expectStatus(await owner.post(`${base}/members`, { email: `ogr${i}@gozlem.test`, fullName: `Öğretmen ${i}`, password: 'OgretmenSifre42-Kx7vq', role: 'editor', permissions: [], teacherId: teacher.id }), 201);
+    teachers.push(client(t.app, (await login(t.app, `ogr${i}@gozlem.test`, 'OgretmenSifre42-Kx7vq')).token));
   }
-  expectStatus(await owner.post(`${base}/members`, { email: 'sekreter@gozlem.test', fullName: 'Sekreter', password: 'SekreterSifre42', role: 'editor', permissions: ['ticker.manage'] }), 201);
-  plain = client(t.app, (await login(t.app, 'sekreter@gozlem.test', 'SekreterSifre42')).token);
-  expectStatus(await owner.post(`${base}/members`, { email: 'rehber@gozlem.test', fullName: 'Rehber Hanım', password: 'RehberSifre42', role: 'editor', permissions: ['conduct.counsel'] }), 201);
-  counselor = client(t.app, (await login(t.app, 'rehber@gozlem.test', 'RehberSifre42')).token);
+  expectStatus(await owner.post(`${base}/members`, { email: 'sekreter@gozlem.test', fullName: 'Sekreter', password: 'SekreterSifre42-Kx7vq', role: 'editor', permissions: ['ticker.manage'] }), 201);
+  plain = client(t.app, (await login(t.app, 'sekreter@gozlem.test', 'SekreterSifre42-Kx7vq')).token);
+  expectStatus(await owner.post(`${base}/members`, { email: 'rehber@gozlem.test', fullName: 'Rehber Hanım', password: 'RehberSifre42-Kx7vq', role: 'editor', permissions: ['conduct.counsel'] }), 201);
+  counselor = client(t.app, (await login(t.app, 'rehber@gozlem.test', 'RehberSifre42-Kx7vq')).token);
 
   const imp = await owner.post(`${base}/students/import`, {
     rows: [

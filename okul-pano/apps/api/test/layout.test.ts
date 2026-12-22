@@ -14,11 +14,11 @@ beforeAll(async () => {
     slug: 'duzen-okulu',
     ownerEmail: 'mudur@duzen.local',
     ownerName: 'Müdür',
-    ownerPassword: 'MudurDZ123!',
+    ownerPassword: 'MudurDZ123!-Kx7vq',
   });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@duzen.local', 'MudurDZ123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@duzen.local', 'MudurDZ123!-Kx7vq')).token);
 });
 
 afterAll(async () => {

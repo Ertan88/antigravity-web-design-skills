@@ -14,10 +14,10 @@ const later = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString()
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'İzin Okulu', slug: 'izin-okulu', ownerEmail: 'mudur@izin.local', ownerName: 'Müdür', ownerPassword: 'MudurIZ123!' });
+  const res = await root.post('/api/platform/schools', { name: 'İzin Okulu', slug: 'izin-okulu', ownerEmail: 'mudur@izin.local', ownerName: 'Müdür', ownerPassword: 'MudurIZ123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@izin.local', 'MudurIZ123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@izin.local', 'MudurIZ123!-Kx7vq')).token);
   for (const name of ['Okul Müdürü', 'Veli Yardımcı']) {
     const r = await owner.post(path('teachers'), { fullName: name });
     expectStatus(r, 201);
@@ -40,8 +40,8 @@ describe('kendi izni', () => {
   });
 
   it('okul müdürünün izni, müdür yardımcısı olsa da onaya düşmez (üst makam il/ilçe MEM); doğrudan geçerli olur', async () => {
-    expectStatus(await owner.post(path('members'), { email: 'yrd@izin.local', fullName: 'Veli Yardımcı', password: 'Yardimci123!', role: 'admin', teacherId: teacherIds['Veli Yardımcı'] }), 201);
-    deputy = client(t.app, (await login(t.app, 'yrd@izin.local', 'Yardimci123!')).token);
+    expectStatus(await owner.post(path('members'), { email: 'yrd@izin.local', fullName: 'Veli Yardımcı', password: 'Yardimci123!-Kx7vq', role: 'admin', teacherId: teacherIds['Veli Yardımcı'] }), 201);
+    deputy = client(t.app, (await login(t.app, 'yrd@izin.local', 'Yardimci123!-Kx7vq')).token);
     const r = await owner.post(path('me/leaves'), { startDate: later(7), endDate: later(8) });
     expectStatus(r, 201);
     expect(r.json().approvalStatus).toBe('approved');
@@ -74,8 +74,8 @@ describe('kendi izni', () => {
   });
 
   it('görev dağılımında izinlerin sorumlusu seçilince yalnızca ona görünür', async () => {
-    expectStatus(await owner.post(path('members'), { email: 'yrd2@izin.local', fullName: 'İkinci Yardımcı', password: 'Yardimci123!', role: 'admin' }), 201);
-    const second = client(t.app, (await login(t.app, 'yrd2@izin.local', 'Yardimci123!')).token);
+    expectStatus(await owner.post(path('members'), { email: 'yrd2@izin.local', fullName: 'İkinci Yardımcı', password: 'Yardimci123!-Kx7vq', role: 'admin' }), 201);
+    const second = client(t.app, (await login(t.app, 'yrd2@izin.local', 'Yardimci123!-Kx7vq')).token);
     const members = (await owner.get(path('members'))).json() as { id: string; email: string; userId: string }[];
     const yrd2 = members.find((m) => m.email === 'yrd2@izin.local')!;
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { responsibilities: { leaves: [yrd2.userId] } } }), 200);

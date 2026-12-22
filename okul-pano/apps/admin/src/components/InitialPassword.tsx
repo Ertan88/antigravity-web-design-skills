@@ -1,19 +1,10 @@
-import { Check } from './icons.tsx';
+import { passwordProblem } from '@okulpano/shared';
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api.ts';
-import { forgetLoginPassword, loginPasswordHint, useAuth } from '../lib/auth.tsx';
+import { forgetLoginPassword, loginPasswordHint, passwordContext, useAuth } from '../lib/auth.tsx';
 import { BrandMark, BrandName } from './Brand.tsx';
+import { PasswordRules } from './PasswordRules.tsx';
 import { Alert, Button, Field, PasswordInput } from './ui.tsx';
-
-/** Şifre kuralları (sunucudaki initialPasswordSchema ile aynı) */
-function rules(password: string, temp: string | null) {
-  return [
-    { label: 'En az 8 karakter', ok: password.length >= 8 },
-    { label: 'Rakam var', ok: /\d/.test(password) },
-    // Geçici şifre bilinmiyorsa (sayfa yenilendi) bu madde kaydederken sunucuda denetlenir
-    { label: 'Geçici şifreden farklı', ok: temp === null ? null : password.length > 0 && password !== temp },
-  ];
-}
 
 /**
  * Geçici şifreyle (idarenin verdiği ya da sıfırladığı şifreyle) giriş yapan kişi, panel açılmadan önce yalnızca
@@ -26,13 +17,15 @@ export function InitialPassword() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const temp = loginPasswordHint();
-  const list = rules(password, temp);
+  // Geçici şifre bilinmiyorsa (sayfa yenilendi) bu madde kaydederken sunucuda denetlenir
+  const differs = temp === null ? null : password.length > 0 && password !== temp;
+  const context = passwordContext(me);
   const mismatch = repeat.length > 0 && repeat !== password;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (list.some((r) => r.ok === false)) return setError('Şifre aşağıdaki kurallara uymuyor.');
+    if (passwordProblem(password, context) || differs === false) return setError('Şifre aşağıdaki kurallara uymuyor.');
     if (password !== repeat) return setError('İki şifre aynı değil.');
     setBusy(true);
     try {
@@ -68,20 +61,12 @@ export function InitialPassword() {
         <Field label="Yeni şifre (tekrar)" error={mismatch ? 'İki şifre aynı değil.' : undefined}>
           {(id) => <PasswordInput id={id} required autoComplete="new-password" value={repeat} invalid={mismatch} onChange={(e) => setRepeat(e.target.value)} />}
         </Field>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-semibold" aria-label="Şifre kuralları">
-          {list.map((r) => (
-            <li key={r.label} className={`flex items-center gap-1 ${r.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}`}>
-              {r.ok ? <Check className="size-3.5" aria-hidden="true" /> : <span className="mx-1 size-1.5 rounded-full bg-current" aria-hidden="true" />}
-              {r.label}
-              <span className="sr-only">{r.ok ? ' (tamam)' : ''}</span>
-            </li>
-          ))}
-        </ul>
+        <PasswordRules password={password} context={context} extra={[{ label: 'Geçici şifreden farklı', ok: differs }]} />
         <Button type="submit" loading={busy} className="w-full">
           Şifreyi kaydet ve devam et
         </Button>
         <div className="text-center">
-          <button type="button" className="text-sm font-semibold text-slate-600 underline underline-offset-2 dark:text-slate-300" onClick={() => void logout()}>
+          <button type="button" className="text-sm font-semibold text-slate-600 underline underline-offset-2" onClick={() => void logout()}>
             Çıkış yap
           </button>
         </div>

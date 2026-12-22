@@ -15,7 +15,15 @@ kalır; burada tekrarlanmaz.
 ### 1.1 Kimlik doğrulama ve oturum
 - Şifreler yalnızca scrypt ile tuzlanarak saklanır (`apps/api/src/lib/crypto.ts`); düz metin, geri çevrilebilir
   şifreleme ya da hızlı özet (MD5, SHA) kullanılmaz.
-- Şifre en az 8 karakterdir; üst sınır 200 karakterdir (uzun girdiyle hizmet dışı bırakma engellenir).
+- Yeni belirlenen her hesap şifresi en az 8 karakterdir, en az bir rakam taşır ve kolay tahmin edilmez; üst sınır 200
+  karakterdir (uzun girdiyle hizmet dışı bırakma engellenir). Kural tek yerdedir (`packages/shared/src/password.ts`);
+  panel, telefon ve sunucu aynısını kullanır. Sunucu kişinin adını, e-postasını ve okul adını da denetler
+  (`checkPassword`, `checkUserPassword`). Büyük harf ya da işaret zorunlu tutulmaz. Şifre hiçbir dış hizmete
+  gönderilmez. Kural girişte uygulanmaz: eski şifreler çalışır. Ekranlarda ortak `PasswordRules` bileşeni kullanılır.
+- **Panel kilidi:** 30 dakika işlem yapılmazsa panel kilitlenir (`LockScreen`), sayfa kapanmaz ve yazılanlar korunur.
+  Kilit sunucuda da işaretlenir (`sessions.locked_at`): şifre girilmeden erişim anahtarı, `/app` geçişi ve hesap geçişi
+  verilmez (423). 45 dakikadır yenilenmeyen panel oturumu (kapatılan sekme, uyuyan bilgisayar) da kilitli sayılır.
+  Telefon uygulaması ve `/app` kilitlenmez; `/app` kilitli panelin çerezini değiştirmez.
 - Kullanıcı yoksa da şifre denetimi yapılmış gibi beklenir (`burnPasswordCheck`): yanıt süresinden e-postanın kayıtlı
   olup olmadığı anlaşılmaz. Hata mesajı "e-posta ya da şifre hatalı" biçiminde tektir.
 - Erişim anahtarı (JWT) 15 dakika, yenileme anahtarı 30 gün geçerlidir. Yenileme anahtarı her kullanımda değişir

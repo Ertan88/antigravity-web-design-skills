@@ -11,10 +11,10 @@ const path = (p: string) => `/api/schools/${schoolId}/${p}`;
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Kar Ortaokulu', slug: 'kar', ownerEmail: 'mudur@kar.local', ownerName: 'Müdür', ownerPassword: 'Kar2026!x' });
+  const res = await root.post('/api/platform/schools', { name: 'Kar Ortaokulu', slug: 'kar', ownerEmail: 'mudur@kar.local', ownerName: 'Müdür', ownerPassword: 'Kar2026!x-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@kar.local', 'Kar2026!x')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@kar.local', 'Kar2026!x-Kx7vq')).token);
 });
 
 afterAll(async () => {
@@ -35,8 +35,8 @@ describe('Okulun tatili (ör. kar tatili)', () => {
   });
 
   it('ileri tarih: üyelere görünen bildirim ve hatırlatmaları silen sessiz ileti gider', async () => {
-    expectStatus(await owner.post(path('members'), { email: 'ogretmen@kar.local', fullName: 'Ayşe YILMAZ', password: 'KarOgr2026!', role: 'editor', permissions: [] }), 201);
-    const teacher = client(t.app, (await login(t.app, 'ogretmen@kar.local', 'KarOgr2026!')).token);
+    expectStatus(await owner.post(path('members'), { email: 'ogretmen@kar.local', fullName: 'Ayşe YILMAZ', password: 'KarOgr2026!-Kx7vq', role: 'editor', permissions: [] }), 201);
+    const teacher = client(t.app, (await login(t.app, 'ogretmen@kar.local', 'KarOgr2026!-Kx7vq')).token);
     expectStatus(await teacher.post('/api/me/push-tokens', { token: 'ExponentPushToken[karOgretmen1]', platform: 'android' }), 204);
     const res = await owner.post(path('holidays'), { date: '2099-01-05', end: '2099-01-06', name: 'Kar tatili', notify: true });
     expectStatus(res, 201);

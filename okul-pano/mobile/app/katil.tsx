@@ -1,4 +1,5 @@
-import { errorText } from '@okulpano/shared';
+import { PasswordRules } from '../src/passwordRules.tsx';
+import { errorText, passwordProblem } from '@okulpano/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable } from 'react-native';
@@ -188,10 +189,11 @@ export default function Katil() {
             </T>
           ) : null}
           {verify && <Field label="Doğrulama kodu" value={emailCode} onChangeText={setEmailCode} keyboardType="number-pad" maxLength={6} style={{ fontSize: 22, letterSpacing: 6, fontWeight: '800' }} />}
-          <Field label={existing ? 'Hesabınızın şifresi' : 'Yeni şifre (en az 8 karakter)'} value={password} onChangeText={setPassword} secureTextEntry autoComplete={existing ? 'password' : 'new-password'} />
+          <Field label={existing ? 'Hesabınızın şifresi' : 'Yeni şifre'} value={password} onChangeText={setPassword} secureTextEntry autoComplete={existing ? 'password' : 'new-password'} />
           {!existing && <Field label="Yeni şifre (tekrar)" value={password2} onChangeText={setPassword2} secureTextEntry autoComplete="new-password" />}
+          {!existing && <PasswordRules password={password} context={[intro.fullName, email, intro.schoolName]} />}
           {errorNote}
-          <Button size="lg" loading={busy} disabled={(verify && emailCode.length < 6) || (existing ? !password : password.length < 8)} onPress={() => void finish()}>
+          <Button size="lg" loading={busy} disabled={(verify && emailCode.length < 6) || (existing ? !password : Boolean(passwordProblem(password, [intro.fullName, email, intro.schoolName])))} onPress={() => void finish()}>
             {intro.kind === 'meeting' ? 'Onaya gönder' : 'Hesabımı aç'}
           </Button>
           <Pressable accessibilityRole="button" onPress={() => setStep('email')} style={{ alignSelf: 'center', padding: 8 }}>

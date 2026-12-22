@@ -1,11 +1,15 @@
-import { errorText } from '@okulpano/shared';
+import { errorText, passwordProblem } from '@okulpano/shared';
 import { useState } from 'react';
 import { changePassword } from '../../src/api.ts';
+import { useAuth } from '../../src/auth.tsx';
+import { PasswordRules, passwordContext } from '../../src/passwordRules.tsx';
 import { colors, font } from '../../src/theme.ts';
 import { Button, Field, Screen, T } from '../../src/ui.tsx';
 
 /** Şifre değiştir: diğer cihazlardaki oturumlar kapanır, bu telefon açık kalır */
 export default function Sifre() {
+  const { me } = useAuth();
+  const context = passwordContext(me);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
@@ -13,7 +17,8 @@ export default function Sifre() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const save = async () => {
-    if (next.length < 8) return setMessage({ ok: false, text: 'Yeni şifre en az 8 karakter olmalı.' });
+    const problem = passwordProblem(next, context);
+    if (problem) return setMessage({ ok: false, text: `${problem}.` });
     if (next !== again) return setMessage({ ok: false, text: 'Yeni şifreler aynı değil.' });
     setBusy(true);
     setMessage(null);
@@ -54,9 +59,9 @@ export default function Sifre() {
         onChangeText={setNext}
         secureTextEntry
         autoComplete="new-password"
-        help="En az 8 karakter; harf, rakam ve işaret karışık olursa daha güçlü olur."
       />
       <Field label="Yeni şifre (tekrar)" value={again} onChangeText={setAgain} secureTextEntry autoComplete="new-password" />
+      <PasswordRules password={next} context={context} />
     </Screen>
   );
 }

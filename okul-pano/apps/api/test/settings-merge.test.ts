@@ -10,10 +10,10 @@ let base: string;
 beforeAll(async () => {
   t = await createTestApp();
   root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Deneme Okulu', slug: 'deneme-okulu', ownerEmail: 'sahip@deneme.test', ownerName: 'Okul Müdürü', ownerPassword: 'SahipSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Deneme Okulu', slug: 'deneme-okulu', ownerEmail: 'sahip@deneme.test', ownerName: 'Okul Müdürü', ownerPassword: 'SahipSifre42-Kx7vq' });
   expectStatus(res, 201);
   base = `/api/schools/${res.json().id}`;
-  owner = client(t.app, (await login(t.app, 'sahip@deneme.test', 'SahipSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'sahip@deneme.test', 'SahipSifre42-Kx7vq')).token);
 });
 
 afterAll(async () => {
@@ -60,8 +60,8 @@ describe('öğrenci listesini temizle', () => {
 describe('başlıklar', () => {
   it('yalnızca yetkisi olan değiştirir; diğer ayarlar korunur', async () => {
     const mk = async (email: string, permissions: string[]) => {
-      expectStatus(await owner.post(`${base}/members`, { email, fullName: 'Editör', role: 'editor', permissions, password: 'EditorSifre42' }), 201);
-      return client(t.app, (await login(t.app, email, 'EditorSifre42')).token);
+      expectStatus(await owner.post(`${base}/members`, { email, fullName: 'Editör', role: 'editor', permissions, password: 'EditorSifre42-Kx7vq' }), 201);
+      return client(t.app, (await login(t.app, email, 'EditorSifre42-Kx7vq')).token);
     };
     const plain = await mk('duz@deneme.test', ['duties.manage']);
     const labeler = await mk('baslik@deneme.test', ['labels.manage']);

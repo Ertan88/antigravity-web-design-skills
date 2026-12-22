@@ -16,10 +16,10 @@ const LATER = new Date('2026-11-24T06:30:00Z');
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Özel Gün Lisesi', slug: 'ozel-gun-lisesi', ownerEmail: 'mudur@ozelgun.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Özel Gün Lisesi', slug: 'ozel-gun-lisesi', ownerEmail: 'mudur@ozelgun.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42-Kx7vq' });
   expectStatus(res, 201);
   base = `/api/schools/${res.json().id}`;
-  owner = client(t.app, (await login(t.app, 'mudur@ozelgun.test', 'MudurSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@ozelgun.test', 'MudurSifre42-Kx7vq')).token);
   expectStatus(await owner.post('/api/me/push-tokens', { token: TOKEN, platform: 'android' }), 204);
 });
 

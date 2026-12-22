@@ -2,6 +2,7 @@ import type { Permission } from '@okulpano/shared';
 import { ArrowRight, Loader2, Lock, SearchX } from './components/icons.tsx';
 import { lazy, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { LockScreen } from './components/LockScreen.tsx';
 import { Layout } from './components/Layout.tsx';
 import { Button, EmptyState } from './components/ui.tsx';
 import { useAuth } from './lib/auth.tsx';
@@ -98,7 +99,7 @@ function AfterLogin() {
 }
 
 export function App() {
-  const { me, loading, school } = useAuth();
+  const { me, loading, school, lockedName } = useAuth();
 
   if (loading) {
     return (
@@ -107,6 +108,8 @@ export function App() {
       </div>
     );
   }
+  // Panel kapalıyken süre dolmuş: şifre girilene kadar hiçbir veri yüklenmez
+  if (!me && lockedName !== null) return <LockScreen name={lockedName} />;
   // Giriş yapılmamışken: kayıt, e-posta doğrulama ve davet sayfaları; diğer her adres giriş ekranına (/giris) gider
   if (!me) {
     return (

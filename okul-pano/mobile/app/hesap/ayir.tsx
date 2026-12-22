@@ -1,8 +1,9 @@
-import { errorText, schoolFullName } from '@okulpano/shared';
+import { errorText, passwordProblem, schoolFullName } from '@okulpano/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { api, session } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
+import { PasswordRules } from '../../src/passwordRules.tsx';
 import { colors, font } from '../../src/theme.ts';
 import { Banner, Button, Card, Field, Screen, T } from '../../src/ui.tsx';
 
@@ -26,7 +27,8 @@ export default function HesapAyir() {
     const e = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(e)) return setError('Platform hesabı için geçerli bir e-posta yazın.');
     if (e === me?.user.email) return setError('Yeni e-posta bu hesabınkinden farklı olmalı.');
-    if (password.length < 8) return setError('Şifre en az 8 karakter olmalı.');
+    const problem = passwordProblem(password, [me?.user.fullName, e]);
+    if (problem) return setError(`${problem}.`);
     if (password !== again) return setError('Şifreler aynı değil.');
     if (!current) return setError('Mevcut şifrenizi yazın.');
     setBusy(true);
@@ -71,8 +73,9 @@ export default function HesapAyir() {
       />
       <Card style={{ gap: 12 }}>
         <Field label="Platform hesabının e-postası" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" autoCapitalize="none" />
-        <Field label="Platform hesabının şifresi" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" help="En az 8 karakter." />
+        <Field label="Platform hesabının şifresi" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" />
         <Field label="Şifre (tekrar)" value={again} onChangeText={setAgain} secureTextEntry autoComplete="new-password" />
+        <PasswordRules password={password} context={[me?.user.fullName, email]} />
       </Card>
       <Card style={{ gap: 12 }}>
         <Field label="Bu hesabın mevcut şifresi" value={current} onChangeText={setCurrent} secureTextEntry autoComplete="current-password" />

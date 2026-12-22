@@ -4,7 +4,7 @@ import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from 
 
 /* Platform yöneticisinin web hesap geçişi: yalnızca platform rolüne açık, okul hesabının şifresiyle bağlanır */
 let t: TestCtx;
-const OWNER = { email: 'mudur@gecis.local', password: 'MudurGC123!' };
+const OWNER = { email: 'mudur@gecis.local', password: 'MudurGC123!-Kx7vq' };
 
 beforeAll(async () => {
   t = await createTestApp();

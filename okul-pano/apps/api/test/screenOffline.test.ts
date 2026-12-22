@@ -23,10 +23,10 @@ const flush = () => new Promise((r) => setTimeout(r, 30));
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Kopma Okulu', slug: 'kopma-okulu', ownerEmail: 'mudur@kopma.local', ownerName: 'Müdür', ownerPassword: 'MudurKP123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Kopma Okulu', slug: 'kopma-okulu', ownerEmail: 'mudur@kopma.local', ownerName: 'Müdür', ownerPassword: 'MudurKP123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@kopma.local', 'MudurKP123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@kopma.local', 'MudurKP123!-Kx7vq')).token);
   const periods = [
     { no: 1, start: '08:30', end: '09:10' },
     { no: 2, start: '09:20', end: '10:00' },

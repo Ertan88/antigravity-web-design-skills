@@ -5,8 +5,8 @@ import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from 
 
 /* Kişi kendi hesabını şifresiyle siler; okul kayıtları kalır, müdür önce devreder, platform yöneticisi silinmez */
 let t: TestCtx;
-const OWNER = { email: 'mudur@hesapsil.local', password: 'MudurHS123!' };
-const TEACHER = { email: 'ogretmen@hesapsil.local', password: 'OgretmenHS123!' };
+const OWNER = { email: 'mudur@hesapsil.local', password: 'MudurHS123!-Kx7vq' };
+const TEACHER = { email: 'ogretmen@hesapsil.local', password: 'OgretmenHS123!-Kx7vq' };
 let schoolId = '';
 
 beforeAll(async () => {

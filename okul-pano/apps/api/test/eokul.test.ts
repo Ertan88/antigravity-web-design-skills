@@ -103,10 +103,10 @@ describe('e-Okul ders programı yükleme', () => {
   beforeAll(async () => {
     t = await createTestApp();
     const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-    const res = await root.post('/api/platform/schools', { name: 'Program Lisesi', slug: 'program-lisesi', ownerEmail: 'mudur@program.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42' });
+    const res = await root.post('/api/platform/schools', { name: 'Program Lisesi', slug: 'program-lisesi', ownerEmail: 'mudur@program.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42-Kx7vq' });
     expectStatus(res, 201);
     base = `/api/schools/${res.json().id}`;
-    ownerToken = (await login(t.app, 'mudur@program.test', 'MudurSifre42')).token;
+    ownerToken = (await login(t.app, 'mudur@program.test', 'MudurSifre42-Kx7vq')).token;
     owner = client(t.app, ownerToken);
     expectStatus(await owner.post(`${base}/teachers`, { fullName: 'Ayşe KAYA' }), 201);
   });

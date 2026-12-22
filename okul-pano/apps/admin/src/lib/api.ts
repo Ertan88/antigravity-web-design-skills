@@ -23,10 +23,49 @@ export function setAccessToken(token: string | null) {
   accessToken = token;
 }
 
+/*
+ * Panel kilidi: ekran kilitliyken gönderilen istekler hata vermez, kilit açılana kadar bekler ve sonra kaldığı yerden
+ * sürer. Başka hesapla girilirse (çıkış) bekleyenler oturum hatasıyla biter.
+ */
+let gate: { wait: Promise<void>; open: () => void; fail: () => void } | null = null;
+
+export function closeGate(): void {
+  accessToken = null;
+  if (gate) return;
+  let open!: () => void;
+  let fail!: () => void;
+  const wait = new Promise<void>((resolve, reject) => {
+    open = resolve;
+    fail = () => reject(new ApiError(401, 'Oturum kapatıldı.'));
+  });
+  wait.catch(() => undefined);
+  gate = { wait, open, fail };
+}
+export function openGate(ok: boolean): void {
+  const g = gate;
+  gate = null;
+  if (ok) g?.open();
+  else g?.fail();
+}
+
+let refreshedAt = 0;
+export const lastRefresh = () => refreshedAt;
+
+/** Anahtar her yenilemede değişir: iki sekme aynı anda yenilerse biri geçersiz anahtar göndermesin diye sıraya girer */
+const inTurn = <T,>(run: () => Promise<T>): Promise<T> =>
+  navigator.locks ? (navigator.locks.request('okulpano.refresh', run) as Promise<T>) : run();
+
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+  refreshing ??= inTurn(() => fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' }))
     .then(async (res) => {
+      if (res.status === 423) {
+        const { name } = (await res.json()) as { name: string };
+        closeGate();
+        sessionEvents.dispatchEvent(new CustomEvent('locked', { detail: name }));
+        return false;
+      }
       if (!res.ok) return false;
+      refreshedAt = Date.now();
       const data = (await res.json()) as { accessToken: string };
       accessToken = data.accessToken;
       return true;
@@ -123,15 +162,20 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, for
       body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
     });
 
+  const isAuth = path.startsWith('/api/auth/');
+  if (gate && !isAuth) await gate.wait;
   let res: { status: number; json: () => Promise<unknown> };
   try {
     res = await send();
   } catch {
     throw new ApiError(0, 'Sunucuya ulaşılamıyor. İnternet bağlantınızı kontrol edin.');
   }
-  if (res.status === 401 && !path.startsWith('/api/auth/')) {
+  if (res.status === 401 && !isAuth) {
     if (await refreshSession()) res = await send();
-    else sessionEvents.dispatchEvent(new Event('expired'));
+    else if (gate) {
+      await gate.wait;
+      res = await send();
+    } else sessionEvents.dispatchEvent(new Event('expired'));
   }
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => null)) as { message?: string; issues?: { path: string; message: string }[] } | null;
@@ -154,8 +198,15 @@ export async function uploadImage(schoolId: string, file: File, onProgress?: (p:
 export async function fetchBlob(path: string, signal?: AbortSignal): Promise<Blob> {
   const send = () =>
     fetch(path, { credentials: 'same-origin', signal, headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {} });
+  if (gate) await gate.wait;
   let res = await send();
-  if (res.status === 401 && (await refreshSession())) res = await send();
+  if (res.status === 401) {
+    if (await refreshSession()) res = await send();
+    else if (gate) {
+      await gate.wait;
+      res = await send();
+    }
+  }
   if (!res.ok) {
     const data = (await res.json().catch(() => null)) as { message?: string } | null;
     throw new ApiError(res.status, data?.message ?? 'Dosya indirilemedi.');

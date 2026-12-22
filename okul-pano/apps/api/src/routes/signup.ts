@@ -1,3 +1,4 @@
+import { checkPassword } from '../lib/passwordRule.ts';
 import { acceptInviteSchema, DPA_VERSION, dueTrialReminder, PERMISSIONS, schoolFullName, signupSchema, slugify, tokenSchema, trialStatus, type Permission } from '@okulpano/shared';
 import { and, desc, eq, gt, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -147,6 +148,7 @@ export async function signupRoutes(app: FastifyInstance) {
     const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
     if (existing) throw conflict('Bu e-posta ile zaten bir hesap var. Giriş yapın ya da şifrenizi okul yöneticinizden isteyin.');
 
+    checkPassword(body.password, [body.ownerName, email, body.schoolName]);
     // Aynı e-postanın doğrulanmamış eski başvurusu yenisiyle değişir
     await db.delete(signups).where(and(eq(signups.email, email), isNull(signups.verifiedAt)));
     const token = randomToken('sgn');
@@ -257,6 +259,7 @@ export async function signupRoutes(app: FastifyInstance) {
   app.post('/api/invites/accept', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const body = parse(acceptInviteSchema, req.body);
     const row = await loadInvite(body.token);
+    checkPassword(body.password, [row.fullName, row.email, row.schoolName]);
     await db.transaction(async (tx) => {
       await tx.update(users).set({ passwordHash: await hashPassword(body.password), mustChangePassword: false }).where(eq(users.id, row.invite.userId));
       await tx.update(userInvites).set({ usedAt: new Date() }).where(eq(userInvites.id, row.invite.id));

@@ -11,7 +11,7 @@ let owner: ReturnType<typeof client>;
 let editor: ReturnType<typeof client>;
 const tokens = new Map<ReturnType<typeof client>, string>();
 const as = async (email: string) => {
-  const token = (await login(t.app, email, email.startsWith('editor') ? 'EditorYD123!' : 'MudurYD123!')).token;
+  const token = (await login(t.app, email, email.startsWith('editor') ? 'EditorYD123!-Kx7vq' : 'MudurYD123!-Kx7vq')).token;
   const c = client(t.app, token);
   tokens.set(c, `Bearer ${token}`);
   return c;
@@ -21,7 +21,7 @@ let otherId: string;
 const path = (p: string) => `/api/schools/${schoolId}/${p}`;
 
 async function createSchool(slug: string, ownerEmail: string) {
-  const res = await root.post('/api/platform/schools', { name: `${slug} Lisesi`, slug, ownerEmail, ownerName: 'Müdür', ownerPassword: 'MudurYD123!' });
+  const res = await root.post('/api/platform/schools', { name: `${slug} Lisesi`, slug, ownerEmail, ownerName: 'Müdür', ownerPassword: 'MudurYD123!-Kx7vq' });
   expectStatus(res, 201);
   return res.json().id as string;
 }
@@ -36,7 +36,7 @@ beforeAll(async () => {
   schoolId = await createSchool('yedek-okulu', 'mudur@yedek.local');
   otherId = await createSchool('baska-okul', 'mudur@baska.local');
   owner = await as('mudur@yedek.local');
-  expectStatus(await owner.post(path('members'), { email: 'editor@yedek.local', fullName: 'Editör', password: 'EditorYD123!', role: 'editor', permissions: ['announcements.manage'] }), 201);
+  expectStatus(await owner.post(path('members'), { email: 'editor@yedek.local', fullName: 'Editör', password: 'EditorYD123!-Kx7vq', role: 'editor', permissions: ['announcements.manage'] }), 201);
   editor = await as('editor@yedek.local');
   expectStatus(await owner.post(path('teachers'), { fullName: 'Ayşe Demir' }), 201);
 });

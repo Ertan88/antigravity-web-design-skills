@@ -3,6 +3,17 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 22 Aralık 2026 (Panel kilidi, şifre kuralı, izin uyarısı)
+
+- [ ] Panel 30 dakika kullanılmayınca kilit ekranı geliyor; doğru şifreyle aynı sayfa, yazılanlar kaybolmadan açılıyor.
+- [ ] Panel sekmesi kapatılıp ertesi gün açılınca şifre isteniyor; sayfayı yenilemek kilidi açmıyor.
+- [ ] İki sekme açıkken birinde çalışılınca diğeri kilitlenmiyor; kilit bir sekmede açılınca diğerinde de açılıyor.
+- [ ] Kilit ekranında "Başka hesapla giriş yap" giriş sayfasını açıyor.
+- [ ] Telefon uygulaması kilitlenmiyor, şifre sormuyor.
+- [ ] Panelde ve telefonda yeni şifre belirlerken kural listesi ve güç çubuğu görünüyor; "okul2026" ve kişinin kendi adı reddediliyor.
+- [ ] Eski (kolay) şifresi olan kişi girişte sorun yaşamıyor.
+- [ ] Panelde ve telefonda (1.54.67) "İzin bildir" ekranında sarı sağlık bilgisi uyarısı görünüyor.
+
 ## 22 Aralık 2026 (Kullanılmayan hesaplar)
 
 - [ ] Panel, Kişiler ve Yetkiler: "Kullanılmayan" süzgeci 6 aydır kullanılmayan hesapları "Son kullanım … ay önce" ya da "Hiç kullanmadı" etiketiyle gösteriyor.

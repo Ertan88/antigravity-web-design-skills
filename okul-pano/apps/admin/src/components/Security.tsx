@@ -1,13 +1,14 @@
 import { confirm } from './confirm.tsx';
 import { DeleteAccountCard } from './DeleteAccountCard.tsx';
-import { changePasswordSchema, errorText } from '@okulpano/shared';
+import { changePasswordSchema, errorText, passwordProblem } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../lib/api.ts';
-import { useAuth } from '../lib/auth.tsx';
+import { passwordContext, useAuth } from '../lib/auth.tsx';
 import { useForm } from '../lib/form.ts';
 import { timeAgo } from '../lib/format.ts';
 import { KeyRound, MonitorSmartphone, ShieldCheck } from './icons.tsx';
+import { PasswordRules } from './PasswordRules.tsx';
 import { QrCode } from './QrCode.tsx';
 import { useToast } from './Toast.tsx';
 import { Alert, Button, Card, Field, Input, Modal, PasswordInput } from './ui.tsx';
@@ -108,6 +109,8 @@ function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void 
     if (v.newPassword !== v.repeat) return form.setErrors({ repeat: 'Şifreler eşleşmiyor' });
     const payload = form.validate(changePasswordSchema, { currentPassword: v.currentPassword, newPassword: v.newPassword });
     if (!payload) return;
+    const problem = passwordProblem(v.newPassword, passwordContext(me));
+    if (problem) return form.setErrors({ newPassword: `${problem}.` });
     setBusy(true);
     try {
       await api('/api/me/password', { method: 'POST', body: payload });
@@ -140,12 +143,13 @@ function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void 
         <Field label="Mevcut şifre" error={form.errors.currentPassword}>
           {(id) => <PasswordInput id={id} autoComplete="current-password" value={form.values.currentPassword} onChange={(e) => form.set('currentPassword', e.target.value)} />}
         </Field>
-        <Field label="Yeni şifre" error={form.errors.newPassword} help="En az 8 karakter">
+        <Field label="Yeni şifre" error={form.errors.newPassword}>
           {(id) => <PasswordInput id={id} autoComplete="new-password" value={form.values.newPassword} onChange={(e) => form.set('newPassword', e.target.value)} />}
         </Field>
         <Field label="Yeni şifre (tekrar)" error={form.errors.repeat}>
           {(id) => <PasswordInput id={id} autoComplete="new-password" value={form.values.repeat} onChange={(e) => form.set('repeat', e.target.value)} />}
         </Field>
+        <PasswordRules password={form.values.newPassword} context={passwordContext(me)} />
       </form>
     </Modal>
   );

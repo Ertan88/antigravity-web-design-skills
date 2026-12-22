@@ -11,12 +11,12 @@ const path = (p = '') => `/api/schools/${schoolId}/announcement-drafts${p}`;
 beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Taslak Okulu', slug: 'taslak-okulu', ownerEmail: 'mudur@taslak.test', ownerName: 'Müdür', ownerPassword: 'MudurTS123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Taslak Okulu', slug: 'taslak-okulu', ownerEmail: 'mudur@taslak.test', ownerName: 'Müdür', ownerPassword: 'MudurTS123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@taslak.test', 'MudurTS123!')).token);
-  expectStatus(await owner.post(`/api/schools/${schoolId}/members`, { email: 'editor@taslak.test', fullName: 'Editör', password: 'GizliSifre42', role: 'editor', permissions: ['announcements.manage'] }), 201);
-  editor = client(t.app, (await login(t.app, 'editor@taslak.test', 'GizliSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@taslak.test', 'MudurTS123!-Kx7vq')).token);
+  expectStatus(await owner.post(`/api/schools/${schoolId}/members`, { email: 'editor@taslak.test', fullName: 'Editör', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: ['announcements.manage'] }), 201);
+  editor = client(t.app, (await login(t.app, 'editor@taslak.test', 'GizliSifre42-Kx7vq')).token);
 });
 
 afterAll(async () => {
@@ -48,10 +48,10 @@ describe('duyuru taslakları', () => {
   });
 
   it('destek talebi eki: "Platforma yazar" yetkisi olan görsel yükleyebilir, yetkisi olmayan yükleyemez', async () => {
-    expectStatus(await owner.post(`/api/schools/${schoolId}/members`, { email: 'destek@taslak.test', fullName: 'Destek', password: 'GizliSifre42', role: 'editor', permissions: ['support.contact'] }), 201);
-    expectStatus(await owner.post(`/api/schools/${schoolId}/members`, { email: 'yok@taslak.test', fullName: 'Yetkisiz', password: 'GizliSifre42', role: 'editor', permissions: [] }), 201);
+    expectStatus(await owner.post(`/api/schools/${schoolId}/members`, { email: 'destek@taslak.test', fullName: 'Destek', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: ['support.contact'] }), 201);
+    expectStatus(await owner.post(`/api/schools/${schoolId}/members`, { email: 'yok@taslak.test', fullName: 'Yetkisiz', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [] }), 201);
     const send = async (email: string) => {
-      const token = (await login(t.app, email, 'GizliSifre42')).token;
+      const token = (await login(t.app, email, 'GizliSifre42-Kx7vq')).token;
       const png = multipartBody('file', 'ekran.png', PNG_1PX, 'image/png');
       return t.app.inject({ method: 'POST', url: `/api/schools/${schoolId}/uploads`, headers: { ...png.headers, authorization: `Bearer ${token}` }, payload: png.payload });
     };

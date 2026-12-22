@@ -149,6 +149,8 @@ export const sessions = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     /** Hesap geçişiyle açılan oturumda geçişi yapan platform hesabı ("Platform hesabına dön" yalnızca bunda görünür) */
     viaUserId: uuid('via_user_id').references((): AnyPgColumn => users.id, { onDelete: 'cascade' }),
+    /** Panel ekranı hareketsizlikten kilitlendi: şifre girilmeden bu oturumla erişim anahtarı verilmez */
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index('sessions_user_idx').on(t.userId)],

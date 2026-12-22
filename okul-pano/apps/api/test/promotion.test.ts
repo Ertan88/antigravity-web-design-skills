@@ -11,10 +11,10 @@ const path = (p: string) => `/api/schools/${schoolId}/${p}`;
 beforeAll(async () => {
   t = await createTestApp({ SMTP_HOST: 'json' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Öneri Okulu', slug: 'oneri-okulu', ownerEmail: 'mudur@oneri.local', ownerName: 'Müdür', ownerPassword: 'MudurSF123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Öneri Okulu', slug: 'oneri-okulu', ownerEmail: 'mudur@oneri.local', ownerName: 'Müdür', ownerPassword: 'MudurSF123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@oneri.local', 'MudurSF123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@oneri.local', 'MudurSF123!-Kx7vq')).token);
 });
 
 afterAll(async () => {
@@ -24,10 +24,10 @@ afterAll(async () => {
 
 describe('yönetici önerisi', () => {
   it('yönetici önerir, müdür onaylar; yönetici doğrudan Yönetici yapamaz; müdür reddedebilir', async () => {
-    expectStatus(await owner.post(path('members'), { email: 'yonetici@oneri.local', fullName: 'Yönetici Kişi', password: 'YoneticiSifre42', role: 'admin', permissions: [] }), 201);
-    expectStatus(await owner.post(path('members'), { email: 'editor1@oneri.local', fullName: 'Editör Bir', password: 'EditorSifre42', role: 'editor', permissions: [] }), 201);
-    expectStatus(await owner.post(path('members'), { email: 'editor2@oneri.local', fullName: 'Editör İki', password: 'EditorSifre42', role: 'editor', permissions: [] }), 201);
-    const admin = client(t.app, (await login(t.app, 'yonetici@oneri.local', 'YoneticiSifre42')).token);
+    expectStatus(await owner.post(path('members'), { email: 'yonetici@oneri.local', fullName: 'Yönetici Kişi', password: 'YoneticiSifre42-Kx7vq', role: 'admin', permissions: [] }), 201);
+    expectStatus(await owner.post(path('members'), { email: 'editor1@oneri.local', fullName: 'Editör Bir', password: 'EditorSifre42-Kx7vq', role: 'editor', permissions: [] }), 201);
+    expectStatus(await owner.post(path('members'), { email: 'editor2@oneri.local', fullName: 'Editör İki', password: 'EditorSifre42-Kx7vq', role: 'editor', permissions: [] }), 201);
+    const admin = client(t.app, (await login(t.app, 'yonetici@oneri.local', 'YoneticiSifre42-Kx7vq')).token);
     type M = { id: string; email: string; role: string; promotionRequest: { byName: string } | null };
     const list = async () => (await owner.get(path('members'))).json() as M[];
     const e1 = (await list()).find((m) => m.email === 'editor1@oneri.local')!;

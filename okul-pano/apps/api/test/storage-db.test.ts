@@ -13,7 +13,7 @@ beforeAll(async () => {
     slug: 'bulut-okulu',
     ownerEmail: 'mudur@bulut.local',
     ownerName: 'Müdür',
-    ownerPassword: 'MudurBL123!',
+    ownerPassword: 'MudurBL123!-Kx7vq',
   });
   expectStatus(res, 201);
   schoolId = res.json().id;
@@ -26,7 +26,7 @@ afterAll(async () => {
 
 describe('veritabanında görsel saklama', () => {
   it('yüklenen görsel aynı adresten sunulur', async () => {
-    const { token } = await login(t.app, 'mudur@bulut.local', 'MudurBL123!');
+    const { token } = await login(t.app, 'mudur@bulut.local', 'MudurBL123!-Kx7vq');
     const body = multipartBody('file', 'logo.png', PNG_1PX, 'image/png');
     const up = await t.app.inject({ method: 'POST', url: `/api/schools/${schoolId}/uploads`, headers: { authorization: `Bearer ${token}`, ...body.headers }, payload: body.payload });
     expectStatus(up, 201);

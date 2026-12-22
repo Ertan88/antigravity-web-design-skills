@@ -11,10 +11,10 @@ let teacherId = '';
 beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Nöbet Lisesi', slug: 'nobet-lisesi', ownerEmail: 'mudur@nobet.local', ownerName: 'Müdür', ownerPassword: 'MudurNB123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Nöbet Lisesi', slug: 'nobet-lisesi', ownerEmail: 'mudur@nobet.local', ownerName: 'Müdür', ownerPassword: 'MudurNB123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  const owner = client(t.app, (await login(t.app, 'mudur@nobet.local', 'MudurNB123!')).token);
+  const owner = client(t.app, (await login(t.app, 'mudur@nobet.local', 'MudurNB123!-Kx7vq')).token);
   teacherId = (await owner.post(`/api/schools/${schoolId}/teachers`, { fullName: 'Veli Yardımcı' })).json().id;
   expectStatus(await owner.post(`/api/schools/${schoolId}/duty-supervisors`, { date: '2026-12-02', name: 'VELİ YARDIMCI' }), 201);
   expectStatus(await owner.post(`/api/schools/${schoolId}/duty-supervisors`, { date: '2026-12-03', name: 'Başka Kişi' }), 201);
@@ -37,7 +37,7 @@ describe('nöbetçi müdür yardımcısı', () => {
     expect(await teacherDutyDays(t.database.db, schoolId, null, '2026-12-01', '2026-12-31')).toEqual([]);
   });
   it('ad kadrodaki yazımla kaydedilir (büyük harf ve ünvan farkı yok sayılır)', async () => {
-    const owner = client(t.app, (await login(t.app, 'mudur@nobet.local', 'MudurNB123!')).token);
+    const owner = client(t.app, (await login(t.app, 'mudur@nobet.local', 'MudurNB123!-Kx7vq')).token);
     const list = (await owner.get(`/api/schools/${schoolId}/duty-supervisors?month=2026-12`)).json() as { date: string; name: string }[];
     expect(list.find((x) => x.date === '2026-12-02')?.name).toBe('Veli Yardımcı');
     expectStatus(await owner.post(`/api/schools/${schoolId}/duty-supervisors`, { date: '2026-12-04', name: 'Md. Yrd. veli yardımcı' }), 201);

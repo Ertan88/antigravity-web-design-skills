@@ -29,10 +29,10 @@ const day = async () => (await owner.get(path(`cover-day?date=${DATE}`))).json()
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Görev Okulu', slug: 'gorev-okulu', ownerEmail: 'mudur@gorev.test', ownerName: 'Müdür', ownerPassword: 'MudurGV123!' });
+  const res = await root.post('/api/platform/schools', { name: 'Görev Okulu', slug: 'gorev-okulu', ownerEmail: 'mudur@gorev.test', ownerName: 'Müdür', ownerPassword: 'MudurGV123!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@gorev.test', 'MudurGV123!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@gorev.test', 'MudurGV123!-Kx7vq')).token);
   const periods = [1, 2, 3, 4, 5, 6].map((no) => ({ no, start: `0${7 + no}:30`.slice(-5), end: `0${8 + no}:10`.slice(-5) }));
   expectStatus(await owner.post(path('bell-schedules'), { name: 'Hafta içi', weekdays: [1, 2, 3, 4, 5], periods }), 201);
   for (const name of ['Ayşe Yılmaz', 'Burak Demir', 'Cem Kaya', 'Deniz Ak', 'Emre Su', 'Fatma Kar']) T[name.split(' ')[0]!] = (await owner.post(path('teachers'), { fullName: name })).json().id;
@@ -49,8 +49,8 @@ beforeAll(async () => {
   expectStatus(await owner.post(path('duties'), { month: '2026-12', weekday: 3, area: 'Bahçe', teacherId: T.Ayşe }), 201);
   expectStatus(await owner.post(path('duties'), { month: '2026-12', weekday: 3, area: 'Kantin', teacherId: T.Burak }), 201);
   expectStatus(await owner.post(path('leaves'), { teacherId: T.Ayşe, startDate: DATE, endDate: DATE }), 201);
-  expectStatus(await owner.post(path('members'), { email: 'burak@gorev.test', fullName: 'Burak Demir', password: 'GizliSifre42', role: 'editor', permissions: [], teacherId: T.Burak }), 201);
-  burak = client(t.app, (await login(t.app, 'burak@gorev.test', 'GizliSifre42')).token);
+  expectStatus(await owner.post(path('members'), { email: 'burak@gorev.test', fullName: 'Burak Demir', password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [], teacherId: T.Burak }), 201);
+  burak = client(t.app, (await login(t.app, 'burak@gorev.test', 'GizliSifre42-Kx7vq')).token);
   expectStatus(await burak.post('/api/me/push-tokens', { token: BURAK_TOKEN, platform: 'android' }), 204);
 });
 

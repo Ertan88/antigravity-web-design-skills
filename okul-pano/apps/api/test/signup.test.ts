@@ -23,7 +23,7 @@ const form = (over: Record<string, unknown> = {}) => ({
   ownerName: 'Aylin Kara',
   email: 'aylin@yildiz.test',
   phone: `05321${nextPhone++}`,
-  password: 'GuvenliSifre9',
+  password: 'GuvenliSifre9-Kx7vq',
   kvkk: true,
   dpa: true,
   ...over,
@@ -38,7 +38,7 @@ async function knownToken(email: string): Promise<string> {
 
 /** Giriş hız sınırına takılmamak için her hesapla bir kez giriş yapılır */
 const sessionsByEmail = new Map<string, ReturnType<typeof client>>();
-async function as(email: string, password = 'GuvenliSifre9') {
+async function as(email: string, password = 'GuvenliSifre9-Kx7vq') {
   if (!sessionsByEmail.has(email)) sessionsByEmail.set(email, client(t.app, (await login(t.app, email, password)).token));
   return sessionsByEmail.get(email)!;
 }
@@ -61,7 +61,7 @@ describe('web kaydı', () => {
     // SMTP yok: e-posta gitmedi, başvuru platform yöneticisinin listesine düşer
     expect(res.json()).toEqual({ emailed: false });
     // Doğrulanmadan giriş yapılamaz
-    expect((await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'aylin@yildiz.test', password: 'GuvenliSifre9' } })).statusCode).toBe(401);
+    expect((await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'aylin@yildiz.test', password: 'GuvenliSifre9-Kx7vq' } })).statusCode).toBe(401);
 
     const token = await knownToken('aylin@yildiz.test');
     const verified = await t.app.inject({ method: 'POST', url: '/api/signup/verify', payload: { token } });
@@ -70,7 +70,7 @@ describe('web kaydı', () => {
     // Aynı bağlantı ikinci kez açılırsa hata vermez
     expect((await t.app.inject({ method: 'POST', url: '/api/signup/verify', payload: { token } })).json()).toMatchObject({ alreadyVerified: true });
 
-    const owner = client(t.app, (await login(t.app, 'aylin@yildiz.test', 'GuvenliSifre9')).token);
+    const owner = client(t.app, (await login(t.app, 'aylin@yildiz.test', 'GuvenliSifre9-Kx7vq')).token);
     const me = (await owner.get('/api/me')).json();
     expect(me.schools).toHaveLength(1);
     expect(me.schools[0]).toMatchObject({ role: 'owner', name: 'Yıldız Ortaokulu' });
@@ -108,8 +108,8 @@ describe('web kaydı', () => {
     expect(item).not.toHaveProperty('passwordHash');
     expectStatus(await root.post(`/api/platform/signups/${item.id}/approve`), 200);
     expect((await root.get('/api/platform/signups')).json().some((x: { email: string }) => x.email === 'mehmet@gunes.test')).toBe(false);
-    await login(t.app, 'mehmet@gunes.test', 'GuvenliSifre9');
-    const owner = client(t.app, (await login(t.app, 'aylin@yildiz.test', 'GuvenliSifre9')).token);
+    await login(t.app, 'mehmet@gunes.test', 'GuvenliSifre9-Kx7vq');
+    const owner = client(t.app, (await login(t.app, 'aylin@yildiz.test', 'GuvenliSifre9-Kx7vq')).token);
     expect((await owner.get('/api/platform/signups')).statusCode).toBe(403);
   });
 });
@@ -240,9 +240,9 @@ describe('kullanıcı daveti', () => {
 
     expect((await t.app.inject({ method: 'GET', url: `/api/invites/${token}` })).json()).toEqual({ email: 'ogretmen@gunes.test', fullName: 'Zeynep Ak', schoolName: 'Güneş İlkokulu' });
     expect((await t.app.inject({ method: 'POST', url: '/api/invites/accept', payload: { token, password: 'kisa' } })).statusCode).toBe(400);
-    expectStatus(await t.app.inject({ method: 'POST', url: '/api/invites/accept', payload: { token, password: 'ZeynepSifre42' } }), 200);
-    await login(t.app, 'ogretmen@gunes.test', 'ZeynepSifre42');
-    expect((await t.app.inject({ method: 'POST', url: '/api/invites/accept', payload: { token, password: 'BaskaSifre42' } })).statusCode).toBe(404);
+    expectStatus(await t.app.inject({ method: 'POST', url: '/api/invites/accept', payload: { token, password: 'ZeynepSifre42-Kx7vq' } }), 200);
+    await login(t.app, 'ogretmen@gunes.test', 'ZeynepSifre42-Kx7vq');
+    expect((await t.app.inject({ method: 'POST', url: '/api/invites/accept', payload: { token, password: 'BaskaSifre42-Kx7vq' } })).statusCode).toBe(404);
   });
 });
 
@@ -274,7 +274,7 @@ describe('kayıt kapalı', () => {
     expectStatus(await approval.app.inject({ method: 'POST', url: '/api/signup', payload: form() }), 202);
     const token = await knownToken('aylin@yildiz.test');
     expect((await approval.app.inject({ method: 'POST', url: '/api/signup/verify', payload: { token } })).json()).toMatchObject({ pendingApproval: true });
-    const owner = client(approval.app, (await login(approval.app, 'aylin@yildiz.test', 'GuvenliSifre9')).token);
+    const owner = client(approval.app, (await login(approval.app, 'aylin@yildiz.test', 'GuvenliSifre9-Kx7vq')).token);
     const schoolId = (await owner.get('/api/me')).json().schools[0].id as string;
     expect((await owner.get(`/api/schools/${schoolId}/teachers`)).statusCode).toBe(403);
     t = prev;

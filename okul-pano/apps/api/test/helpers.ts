@@ -14,7 +14,7 @@ export interface TestCtx {
   uploadDir: string;
 }
 
-export const SUPER = { email: 'root@test.local', password: 'RootPass123!' };
+export const SUPER = { email: 'root@test.local', password: 'RootPass123!-Kx7vq' };
 
 export async function createTestApp(env: Record<string, unknown> = {}): Promise<TestCtx> {
   const database = await openDatabase({ inMemory: true });

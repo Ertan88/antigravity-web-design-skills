@@ -40,11 +40,11 @@ beforeAll(async () => {
     slug: 'yunus-emre',
     ownerEmail: 'mudur@ye.local',
     ownerName: 'Müdür',
-    ownerPassword: 'MudurYE123!',
+    ownerPassword: 'MudurYE123!-Kx7vq',
   });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  ownerToken = (await login(t.app, 'mudur@ye.local', 'MudurYE123!')).token;
+  ownerToken = (await login(t.app, 'mudur@ye.local', 'MudurYE123!-Kx7vq')).token;
   owner = client(t.app, ownerToken);
   expectStatus(await owner.post(path('classes'), { name: '7-A' }), 201);
   for (const fullName of ['Ayşe Demir', 'Ali Kaya', 'Fatma Aydın', 'Mehmet Öztürk']) {
@@ -471,13 +471,13 @@ describe('nöbet çizelgesi Excel', () => {
       await owner.post(path('members'), {
         email: 'ogr@ye.local',
         fullName: 'Öğrenci İşleri',
-        password: 'Ogrenci123!',
+        password: 'Ogrenci123!-Kx7vq',
         role: 'editor',
         permissions: ['students.manage'],
       }),
       201,
     );
-    const token = (await login(t.app, 'ogr@ye.local', 'Ogrenci123!')).token;
+    const token = (await login(t.app, 'ogr@ye.local', 'Ogrenci123!-Kx7vq')).token;
     const buf = await xlsx([['Nöbet Yeri', 'Pazartesi', 'Salı'], ['Bahçe', 'Ayşe Demir', null]]);
     expect((await preview('duties', buf, token)).statusCode).toBe(403);
     expect((await client(t.app, token).post(path('duties/import'), { mode: 'merge', weekdays: [1], rows: [] })).statusCode).toBe(403);

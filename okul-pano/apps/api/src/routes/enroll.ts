@@ -1,3 +1,4 @@
+import { checkPassword } from '../lib/passwordRule.ts';
 import {
   effectivePermissions,
   enrollApproveSchema,
@@ -479,6 +480,8 @@ export async function enrollRoutes(app: FastifyInstance) {
         }
       }
       if (!body.password) throw badRequest('Şifre belirleyin.');
+      const info = await intro(e);
+      checkPassword(body.password, [info.fullName, e.email, info.schoolName]);
       passwordHash = await hashPassword(body.password);
     }
 

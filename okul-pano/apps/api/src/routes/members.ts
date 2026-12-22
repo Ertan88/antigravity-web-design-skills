@@ -1,3 +1,4 @@
+import { checkPassword } from '../lib/passwordRule.ts';
 import { ADMIN_GRANTABLE, assignablePermissions, createMemberSchema, effectivePermissions, resetPasswordSchema, schoolFullName, updateMemberSchema } from '@okulpano/shared';
 import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -155,6 +156,7 @@ export async function memberRoutes(app: FastifyInstance) {
     if (body.role !== 'editor' && req.ctx.role !== 'owner') throw forbidden('Yönetici atamayı yalnızca okul müdürü yapabilir.');
     await checkTeacher(req, body.teacherId);
     const email = body.email.toLowerCase();
+    if (body.password) checkPassword(body.password, [body.fullName, email, schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)]);
     let [user] = await db.select().from(users).where(eq(users.email, email));
     // Hiçbir okula bağlı olmayan eski hesap (ör. önceden silinmiş kullanıcı) yeni hesap gibi ele alınır:
     // yeni ad yazılır, davet ya da geçici şifre verilir. Başka okulda hesabı olan kişiye dokunulmaz.
@@ -292,6 +294,7 @@ export async function memberRoutes(app: FastifyInstance) {
   app.post(`${base}/:memberId/password`, manage, async (req) => {
     const m = await loadMember(req);
     const body = parse(resetPasswordSchema, req.body ?? {});
+    if (body.password) checkPassword(body.password, [m.fullName, m.email, schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)]);
     const password = body.password ?? readablePassword();
     await db.update(users).set({ passwordHash: await hashPassword(password), mustChangePassword: true }).where(eq(users.id, m.membership.userId));
     await db.delete(sessions).where(eq(sessions.userId, m.membership.userId));

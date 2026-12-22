@@ -30,10 +30,10 @@ const index = `<html><body><a href="/20272028egitimogretimyilitakvimiaciklandi/h
 beforeAll(async () => {
   t = await createTestApp();
   root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Takvim Ortaokulu', slug: 'takvim', ownerEmail: 'mudur@takvim.local', ownerName: 'Müdür', ownerPassword: 'Takvim2026!' });
+  const res = await root.post('/api/platform/schools', { name: 'Takvim Ortaokulu', slug: 'takvim', ownerEmail: 'mudur@takvim.local', ownerName: 'Müdür', ownerPassword: 'Takvim2026!-Kx7vq' });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  owner = client(t.app, (await login(t.app, 'mudur@takvim.local', 'Takvim2026!')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@takvim.local', 'Takvim2026!-Kx7vq')).token);
 });
 
 afterAll(async () => {

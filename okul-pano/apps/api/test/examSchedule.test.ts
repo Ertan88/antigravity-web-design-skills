@@ -19,16 +19,16 @@ const pushesTo = (token: string) => sentPushes.filter((p) => p.to.includes(token
 beforeAll(async () => {
   t = await createTestApp({ PUSH_URL: 'memory' });
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
-  const res = await root.post('/api/platform/schools', { name: 'Sınav Lisesi', slug: 'sinav-lisesi', ownerEmail: 'mudur@sinav.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42' });
+  const res = await root.post('/api/platform/schools', { name: 'Sınav Lisesi', slug: 'sinav-lisesi', ownerEmail: 'mudur@sinav.test', ownerName: 'Müdür', ownerPassword: 'MudurSifre42-Kx7vq' });
   expectStatus(res, 201);
   base = `/api/schools/${res.json().id}`;
-  owner = client(t.app, (await login(t.app, 'mudur@sinav.test', 'MudurSifre42')).token);
+  owner = client(t.app, (await login(t.app, 'mudur@sinav.test', 'MudurSifre42-Kx7vq')).token);
 
   for (const [k, name] of [['math', 'Ayşe Matematik'], ['phys', 'Burak Fizik'], ['chem', 'Cem Kimya']] as const) {
     T[k] = (await owner.post(`${base}/teachers`, { fullName: name })).json().id;
     const email = `${k}@sinav.test`;
-    expectStatus(await owner.post(`${base}/members`, { email, fullName: name, password: 'GizliSifre42', role: 'editor', permissions: [], teacherId: T[k] }), 201);
-    const c = client(t.app, (await login(t.app, email, 'GizliSifre42')).token);
+    expectStatus(await owner.post(`${base}/members`, { email, fullName: name, password: 'GizliSifre42-Kx7vq', role: 'editor', permissions: [], teacherId: T[k] }), 201);
+    const c = client(t.app, (await login(t.app, email, 'GizliSifre42-Kx7vq')).token);
     expectStatus(await c.post('/api/me/push-tokens', { token: TOKENS[k], platform: 'android' }), 204);
     if (k === 'math') editor = c;
   }
@@ -116,7 +116,7 @@ describe('sınav takvimi', () => {
     ws.addRow(['14.04.2027', 4, '9-Z', 'Tarih', '', '', '']); // sınıf yok
     ws.addRow(['32.04.2027', 1, '10-A', 'Kimya', '', '', '']); // tarih hatalı
     const body = multipartBody('file', 'sinav.xlsx', Buffer.from(await wb.xlsx.writeBuffer()), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    const prev = await t.app.inject({ method: 'POST', url: `${base}/exam-schedule/import/preview`, headers: { ...body.headers, authorization: `Bearer ${(await login(t.app, 'mudur@sinav.test', 'MudurSifre42')).token}` }, payload: body.payload });
+    const prev = await t.app.inject({ method: 'POST', url: `${base}/exam-schedule/import/preview`, headers: { ...body.headers, authorization: `Bearer ${(await login(t.app, 'mudur@sinav.test', 'MudurSifre42-Kx7vq')).token}` }, payload: body.payload });
     expectStatus(prev, 200);
     const p = prev.json();
     expect(p.rows).toHaveLength(2);
@@ -181,7 +181,7 @@ describe('kademe / çok şube', () => {
     ws.addRow(['21.04.2027', 3, '10. sınıflar', 'Matematik', 'Ortak', '', '']);
     ws.addRow(['21.04.2027', 4, '10-A, 10-B', 'Fizik', 'Yazılı', '', '']);
     const body = multipartBody('file', 'sinav.xlsx', Buffer.from(await wb.xlsx.writeBuffer()), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    const prev = await t.app.inject({ method: 'POST', url: `${base}/exam-schedule/import/preview`, headers: { ...body.headers, authorization: `Bearer ${(await login(t.app, 'mudur@sinav.test', 'MudurSifre42')).token}` }, payload: body.payload });
+    const prev = await t.app.inject({ method: 'POST', url: `${base}/exam-schedule/import/preview`, headers: { ...body.headers, authorization: `Bearer ${(await login(t.app, 'mudur@sinav.test', 'MudurSifre42-Kx7vq')).token}` }, payload: body.payload });
     expectStatus(prev, 200);
     const rows = prev.json().rows as { classLabel: string; subject: string; periodNo: number }[];
     expect(rows.map((r) => `${r.periodNo} ${r.classLabel}`).sort()).toEqual(['3 10-A', '3 10-B', '4 10-A', '4 10-B']);
