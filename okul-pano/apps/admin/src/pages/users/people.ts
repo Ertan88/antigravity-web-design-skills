@@ -4,7 +4,7 @@ import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
 import { useSchoolPath } from '../../lib/data.ts';
 
-export { initials, mergePeople } from '@okulpano/shared';
+export { initials, isUnusedAccount, mergePeople } from '@okulpano/shared';
 export type { Member, Person, Roster, RosterRow, RosterStatus } from '@okulpano/shared';
 export const STATUS = PERSON_STATUS;
 

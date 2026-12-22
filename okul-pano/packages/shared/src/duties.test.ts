@@ -26,11 +26,22 @@ describe('görev paketleri', () => {
   });
 });
 
-import { mergePeople, type Member, type RosterRow } from './people.ts';
+import { isUnusedAccount, mergePeople, type Member, type RosterRow } from './people.ts';
 
 describe('kişi listesi', () => {
   const row = (id: string, name: string, status: RosterRow['status'] = 'none'): RosterRow => ({ teacherId: id, fullName: name, title: 'Öğretmen', branch: 'Fizik', status, role: 'teacher', email: null, enrollmentId: null, lastLoginAt: null });
-  const member = (id: string, name: string, extra: Partial<Member>): Member => ({ id, userId: `u${id}`, email: `${id}@okul.test`, fullName: name, role: 'editor', permissions: [], effectivePermissions: [], teacherId: null, teacherName: null, lastLoginAt: null, invitePending: false, promotionRequest: null, ...extra });
+  const member = (id: string, name: string, extra: Partial<Member>): Member => ({ id, userId: `u${id}`, email: `${id}@okul.test`, fullName: name, role: 'editor', permissions: [], effectivePermissions: [], teacherId: null, teacherName: null, lastLoginAt: null, lastSeenAt: null, createdAt: '2026-01-10T08:00:00Z', invitePending: false, promotionRequest: null, ...extra });
+  it('kullanılmayan hesap: 6 ay; hiç kullanılmamışta açılış tarihi; müdür, davetli ve hesapsız sayılmaz', () => {
+    const list = mergePeople([row('t9', 'Hesapsız Kişi')], [
+      member('eski', 'Eski', { lastSeenAt: '2026-05-01T08:00:00Z' }),
+      member('yaz', 'Yaz Tatili', { lastSeenAt: '2026-07-01T08:00:00Z', lastLoginAt: '2025-09-01T08:00:00Z' }),
+      member('hic', 'Hiç', {}),
+      member('yeni', 'Yeni', { createdAt: '2026-12-01T08:00:00Z' }),
+      member('davet', 'Davetli', { invitePending: true }),
+      member('mudur', 'Müdür', { role: 'owner', lastSeenAt: '2026-01-10T08:00:00Z' }),
+    ]);
+    expect(list.filter((p) => isUnusedAccount(p, new Date('2026-12-22T08:00:00Z'))).map((p) => p.member?.id).sort()).toEqual(['eski', 'hic']);
+  });
   it('kadro ve hesap birleşir; kadro dışı görevli olur; yönetim önce gelir', () => {
     const list = mergePeople([row('t1', 'Zeynep Kara'), row('t2', 'Ali Can')], [
       member('m1', 'Zeynep Kara', { teacherId: 't1', permissions: ['exams.manage'] }),

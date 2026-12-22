@@ -56,6 +56,12 @@ export function timeAgo(iso: string | null | undefined): string {
   return rtf.format(Math.round(diff / 86400), 'day');
 }
 
+/** Uzun süre önce olanlar için ay ve yıl olarak ("7 ay önce") */
+export function monthsAgo(iso: string): string {
+  const months = Math.round((Date.now() - Date.parse(iso)) / (30.44 * 86400_000));
+  return months < 12 ? rtf.format(-months, 'month') : rtf.format(-Math.floor(months / 12), 'year');
+}
+
 /** Duyuru/kayan yazının yayın durumu */
 export type PublishState = 'live' | 'scheduled' | 'expired' | 'off';
 type Publishable = { isActive: boolean; startsAt: string | null; endsAt: string | null };

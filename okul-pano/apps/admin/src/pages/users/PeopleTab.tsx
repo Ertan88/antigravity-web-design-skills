@@ -3,12 +3,15 @@ import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import { Check, Pencil, Search, Users as UsersIcon } from '../../components/icons.tsx';
 import { ACTION_SHAPE, Badge, Button, Card, EDIT_TONE, EmptyState, Input, Modal } from '../../components/ui.tsx';
+import { monthsAgo } from '../../lib/format.ts';
 import { Avatar, PersonCard, RolePill, type CardContext } from './PersonCard.tsx';
-import { STATUS, type Person } from './people.ts';
+import { isUnusedAccount, STATUS, type Person } from './people.ts';
 
-type Filter = 'all' | 'none' | 'invited' | 'pending' | 'management';
+type Filter = 'all' | 'none' | 'invited' | 'pending' | 'management' | 'unused';
 
 const dutyLabel = Object.fromEntries(DUTY_PACKAGES.map((d) => [d.key, d.label]));
+
+const unusedBadge = (p: Person) => <Badge tone="amber">{p.member?.lastSeenAt ? `Son kullanım ${monthsAgo(p.member.lastSeenAt)}` : 'Hiç kullanmadı'}</Badge>;
 
 /** Geniş ekranda kart yanda, dar ekranda pencerede */
 function useWide() {
@@ -48,6 +51,7 @@ export function PeopleTab({
     invited: people.filter((p) => p.status === 'invited').length,
     pending: people.filter((p) => p.status === 'pending').length,
     management: people.filter((p) => p.role === 'owner' || p.role === 'admin').length,
+    unused: people.filter((p) => isUnusedAccount(p)).length,
   };
   const needle = normalizeName(q);
   const visible = people.filter((p) => {
@@ -55,6 +59,7 @@ export function PeopleTab({
     if (filter === 'invited' && p.status !== 'invited') return false;
     if (filter === 'pending' && p.status !== 'pending') return false;
     if (filter === 'management' && !(p.role === 'owner' || p.role === 'admin')) return false;
+    if (filter === 'unused' && !isUnusedAccount(p)) return false;
     return !needle || normalizeName(`${p.fullName} ${p.sub} ${p.email ?? ''} ${p.duties.map((d) => dutyLabel[d]).join(' ')}`).includes(needle);
   });
   // Kişinin kartı (iletişim bilgileri dahil) yalnızca kalemle açılır; kendiliğinden seçim yapılmaz
@@ -66,6 +71,8 @@ export function PeopleTab({
     { key: 'invited', label: 'Davet bekliyor' },
     { key: 'pending', label: 'Onay bekliyor' },
     { key: 'management', label: 'Yönetim' },
+    // Hesabı kaldırabilen kişiye gösterilir
+    ...(ctx.full ? [{ key: 'unused' as const, label: 'Kullanılmayan' }] : []),
   ];
 
   return (
@@ -113,11 +120,14 @@ export function PeopleTab({
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold text-ink">{p.fullName}</div>
                         <div className="truncate text-xs text-slate-500">{p.sub}</div>
+                        {/* Dar ekranda ad sığsın diye etiket adın altına iner */}
+                        {filter === 'unused' && <div className="mt-1 sm:hidden">{unusedBadge(p)}</div>}
                       </div>
-                      <div className="hidden w-36 shrink-0 sm:block">
+                      {filter === 'unused' && <span className="hidden sm:block">{unusedBadge(p)}</span>}
+                      <div className={clsx('hidden w-36 shrink-0', filter !== 'unused' && 'sm:block')}>
                         <RolePill role={p.role} />
                       </div>
-                      <div className="hidden w-40 shrink-0 flex-wrap gap-1 xl:flex">
+                      <div className={clsx('hidden w-40 shrink-0 flex-wrap gap-1', filter !== 'unused' && 'xl:flex')}>
                         {p.role === 'owner' || p.role === 'admin' ? (
                           <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-700">Tüm bölümler</span>
                         ) : p.duties.length ? (
@@ -130,7 +140,7 @@ export function PeopleTab({
                           <span className="text-xs text-slate-400">—</span>
                         )}
                       </div>
-                      <div className="w-28 shrink-0 text-right">
+                      <div className={clsx('w-28 shrink-0 text-right', filter === 'unused' && 'hidden')}>
                         <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
                         {p.member?.promotionRequest && <div className="mt-1 text-2xs font-semibold text-amber-700">Öneri bekliyor</div>}
                       </div>

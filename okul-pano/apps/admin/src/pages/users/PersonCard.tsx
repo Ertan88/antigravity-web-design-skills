@@ -18,7 +18,7 @@ import { Alert, Button, DeleteButton, Select } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
 import { useList, type Teacher } from '../../lib/data.ts';
-import { timeAgo } from '../../lib/format.ts';
+import { timeAgo, monthsAgo } from '../../lib/format.ts';
 import { initials, ROLE_TONE, STATUS, type Person } from './people.ts';
 
 export interface CardContext {
@@ -318,7 +318,7 @@ function AccountBox({ person, ctx, busy, run }: { person: Person; ctx: CardConte
     <div className="space-y-2.5">
       <div className={clsx('rounded-2xl px-4 py-2.5 text-sm', tone)}>
         <span className="font-semibold">{st.label}</span>
-        {person.status === 'account' && m && ` · son giriş ${m.lastLoginAt ? timeAgo(m.lastLoginAt) : 'yok'}`}
+        {person.status === 'account' && m && ` · ${m.lastSeenAt ? `son kullanım ${Date.now() - Date.parse(m.lastSeenAt) > 60 * 86400_000 ? monthsAgo(m.lastSeenAt) : timeAgo(m.lastSeenAt)}` : 'hiç kullanmadı'}`}
         {person.status === 'invited' && ' · bağlantı henüz açılmadı'}
         {person.status === 'code' && ' · öğretmen kodu henüz kullanmadı'}
         {person.status === 'pending' && ' · toplantı QR’ı ile başvurdu; adı ve e-postayı kontrol edip onaylayın'}

@@ -18,6 +18,9 @@ export interface Member {
   teacherId: string | null;
   teacherName: string | null;
   lastLoginAt: string | null;
+  /** Hesabın son kullanıldığı gün (telefonda açık kalan oturumu da sayar) */
+  lastSeenAt: string | null;
+  createdAt: string;
   invitePending: boolean;
   promotionRequest: { byName: string; at: string } | null;
 }
@@ -98,6 +101,20 @@ export function mergePeople(roster: RosterRow[], members: Member[] | undefined):
   }
   const order: Record<PersonRole, number> = { owner: 0, admin: 1, counselor: 2, teacher: 3, staff: 4 };
   return people.sort((a, b) => order[a.role] - order[b.role] || a.fullName.localeCompare(b.fullName, 'tr'));
+}
+
+/** Kullanılmayan hesap sınırı. Yaz tatilinden uzun olmalı; yoksa eylülde öğretmenlerin çoğu listeye düşer. */
+export const UNUSED_MONTHS = 6;
+
+/**
+ * Hesap 6 aydır kullanılmıyor mu. Hiç kullanılmamış hesapta açılış tarihine bakılır (yeni açılan hesap listeye düşmez).
+ * Okul müdürü sayılmaz: hesabı kaldırılamaz.
+ */
+export function isUnusedAccount(p: Person, now = new Date()): boolean {
+  if (p.status !== 'account' || !p.member || p.role === 'owner') return false;
+  const limit = new Date(now);
+  limit.setMonth(limit.getMonth() - UNUSED_MONTHS);
+  return Date.parse(p.member.lastSeenAt ?? p.member.createdAt) < limit.getTime();
 }
 
 export const PERSON_STATUS: Record<RosterStatus, { label: string; tone: 'green' | 'blue' | 'amber' | 'slate' }> = {

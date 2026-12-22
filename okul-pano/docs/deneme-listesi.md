@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 22 Aralık 2026 (Kullanılmayan hesaplar)
+
+- [ ] Panel, Kişiler ve Yetkiler: "Kullanılmayan" süzgeci 6 aydır kullanılmayan hesapları "Son kullanım … ay önce" ya da "Hiç kullanmadı" etiketiyle gösteriyor.
+- [ ] Telefonda oturumu açık olup uygulamayı kullanan öğretmen bu listede çıkmıyor.
+- [ ] Yeni açılan ve henüz kullanılmamış hesap 6 ay dolmadan listeye düşmüyor.
+- [ ] Kalemle açılan karttan "Erişimi kaldır" çalışıyor; kişi listeden düşüyor.
+
 ## 22 Aralık 2026 (Güvenlik: dosya içeriği, giriş kayıtları, günlük yedek)
 
 - [ ] Telefondan ve panelden tahtaya gerçek PDF, Word, sunu, resim, ses ve video gönderiliyor; hiçbiri yanlışlıkla reddedilmiyor.
