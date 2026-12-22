@@ -6,6 +6,7 @@ import { UUID_RE } from '../../context.ts';
 import { lessonPreps, boardFiles, boardFileTargets, boards, schools } from '../../db/schema.ts';
 import { BOARD_FILE_MAX_MB, boardDay, periodNow, uploadedBoardFileName } from '../../lib/boards.ts';
 import { badRequest, notFound, parse } from '../../lib/errors.ts';
+import { contentMatches, CONTENT_MISMATCH } from '../../lib/fileContent.ts';
 import { loadExamContext } from '../../lib/examSchedule.ts';
 import { boardLink } from './common.ts';
 import type { Ctx } from './context.ts';
@@ -153,6 +154,7 @@ export function prepsRoutes(app: FastifyInstance, ctx: Ctx) {
       throw badRequest(`Dosya en çok ${BOARD_FILE_MAX_MB} MB olabilir.`);
     }
     if (!data.length) throw badRequest('Dosya boş.');
+    if (!contentMatches(meta.name, data)) throw badRequest(CONTENT_MISMATCH);
     const [f] = await db
       .insert(boardFiles)
       .values({ schoolId: req.ctx.schoolId, userId: req.ctx.userId, name: meta.name, size: data.length, contentType: meta.type, data, expiresAt: prepExpiry(t.date) })

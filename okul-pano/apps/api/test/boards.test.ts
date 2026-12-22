@@ -638,7 +638,7 @@ describe('akıllı tahta', () => {
     expect((await as('Ayşe', 'POST', path('boards/preps/link'), LESSON, { ...target, periodNo: 3, url: 'geogebra.org/m/abc' })).statusCode).toBe(400);
     expect((await as('Ayşe', 'POST', path('boards/preps/link'), LESSON, { ...target, date: '2026-11-30', url: 'geogebra.org/m/abc' })).statusCode).toBe(400);
     expectStatus(await as('Ayşe', 'POST', path('boards/preps/link'), LESSON, { ...target, url: 'geogebra.org/m/abc' }), 201);
-    const m = multipartBody('file', 'Üslü sayılar.pdf', Buffer.from('pdf'), 'application/pdf');
+    const m = multipartBody('file', 'Üslü sayılar.pdf', Buffer.from('%PDF-1.4'), 'application/pdf');
     expectStatus(await t.app.inject({ method: 'POST', url: `${path('boards/preps/file')}?date=${date}&periodNo=2&classGroupId=${classId}`, headers: { ...m.headers, authorization: `Bearer ${tokens['Ayşe']}`, 'x-test-now': LESSON }, payload: m.payload }), 201);
     const items = (await as('Ayşe', 'GET', path(`boards/preps?date=${date}`), LESSON)).json()[0].items as { name: string; kind: string }[];
     expect(items.map((i) => i.kind).sort()).toEqual(['file', 'link']);
@@ -881,7 +881,7 @@ describe('akıllı tahta', () => {
 
   it('tahtadan telefona dosya: yalnızca açan öğretmene gider; kilitliyken gönderilemez', async () => {
     const send = (name: string) => {
-      const m = multipartBody('file', name, Buffer.from('ders-notu'), 'application/pdf');
+      const m = multipartBody('file', name, Buffer.from('%PDF-ders-notu'), 'application/pdf');
       return t.app.inject({ method: 'POST', url: '/api/board/outbox', headers: { ...m.headers, authorization: `Bearer ${boardToken}`, 'x-test-now': LESSON }, payload: m.payload });
     };
     expect((await send('Ders notu.pdf')).statusCode).toBe(409);
@@ -890,10 +890,10 @@ describe('akıllı tahta', () => {
     expect((await send('zararli.sh')).statusCode).toBe(400);
     const mine = (await as('Ayşe', 'GET', path('boards/outbox'), LESSON)).json();
     expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatchObject({ name: 'Ders notu.pdf', size: 9 });
+    expect(mine[0]).toMatchObject({ name: 'Ders notu.pdf', size: 14 });
     const got = await as('Ayşe', 'GET', path(`boards/outbox/${mine[0].id}`), LESSON);
     expect(got.statusCode).toBe(200);
-    expect(got.body).toBe('ders-notu');
+    expect(got.body).toBe('%PDF-ders-notu');
     expect((await as('Burak', 'GET', path('boards/outbox'), LESSON)).json()).toHaveLength(0);
     expect((await as('Burak', 'GET', path(`boards/outbox/${mine[0].id}`), LESSON)).statusCode).toBe(404);
     // Silme: başkası silemez; sahibi tek tek ya da hepsini siler
@@ -959,6 +959,8 @@ describe('akıllı tahta', () => {
     expectStatus(await send('Cem', 'odev.pdf'), 403);
     expect((await send('Ayşe', 'virus.sh')).json().message).toMatch(/türü gönderilemez/);
     expect((await send('Ayşe', '../../etc/x.desktop')).statusCode).toBe(400);
+    // Adı değiştirilmiş program: uzantı izinli olsa da içerik uyuşmaz
+    expect((await send('Ayşe', 'odev.pdf', Buffer.from('MZ program'))).json().message).toMatch(/içeriği adındaki türle uyuşmuyor/);
     const ok = await send('Ayşe', 'Üçgenler çalışma.pdf');
     expectStatus(ok, 200);
     expect(ok.json()).toMatchObject({ ok: true, name: 'Üçgenler çalışma.pdf', count: 1 });
@@ -978,7 +980,7 @@ describe('akıllı tahta', () => {
     const all = await t.app.inject({ method: 'POST', url: path('boards/files'), headers: { ...m.headers, authorization: `Bearer ${tokens.owner}` }, payload: m.payload });
     expect(all.json()).toMatchObject({ ok: true, count: 1 });
     // Toplu gönderim taslağı: önce yüklenir, tahtaya gitmez; "Gönder" ile gider, ikinci kez gönderilmez
-    const d = multipartBody('file', 'tatbikat.pdf', Buffer.from('pdf'), 'application/pdf');
+    const d = multipartBody('file', 'tatbikat.pdf', Buffer.from('%PDF-1.4'), 'application/pdf');
     const draft = await t.app.inject({ method: 'POST', url: `${path('boards/files')}?draft=1`, headers: { ...d.headers, authorization: `Bearer ${tokens.owner}` }, payload: d.payload });
     expect(draft.json()).toMatchObject({ ok: true, count: 0 });
     const draftId = draft.json().id as string;

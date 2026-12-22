@@ -1,5 +1,5 @@
 import { branchIsVocational, changePasswordSchema, initialPasswordSchema, effectivePermissions, schoolFullName, isInternshipSubject, loginSchema, pushTokenSchema, updateProfileSchema } from '@okulpano/shared';
-import { and, asc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { accessUser } from '../context.ts';
@@ -8,6 +8,7 @@ import { burnPasswordCheck, hashPassword, randomToken, sha256, verifyPassword } 
 import { dropLinksTo } from '../lib/accountLinks.ts';
 import { mfaRoutes } from './mfa.ts';
 import { passkeyRoutes } from './passkeys.ts';
+import { noteLogin } from '../lib/loginLog.ts';
 import { clearFailures, lockedFor, noteFailure } from '../lib/loginLock.ts';
 import { badRequest, conflict, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 
@@ -50,6 +51,11 @@ export async function authRoutes(app: FastifyInstance) {
       userAgent: req.headers['user-agent']?.slice(0, 200) ?? null,
       expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
     }).returning({ id: sessions.id });
+    // Günde bir kez yazılır; saat ayrıntısı gerekmez
+    await db
+      .update(users)
+      .set({ lastSeenAt: new Date() })
+      .where(and(eq(users.id, userId), or(isNull(users.lastSeenAt), lt(users.lastSeenAt, new Date(Date.now() - 24 * 3600_000)))));
     return { token: refreshToken, id: row!.id };
   }
 
@@ -87,15 +93,20 @@ export async function authRoutes(app: FastifyInstance) {
     const body = parse(loginSchema, req.body);
     const email = body.email.toLowerCase();
     const wait = await lockedFor(db, email);
-    if (wait > 0) throw new HttpError(429, `Bu hesapla çok sayıda hatalı giriş denendi. ${Math.ceil(wait / 60)} dakika sonra yeniden deneyin.`, 'too_many');
     const [user] = await db.select().from(users).where(eq(users.email, email));
+    if (wait > 0) {
+      await noteLogin(app.deps, req, { result: 'locked', method: 'password', userId: user?.id, email });
+      throw new HttpError(429, `Bu hesapla çok sayıda hatalı giriş denendi. ${Math.ceil(wait / 60)} dakika sonra yeniden deneyin.`, 'too_many');
+    }
     if (!user) {
       await burnPasswordCheck(body.password);
       await noteFailure(db, email);
+      await noteLogin(app.deps, req, { result: 'unknown_account', method: 'password', email });
       throw unauthorized('E-posta ya da şifre hatalı.');
     }
     if (!(await verifyPassword(body.password, user.passwordHash))) {
       await noteFailure(db, email);
+      await noteLogin(app.deps, req, { result: 'bad_password', method: 'password', userId: user.id });
       throw unauthorized('E-posta ya da şifre hatalı.');
     }
     await clearFailures(db, email);
@@ -104,6 +115,7 @@ export async function authRoutes(app: FastifyInstance) {
 
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
     await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
+    await noteLogin(app.deps, req, { result: 'ok', method: 'password', userId: user.id });
     const s = await issueSession(req, user.id);
     setRefreshCookie(reply, s.token);
     return {
@@ -340,6 +352,7 @@ export async function authRoutes(app: FastifyInstance) {
       if (wait > 0) throw new HttpError(429, `Çok sayıda hatalı şifre denendi. ${Math.ceil(wait / 60)} dakika sonra yeniden deneyin.`, 'too_many');
       if (!(await verifyPassword(body.password, platformUser.passwordHash))) {
         await noteFailure(db, key);
+        await noteLogin(app.deps, req, { result: 'bad_password', method: 'switch', userId: platformUser.id });
         throw new HttpError(403, 'Şifre hatalı.', 'reauth');
       }
       await clearFailures(db, key);
@@ -348,6 +361,7 @@ export async function authRoutes(app: FastifyInstance) {
 
     const target = side === 'platform' ? schoolUser : platformUser;
     await db.delete(sessions).where(eq(sessions.id, ctx.session.id));
+    await noteLogin(app.deps, req, { result: 'ok', method: 'switch', userId: target.id });
     const s = await issueSession(req, target.id, side === 'platform' ? platformUser.id : null);
     setRefreshCookie(reply, s.token);
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, target.id));

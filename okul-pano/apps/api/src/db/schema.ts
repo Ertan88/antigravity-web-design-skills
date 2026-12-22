@@ -52,6 +52,8 @@ export const users = pgTable('users', {
   /** En son açılan okul: başka cihazdan girişte de aynı okul açılır (platform yöneticisi bütün okulları görür) */
   lastSchoolId: uuid('last_school_id').references((): AnyPgColumn => schools.id, { onDelete: 'set null' }),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  /** Hesabın son kullanıldığı gün: telefonda oturum aylarca açık kalır, o yüzden oturum yenilendikçe de güncellenir */
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
   /** İki adımlı doğrulama: doğrulayıcı uygulama anahtarı (AES-GCM ile şifreli); null ise kapalı */
   totpSecret: text('totp_secret'),
   /** Kurulum sürerken üretilen anahtar (kod doğrulanınca totpSecret olur) */
@@ -162,6 +164,24 @@ export const loginFailures = pgTable('login_failures', {
   firstAt: timestamp('first_at', { withTimezone: true }).notNull(),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
 });
+
+/**
+ * Başarılı ve başarısız giriş denemeleri (180 gün; lib/loginLog.ts). IP adresi ve yazılan e-posta tutulmaz; kayıtlı
+ * olmayan e-postanın yalnızca anahtarlı özeti durur.
+ */
+export const loginEvents = pgTable(
+  'login_events',
+  {
+    id: pk(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    emailHash: text('email_hash'),
+    result: text('result').$type<'ok' | 'bad_password' | 'unknown_account' | 'locked' | 'bad_code'>().notNull(),
+    method: text('method').$type<'password' | 'mfa' | 'switch'>().notNull(),
+    device: text('device'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('login_events_user_idx').on(t.userId, t.createdAt), index('login_events_created_idx').on(t.createdAt)],
+);
 
 /**
  * Platform yöneticisinin kendi okul hesabına bağlantısı (web hesap geçişi). Yalnızca platform yöneticisi kurabilir;

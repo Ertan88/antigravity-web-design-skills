@@ -73,6 +73,7 @@ export async function memberRoutes(app: FastifyInstance) {
         teacherId: memberships.teacherId,
         teacherName: teachers.fullName,
         lastLoginAt: users.lastLoginAt,
+        lastSeenAt: users.lastSeenAt,
         passwordHash: users.passwordHash,
         promotionRequestedBy: memberships.promotionRequestedBy,
         promotionRequestedAt: memberships.promotionRequestedAt,

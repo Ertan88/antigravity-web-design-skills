@@ -128,7 +128,9 @@ describe('izin ve nöbet', () => {
   });
 
   it('yöneticinin girdiği izinde öğretmene ayrı "nöbetiniz düştü" bildirimi gider', async () => {
-    const next = iso(new Date(Date.parse(`${leaveDay}T12:00:00Z`) + 7 * 86_400_000));
+    // Bir sonraki hafta yılbaşına denk gelirse nöbet yoktur; bir hafta daha ileri alınır
+    const week = (n: number) => iso(new Date(Date.parse(`${leaveDay}T12:00:00Z`) + n * 7 * 86_400_000));
+    const next = week(1).endsWith('-01-01') ? week(2) : week(1);
     expectStatus(await owner.post(path('leaves'), { teacherId: T['Ayşe Deneme'], startDate: next, endDate: next }), 201);
     const inbox = (await teacher.get(path('inbox'))).json() as { items: { kind: string; title: string; body: string }[] };
     const n = inbox.items.find((i) => i.kind === 'duty-dropped');

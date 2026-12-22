@@ -7,7 +7,7 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
 const external = Object.keys(pkg.dependencies).filter((d) => !d.startsWith('@okulpano/'));
 
 await build({
-  entryPoints: { index: 'src/index.ts', seed: 'src/seed.ts' },
+  entryPoints: { index: 'src/index.ts', seed: 'src/seed.ts', restore: 'src/restore.ts' },
   outdir: 'dist',
   bundle: true,
   platform: 'node',

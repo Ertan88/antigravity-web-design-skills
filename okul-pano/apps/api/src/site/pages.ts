@@ -1,3 +1,4 @@
+import { backupConfig } from '../lib/platformBackup.ts';
 import { DPA_DATE, DPA_PATH, DPA_VERSION, faqFor } from '@okulpano/shared';
 import type { Env } from '../env.ts';
 
@@ -30,6 +31,8 @@ export interface SiteInfo {
   signupOpen: boolean;
   trialDays: number;
   dataRegion: string;
+  /** Günlük yedeğin saklandığı sağlayıcı (yedek ayarlıysa) */
+  backupProvider?: string;
 }
 
 export const siteInfo = (env: Env): SiteInfo => ({
@@ -40,6 +43,7 @@ export const siteInfo = (env: Env): SiteInfo => ({
   signupOpen: env.SIGNUP_MODE !== 'closed',
   trialDays: env.TRIAL_DAYS,
   dataRegion: env.DATA_REGION,
+  backupProvider: backupConfig(env)?.provider,
 });
 
 /** "Ücretsiz dene" düğmesi: kayıt kapalıysa tanıtım isteğine gider */
@@ -397,6 +401,7 @@ function processors(i: SiteInfo): string {
     ['650 Industries, Inc. · Expo (ABD)', 'Telefon bildirimlerinin iletilmesi', 'Cihazın bildirim anahtarı, bildirimin başlığı ve kısa metni'],
     ['Google LLC · Firebase Cloud Messaging (ABD)', 'Android telefonlara bildirim', 'Cihazın bildirim anahtarı, bildirimin başlığı ve kısa metni'],
   ];
+  if (i.backupProvider) rows.push([esc(i.backupProvider), 'Veritabanı yedeği', 'Bütün kayıtların şifreli kopyası; sağlayıcı içeriği okuyamaz, 31 gün saklanır']);
   return `<table class="legal-table"><thead><tr><th>Sağlayıcı</th><th>İş</th><th>Veri ve konum</th></tr></thead><tbody>${rows
     .map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`)
     .join('')}</tbody></table>
@@ -460,6 +465,7 @@ export const legalPages: Record<string, (i: SiteInfo) => string> = {
 <ul>
 <li>İletişim talepleri: yanıtlananlar 1 yıl, yanıtlanmayanlar 2 yıl sonra kendiliğinden silinir</li>
 <li>Doğrulanmamış kayıt başvuruları: 48 saatlik süre dolunca geçersiz olur, 30 gün sonra silinir</li>
+<li>Giriş kayıtları (tarih, cihaz türü ve sonuç; IP adresi yazılmaz): 180 gün sonra kendiliğinden silinir</li>
 <li>Deneme süresi kaydı (özetler): okul hesabı silinse de 2 yıl saklanır, sonra kendiliğinden silinir</li>
 </ul>
 <h2>Aktarım ve hizmet sağlayıcılar</h2>

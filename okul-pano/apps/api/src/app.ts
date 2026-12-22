@@ -58,6 +58,8 @@ import { bellOverrideRoutes } from './routes/bellOverrides.ts';
 import { privacyRoutes } from './routes/privacy.ts';
 import { runTrialReminders, signupRoutes } from './routes/signup.ts';
 import { sql } from 'drizzle-orm';
+import { runLoginEventRetention } from './lib/loginLog.ts';
+import { missingBackupEnv, runDatabaseBackup } from './lib/platformBackup.ts';
 import { schoolRoutes } from './routes/schools.ts';
 import { backupRoutes } from './routes/backup.ts';
 import { boardRoutes } from './routes/boards.ts';
@@ -255,6 +257,9 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   // Panelden girilmiş e-posta ayarı (ortam değişkeni yoksa kullanılır)
   await loadPlatformMail(deps).catch((err) => app.log.error(err, 'e-posta ayarı okunamadı'));
 
+  const missingBackup = missingBackupEnv(env);
+  if (missingBackup.length) app.log.warn(`Veritabanı yedeği alınmıyor; eksik ya da geçersiz ayar: ${missingBackup.join(', ')}`);
+
   // Deneme süresi hatırlatmaları: açılıştan kısa süre sonra ve saatte bir (testlerde elle çağrılır)
   if (env.NODE_ENV !== 'test') {
     const run = () => {
@@ -266,6 +271,8 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       void runTrialMarkRetention(deps).catch((err) => app.log.error(err, 'deneme işareti saklama süresi'));
       void runIssuePhotoRetention(deps).catch((err) => app.log.error(err, 'sorun fotoğrafı saklama süresi'));
       void runReceiptRetention(deps).catch((err) => app.log.error(err, 'dekont saklama süresi'));
+      void runLoginEventRetention(deps).catch((err) => app.log.error(err, 'giriş kaydı saklama süresi'));
+      void runDatabaseBackup(deps).catch((err) => app.log.error(err, 'veritabanı yedeği alınamadı'));
       // Özel günlerde telefona bir kez bildirim (okulun saatiyle 08.00'den sonra)
       void runSpecialDayNotices(deps).catch((err) => app.log.error(err, 'özel gün bildirimi'));
       void runBoardUsageRetention(deps).catch((err) => app.log.error(err, 'tahta kullanım özeti saklama süresi'));

@@ -47,6 +47,11 @@ kalır; burada tekrarlanmaz.
   "diğer bütün cihazlardan çık" ile kapatılır.
 - Hatalı giriş kilidi (5 hatada 5 dakika) veritabanında tutulur (`login_failures`, e-postanın özetiyle): sunucu yeniden
   başlayınca sıfırlanmaz.
+- **Giriş kayıtları** (`login_events`, `lib/loginLog.ts`): başarılı ve başarısız şifre, doğrulama kodu ve hesap geçişi
+  denemeleri tarih, sonuç ve cihaz türüyle 180 gün tutulur. IP adresi ve yazılan şifre tutulmaz; kayıtlı olmayan
+  e-postanın yalnızca anahtarlı özeti yazılır. Hiçbir ekranda gösterilmez; platform yöneticisine de açılmaz.
+- `users.last_seen_at` hesabın son kullanıldığı gündür (oturum yenilendikçe güncellenir). "Kullanılmayan hesap"
+  kararı buna göre verilir; `last_login_at` yalnızca şifreyle girişte değişir, telefonda açık kalan oturumu göstermez.
 
 ### 1.2 Yetkilendirme ve okul ayrımı (çok kiracılı yapı)
 - Her okul verisi `schoolId` ile süzülür. Okula ait her uç nokta `schoolGuard()` ile korunur ve sorgularda
@@ -72,6 +77,8 @@ kalır; burada tekrarlanmaz.
 - SQL yalnızca Drizzle sorgu kurucusuyla yazılır; ham SQL'de kullanıcı girdisi birleştirilmez.
 - Yüklenen görseller uzantıya göre değil, dosyanın ilk baytlarına göre tanınır (`storage.ts`); yalnızca PNG, JPEG,
   GIF ve WebP kabul edilir, boyut sınırı 10 MB'dir. Yüklenen dosya adı sunucuda rastgele üretilir.
+- Tahtaya giden, derse hazırlanan ve tahtadan gelen dosyaların içeriği uzantısıyla karşılaştırılır (`lib/fileContent.ts`):
+  adı "odev.pdf" yapılmış bir program reddedilir. Belge içindeki makrolar ve virüsler denetlenmez.
 - Kullanıcı metni HTML olarak basılmaz; React kaçışına güvenilir. `dangerouslySetInnerHTML` kullanılmaz.
 - Excel ve PDF içe aktarmada satır ve dosya sınırı vardır; hatalı satır bütün aktarımı bozmaz, satır satır bildirilir.
 - Hata yanıtları iç ayrıntı (yığın izi, SQL) içermez; kullanıcıya Türkçe, anlaşılır bir mesaj gider.
@@ -407,7 +414,9 @@ Zayıf TV işlemcilerinde edinilen dersler:
 - **Yedek sınaması:** Docker iş akışı kurulum betiğiyle örnek okulu kurar, yedek alır, yedeği ayrı bir veritabanına
   açıp bütün tabloların satır sayılarını kaynakla karşılaştırır ve `geri-yukle.sh` ile silinen veriyi geri getirir.
   Haftalık zamanlama ana dalda çalışır. Gerçek okul verisi GitHub'a gönderilmez (KVKK, yurt dışına aktarım); canlı
-  verinin yedeği barındırma tarafında alınır (Neon geçmişi ya da VPS gece yedeği).
+  verinin yedeği GitHub'a konmaz.
+- **Canlı verinin günlük yedeği** (`lib/platformBackup.ts`): her gece 03.00'ten sonra şifrelenip S3 uyumlu depoya
+  gönderilir. `BACKUP_*` ayarları girilene kadar **kapalıdır**; kurulum ve geri yükleme: `veritabani-yedegi.md`.
 
 ---
 
@@ -430,6 +439,7 @@ Zayıf TV işlemcilerinde edinilen dersler:
 | 13 | Yüksek (yalnızca geliştirme araçları) | `picomatch` ReDoS (GHSA-fc5q-39xc-vjpf, 17 Kasım 2026) | **Kapatıldı (18 Kasım 2026).** Uyarı güncellendi; kökte ve mobilde `npm audit` yeniden 0 açık gösteriyor (kurulu sürüm 4.0.7, paket değişikliği gerekmedi). |
 | 14 | Düşük–orta | `minimatch` önbellek anahtarı (GHSA-3924-r96c-gp9w) ve `glob` ≤14.0.5 (`ignore` atlanması, GHSA-c6wh-w8c3-cv3g) | **Kapatıldı (7 Aralık 2026), iki projede de `npm audit` 0.** Kök `overrides`: `@fastify/static`, `archiver-utils` ve `rimraf` altındaki glob 14.0.6, minimatch 11.0.10. Eski paketler (archiver-utils, rimraf 2) glob 14'ün `sync` ve `hasMagic` işlevleriyle çalışır; ZIP yedeği ve Excel testleri geçti. Mobil: `@expo/fingerprint` için minimatch 11.0.10. İki haftadan yeni olup kural gereği alınan: minimatch 11.0.10 (30 Kasım). |
 | 15 | Orta | `css-what` ≤8.0.0 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff); mobilde react-native-svg › css-select altında | **Kapatıldı (10 Aralık 2026), iki projede de `npm audit` 0.** Mobil `overrides`: css-what 8.1.0 (css-select 5.2.2 ile aynı `parse` arayüzü; tip denetimi, web derlemesi ve temiz klasörde `npm ci` geçti). İki haftadan yeni olup kural gereği alınan: css-what 8.1.0 (2 Aralık). |
+| 16 | Yüksek | `plist` 5.0.1 öncesi (GHSA-rwwr-mcmf-whxp, denetimsiz özyineleme); mobilde Expo'nun iOS proje aracı (xcode › simple-plist) altında, uygulamaya girmez | **Kapatıldı (22 Aralık 2026), iki projede de `npm audit` 0.** Mobil `overrides`: simple-plist altında plist 5.0.1 (6 Kasım). Temiz `npm ci`, Android hazırlığı ve web derlemesi geçti. |
 
 İyi durumda olanlar: scrypt ile şifre saklama, dönen yenileme anahtarı, SecureStore, `zod` doğrulaması, okul ayrımı
 denetimleri, yüklemelerde içerik türü denetimi, gizli anahtarın üretimde zorunlu tutulması, KVKK saklama süresi

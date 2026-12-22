@@ -6,6 +6,8 @@ import { mfaRecoveryCodes, sessions, trustedDevices, users } from '../db/schema.
 import { decryptSecret, encryptSecret, randomToken, sha256, verifyPassword } from '../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse, unauthorized } from '../lib/errors.ts';
 import { clearFailures, lockedFor, noteFailure } from '../lib/loginLock.ts';
+import { deviceName } from '../lib/deviceName.ts';
+import { noteLogin } from '../lib/loginLog.ts';
 import { newRecoveryCodes, newTotpSecret, normalizeRecovery, otpauthUrl, verifyTotp } from '../lib/totp.ts';
 
 /*
@@ -24,16 +26,6 @@ export interface SessionTools {
   issueSession: (req: FastifyRequest, userId: string, viaUserId?: string | null) => Promise<{ token: string; id: string }>;
   accessToken: (user: { id: string; isSuperAdmin: boolean; totpEnabledAt: Date | null }, sid: string) => string;
   setRefreshCookie: (reply: FastifyReply, token: string) => void;
-}
-
-/** Tarayıcı bilgisinden kısa cihaz adı (konum ve IP tutulmaz) */
-export function deviceName(ua: string | null): string {
-  if (!ua) return 'Bilinmeyen cihaz';
-  if (/okhttp|OkulYayin|Expo/i.test(ua)) return 'Okul Yayın · Android';
-  if (/CFNetwork|Darwin/i.test(ua)) return 'Okul Yayın · iPhone';
-  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Tarayıcı';
-  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : '';
-  return os ? `${browser} · ${os}` : browser;
 }
 
 export async function mfaRoutes(app: FastifyInstance, tools: SessionTools) {
@@ -146,10 +138,21 @@ export async function mfaRoutes(app: FastifyInstance, tools: SessionTools) {
     if (payload.typ !== 'mfa') throw unauthorized();
     const [user] = await db.select().from(users).where(eq(users.id, payload.sub));
     if (!user?.totpSecret) throw unauthorized();
-    if (!(await checkSecondFactor(user, body))) throw badRequest(body.code ? 'Kod hatalı ya da süresi geçti.' : 'Yedek kod hatalı ya da daha önce kullanılmış.');
+    let ok: boolean;
+    try {
+      ok = await checkSecondFactor(user, body);
+    } catch (err) {
+      await noteLogin(app.deps, req, { result: 'locked', method: 'mfa', userId: user.id });
+      throw err;
+    }
+    if (!ok) {
+      await noteLogin(app.deps, req, { result: 'bad_code', method: 'mfa', userId: user.id });
+      throw badRequest(body.code ? 'Kod hatalı ya da süresi geçti.' : 'Yedek kod hatalı ya da daha önce kullanılmış.');
+    }
     const mobile = body.client === 'mobile';
     const trustToken = body.remember ? await rememberDevice(req, reply, user.id, mobile) : undefined;
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
+    await noteLogin(app.deps, req, { result: 'ok', method: 'mfa', userId: user.id });
     const s = await tools.issueSession(req, user.id);
     tools.setRefreshCookie(reply, s.token);
     return { accessToken: tools.accessToken(user, s.id), ...(mobile ? { refreshToken: s.token } : {}), ...(trustToken ? { trustToken } : {}) };

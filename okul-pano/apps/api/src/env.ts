@@ -98,6 +98,18 @@ const schema = z.object({
    * Firebase Cloud Messaging (FCM v1) ile gönderilir; Expo hesabı gerekmez. Değer hiçbir yere yazılmaz, loglanmaz.
    */
   FIREBASE_SERVICE_ACCOUNT: z.string().optional().transform((v) => v?.trim() || undefined),
+  /**
+   * Günlük şifreli veritabanı yedeği (lib/platformBackup.ts, docs/veritabani-yedegi.md). Hepsi girilince başlar.
+   * BACKUP_PROVIDER, yasal sayfalardaki sağlayıcı listesinde yazılır (ör. "Örnek Bulut A.Ş. (Türkiye)").
+   * Hatalı bir değer sunucunun açılmasını engellemez; yedek alınmaz ve nedeni günlüğe yazılır.
+   */
+  BACKUP_KEY: z.string().optional().transform((v) => v?.trim() || undefined),
+  BACKUP_S3_ENDPOINT: z.string().optional().transform((v) => v?.trim() || undefined),
+  BACKUP_S3_BUCKET: z.string().optional().transform((v) => v?.trim() || undefined),
+  BACKUP_S3_REGION: z.string().default('auto').transform((v) => v.trim() || 'auto'),
+  BACKUP_S3_ACCESS_KEY: z.string().optional().transform((v) => v?.trim() || undefined),
+  BACKUP_S3_SECRET_KEY: z.string().optional().transform((v) => v?.trim() || undefined),
+  BACKUP_PROVIDER: z.string().optional().transform((v) => v?.trim() || undefined),
 });
 
 export type Env = z.infer<typeof schema>;

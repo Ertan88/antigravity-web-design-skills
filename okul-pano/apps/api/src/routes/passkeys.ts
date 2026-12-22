@@ -6,7 +6,7 @@ import { accessUser } from '../context.ts';
 import { passkeys, users } from '../db/schema.ts';
 import { notFound, parse, unauthorized } from '../lib/errors.ts';
 import { registerPasskey, registrationOptions, relyingParty } from '../lib/passkeys.ts';
-import { deviceName } from './mfa.ts';
+import { deviceName } from '../lib/deviceName.ts';
 
 /** Hesabım › Bu cihaz: geçiş anahtarıyla (Face ID / parmak izi) tahta açmak için cihazı tanıtma (tasarım 5A) */
 export async function passkeyRoutes(app: FastifyInstance) {

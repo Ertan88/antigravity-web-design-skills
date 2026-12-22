@@ -78,6 +78,9 @@ Bildirim metinlerinde kişi adı yer almaz (CLAUDE.md, KVKK kuralı); bu, Expo v
 3. `processors()` tablosunu güncelleyin, `DPA_VERSION` değerini artırın ve `DPA_DATE` tarihini değiştirin. Okul müdürleri
    panelde ve telefonda onay şeridini görür.
 
+Yedek deposu da bir sağlayıcıdır (`veritabani-yedegi.md`). Dosyalar şifreli olsa da kişisel veri içerir; Türkiye'deki bir depo
+seçilirse yurt dışına aktarım doğmaz.
+
 ## Durum
 
 | Sağlayıcı | Modül | İmza tarihi | Bildirim tarihi |

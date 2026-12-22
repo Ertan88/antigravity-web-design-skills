@@ -29,6 +29,7 @@ import { debStream } from '../../lib/boardDebs.ts';
 import { emptyPlanFor } from '../../lib/boardUpdateNudge.ts';
 import { decryptSecret, encryptSecret, pairingCode, randomToken, sha256 } from '../../lib/crypto.ts';
 import { badRequest, HttpError, notFound, parse } from '../../lib/errors.ts';
+import { contentMatches, CONTENT_MISMATCH } from '../../lib/fileContent.ts';
 import { tell } from '../../lib/push.ts';
 import { BOARD_TOKEN_PREFIX, PAIRING_TTL_MS, CALL_SEEN_MS, statusSchema, pkgChecks, boardInvalid, lockAnnouncements, lockBackground, lockPano } from './common.ts';
 import type { Ctx } from './context.ts';
@@ -315,6 +316,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       throw badRequest(`Dosya en çok ${BOARD_FILE_MAX_MB} MB olabilir.`);
     }
     if (!data.length) throw badRequest('Dosya boş.');
+    if (!contentMatches(meta.name, data)) throw badRequest(CONTENT_MISMATCH);
     await db.insert(boardOutbox).values({ schoolId: board.schoolId, boardId: board.id, userId: board.unlockedBy, name: meta.name, size: data.length, contentType: meta.type, data, expiresAt: new Date(now.getTime() + BOARD_FILE_KEEP_H * 3600_000) });
     await tell(app.deps, school.id, [board.unlockedBy], {
       kind: 'board-outbox',

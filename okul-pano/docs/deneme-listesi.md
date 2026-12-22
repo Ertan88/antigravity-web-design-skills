@@ -3,6 +3,14 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 22 Aralık 2026 (Güvenlik: dosya içeriği, giriş kayıtları, günlük yedek)
+
+- [ ] Telefondan ve panelden tahtaya gerçek PDF, Word, sunu, resim, ses ve video gönderiliyor; hiçbiri yanlışlıkla reddedilmiyor.
+- [ ] Derse hazırlanan dosya ve tahtadan telefona gönderilen dosya da eskisi gibi çalışıyor.
+- [ ] Adı "odev.pdf" yapılmış bir program gönderilince "Dosyanın içeriği adındaki türle uyuşmuyor…" yazıyor ve gönderilmiyor.
+- [ ] Yedek ayarları girildikten sonraki sabah depoda `okulyayin-gun-…` adlı dosya var (`veritabani-yedegi.md`).
+- [ ] Bu yedek boş bir veritabanına geri yüklenebiliyor.
+
 ## 21 Aralık 2026 (Tahta güncelleme ve uzaktan kapatma düzeltmeleri; tahta 0.30.1)
 
 - [ ] Daha önce "güncelleme kuruluyor" diyerek kapanmayan tahtaya (0.30.1 kurulduktan sonra) Kapat gönderilince tahta kapanıyor.

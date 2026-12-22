@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { boardEvents, boardFiles, boardFileTargets, boards, users } from '../../db/schema.ts';
 import { BOARD_FILE_KEEP_H, BOARD_FILE_MAX_MB, uploadedBoardFileName, boardHub } from '../../lib/boards.ts';
 import { badRequest, forbidden, HttpError, parse } from '../../lib/errors.ts';
+import { contentMatches, CONTENT_MISMATCH } from '../../lib/fileContent.ts';
 import { boardLink } from './common.ts';
 import type { Ctx } from './context.ts';
 
@@ -30,6 +31,7 @@ export function filesRoutes(app: FastifyInstance, ctx: Ctx) {
       throw badRequest(`Dosya en çok ${BOARD_FILE_MAX_MB} MB olabilir.`);
     }
     if (!data.length) throw badRequest('Dosya boş.');
+    if (!contentMatches(meta.name, data)) throw badRequest(CONTENT_MISMATCH);
     if (targets && !targets.length) throw badRequest('Gönderilecek tahta yok.');
     // Taslak (idarenin toplu gönderimi, tasarım B): önce yüklenir, "Gönder" ile tahtalara gider; gönderilmezse 2 saatte silinir
     const [row] = await db
