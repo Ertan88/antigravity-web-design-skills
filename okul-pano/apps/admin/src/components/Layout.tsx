@@ -1,15 +1,15 @@
 import clsx from 'clsx';
 import { appView, schoolFullName } from '@okulpano/shared';
-import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, ChevronDown, Lock, Mail, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, MonitorSmartphone, Presentation, School, Sun, X } from './icons.tsx';
+import { Building2, CalendarRange, Download, LayoutDashboard, Inbox, Lifebuoy2, Lock, Mail, ChevronRight, ChevronsUpDown, LogOut, Menu, Moon, MonitorSmartphone, Presentation, School, Sun, X } from './icons.tsx';
 import { LockedFeature } from './LockedFeature.tsx';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { InitialPassword } from './InitialPassword.tsx';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth.tsx';
 import { useInternshipAccess, useList, useSchool, type ClassGroup } from '../lib/data.ts';
 import { setClassNames } from '../lib/classLabel.ts';
 import { openCount, useCoverDay } from '../pages/covers/Covers.tsx';
-import { featureOfPath, findNav, NAV, usePageNav, type NavItem } from '../lib/nav.ts';
+import { featureOfPath, inNavItem, NAV, usePageNav, type NavItem } from '../lib/nav.ts';
 import { isPhoneWidth, openAppView, panelChosenOnPhone } from '../lib/appView.ts';
 import { useTheme } from '../lib/theme.ts';
 import { AccountSwitchButton } from './AccountSwitch.tsx';
@@ -79,16 +79,33 @@ const initials = (name: string | undefined) =>
     .join('')
     .toLocaleUpperCase('tr-TR');
 
+/** Platform yöneticisinin sayfaları */
+const PLATFORM_NAV: NavItem[] = [
+  { to: '/platform', label: 'Abonelikler', icon: Building2 },
+  { to: '/tatil-takvimi', label: 'MEB çalışma takvimi', icon: CalendarRange },
+  { to: '/platform/destek', label: 'Destek talepleri', icon: Lifebuoy2 },
+  { to: '/platform/iletisim', label: 'İletişim talepleri', icon: Inbox },
+  { to: '/platform/tahta-programlari', label: 'Tahta programları', icon: Presentation },
+  { to: '/platform/e-posta', label: 'E-posta ayarları', icon: Mail },
+];
+
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   clsx(
     'group relative flex items-center gap-3 rounded-full px-3.5 py-2 text-[13.5px] font-semibold transition-all',
     isActive ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-200/60 hover:text-ink',
   );
 
-/** Kenar menüde katlanan grupların adları (tarayıcıda saklanır) */
-const COLLAPSE_KEY = 'okulpano.navCollapsed';
-const SCROLL_KEY = 'okulpano.navScroll';
+/** Ana bölüm sütunundaki düğme: açık sayfanın bölümü koyu, yalnızca bakılan bölüm açık zeminli */
+const sectionClass = (current: boolean, viewed: boolean) =>
+  clsx(
+    'relative flex w-full flex-col items-center gap-1 rounded-2xl px-1 py-2 text-center text-2xs leading-tight font-semibold transition',
+    current ? 'bg-brand-600 text-white' : viewed ? 'bg-slate-200 text-ink' : 'text-slate-600 hover:bg-slate-200/60 hover:text-ink',
+  );
 
+/**
+ * Sol menü (tasarım B, iki sütun): solda ana bölümler, sağda seçili bölümün sayfaları. Bölüme tıklamak sayfayı
+ * değiştirmez, yalnızca o bölümün sayfalarını gösterir; tek sayfalı bölüm doğrudan açılır.
+ */
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { me, can, logout, school: access } = useAuth();
   const school = useSchool();
@@ -111,65 +128,26 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const nav = platformOnly ? [] : NAV;
   // Paket: okulun paketinde olmayan özellik menüde kilitli görünür (tasarım B)
   const isLocked = (i: NavItem) => Boolean(i.feature && school.data?.features && !school.data.features[i.feature]);
-  const current = findNav(useLocation().pathname)?.item.to;
-  const [collapsed, setCollapsed] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(COLLAPSE_KEY) ?? '[]') as string[];
-    } catch {
-      return [];
-    }
-  });
-  const toggleGroup = (title: string) =>
-    setCollapsed((c) => {
-      const next = c.includes(title) ? c.filter((t) => t !== title) : [...c, title];
-      try {
-        localStorage.setItem(COLLAPSE_KEY, JSON.stringify(next));
-      } catch {
-        /* tarayıcı depolaması kapalıysa yalnızca bu oturumda geçerli */
-      }
-      return next;
-    });
-  // Menünün kaydırma yeri (9): sayfa yenilenince menü en başa dönmez, kaldığı yerden açılır. Menü öğeleri yetki ve
-  // modül bilgisi geldikçe uzar; kaydedilen yer, menü o yüksekliğe ulaşınca (en geç birkaç saniye içinde) geri konur.
-  const navRef = useRef<HTMLElement>(null);
-  const restored = useRef(false);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const sections = nav
+    .filter((g) => g.title)
+    .map((g) => ({
+      title: g.title,
+      icon: g.icon,
+      items: g.items.filter((i) => (!i.permission || can(i.permission)) && (isLocked(i) && i.lockedWhen ? i.lockedWhen(settings, who) : !i.when || i.when(settings, who))),
+    }))
+    .filter((g) => g.items.length);
+  // Destek erişimiyle okula bakan platform yöneticisi: Platform sayfaları da bir bölümdür
+  if (me?.user.isSuperAdmin && !platformOnly) sections.push({ title: 'Platform', icon: Building2, items: PLATFORM_NAV });
+  const current = sections.find((g) => g.items.some((i) => inNavItem(pathname, i.to)))?.title ?? null;
+  // Bakılan bölüm; sayfa değişince o sayfanın bölümüne döner. Genel Bakış ve Hesabım'da son bakılan bölüm kalır
+  const [picked, setPicked] = useState<string | null>(current);
   useEffect(() => {
-    const el = navRef.current;
-    if (!el || restored.current) return;
-    let saved = 0;
-    try {
-      saved = Number(sessionStorage.getItem(SCROLL_KEY)) || 0;
-    } catch {
-      /* tarayıcı depolaması kapalı */
-    }
-    if (!saved) {
-      restored.current = true;
-      return;
-    }
-    el.scrollTop = saved;
-    if (Math.abs(el.scrollTop - saved) < 2) {
-      restored.current = true;
-      // Kaldığı yer açık sayfayı göstermiyorsa (başka sayfaya bağlantıyla gelince) açık sayfa görünür yere gelir
-      el.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
-    }
-  });
-  useEffect(() => {
-    const t = setTimeout(() => (restored.current = true), 4000);
-    return () => clearTimeout(t);
-  }, []);
-  // Açık sayfa menüde görünmüyorsa görünür yere kaydırılır (ör. başka sekmeden bağlantıyla gelince)
-  useEffect(() => {
-    if (!restored.current) return;
-    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
-  }, [current]);
-  const saveScroll = (e: React.UIEvent<HTMLElement>) => {
-    if (!restored.current) return;
-    try {
-      sessionStorage.setItem(SCROLL_KEY, String(Math.round(e.currentTarget.scrollTop)));
-    } catch {
-      /* tarayıcı depolaması kapalı */
-    }
-  };
+    if (current) setPicked(current);
+  }, [current, pathname]);
+  const viewed = sections.find((g) => g.title === picked) ?? sections.find((g) => g.title === current) ?? sections[0];
+  const badgeOf = (items: NavItem[]) => items.reduce((n, i) => n + (i.badge ? badges[i.badge] : 0), 0);
   return (
     <div className="relative flex h-full flex-col overflow-hidden border-r border-slate-200 bg-slate-50 text-slate-600 dark:bg-night-base">
 
@@ -183,81 +161,79 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <div className="relative px-3 pb-4">
         <SchoolSwitcher />
       </div>
-      <nav ref={navRef} onScroll={saveScroll} className="relative flex-1 space-y-3 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
-        {/* Telefonda açılan menü: uygulamayı indirme şeridi, altında tam liste */}
-        {onNavigate && <PhoneShortcuts />}
-        {nav.map((group) => {
-          const items = group.items.filter((i) => (!i.permission || can(i.permission)) && (isLocked(i) && i.lockedWhen ? i.lockedWhen(settings, who) : !i.when || i.when(settings, who)));
-          if (!items.length) return null;
-          const links = (
-            <div id={`nav-${group.title}`} className="space-y-0.5">
-              {items.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={onNavigate} className={navLinkClass}>
-                  {({ isActive }) => (
-                    <>
-                      <item.icon className={clsx('size-[18px] shrink-0 transition-colors', isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-600')} />
-                      <span className={clsx('truncate', isLocked(item) && !isActive && 'opacity-60')}>{item.label}</span>
-                      {isLocked(item) && <Lock aria-label="Profesyonel pakette" className={clsx('ml-auto size-3.5 shrink-0', isActive ? 'text-white/80' : 'text-slate-400')} />}
-                      {item.badge && badges[item.badge] > 0 && (
-                        <span className="ml-auto rounded-full bg-rose-600 px-1.5 py-px text-2xs font-extrabold text-white tabular-nums">{badges[item.badge]}</span>
+      {/* Telefonda açılan menü: uygulamayı indirme şeridi, altında tam liste */}
+      {onNavigate && (
+        <div className="px-3 pb-3">
+          <PhoneShortcuts />
+        </div>
+      )}
+      {platformOnly ? (
+        <nav aria-label="Menü" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
+          <NavLink to="/" end onClick={onNavigate} className={navLinkClass}>
+            <LayoutDashboard className="size-[18px]" /> Genel Bakış
+          </NavLink>
+          {PLATFORM_NAV.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.to === '/platform'} onClick={onNavigate} className={navLinkClass}>
+              <item.icon className="size-[18px]" /> {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <nav aria-label="Ana bölümler" className="w-[84px] shrink-0 space-y-1 overflow-y-auto border-r border-slate-200 px-1.5 pb-3 [scrollbar-width:none]">
+            <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => sectionClass(isActive, false)}>
+              <LayoutDashboard className="size-[21px]" />
+              Genel Bakış
+            </NavLink>
+            {sections.map((g) => {
+              const count = badgeOf(g.items);
+              return (
+                <button
+                  key={g.title}
+                  type="button"
+                  aria-pressed={viewed?.title === g.title}
+                  aria-controls="nav-pages"
+                  onClick={() => {
+                    setPicked(g.title);
+                    if (g.items.length === 1) {
+                      navigate(g.items[0]!.to);
+                      onNavigate?.();
+                    }
+                  }}
+                  className={sectionClass(current === g.title, viewed?.title === g.title)}
+                >
+                  <g.icon className="size-[21px]" />
+                  {g.title}
+                  {count > 0 && <span className="absolute top-1 right-3 rounded-full bg-rose-600 px-1.5 text-2xs font-extrabold text-white tabular-nums">{count}</span>}
+                </button>
+              );
+            })}
+          </nav>
+          <nav id="nav-pages" aria-label={viewed?.title ?? 'Sayfalar'} className="min-w-0 flex-1 overflow-y-auto px-2 pb-4 [scrollbar-width:thin]">
+            {viewed && (
+              <>
+                <div className="px-3 pt-2 pb-2 text-sm font-extrabold text-ink">{viewed.title}</div>
+                <div className="space-y-0.5">
+                  {viewed.items.map((item) => (
+                    <NavLink key={item.to} to={item.to} end={item.to === '/platform'} onClick={onNavigate} className={(s) => clsx(navLinkClass(s), 'gap-2.5! rounded-2xl! px-3!')}>
+                      {({ isActive }) => (
+                        <>
+                          <item.icon className={clsx('size-[18px] shrink-0 transition-colors', isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-600')} />
+                          <span className={clsx('min-w-0 leading-tight', isLocked(item) && !isActive && 'opacity-60')}>{item.label}</span>
+                          {isLocked(item) && <Lock aria-label="Profesyonel pakette" className={clsx('ml-auto size-3.5 shrink-0', isActive ? 'text-white/80' : 'text-slate-400')} />}
+                          {item.badge && badges[item.badge] > 0 && (
+                            <span className="ml-auto rounded-full bg-rose-600 px-1.5 py-px text-2xs font-extrabold text-white tabular-nums">{badges[item.badge]}</span>
+                          )}
+                        </>
                       )}
-                    </>
-                  )}
-                </NavLink>
-              ))}
-            </div>
-          );
-          if (!group.title) return <div key="root">{links}</div>;
-          // Açık sayfanın grubu her zaman açık kalır; diğerleri kullanıcının seçimine göre katlanır
-          const active = items.some((i) => i.to === current);
-          const open = active || !collapsed.includes(group.title);
-          return (
-            <div key={group.title}>
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={`nav-${group.title}`}
-                disabled={active}
-                onClick={() => toggleGroup(group.title)}
-                className="flex w-full items-center gap-1.5 rounded-full px-3.5 pb-1.5 text-left text-xs font-bold text-slate-400 transition hover:text-slate-600 disabled:cursor-default disabled:hover:text-slate-400"
-              >
-                <span className="flex-1">{group.title}</span>
-                {!open && <span className="rounded-full bg-slate-200/70 px-1.5 text-[10.5px] font-bold text-slate-500">{items.length}</span>}
-                <ChevronDown className={clsx('size-3.5 transition-transform', !open && '-rotate-90', active && 'opacity-0')} />
-              </button>
-              {open && links}
-            </div>
-          );
-        })}
-        {me?.user.isSuperAdmin && (
-          <div>
-            {!platformOnly && <div className="px-3.5 pb-1.5 text-xs font-bold text-slate-400">Platform</div>}
-            {platformOnly && (
-              <NavLink to="/" end onClick={onNavigate} className={navLinkClass}>
-                <LayoutDashboard className="size-[18px]" /> Genel Bakış
-              </NavLink>
+                    </NavLink>
+                  ))}
+                </div>
+              </>
             )}
-            <NavLink to="/platform" end onClick={onNavigate} className={navLinkClass}>
-              <Building2 className="size-[18px]" /> Abonelikler
-            </NavLink>
-            <NavLink to="/tatil-takvimi" onClick={onNavigate} className={navLinkClass}>
-              <CalendarRange className="size-[18px]" /> MEB çalışma takvimi
-            </NavLink>
-            <NavLink to="/platform/destek" onClick={onNavigate} className={navLinkClass}>
-              <Lifebuoy2 className="size-[18px]" /> Destek talepleri
-            </NavLink>
-            <NavLink to="/platform/iletisim" onClick={onNavigate} className={navLinkClass}>
-              <Inbox className="size-[18px]" /> İletişim talepleri
-            </NavLink>
-            <NavLink to="/platform/tahta-programlari" onClick={onNavigate} className={navLinkClass}>
-              <Presentation className="size-[18px]" /> Tahta programları
-            </NavLink>
-            <NavLink to="/platform/e-posta" onClick={onNavigate} className={navLinkClass}>
-              <Mail className="size-[18px]" /> E-posta ayarları
-            </NavLink>
-          </div>
-        )}
-      </nav>
+          </nav>
+        </div>
+      )}
       <div className="relative border-t border-slate-200 p-3">
         <AccountSwitchButton />
         <div className="flex items-center gap-1">

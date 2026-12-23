@@ -56,6 +56,8 @@ export interface NavItem {
 
 export interface NavGroup {
   title: string;
+  /** Ana bölüm sütunundaki simge */
+  icon: LucideIcon;
   items: NavItem[];
 }
 
@@ -87,6 +89,7 @@ function internshipVisible(s: SchoolSettings | undefined, who: { internship: Int
 export const NAV: NavGroup[] = [
   {
     title: '',
+    icon: LayoutDashboard,
     items: [
       { to: '/', label: 'Genel Bakış', icon: LayoutDashboard },
       // Kendi ders programı, nöbetleri ve izinleri: müdür, müdür yardımcısı ve kadroda kaydı olan (görevli öğretmen)
@@ -94,6 +97,7 @@ export const NAV: NavGroup[] = [
   },
   {
     title: 'Pano',
+    icon: MonitorSmartphone,
     items: [
       { to: '/duyurular', label: 'Duyurular', icon: Megaphone, when: (_s, who) => who.can('announcements.manage') || Boolean(who.teacherId) },
       { to: '/kayan-yazi', label: 'Kayan Yazı', icon: TextCursorInput, permission: 'ticker.manage' },
@@ -108,6 +112,7 @@ export const NAV: NavGroup[] = [
   },
   {
     title: 'Takvim ve Ders',
+    icon: CalendarClock,
     items: [
       { to: '/ders-programi', label: 'Ders Programı ve Sınıflar', icon: CalendarClock, when: (_s, who) => who.can('schedule.manage') || Boolean(who.teacherId) },
       { to: '/zil-saatleri', label: 'Zil Saatleri', icon: BellRing, permission: 'schedule.manage' },
@@ -118,6 +123,7 @@ export const NAV: NavGroup[] = [
   },
   {
     title: 'Personel',
+    icon: Users,
     items: [
       { to: '/ogretmenler', label: 'Öğretmen Kadrosu', icon: Users, when: (_s, who) => who.can('directory.manage') || Boolean(who.teacherId) },
       { to: '/nobet', label: 'Nöbet Çizelgesi', icon: ShieldCheck, permission: 'duties.manage' },
@@ -129,6 +135,7 @@ export const NAV: NavGroup[] = [
   },
   {
     title: 'Öğrenci Takibi',
+    icon: GraduationCap,
     items: [
       { to: '/ogrenciler', label: 'Öğrenciler', icon: Cake, permission: 'students.manage' },
       { to: '/gozlem', feature: 'conduct', label: 'Öğrenci Gözlemleri', icon: ClipboardCheck, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
@@ -140,6 +147,7 @@ export const NAV: NavGroup[] = [
   },
   {
     title: 'Mesleki Eğitim',
+    icon: Building2,
     items: [
       // Yönetim (müdür, koordinatör müdür yardımcısı, "Mesleki eğitimi yönetir" yetkisi) hepsini; işaretli koordinatör
       // öğretmen kendi işletmelerini; alan şefi kendi alanını görür. Diğer müdür yardımcıları ve öğretmenler görmez.
@@ -172,6 +180,7 @@ export const NAV: NavGroup[] = [
   },
   {
     title: 'İletişim',
+    icon: Lifebuoy2,
     items: [
       // Herkes bildirir; idare pano görünümünde yönetir
       { to: '/sorunlar', label: 'Okul Sorunları', icon: AlertTriangle },
@@ -182,6 +191,7 @@ export const NAV: NavGroup[] = [
   },
   {
     title: 'Yönetim',
+    icon: Settings,
     items: [
       // Dar yetki "Öğretmen hesabı açma" olan kişi yalnızca Kadro sekmesini görür
       { to: '/kullanicilar', label: 'Kişiler ve Yetkiler', icon: UserCog, when: (_s, who) => who.can('users.manage') || who.can('accounts.enroll') || who.can('roles.assign') },
@@ -197,6 +207,9 @@ export function featureOfPath(pathname: string): Feature | null {
   for (const g of NAV) for (const item of g.items) if (item.feature && (path === item.to || path.startsWith(`${item.to}/`))) return item.feature;
   return null;
 }
+
+/** Adres bu menü öğesinin sayfası mı (alt sayfalar dahil) */
+export const inNavItem = (pathname: string, to: string) => pathname === to || (to !== '/' && pathname.startsWith(`${to}/`));
 
 /** Adrese karşılık gelen menü öğesi ve grubu (sayfa başlığındaki simge ve üst başlık için) */
 export function findNav(pathname: string): { group: string; item: NavItem } | null {

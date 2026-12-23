@@ -3,6 +3,14 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 23 Aralık 2026 (Panel: iki sütunlu sol menü)
+
+- [ ] Solda ana bölümler, sağda seçili bölümün sayfaları görünüyor; bölüme tıklayınca açık sayfa değişmiyor.
+- [ ] Sayfa değişince menü o sayfanın bölümünü gösteriyor; sayfa yenilenince de aynı bölüm açık geliyor.
+- [ ] Atanmamış görevlendirme sayısı Personel simgesinde ve Görevlendirme satırında görünüyor.
+- [ ] Öğretmen hesabında yalnızca yetkili olduğu bölümler var; tek sayfalı bölüm doğrudan açılıyor.
+- [ ] Telefonda menü düğmesiyle açılan menüde iki sütun da okunuyor.
+
 ## 23 Aralık 2026 (Biten kurulumlar Geçmiş sekmesinde)
 
 - [ ] Pardus denemesi bitince Toplu işler satırında yalnızca "… tahtasında denendi." ve "Bütün tahtalara gönder" kalıyor.

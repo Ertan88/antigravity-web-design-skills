@@ -202,6 +202,10 @@ kalır; burada tekrarlanmaz.
 - Mobilde ana sayfa dışındaki bütün sayfaların başlığı aynı açık petrol tonlu şeritte durur (sekme sayfası, alt
   sayfa ve Menü'den açılan sayfa aynı görünür). Şerit ortak `Screen` bileşenindedir; sayfalar kendi başlık rengini
   vermez. Ana sayfanın renkli karşılama alanı ve acil durum ekranı bunun dışındadır. Renkler `colors.band*`.
+- **Web panelinin sol menüsü iki sütundur (tasarım B):** solda ana bölümler (simge ve ad), sağda seçili bölümün
+  sayfaları. Bölüme tıklamak sayfayı değiştirmez; tek sayfalı bölüm doğrudan açılır. Sayı rozeti bölüm simgesinde de
+  görünür. Yeni sayfa var olan bir bölüme eklenir (`lib/nav.ts`); yeni ana bölüm açmadan önce sorulur. Platform
+  yöneticisinin kendi menüsü kısa olduğu için tek listedir.
 - Mobil Menü'de satırların altında açıklama yazılmaz; yalnızca sayı ya da durum gibi değişen bilgi (rozet) gösterilir.
   Hesabım ve Bildirimler menüde yer almaz: Bildirimler ana sayfadaki zil simgesinden, Hesabım menünün üstündeki ad
   kartından açılır.
