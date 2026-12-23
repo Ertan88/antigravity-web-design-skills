@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## "Hesaba geçilemedi" penceresi (mobil 1.54.72)
+
+- [ ] İnternet kapalıyken başka hesaba dokununca uyarı alttan açılan pencerede çıkıyor (telefonun eski uyarı kutusu değil); "Tamam", dışarı dokunma ve geri tuşu kapatıyor.
+- [ ] Pencere açık ve koyu temada okunuyor.
+
 ## İnternet yokken hesap geçişi ve tek uyarı (mobil 1.54.71)
 
 - [ ] İnternet kapalıyken başka hesaba dokununca "Hesaba geçilemedi" yazıyor; açık hesap açık kalıyor, giriş ekranı çıkmıyor.

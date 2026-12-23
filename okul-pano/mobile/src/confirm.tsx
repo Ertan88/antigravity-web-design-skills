@@ -5,6 +5,7 @@
  * - Ton: nötr, uyarı (turuncu), tehlike (kırmızı); simge ve renk tondan gelir.
  * - `hold`: kritik işlemlerde onay düğmesine 1,5 sn basılı tutmak gerekir; çubuk dolarken bırakılırsa boşalır.
  * - `typed`: en ağır işlerde önce sayı ya da ad yazılır (KURALLAR 3.5); yazılan tutana kadar onay düğmesi kapalıdır.
+ * - `info`: soru değil bilgi (ör. "Hesaba geçilemedi"); tek düğme "Tamam" görünür.
  * - Dışarı dokunmak, geri tuşu ve Vazgeç "hayır" sayılır.
  */
 import * as Haptics from 'expo-haptics';
@@ -30,6 +31,8 @@ export type ConfirmOptions = {
   tone?: ConfirmTone;
   icon?: IconName;
   hold?: boolean;
+  /** Yalnızca bilgi verir: Vazgeç yoktur, tek düğme ("Tamam") pencereyi kapatır */
+  info?: boolean;
   holdLabel?: string;
   /** Önce yazılacak sayı ya da ad: label "Onaylamak için 24 yazın" */
   typed?: { value: string; label: string };
@@ -148,11 +151,11 @@ export function ConfirmHost() {
 
   const tone = o.tone ?? 'danger';
   const t = tones(tone);
-  const label = o.confirmLabel ?? (tone === 'danger' ? 'Sil' : 'Onayla');
+  const label = o.confirmLabel ?? (o.info ? 'Tamam' : tone === 'danger' ? 'Sil' : 'Onayla');
   return (
     <Modal visible={Boolean(pending)} transparent animationType="slide" statusBarTranslucent onRequestClose={() => settle(false)} onDismiss={() => setShown(null)}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable accessibilityLabel="Vazgeç" onPress={() => settle(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim }} />
+        <Pressable accessibilityLabel={o.info ? 'Kapat' : 'Vazgeç'} onPress={() => settle(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim }} />
         <View
           accessibilityViewIsModal
           style={{ backgroundColor: colors.elevated, borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.elevatedBorder, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20 + insets.bottom }}
@@ -221,7 +224,7 @@ export function ConfirmHost() {
             </View>
           ) : (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }}>
-            {o.hold ? null : (
+            {o.hold || o.info ? null : (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => settle(false)}
@@ -237,9 +240,9 @@ export function ConfirmHost() {
                 accessibilityRole="button"
                 onPress={() => typedOk && settle(true)}
                 accessibilityState={{ disabled: !typedOk }}
-                style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 16, backgroundColor: t.solid, alignItems: 'center', justifyContent: 'center', opacity: !typedOk ? 0.45 : pressed ? 0.8 : 1 })}
+                style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 16, backgroundColor: o.info ? colors.primary : t.solid, alignItems: 'center', justifyContent: 'center', opacity: !typedOk ? 0.45 : pressed ? 0.8 : 1 })}
               >
-                <Text style={{ fontSize: font.base, fontWeight: '800', color: t.onSolid }}>{label}</Text>
+                <Text style={{ fontSize: font.base, fontWeight: '800', color: o.info ? colors.onPrimary : t.onSolid }}>{label}</Text>
               </Pressable>
             )}
           </View>

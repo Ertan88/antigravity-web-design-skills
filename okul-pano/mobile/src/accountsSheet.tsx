@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { deviceAccount } from './api.ts';
-import { AccessibilityInfo, Alert, Animated, Easing, Modal, Platform, Pressable, View } from 'react-native';
+import { errorText } from '@okulpano/shared';
+import { ApiError, deviceAccount } from './api.ts';
+import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, View } from 'react-native';
 import { maskEmail, type SavedAccount } from './accounts.ts';
 import { useAuth } from './auth.tsx';
 import { Sheet } from './sheet.tsx';
@@ -128,7 +129,16 @@ export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () =>
     try {
       await run;
     } catch (e) {
-      Alert.alert('Hesaba geçilemedi', e instanceof Error ? e.message : 'Hesaba geçilemedi');
+      const offline = e instanceof ApiError && e.status === 0;
+      // Geçiş ekranı kapanırken ikinci pencere açılmasın (iOS aynı anda ikisini göstermez)
+      await new Promise((r) => setTimeout(r, 350));
+      void confirm({
+        title: 'Hesaba geçilemedi',
+        message: offline ? 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin. Şu anki hesabınız açık kaldı.' : errorText(e, 'Lütfen yeniden deneyin.'),
+        tone: 'danger',
+        icon: offline ? 'wifi-off' : 'warning-outline',
+        info: true,
+      });
     } finally {
       setBusy(null);
     }

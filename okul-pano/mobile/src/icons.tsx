@@ -21,6 +21,7 @@ import IconSpray from '@tabler/icons-react-native/IconSpray';
 import IconTemperature from '@tabler/icons-react-native/IconTemperature';
 import IconTool from '@tabler/icons-react-native/IconTool';
 import IconWifi from '@tabler/icons-react-native/IconWifi';
+import IconWifiOff from '@tabler/icons-react-native/IconWifiOff';
 import IconMinus from '@tabler/icons-react-native/IconMinus';
 import IconPointFilled from '@tabler/icons-react-native/IconPointFilled';
 import IconAlarm from '@tabler/icons-react-native/IconAlarm';
@@ -326,6 +327,7 @@ export const ICONS = {
   'bolt-off': IconBoltOff,
   'arrow-back': IconArrowLeft,
   'wifi': IconWifi,
+  'wifi-off': IconWifiOff,
   'droplet': IconDroplet,
   'desk': IconDesk,
   'bug': IconBug,
