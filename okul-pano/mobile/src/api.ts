@@ -22,10 +22,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Oturum yenilemenin sonucu. Yalnızca sunucu anahtarı reddederse ("rejected") oturum kapanır; bağlantı yoksa ya da sunucu
+ * geçici olarak yanıt veremiyorsa ("unreachable") oturum olduğu gibi kalır, istek "ulaşılamadı" hatası verir.
+ */
+type Refreshed = 'ok' | 'rejected' | 'unreachable';
+
 let server = '';
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<Refreshed> | null = null;
 /** Önceden kullanılan sunucu adresleri: telefonda bunlardan biri kayıtlıysa açılışta derlemedeki adrese geçilir */
 const LEGACY_SERVERS = ['https://okul-pano.onrender.com'];
 
@@ -63,7 +69,7 @@ export const session = {
    * anahtarı geçersiz kılar, yeni anahtar da başka hesabın oturumuna yazılırdı (hesap "oturum kapalı" görünürdü).
    */
   async settle() {
-    if (refreshing) await refreshing.catch(() => false);
+    if (refreshing) await refreshing.catch(() => undefined);
   },
   async setServer(url: string) {
     server = normalizeServer(url);
@@ -94,8 +100,8 @@ export function normalizeServer(url: string): string {
 /** Görsel adresleri ("/uploads/...") sunucuya göre tam adrese çevrilir */
 export const absoluteUrl = (u: string | null | undefined) => (u ? (/^https?:/i.test(u) ? u : `${server}${u}`) : null);
 
-async function refresh(): Promise<boolean> {
-  if (!refreshToken) return false;
+async function refresh(): Promise<Refreshed> {
+  if (!refreshToken) return 'rejected';
   refreshing ??= (async () => {
     const sent = refreshToken;
     try {
@@ -104,19 +110,32 @@ async function refresh(): Promise<boolean> {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ refreshToken: sent }),
       });
-      if (!res.ok) return false;
+      if (res.status === 401) return refreshToken === sent ? 'rejected' : 'unreachable';
+      if (!res.ok) return 'unreachable';
       const json = (await res.json()) as { accessToken: string; refreshToken: string };
       // Bu arada hesap değiştiyse yeni anahtar başka hesabın oturumuna yazılmaz
-      if (refreshToken !== sent) return false;
+      if (refreshToken !== sent) return 'unreachable';
       await session.setTokens(json.accessToken, json.refreshToken);
-      return true;
+      return 'ok';
     } catch {
-      return false;
+      return 'unreachable';
     } finally {
       refreshing = null;
     }
   })();
   return refreshing;
+}
+
+/** İsteği gönderir; oturumun süresi dolduysa önce yeniler. Yenilenemediyse (bağlantı yok) istek anahtarsız gönderilmez. */
+async function sendAuthed(send: () => Promise<Response>): Promise<Response> {
+  const renew = async () => {
+    const r = await refresh();
+    if (r === 'unreachable') throw new Error('unreachable');
+    return r === 'ok';
+  };
+  if (!accessToken && refreshToken) await renew();
+  const res = await send();
+  return res.status === 401 && refreshToken && (await renew()) ? send() : res;
 }
 
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
@@ -131,13 +150,12 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     });
   let res: Response;
   try {
-    if (!accessToken && refreshToken) await refresh();
-    res = await send();
-    if (res.status === 401 && refreshToken && (await refresh())) res = await send();
+    res = await sendAuthed(send);
   } catch {
     throw new ApiError('Sunucuya ulaşılamadı. İnternet bağlantınızı ve sunucu adresini kontrol edin.', 0);
   }
-  if (res.status === 401 && path !== '/api/auth/login') {
+  // Oturum zaten kapalıysa (kişi çıkış yaptı, arkada kalan istek geç yanıtlandı) yeniden "oturum kapandı" denmez
+  if (res.status === 401 && path !== '/api/auth/login' && (accessToken || refreshToken)) {
     await session.setTokens(null, null);
     onSignedOut?.();
   }
@@ -152,9 +170,7 @@ export async function apiFile(path: string): Promise<ArrayBuffer> {
   const send = () => fetch(`${server}${path}`, { headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {} });
   let res: Response;
   try {
-    if (!accessToken && refreshToken) await refresh();
-    res = await send();
-    if (res.status === 401 && refreshToken && (await refresh())) res = await send();
+    res = await sendAuthed(send);
   } catch {
     throw new ApiError('Sunucuya ulaşılamadı. İnternet bağlantınızı ve sunucu adresini kontrol edin.', 0);
   }
@@ -241,6 +257,22 @@ export async function deviceAccount(srv: string, refresh: string, op: 'link' | '
   const json = (await res.json().catch(() => null)) as { unread?: number; message?: string } | null;
   if (!res.ok) throw new ApiError(json?.message ?? 'İşlem yapılamadı', res.status);
   return json ?? {};
+}
+
+/** Hesaba geçmeden önce: oturumu geçerli mi (anahtar değişmez). Bağlantı yoksa ya da yanıt 15 saniyede gelmezse hata verir. */
+export async function checkAccount(srv: string, refresh: string): Promise<void> {
+  const unreachable = new ApiError('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.', 0);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(unreachable), 15_000);
+  });
+  try {
+    await Promise.race([deviceAccount(srv, refresh, 'summary'), late]);
+  } catch (e) {
+    throw e instanceof ApiError ? e : unreachable;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function changePassword(currentPassword: string, newPassword: string) {

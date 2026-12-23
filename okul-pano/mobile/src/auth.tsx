@@ -2,9 +2,9 @@ import { schoolFullName } from '@okulpano/shared/schoolName';
 import { appView, type Permission, type Role } from '@okulpano/shared/permissions';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadAccounts, saveAccounts, switchAllowed, upsert, type SavedAccount } from './accounts.ts';
-import { api, deviceAccount, login, loginMfa, loginOther, logout, session } from './api.ts';
+import { api, ApiError, checkAccount, deviceAccount, login, loginMfa, loginOther, logout, session } from './api.ts';
 import { clearSaved, restoreQueries, startSaving } from './persist.ts';
 import { deviceToken, isMuted, registerForPush, setMuted, setPushUser, unregisterPush } from './push.ts';
 import { setStorageUser, storage } from './storage.ts';
@@ -89,7 +89,9 @@ interface AuthValue {
   /** Geçiş sürerken ekranı kaplayan bilgi ("Okul hesabına geçiliyor") */
   switching: SavedAccount | null;
   /** Etkin hesabı saklayıp giriş ekranını açar (yeni hesap eklemek için) */
-  addAccount: () => Promise<void>;
+  addAccount: (email?: string) => Promise<void>;
+  /** Oturumu kapanan hesabın e-postası: giriş ekranında dolu gelir, yalnızca şifre yazılır */
+  loginEmail: string;
   /** Etkin oturuma dokunmadan bir hesabı listeye ekler (hesap ayırma sonrası) */
   rememberAccount: (email: string, password: string) => Promise<void>;
   /** Kayıtlı (etkin olmayan) hesabı bu telefondan kaldırır */
@@ -111,6 +113,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [platformMode, setPlatformModeState] = useState(true);
   const [accounts, setAccounts] = useState<SavedAccount[]>([]);
   const [switching, setSwitching] = useState<SavedAccount | null>(null);
+  const [loginEmail, setLoginEmail] = useState('');
+  const activeEmail = useRef('');
+  useEffect(() => {
+    if (me) activeEmail.current = me.user.email;
+  }, [me]);
   const updateAccounts = useCallback(async (fn: (list: SavedAccount[]) => SavedAccount[]) => {
     const next = fn(await loadAccounts());
     await saveAccounts(next);
@@ -158,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     session.onSignedOut(() => {
       void clearSaved();
+      setLoginEmail(activeEmail.current);
       setMe(null);
       setStorageUser(null);
       setStatus('signedOut');
@@ -239,6 +247,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await clearSaved();
         await logout();
         if (id) await updateAccounts((list) => list.filter((a) => !(a.userId === id && a.server === session.server)));
+        setLoginEmail('');
         qc.clear();
         setMe(null);
         setStorageUser(null);
@@ -250,6 +259,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!target || target.userId === me?.user.id) return;
         if (!target.refresh) throw new Error('Bu hesabın oturumu kapanmış. Şifreyle yeniden giriş yapın.');
         setSwitching(target);
+        // Önce hedef hesabın oturumu sunucuya sorulur (anahtar değişmez). Bağlantı yoksa hiçbir şeye dokunulmaz:
+        // açık hesap açık kalır, hedef hesabın anahtarı da saklı kalır.
+        try {
+          await checkAccount(target.server, target.refresh);
+        } catch (e) {
+          setSwitching(null);
+          if (e instanceof ApiError && e.status === 401) {
+            await updateAccounts((list) => upsert(list, { ...target, refresh: null }));
+            throw new Error('Bu hesabın oturumu kapanmış. Şifreyle yeniden giriş yapın.', { cause: e });
+          }
+          throw e;
+        }
         // Arkada süren oturum yenilemesi bitmeden etkin hesabın anahtarı saklanmaz
         await session.settle();
         const current = me ? { ...accountMeta(me), server: session.server, refresh: session.refresh } : null;
@@ -272,8 +293,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Hesap yüklenirken başlamış istekler de atılır
           qc.removeQueries();
         } catch (e) {
-          // Oturum düşmüşse önceki hesaba dönülür
-          await updateAccounts((list) => upsert(list, { ...target, refresh: null }));
+          // Hesap açılamadıysa önceki hesaba dönülür. Hedefin anahtarı saklanır (arada yenilendiyse yenisi); yalnızca
+          // sunucu oturumu reddettiyse boştur.
+          await session.settle();
+          const kept = session.refresh;
+          await updateAccounts((list) => upsert(list, { ...target, refresh: kept }));
           if (current?.refresh) {
             await session.setServer(current.server);
             await session.setTokens(null, current.refresh);
@@ -290,7 +314,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSwitching(null);
       },
       switching,
-      addAccount: async () => {
+      loginEmail,
+      addAccount: async (email = '') => {
+        setLoginEmail(email);
         await session.settle();
         if (me) await updateAccounts((list) => upsert(list, { ...accountMeta(me), server: session.server, refresh: session.refresh }));
         await clearSaved();
@@ -334,7 +360,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void api('/api/me/school', { method: 'PUT', body: { schoolId: id } }).catch(() => undefined);
       },
     };
-  }, [status, me, schoolId, server, platformMode, loadMe, qc, accounts, updateAccounts, switching]);
+  }, [status, me, schoolId, server, platformMode, loadMe, qc, accounts, updateAccounts, switching, loginEmail]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

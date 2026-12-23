@@ -3,11 +3,19 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## İnternet yokken hesap geçişi ve tek uyarı (mobil 1.54.71)
+
+- [ ] İnternet kapalıyken başka hesaba dokununca "Hesaba geçilemedi" yazıyor; açık hesap açık kalıyor, giriş ekranı çıkmıyor.
+- [ ] İnternet açılınca aynı hesaba şifre sorulmadan geçiliyor.
+- [ ] İnternet birkaç kez kapatılıp açılınca hiçbir hesabın oturumu kapanmıyor.
+- [ ] Oturumu gerçekten kapanmış hesaba dokununca giriş ekranında e-posta dolu geliyor, yalnızca şifre yazılıyor.
+- [ ] İnternet kapalıyken öğrenci sayfasında tek uyarı çıkıyor (alttaki kutu yok); kayıt silinemezse yazı o kaydın altında.
+
 ## Hata yazıları ve işletme bilgisini kopyalama (mobil 1.54.70)
 
 - [ ] İşletme kartında telefona, e-postaya ve adrese basılı tutunca satırın başında "Kopyalandı" yazıyor; başka uygulamada yapıştırılıyor.
 - [ ] Aynı satırlara kısa dokununca arama, e-posta ve harita eskisi gibi açılıyor.
-- [ ] İnternet kapalıyken öğrenci sayfasında listemden çıkarma, durum değiştirme ve kayıt silme altta kırmızı hata yazısı gösteriyor.
+- [ ] İnternet kapalıyken öğrenci sayfasında listemden çıkarma, durum değiştirme ve kayıt silme kırmızı hata yazısı gösteriyor.
 - [ ] İnternet kapalıyken gözlemde "Geri al" "Geri alınamadı" yazıyor; internet gelince aynı düğme geri alıyor.
 - [ ] İnternet kapalıyken duyuru taslağı silinemezse taslağın kartında "Taslak silinemedi" yazıyor.
 

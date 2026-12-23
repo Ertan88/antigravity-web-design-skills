@@ -116,7 +116,8 @@ export function AccountsSheet({ open, onClose }: { open: boolean; onClose: () =>
   const go = async (a: SavedAccount) => {
     if (!a.refresh) {
       onClose();
-      await addAccount();
+      // Oturumu gerçekten kapanmış hesap: giriş ekranında e-posta dolu gelir, yalnızca şifre yazılır
+      await addAccount(a.email);
       return;
     }
     setBusy(a.userId);

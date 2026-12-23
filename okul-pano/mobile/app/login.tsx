@@ -23,7 +23,7 @@ const FEATURES: { label: string; icon: IconName; tone: TileTone }[] = [
  * açıldığı adrestir. "Farklı sunucu" seçeneği şimdilik kaldırıldı; adres alanı yalnızca adres bilinmiyorsa görünür.
  */
 export default function Login() {
-  const { signIn, signInWithCode, server: saved, accounts, switchAccount } = useAuth();
+  const { signIn, signInWithCode, server: saved, accounts, switchAccount, loginEmail } = useAuth();
   // İki adımlı doğrulama (1C): şifreden sonra kod adımı; telefon kutu işaretlenirse 30 gün hatırlanır
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -33,7 +33,7 @@ export default function Login() {
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [server, setServer] = useState(saved || DEFAULT_SERVER);
   const [editServer, setEditServer] = useState(!(saved || DEFAULT_SERVER));
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(loginEmail);
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);

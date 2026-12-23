@@ -43,6 +43,10 @@ kalır; burada tekrarlanmaz.
   yalnızca açık hesap platform hesabıysa ya da telefonda platform hesabı kayıtlıysa görünür (`switchAllowed`).
   Okul hesabının şifresi değişince ya da sıfırlanınca bağlantı kalkar (`dropLinksTo`). Platform hesabı olmayan
   telefonda önceden kaydedilmiş diğer hesaplar açılışta silinir, sunucudaki oturumları kapatılır.
+- **Bağlantı hatası oturum kapatmaz.** Mobilde oturum yalnızca sunucu yenileme anahtarını reddederse (401) kapanır;
+  internet yoksa ya da sunucu geçici olarak yanıt vermiyorsa oturum ve kayıtlı hesapların anahtarları olduğu gibi kalır.
+  Hesap geçişinde hedef oturum önce sorulur (`checkAccount`), sonra geçilir. Oturumu gerçekten kapanan hesapta giriş
+  ekranı e-posta dolu açılır.
 - **İki adımlı doğrulama** (doğrulayıcı uygulama, TOTP): platform yöneticisinde zorunlu (`PLATFORM_MFA=required`;
   açılana kadar yalnızca `/api/me` çalışır), diğer hesaplarda isteğe bağlı (Hesabım › Güvenlik). Şifre doğruysa giriş
   5 dakikalık kod anahtarı döner, oturum açılmaz. Anahtar `JWT_SECRET`'tan türetilen AES-GCM ile şifreli saklanır

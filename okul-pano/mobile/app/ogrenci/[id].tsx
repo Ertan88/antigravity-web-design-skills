@@ -43,43 +43,44 @@ export default function StudentCard() {
 
   const refresh = () => void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[1] ?? '').startsWith('conduct/') });
   const [busy, setBusy] = useState(false);
-  // Başarısız işlemin nedeni ekranın altında görünür (düğme listenin neresinde olursa olsun), kısa süre sonra kalkar
-  const [error, setError] = useState<string | null>(null);
+  // Başarısız işlemin nedeni tek yerde yazar: kayıt silmede o kaydın altında, diğerlerinde üstte; kısa süre sonra kalkar
+  const [error, setError] = useState<{ text: string; entryId?: string } | null>(null);
   useEffect(() => {
     if (!error) return;
     const t = setTimeout(() => setError(null), 8000);
     return () => clearTimeout(t);
   }, [error]);
-  const attempt = async (what: string, run: () => Promise<unknown>) => {
+  const attempt = async (what: string, run: () => Promise<unknown>, entryId?: string): Promise<boolean> => {
     setError(null);
     try {
       await run();
+      return true;
     } catch (e) {
-      setError(`${what} ${errorText(e, 'Yeniden deneyin.')}`);
+      setError({ text: `${what} ${errorText(e, 'Yeniden deneyin.')}`, entryId });
+      return false;
     }
   };
   // Öğretmenin kendi listesi: yalnızca kendisinde soluk görünür, artı/eksi verilemez; diğer kullanıcıları etkilemez
   const toggleHidden = async () => {
     if (!d) return;
     setBusy(true);
-    await attempt(d.student.hidden ? 'Öğrenci listenize geri alınamadı.' : 'Öğrenci listenizden çıkarılamadı.', () => api(`${path}/students/${id}/hide`, { method: d.student.hidden ? 'DELETE' : 'POST' }));
+    const ok = await attempt(d.student.hidden ? 'Öğrenci listenize geri alınamadı.' : 'Öğrenci listenizden çıkarılamadı.', () => api(`${path}/students/${id}/hide`, { method: d.student.hidden ? 'DELETE' : 'POST' }));
     setBusy(false);
-    refresh();
+    if (ok) refresh();
   };
   // İdare: bütün kullanıcılarda geçerli durum
   const setStatus = async (status: StudentStatus) => {
     if (!d || status === (d.student.status ?? 'active')) return;
     if (status === 'left' && !(await confirm('Okuldan ayrıldı olarak işaretlensin mi?', "Öğrenci bütün kullanıcıların listelerinden çıkar. Kayıtları silinmez; Öğrenci Listesi'nden geri alınabilir.", 'İşaretle'))) return;
     setBusy(true);
-    await attempt('Öğrencinin durumu değiştirilemedi.', () => api(`${studentsPath}/${id}/status`, { method: 'PUT', body: { status } }));
+    const ok = await attempt('Öğrencinin durumu değiştirilemedi.', () => api(`${studentsPath}/${id}/status`, { method: 'PUT', body: { status } }));
     setBusy(false);
-    void qc.invalidateQueries();
+    if (ok) void qc.invalidateQueries();
   };
 
   const remove = async (entryId: string) => {
     if (!(await confirm('Kayıt silinsin mi?', 'Bu gözlem kaydı silinir.', 'Sil'))) return;
-    await attempt('Kayıt silinemedi.', () => api(`${path}/entries/${entryId}`, { method: 'DELETE' }));
-    void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[1] ?? '').startsWith('conduct/') });
+    if (await attempt('Kayıt silinemedi.', () => api(`${path}/entries/${entryId}`, { method: 'DELETE' }), entryId)) void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[1] ?? '').startsWith('conduct/') });
   };
 
   return (
@@ -89,7 +90,6 @@ export default function StudentCard() {
       back
       refreshing={card.isRefetching}
       onRefresh={() => void card.refetch()}
-      footer={error ? <ErrorNote error={new Error(error)} /> : undefined}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Önceki ay" onPress={() => setMonth(shift(month, -1))} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>
@@ -106,7 +106,7 @@ export default function StudentCard() {
           <Icon name="chevron-forward" size={18} />
         </Pressable>
       </View>
-      <ErrorNote error={card.error} />
+      <ErrorNote error={error ? (error.entryId ? null : new Error(error.text)) : card.error} />
       {!d ? (
         <Loading />
       ) : (
@@ -191,6 +191,11 @@ export default function StudentCard() {
                         {CONDUCT_GROUPS[e.group]}
                         {e.note ? ` · “${e.note}”` : ''}
                       </Text>
+                      {error?.entryId === e.id && (
+                        <T size={font.sm} weight="600" color={colors.danger}>
+                          {error.text}
+                        </T>
+                      )}
                     </View>
                     {e.createdAt && <Text style={{ fontSize: font.xs, color: colors.faint, fontWeight: '600' }}>{shortStamp(e.createdAt)}</Text>}
                     {e.mine && (
