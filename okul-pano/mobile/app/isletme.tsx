@@ -1,5 +1,6 @@
 import { errorText, INTERN_END_REASONS, type InternEndReason } from "@okulpano/shared";
 import { useQueryClient } from "@tanstack/react-query";
+import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -497,8 +498,19 @@ function Isletmelerim() {
   );
 }
 
-/** İşletme bilgileri: telefon dokununca arar, e-posta yazar, adres haritada açılır */
+/** İşletme bilgileri: telefon dokununca arar, e-posta yazar, adres haritada açılır; üçü de basılı tutunca kopyalanır */
 function InfoRows({ b }: { b: Business }) {
+  // Kopyalanan satırda kısa süre sonuç yazar
+  const [copied, setCopied] = useState<{ label: string; ok: boolean } | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(null), 1800);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = async (label: string, v: string) => {
+    const ok = await Clipboard.setStringAsync(v).then((r) => r !== false, () => false);
+    setCopied({ label, ok });
+  };
   const rows: [string, string | null, "tel" | "mail" | "map" | null][] = [
     ["Alan", b.areaName, null],
     ["İşletme yetkilisi", b.contactName, null],
@@ -531,6 +543,8 @@ function InfoRows({ b }: { b: Business }) {
           key={label}
           disabled={!v || !kind}
           onPress={() => v && kind && open(kind, v)}
+          onLongPress={() => v && kind && void copy(label, v)}
+          accessibilityHint={v && kind ? "Kopyalamak için basılı tutun" : undefined}
           style={{ flexDirection: "row", gap: 10 }}
         >
           <Text
@@ -538,10 +552,10 @@ function InfoRows({ b }: { b: Business }) {
               width: 112,
               fontSize: font.sm,
               fontWeight: "600",
-              color: colors.faint,
+              color: copied?.label !== label ? colors.faint : copied.ok ? colors.success : colors.danger,
             }}
           >
-            {label}
+            {copied?.label !== label ? label : copied.ok ? "Kopyalandı" : "Kopyalanamadı"}
           </Text>
           <Text
             style={{

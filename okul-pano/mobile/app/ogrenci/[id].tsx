@@ -1,8 +1,9 @@
+import { errorText } from '@okulpano/shared';
 import { CONDUCT_GROUPS } from '@okulpano/shared/conduct';
 import { classLabel } from '../../src/day.ts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { api } from '../../src/api.ts';
 import { useSchoolPath } from '../../src/auth.tsx';
@@ -42,11 +43,26 @@ export default function StudentCard() {
 
   const refresh = () => void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[1] ?? '').startsWith('conduct/') });
   const [busy, setBusy] = useState(false);
+  // Başarısız işlemin nedeni ekranın altında görünür (düğme listenin neresinde olursa olsun), kısa süre sonra kalkar
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 8000);
+    return () => clearTimeout(t);
+  }, [error]);
+  const attempt = async (what: string, run: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await run();
+    } catch (e) {
+      setError(`${what} ${errorText(e, 'Yeniden deneyin.')}`);
+    }
+  };
   // Öğretmenin kendi listesi: yalnızca kendisinde soluk görünür, artı/eksi verilemez; diğer kullanıcıları etkilemez
   const toggleHidden = async () => {
     if (!d) return;
     setBusy(true);
-    await api(`${path}/students/${id}/hide`, { method: d.student.hidden ? 'DELETE' : 'POST' }).catch(() => undefined);
+    await attempt(d.student.hidden ? 'Öğrenci listenize geri alınamadı.' : 'Öğrenci listenizden çıkarılamadı.', () => api(`${path}/students/${id}/hide`, { method: d.student.hidden ? 'DELETE' : 'POST' }));
     setBusy(false);
     refresh();
   };
@@ -55,14 +71,14 @@ export default function StudentCard() {
     if (!d || status === (d.student.status ?? 'active')) return;
     if (status === 'left' && !(await confirm('Okuldan ayrıldı olarak işaretlensin mi?', "Öğrenci bütün kullanıcıların listelerinden çıkar. Kayıtları silinmez; Öğrenci Listesi'nden geri alınabilir.", 'İşaretle'))) return;
     setBusy(true);
-    await api(`${studentsPath}/${id}/status`, { method: 'PUT', body: { status } }).catch(() => undefined);
+    await attempt('Öğrencinin durumu değiştirilemedi.', () => api(`${studentsPath}/${id}/status`, { method: 'PUT', body: { status } }));
     setBusy(false);
     void qc.invalidateQueries();
   };
 
   const remove = async (entryId: string) => {
     if (!(await confirm('Kayıt silinsin mi?', 'Bu gözlem kaydı silinir.', 'Sil'))) return;
-    await api(`${path}/entries/${entryId}`, { method: 'DELETE' }).catch(() => undefined);
+    await attempt('Kayıt silinemedi.', () => api(`${path}/entries/${entryId}`, { method: 'DELETE' }));
     void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[1] ?? '').startsWith('conduct/') });
   };
 
@@ -73,6 +89,7 @@ export default function StudentCard() {
       back
       refreshing={card.isRefetching}
       onRefresh={() => void card.refetch()}
+      footer={error ? <ErrorNote error={new Error(error)} /> : undefined}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Önceki ay" onPress={() => setMonth(shift(month, -1))} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }}>

@@ -3,6 +3,14 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Hata yazıları ve işletme bilgisini kopyalama (mobil 1.54.70)
+
+- [ ] İşletme kartında telefona, e-postaya ve adrese basılı tutunca satırın başında "Kopyalandı" yazıyor; başka uygulamada yapıştırılıyor.
+- [ ] Aynı satırlara kısa dokununca arama, e-posta ve harita eskisi gibi açılıyor.
+- [ ] İnternet kapalıyken öğrenci sayfasında listemden çıkarma, durum değiştirme ve kayıt silme altta kırmızı hata yazısı gösteriyor.
+- [ ] İnternet kapalıyken gözlemde "Geri al" "Geri alınamadı" yazıyor; internet gelince aynı düğme geri alıyor.
+- [ ] İnternet kapalıyken duyuru taslağı silinemezse taslağın kartında "Taslak silinemedi" yazıyor.
+
 ## İşletme penceresi takılması (mobil 1.54.69, Android telefonda)
 
 - [ ] İşletmeler listesinde aşağı kaydırıp alttaki bir işletmede Düzenle'ye dokununca pencere hemen açılıyor.

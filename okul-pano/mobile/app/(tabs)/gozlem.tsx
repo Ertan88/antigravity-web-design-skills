@@ -58,7 +58,7 @@ function Gozlem() {
   const [selected, setSelected] = useState<string[]>([]);
   const [sheet, setSheet] = useState(false);
   const [query, setQuery] = useState('');
-  const [undo, setUndo] = useState<{ batchId: string; text: string } | null>(null);
+  const [undo, setUndo] = useState<{ batchId: string; text: string; failed?: boolean } | null>(null);
 
   // Şu anki (yoksa sıradaki) dersin sınıfı
   const lesson = useMemo(() => {
@@ -248,10 +248,15 @@ function Gozlem() {
       {undo && (
         <UndoBar
           text={undo.text}
+          failed={undo.failed}
           onUndo={async () => {
             const id = undo.batchId;
             setUndo(null);
-            await api(`${path}/batches/${id}`, { method: 'DELETE' }).catch(() => undefined);
+            try {
+              await api(`${path}/batches/${id}`, { method: 'DELETE' });
+            } catch (e) {
+              setUndo({ batchId: id, text: `Geri alınamadı. ${errorText(e, 'Yeniden deneyin.')}`, failed: true });
+            }
             refresh();
           }}
         />
@@ -514,7 +519,7 @@ function PastNote({ day }: { day: string | null }) {
   return <Text style={{ marginTop: 10, fontSize: font.sm, fontWeight: '600', color: colors.faint }}>Kayıt {toDate(day)} yazılır.</Text>;
 }
 
-function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
+function UndoBar({ text, failed, onUndo }: { text: string; failed?: boolean; onUndo: () => void }) {
   // Yüzer alt menünün üstünde durur
   const tabInset = useContext(TabBarInset);
   return (
@@ -533,8 +538,8 @@ function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
         gap: 10,
       }}
     >
-      <Icon name="checkmark-circle" size={18} color="#4ade80" />
-      <Text style={{ flex: 1, color: '#fff', fontSize: font.md, fontWeight: '700' }} numberOfLines={2}>
+      <Icon name={failed ? 'warning' : 'checkmark-circle'} size={18} color={failed ? '#fb7185' : '#4ade80'} />
+      <Text style={{ flex: 1, color: '#fff', fontSize: font.md, fontWeight: '700' }} numberOfLines={failed ? 3 : 2}>
         {text}
       </Text>
       <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={10}>

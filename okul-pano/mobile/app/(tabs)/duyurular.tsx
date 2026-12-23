@@ -1,3 +1,4 @@
+import { errorText } from '@okulpano/shared';
 import { ANNOUNCEMENT_KIND_LABELS } from '@okulpano/shared/announcementPlan';
 import { DESIGN_PALETTES, designTitle, type AnnouncementDesign } from '@okulpano/shared/designs';
 import { parseYouTubeUrl, youTubeThumbnail } from '@okulpano/shared/youtube';
@@ -133,6 +134,7 @@ function Section({ title, count, right, children }: { title: string; count: numb
 function Drafts({ list }: { list: AnnouncementDraft[] }) {
   const { school } = useAuth();
   const path = useSchoolPath('announcement-drafts');
+  const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const qc = useQueryClient();
   const STEPS = ['Tür', 'İçerik', 'Nerede ve ne zaman', 'Kontrol ve gönder'];
   const KIND: Record<string, string> = ANNOUNCEMENT_KIND_LABELS;
@@ -163,12 +165,22 @@ function Drafts({ list }: { list: AnnouncementDraft[] }) {
                 onPress={() =>
                   void confirm('Taslak silinsin mi?', 'Bu taslak kalıcı olarak silinir.', 'Sil').then(async (ok) => {
                     if (!ok) return;
-                    await api(`${path}/${d.id}`, { method: 'DELETE' }).catch(() => undefined);
+                    setFailed(null);
+                    try {
+                      await api(`${path}/${d.id}`, { method: 'DELETE' });
+                    } catch (e) {
+                      setFailed({ id: d.id, text: `Taslak silinemedi. ${errorText(e, 'Yeniden deneyin.')}` });
+                    }
                     await qc.invalidateQueries({ queryKey: [school?.id, 'announcement-drafts'] });
                   })
                 }
               />
             </View>
+            {failed?.id === d.id && (
+              <T size={font.sm} weight="600" color={colors.danger}>
+                {failed.text}
+              </T>
+            )}
             <Button size="sm" onPress={() => router.push(`/duyuru-yeni?taslak=${d.id}`)}>
               Devam et
             </Button>
