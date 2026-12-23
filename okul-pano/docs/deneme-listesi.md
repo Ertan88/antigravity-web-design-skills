@@ -3,6 +3,15 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## 23 Aralık 2026 (Biten kurulumlar Geçmiş sekmesinde)
+
+- [ ] Pardus denemesi bitince Toplu işler satırında yalnızca "… tahtasında denendi." ve "Bütün tahtalara gönder" kalıyor.
+- [ ] Bütün tahtalar bitince satır ilk hâline dönüyor; kayıt Geçmiş › Pardus güncellemeleri'nde görünüyor, dokununca tahtalar açılıyor.
+- [ ] .deb kurulumu Geçmiş › .deb kurulumları'nda, GeoGebra ve Wi-Fi gibi işler Program ve ayarlar'da görünüyor.
+- [ ] Kapalı tahta Toplu işler'de "Bekliyor" olarak kalıyor; açılıp kurunca Geçmiş'e geçiyor.
+- [ ] Hata veren .deb kurulumunda "Yeniden dene" çalışıyor.
+- [ ] "Kaldır" yalnızca bekleyen ve hata veren tahtaları kaldırıyor; biten kurulumlar Geçmiş'te kalıyor.
+
 ## 22 Aralık 2026 (Panel kilidi, şifre kuralı, izin uyarısı)
 
 - [ ] Panel 30 dakika kullanılmayınca kilit ekranı geliyor; doğru şifreyle aynı sayfa, yazılanlar kaybolmadan açılıyor.

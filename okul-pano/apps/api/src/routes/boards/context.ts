@@ -200,14 +200,17 @@ export function makeCtx(app: FastifyInstance) {
     if (!left) await db.update(boardJobs).set({ params: { ...job.params, password: '' } }).where(eq(boardJobs.id, jobId));
   }
 
-  /** Bekleyen kurulumu kalmadıysa okulun .deb dosyası silinir (platformun dosyası kalır) */
-  async function forgetDeb(debId: string, force = false) {
+  /**
+   * Bekleyen kurulumu kalmadıysa okulun .deb dosyası silinir (platformun dosyası kalır). `keepFailed`: hata veren
+   * tahta varken de kalır, yoksa "Yeniden dene" çalışmaz.
+   */
+  async function forgetDeb(debId: string, force = false, keepFailed = false) {
     if (!force) {
       const [left] = await db
         .select({ b: boardJobResults.boardId })
         .from(boardJobResults)
         .innerJoin(boardJobs, eq(boardJobs.id, boardJobResults.jobId))
-        .where(and(eq(boardJobs.kind, 'deb'), sql`${boardJobs.params}->>'debId' = ${debId}`, eq(boardJobResults.status, 'pending')))
+        .where(and(eq(boardJobs.kind, 'deb'), sql`${boardJobs.params}->>'debId' = ${debId}`, inArray(boardJobResults.status, keepFailed ? ['pending', 'failed'] : ['pending'])))
         .limit(1);
       if (left) return;
     }

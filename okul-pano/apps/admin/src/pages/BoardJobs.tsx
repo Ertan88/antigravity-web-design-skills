@@ -12,7 +12,7 @@ import { useSchoolPath } from '../lib/data.ts';
 
 /*
  * Akıllı tahtalar › Kurulumlar (tasarım 2A): katalogdan seçilen program ya da ayar bütün tahtalara ya da bir kata
- * gönderilir. Her kartta kaç tahtada yapıldığı görünür; karta dokununca bekleyen ve hata veren tahtalar listelenir.
+ * gönderilir. Satırda yalnızca süren iş (bekleyen ve hata veren tahtalar) görünür; biten kurulumlar Geçmiş sekmesindedir.
  * Sunucu tahtaya serbest komut gönderemez; tahta kurulumu kilitliyken ve ders dışındayken yapar. İdare ayrıca "Başka
  * program" satırından paket deposundaki bir programı adıyla kurar ya da kaldırır: önce bir tahtada denenir, sonra
  * basılı tutularak gönderilir. ".deb dosyasından kur" satırında dosya yüklenir, bir tahtada denenir ve önce yalnızca o
@@ -27,13 +27,14 @@ interface JobRow {
   debId: string | null;
   /** .deb deneme kurulumu: yalnızca bu tahtaya */
   pilot: string | null;
+  /** Deneme bitti, bütün tahtalara gönderilebilir */
+  offer: boolean;
   label: string;
   floor: string | null;
   createdAt: string;
-  total: number;
-  done: number;
+  pending: number;
   failed: number;
-  boards: { boardId: string; name: string; status: BoardJobStatus; error: string | null; note?: string | null; at: string }[];
+  boards: { boardId: string; name: string; status: BoardJobStatus; error: string | null; at: string }[];
 }
 
 type CatalogItem = { key: string; kind: BoardJobKind; app?: BoardAppId; debId?: string; name: string; hint: string };
@@ -65,10 +66,10 @@ const mb = (n: number) => `${Math.max(1, Math.round(n / 1048576))} MB`;
 
 /** Listede: kaldırma işi adıyla ayrılır */
 const jobLabel = (j: Pick<JobRow, 'kind' | 'label' | 'pilot'>) => (j.kind === 'remove' ? `${j.label} (kaldırma)` : j.pilot ? `${j.label} (deneme: ${j.pilot})` : j.label);
-const statusLabel = (kind: BoardJobKind, s: BoardJobStatus) => (kind === 'remove' && s === 'done' ? 'Kaldırıldı' : kind === 'osupdate' && s === 'done' ? 'Güncellendi' : STATUS[s].label);
 
+const DONE_CLS = 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
 const STATUS: Record<BoardJobStatus, { label: string; cls: string }> = {
-  done: { label: 'Kuruldu', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  done: { label: 'Kuruldu', cls: DONE_CLS },
   pending: { label: 'Bekliyor', cls: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300' },
   failed: { label: 'Hata', cls: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300' },
 };
@@ -161,7 +162,7 @@ export function BoardJobs({ floors, boards, installer }: { floors: string[]; boa
     }
   };
   const remove = async (j: JobRow) => {
-    if (!(await confirm({ title: `“${jobLabel(j)}” kurulumu kaldırılsın mı?`, message: 'Bekleyen tahtalarda yapılmaz. Kurulmuş olan tahtalardan kaldırılmaz.', tone: 'danger', confirmLabel: 'Kaldır' }))) return;
+    if (!(await confirm({ title: `“${jobLabel(j)}” kurulumu kaldırılsın mı?`, message: 'Bekleyen ve hata veren tahtalarda yapılmaz. Kurulmuş olan tahtalardan kaldırılmaz; onlar Geçmiş sekmesinde kalır.', tone: 'danger', confirmLabel: 'Kaldır' }))) return;
     setBusy(j.id);
     try {
       await api(`${path}/jobs/${j.id}`, { method: 'DELETE' });
@@ -179,36 +180,42 @@ export function BoardJobs({ floors, boards, installer }: { floors: string[]; boa
       <Card className="divide-y divide-slate-100 px-4 py-1 dark:divide-white/10">
         {catalog.map((c) => {
           const jobs = jobsOf(c);
-          const last = jobs[0];
-          const expanded = open === c.key;
+          // Biten işin bilgisi satırda kalmaz; yalnızca süren işler ve sırası gelen "Bütün tahtalara gönder" görünür
+          const offer = jobs.find((j) => j.offer);
+          const active = jobs.filter((j) => j.boards.length || (j.offer && j !== offer));
+          const pending = jobs.reduce((n, j) => n + j.pending, 0);
+          const failed = jobs.reduce((n, j) => n + j.failed, 0);
+          const status = [offer && `${c.key === 'osupdate' ? '' : `${offer.label}, `}${offer.pilot} tahtasında denendi.`, pending && `${pending} tahta bekliyor`, failed && `${failed} hata`].filter(Boolean).join(' · ');
+          const expanded = open === c.key && active.length > 0;
           return (
             <div key={c.key} className="py-3">
               <div className="flex items-center gap-3">
-                <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setOpen(expanded ? null : c.key)} aria-expanded={expanded} disabled={!jobs.length}>
+                <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setOpen(expanded ? null : c.key)} aria-expanded={expanded} disabled={!active.length}>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-extrabold">{c.name}</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400">
-                      {last
-                        ? `${c.kind === 'app' ? '' : `${jobLabel(last)} · `}${last.done} / ${last.total} tahtada${last.total - last.done - last.failed > 0 ? ` · ${last.total - last.done - last.failed} bekliyor` : ''}${last.failed ? ` · ${last.failed} hata` : ''}`
-                        : c.key === 'osupdate' && osWaiting
-                          ? `${osWaiting} tahtada güncelleme bekliyor`
-                          : c.hint}
+                      {status || (c.key === 'osupdate' && osWaiting ? `${osWaiting} tahtada güncelleme bekliyor` : c.hint)}
                     </div>
                   </div>
-                  {jobs.length > 0 && <ChevronDown className={clsx('size-4 shrink-0 text-slate-400 transition-transform', expanded && 'rotate-180')} />}
+                  {active.length > 0 && <ChevronDown className={clsx('size-4 shrink-0 text-slate-400 transition-transform', expanded && 'rotate-180')} />}
                 </button>
-                <Button size="sm" variant={last ? 'secondary' : 'primary'} onClick={() => setForm(c)}>
-                  {c.key === 'osupdate' ? '1 tahtada dene' : c.key === 'pkg' ? 'Kur / kaldır' : c.key === 'debfile' ? 'Yükle' : c.kind === 'app' || c.kind === 'deb' ? (last ? 'Yeniden gönder' : 'Kur') : 'Gönder'}
+                {offer && (
+                  <Button size="sm" loading={busy === offer.id} onClick={() => void sendAll(offer)}>
+                    Bütün tahtalara gönder
+                  </Button>
+                )}
+                <Button size="sm" variant={jobs.length ? 'secondary' : 'primary'} onClick={() => setForm(c)}>
+                  {c.key === 'osupdate' ? '1 tahtada dene' : c.key === 'pkg' ? 'Kur / kaldır' : c.key === 'debfile' ? 'Yükle' : c.kind === 'app' || c.kind === 'deb' ? (active.length ? 'Yeniden gönder' : 'Kur') : 'Gönder'}
                 </Button>
               </div>
               {expanded &&
-                jobs.map((j) => (
+                active.map((j) => (
                   <div key={j.id} className="mt-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
                     <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span className="flex-1">
                         {jobLabel(j)} · {j.floor ?? 'Bütün tahtalar'} · {day(j.createdAt)}
                       </span>
-                      {j.pilot && j.done > 0 && (
+                      {j.offer && j !== offer && (
                         <Button size="sm" loading={busy === j.id} onClick={() => void sendAll(j)}>
                           Bütün tahtalara gönder
                         </Button>
@@ -218,21 +225,20 @@ export function BoardJobs({ floors, boards, installer }: { floors: string[]; boa
                           Yeniden dene
                         </Button>
                       )}
-                      <Button size="sm" variant="delete" disabled={busy === j.id} onClick={() => void remove(j)}>
-                        Kaldır
-                      </Button>
+                      {j.boards.length > 0 && (
+                        <Button size="sm" variant="delete" disabled={busy === j.id} onClick={() => void remove(j)}>
+                          Kaldır
+                        </Button>
+                      )}
                     </div>
                     <div className="grid gap-1.5 sm:grid-cols-2">
-                      {j.boards
-                        .filter((b) => b.status !== 'done' || (j.kind === 'osupdate' && b.note))
-                        .map((b) => (
-                          <div key={b.boardId} className="flex items-center gap-2 text-xs">
-                            <span className={clsx('rounded-full px-2 py-0.5 font-bold', STATUS[b.status].cls)}>{statusLabel(j.kind, b.status)}</span>
-                            <span className="font-bold">{b.name}</span>
-                            {(b.error || (b.status === 'done' && b.note)) && <span className="truncate text-slate-500 dark:text-slate-400">{b.error ?? b.note}</span>}
-                          </div>
-                        ))}
-                      {j.boards.every((b) => b.status === 'done') && <div className="text-xs text-emerald-700 dark:text-emerald-300">{j.kind === 'remove' ? 'Bütün tahtalarda kaldırıldı.' : j.kind === 'osupdate' ? 'Bütün tahtalarda güncellendi.' : 'Bütün tahtalarda kuruldu.'}</div>}
+                      {j.boards.map((b) => (
+                        <div key={b.boardId} className="flex items-center gap-2 text-xs">
+                          <span className={clsx('rounded-full px-2 py-0.5 font-bold', STATUS[b.status].cls)}>{STATUS[b.status].label}</span>
+                          <span className="font-bold">{b.name}</span>
+                          {b.error && <span className="truncate text-slate-500 dark:text-slate-400">{b.error}</span>}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 ))}
@@ -240,12 +246,83 @@ export function BoardJobs({ floors, boards, installer }: { floors: string[]; boa
           );
         })}
       </Card>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Kurulum tahta kilitliyken ve ders dışındayken yapılır.</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Kurulum tahta kilitliyken ve ders dışındayken yapılır. Biten kurulumlar Geçmiş sekmesinde listelenir.</p>
       {form?.key === 'osupdate' && <OsUpdateModal boards={boards} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
       {form?.key === 'debfile' && <DebModal boards={boards} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
       {form?.key === 'pkg' && <PackageModal floors={floors} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
       {form && form.key !== 'pkg' && form.key !== 'debfile' && form.key !== 'osupdate' && <JobModal item={form} floors={floors} onClose={() => setForm(null)} onSent={() => void qc.invalidateQueries({ queryKey: key })} />}
     </div>
+  );
+}
+
+/* ---------- Geçmiş sekmesi (tasarım B): her gönderim bir satır, dokununca tahtalar açılır ---------- */
+
+export type JobHistoryGroup = 'os' | 'deb' | 'other';
+
+interface HistoryRow {
+  id: string;
+  kind: BoardJobKind;
+  label: string;
+  pilot: string | null;
+  floor: string | null;
+  createdAt: string;
+  boards: { boardId: string; name: string; note: string | null; upToDate: boolean; at: string }[];
+}
+
+const isSetting = (k: BoardJobKind) => k === 'wifi' || k === 'homepage' || k === 'shortcut';
+const doneWord = (k: BoardJobKind) => (k === 'osupdate' ? 'Güncellendi' : k === 'remove' ? 'Kaldırıldı' : isSetting(k) ? 'Uygulandı' : 'Kuruldu');
+
+/** "21 tahtada güncellendi · 3 tahta günceldi" */
+function doneSummary(j: HistoryRow) {
+  const current = j.boards.filter((b) => b.upToDate).length;
+  const n = j.boards.length - current;
+  return [n && `${n} tahtada ${doneWord(j.kind).toLocaleLowerCase('tr')}`, current && `${current} tahta günceldi`].filter(Boolean).join(' · ');
+}
+
+export function BoardJobHistory({ group }: { group: JobHistoryGroup }) {
+  const path = useSchoolPath('boards');
+  const { schoolId } = useAuth();
+  const [open, setOpen] = useState<string | null>(null);
+  const q = useQuery({ queryKey: [schoolId, 'boards', 'jobs', 'history', group], queryFn: () => api<HistoryRow[]>(`${path}/jobs/history?group=${group}`), staleTime: 0, refetchInterval: 30_000 });
+  if (q.isLoading) return <Spinner />;
+  if (q.isError) return <p className="py-2 text-sm text-red-600 dark:text-red-400">{errorText(q.error, 'Kayıtlar alınamadı.')}</p>;
+  return (
+    <>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Yalnızca biten kurulumlar listelenir; 1 yıl sonra silinir. Süren işler Toplu işler sekmesindedir.</p>
+      <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-white/10">
+        {(q.data ?? []).map((j) => {
+          const expanded = open === j.id;
+          const what = isSetting(j.kind) ? `${BOARD_JOB_INFO[j.kind as 'wifi'].name} · ` : '';
+          return (
+            <li key={j.id}>
+              <button type="button" className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-3 text-left" onClick={() => setOpen(expanded ? null : j.id)} aria-expanded={expanded}>
+                <span className="w-28 shrink-0 text-xs text-slate-500 dark:text-slate-400">{day(j.createdAt)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-extrabold">{j.label}</span>
+                  <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{`${what}${j.pilot ? `Deneme: ${j.pilot}` : (j.floor ?? 'Bütün tahtalar')}`}</span>
+                </span>
+                <span className={clsx('rounded-full px-2 py-0.5 text-xs font-bold', DONE_CLS)}>{doneSummary(j)}</span>
+                <ChevronDown className={clsx('size-4 shrink-0 text-slate-400 transition-transform', expanded && 'rotate-180')} />
+              </button>
+              {expanded && (
+                <ul className="mb-3 divide-y divide-slate-200 rounded-xl bg-slate-50 px-3 dark:divide-white/10 dark:bg-white/5">
+                  {j.boards.map((b) => (
+                    <li key={b.boardId} className="flex items-center gap-3 py-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-bold">{b.name}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">{`${day(b.at)}${b.note && !b.upToDate ? ` · ${b.note}` : ''}`}</span>
+                      </span>
+                      <span className={clsx('rounded-full px-2 py-0.5 text-xs font-bold', DONE_CLS)}>{b.upToDate ? 'Günceldi' : doneWord(j.kind)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+        {!q.data?.length && <li className="py-2 text-slate-500 dark:text-slate-400">Henüz kayıt yok.</li>}
+      </ul>
+    </>
   );
 }
 

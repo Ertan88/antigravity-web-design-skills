@@ -459,7 +459,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     await forgetSecret(id);
     // Okulun .deb dosyası: bütün tahtalara gönderilen kurulum bitince sunucudan silinir (deneme kurulumunda kalır)
     const [job] = await db.select({ kind: boardJobs.kind, params: boardJobs.params }).from(boardJobs).where(eq(boardJobs.id, id));
-    if (job?.kind === 'deb' && job.params.debId && !job.params.pilot) await forgetDeb(job.params.debId);
+    if (job?.kind === 'deb' && job.params.debId && !job.params.pilot) await forgetDeb(job.params.debId, false, true);
     return reply.status(204).send();
   });
 

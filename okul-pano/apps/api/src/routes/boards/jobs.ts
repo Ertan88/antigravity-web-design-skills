@@ -8,7 +8,7 @@ import {
   BOARD_PACKAGE_MIN_VERSION,
   BOARD_PACKAGE_RE,
 } from '@okulpano/shared';
-import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -18,11 +18,11 @@ import { boardHub } from '../../lib/boards.ts';
 import { saveDeb } from '../../lib/boardDebs.ts';
 import { encryptSecret } from '../../lib/crypto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse } from '../../lib/errors.ts';
-import { PKG_CHECK_WAIT_MS, PKG_CHECK_KEEP_MS, pkgChecks, DEB_KEEP_DAYS, versionLess, boardLink } from './common.ts';
+import { PKG_CHECK_WAIT_MS, PKG_CHECK_KEEP_MS, pkgChecks, DEB_KEEP_DAYS, JOB_HISTORY_DAYS, versionLess, boardLink } from './common.ts';
 import type { Ctx } from './context.ts';
 
 export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
-  const { db, base, manage, jobKey, forgetDeb } = ctx;
+  const { db, base, manage, jobKey, forgetSecret, forgetDeb } = ctx;
 
   const INSTALLER_ONLY = 'Programı okul müdürü, müdür yardımcıları ve tahta sorumluları kurar ya da kaldırır.';
   const pkgName = z
@@ -49,33 +49,111 @@ export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
     z.object({ kind: z.literal('shortcut'), name: z.string().trim().min(2, 'Kısayolun adını yazın.').max(40), url: z.string().trim().min(4).max(500), floor: z.string().trim().max(40).nullable().optional() }),
   ]);
 
-  /** Kurulumlar ve her birinin tahta tahta durumu */
+  /**
+   * Toplu işler: yalnızca bitmemiş işler (bekleyen ya da hata veren tahtası olan) ve denemesi bitip bütün tahtalara
+   * gönderilmeyi bekleyenler (`offer`). Biten tahtalar burada listelenmez; Geçmiş sekmesinde görünür.
+   */
   app.get(`${base}/jobs`, manage, async (req) => {
-    const jobs = await db.select().from(boardJobs).where(eq(boardJobs.schoolId, req.ctx.schoolId)).orderBy(desc(boardJobs.createdAt)).limit(40);
+    const since = new Date(Date.now() - DEB_KEEP_DAYS * 86400_000);
+    const jobs = await db
+      .select()
+      .from(boardJobs)
+      .where(
+        and(
+          eq(boardJobs.schoolId, req.ctx.schoolId),
+          or(
+            exists(db.select({ x: sql`1` }).from(boardJobResults).where(and(eq(boardJobResults.jobId, boardJobs.id), ne(boardJobResults.status, 'done')))),
+            and(inArray(boardJobs.kind, ['deb', 'osupdate']), gte(boardJobs.createdAt, since)),
+          ),
+        ),
+      )
+      .orderBy(desc(boardJobs.createdAt));
     const results = jobs.length
       ? await db
-          .select({ jobId: boardJobResults.jobId, boardId: boardJobResults.boardId, boardName: boards.name, status: boardJobResults.status, error: boardJobResults.error, note: boardJobResults.note, updatedAt: boardJobResults.updatedAt })
+          .select({ jobId: boardJobResults.jobId, boardId: boardJobResults.boardId, boardName: boards.name, status: boardJobResults.status, error: boardJobResults.error, updatedAt: boardJobResults.updatedAt })
           .from(boardJobResults)
           .innerJoin(boards, eq(boards.id, boardJobResults.boardId))
           .where(inArray(boardJobResults.jobId, jobs.map((j) => j.id)))
       : [];
-    return jobs.map((j) => {
-      const rows = results.filter((r) => r.jobId === j.id).sort((a, b) => a.boardName.localeCompare(b.boardName, 'tr', { numeric: true }));
-      return {
-        id: j.id,
-        kind: j.kind,
-        app: j.kind === 'app' ? j.params.app : null,
-        debId: j.kind === 'deb' ? (j.params.debId ?? null) : null,
-        pilot: j.kind === 'deb' || j.kind === 'osupdate' ? (j.params.pilot ?? null) : null,
-        label: j.label,
-        floor: j.floor,
-        createdAt: j.createdAt.toISOString(),
-        total: rows.length,
-        done: rows.filter((r) => r.status === 'done').length,
-        failed: rows.filter((r) => r.status === 'failed').length,
-        boards: rows.map((r) => ({ boardId: r.boardId, name: r.boardName, status: r.status, error: r.error, note: r.note, at: r.updatedAt.toISOString() })),
-      };
-    });
+    const debIds = new Set((await db.select({ id: boardDebs.id }).from(boardDebs).where(eq(boardDebs.schoolId, req.ctx.schoolId))).map((d) => d.id));
+    const doneOf = (id: string) => results.some((r) => r.jobId === id && r.status === 'done');
+    // Aynı dosyanın (ya da Pardus güncellemesinin) en yeni gönderimi biten bir denemeyse sıra bütün tahtalardadır
+    const seen = new Set<string>();
+    const offers = new Set<string>();
+    for (const j of jobs) {
+      if (j.kind !== 'deb' && j.kind !== 'osupdate') continue;
+      const k = j.kind === 'deb' ? (j.params.debId ?? '') : 'osupdate';
+      if (seen.has(k)) continue;
+      if (j.params.pilot && !doneOf(j.id)) continue;
+      seen.add(k);
+      if (j.params.pilot && j.createdAt >= since && (j.kind === 'osupdate' || debIds.has(k))) offers.add(j.id);
+    }
+    return jobs
+      .map((j) => {
+        const rows = results.filter((r) => r.jobId === j.id && r.status !== 'done').sort((a, b) => a.boardName.localeCompare(b.boardName, 'tr', { numeric: true }));
+        return {
+          id: j.id,
+          kind: j.kind,
+          app: j.kind === 'app' ? j.params.app : null,
+          debId: j.kind === 'deb' ? (j.params.debId ?? null) : null,
+          pilot: j.kind === 'deb' || j.kind === 'osupdate' ? (j.params.pilot ?? null) : null,
+          offer: offers.has(j.id),
+          label: j.label,
+          floor: j.floor,
+          createdAt: j.createdAt.toISOString(),
+          pending: rows.filter((r) => r.status === 'pending').length,
+          failed: rows.filter((r) => r.status === 'failed').length,
+          boards: rows.map((r) => ({ boardId: r.boardId, name: r.boardName, status: r.status, error: r.error, at: r.updatedAt.toISOString() })),
+        };
+      })
+      .filter((j) => j.boards.length || j.offer);
+  });
+
+  /** Geçmiş: biten kurulumlar, gönderim gönderim (1 yıl). group: os (Pardus), deb, other (program ve ayarlar) */
+  app.get(`${base}/jobs/history`, manage, async (req) => {
+    const { group } = parse(z.object({ group: z.enum(['os', 'deb', 'other']) }), req.query);
+    const old = new Date(Date.now() - JOB_HISTORY_DAYS * 86400_000);
+    const mine = db.select({ id: boardJobs.id }).from(boardJobs).where(eq(boardJobs.schoolId, req.ctx.schoolId));
+    await db.delete(boardJobResults).where(and(inArray(boardJobResults.jobId, mine), eq(boardJobResults.status, 'done'), lt(boardJobResults.updatedAt, old)));
+    const jobs = await db
+      .select()
+      .from(boardJobs)
+      .where(
+        and(
+          eq(boardJobs.schoolId, req.ctx.schoolId),
+          group === 'os' ? eq(boardJobs.kind, 'osupdate') : group === 'deb' ? eq(boardJobs.kind, 'deb') : notInArray(boardJobs.kind, ['osupdate', 'deb']),
+          exists(db.select({ x: sql`1` }).from(boardJobResults).where(and(eq(boardJobResults.jobId, boardJobs.id), eq(boardJobResults.status, 'done')))),
+        ),
+      )
+      .orderBy(desc(boardJobs.createdAt))
+      .limit(200);
+    const results = jobs.length
+      ? await db
+          .select({ jobId: boardJobResults.jobId, boardId: boardJobResults.boardId, name: boards.name, note: boardJobResults.note, at: boardJobResults.updatedAt })
+          .from(boardJobResults)
+          .innerJoin(boards, eq(boards.id, boardJobResults.boardId))
+          .where(and(inArray(boardJobResults.jobId, jobs.map((j) => j.id)), eq(boardJobResults.status, 'done')))
+      : [];
+    return jobs.map((j) => ({
+      id: j.id,
+      kind: j.kind,
+      label: j.label,
+      pilot: j.kind === 'deb' || j.kind === 'osupdate' ? (j.params.pilot ?? null) : null,
+      floor: j.floor,
+      createdAt: j.createdAt.toISOString(),
+      boards: results
+        .filter((r) => r.jobId === j.id)
+        .sort((a, b) => a.name.localeCompare(b.name, 'tr', { numeric: true }))
+        .map((r) => ({
+          boardId: r.boardId,
+          name: r.name,
+          // Geçmişte "yeniden başlatılacak" yazmaz: o an geçmiştir
+          note: r.note?.replace(' · yeniden başlatılacak', '') ?? null,
+          /** Güncelleme yoktu: tahta zaten günceldi */
+          upToDate: Boolean(r.note?.startsWith('Güncelleme yoktu')),
+          at: r.at.toISOString(),
+        })),
+    }));
   });
 
   app.post(`${base}/jobs`, { ...manage, config: { rateLimit: { max: 30, timeWindow: '1 hour' } } }, async (req, reply) => {
@@ -245,13 +323,20 @@ export function jobsRoutes(app: FastifyInstance, ctx: Ctx) {
     return { status: Date.now() - c.at > PKG_CHECK_WAIT_MS ? ('timeout' as const) : ('waiting' as const), boardName: c.boardName, result: null };
   });
 
-  /** Kurulumu kaldır: bekleyen tahtalarda yapılmaz (kurulmuş olan kaldırılmaz) */
+  /** Kurulumu kaldır: bekleyen ve hata veren tahtalarda yapılmaz; biten tahtalar Geçmiş'te kalır */
   app.delete(`${base}/jobs/:jobId`, manage, async (req, reply) => {
     const { jobId } = req.params as { jobId: string };
     if (!UUID_RE.test(jobId)) throw notFound();
-    const [gone] = await db.delete(boardJobs).where(and(eq(boardJobs.id, jobId), eq(boardJobs.schoolId, req.ctx.schoolId))).returning({ label: boardJobs.label });
-    if (!gone) throw notFound('Kurulum bulunamadı.');
-    await audit(req, 'delete', 'Tahta kurulumu', jobId, gone.label);
+    const [job] = await db.select({ label: boardJobs.label, kind: boardJobs.kind, params: boardJobs.params }).from(boardJobs).where(and(eq(boardJobs.id, jobId), eq(boardJobs.schoolId, req.ctx.schoolId)));
+    if (!job) throw notFound('Kurulum bulunamadı.');
+    await db.transaction(async (tx) => {
+      await tx.delete(boardJobResults).where(and(eq(boardJobResults.jobId, jobId), ne(boardJobResults.status, 'done')));
+      const [left] = await tx.select({ b: boardJobResults.boardId }).from(boardJobResults).where(eq(boardJobResults.jobId, jobId)).limit(1);
+      if (!left) await tx.delete(boardJobs).where(eq(boardJobs.id, jobId));
+    });
+    await forgetSecret(jobId);
+    if (job.kind === 'deb' && job.params.debId && !job.params.pilot) await forgetDeb(job.params.debId, false, true);
+    await audit(req, 'delete', 'Tahta kurulumu', jobId, job.label);
     return reply.status(204).send();
   });
 

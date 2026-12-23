@@ -65,6 +65,8 @@ export const PKG_CHECK_KEEP_MS = 15 * 60_000;
 export const pkgChecks = new Map<string, { schoolId: string; boardId: string; boardName: string; debId: string | null; at: number; result: BoardPackageCheck | { error: string } | null }>();
 /** Okulun yüklediği .deb dosyası kullanılmazsa (bekleyen kurulumu yoksa) bu kadar gün sonra silinir */
 export const DEB_KEEP_DAYS = 14;
+/** Biten kurulumlar Geçmiş sekmesinde bu kadar saklanır */
+export const JOB_HISTORY_DAYS = 365;
 
 /** "0.12.8" < "0.12.10": sürümler sayı sayı karşılaştırılır */
 export function versionLess(a: string, b: string): boolean {

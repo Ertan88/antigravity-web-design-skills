@@ -2,7 +2,7 @@ import { EMPTY_PLAN_MS, NUDGE_EVERY_MS, emptyPlanFor, runBoardUpdateNudge } from
 import { eq } from 'drizzle-orm';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
-import { boards } from '../src/db/schema.ts';
+import { boardJobResults, boards } from '../src/db/schema.ts';
 import { runBoardUsage } from '../src/lib/boardUsage.ts';
 import { boardCondition, boardHub } from '../src/lib/boards.ts';
 import { boardLink } from '../src/routes/boards.ts';
@@ -697,12 +697,18 @@ describe('akıllı tahta', () => {
     expect(pending.map((j) => j.kind)).toEqual(['app', 'wifi']);
     expect(pending[1]!.params).toEqual({ ssid: 'Okul-Ag', password: 'gizli-sifre-1' });
     // Panel şifreyi görmez
-    const list = (await owner.get(path('boards/jobs'))).json() as { id: string; kind: string; total: number; done: number; failed: number }[];
+    const list = (await owner.get(path('boards/jobs'))).json() as { id: string; kind: string; pending: number; failed: number }[];
     expect(JSON.stringify(list)).not.toContain('gizli-sifre-1');
     expectStatus(await board('POST', `/api/board/jobs/${pending[0]!.id}/result`, { ok: true }), 204);
     expectStatus(await board('POST', `/api/board/jobs/${pending[1]!.id}/result`, { ok: false, error: 'Ağ bulunamadı.' }), 204);
-    const after = (await owner.get(path('boards/jobs'))).json() as { kind: string; done: number; failed: number; boards: { error: string | null }[] }[];
-    expect(after.find((j) => j.kind === 'app')).toMatchObject({ done: 1, failed: 0 });
+    const after = (await owner.get(path('boards/jobs'))).json() as { kind: string; failed: number; boards: { error: string | null }[] }[];
+    // Biten kurulum Toplu işler'de kalmaz, Geçmiş'te görünür; hata veren Toplu işler'de kalır, Geçmiş'e yazılmaz
+    expect(after.find((j) => j.kind === 'app')).toBeUndefined();
+    const hist = (g: string) => owner.get(path(`boards/jobs/history?group=${g}`)).then((x) => x.json() as { id: string; kind: string; boards: { name: string }[] }[]);
+    expect((await hist('other')).map((j) => [j.kind, j.boards.length])).toEqual([['app', 1]]);
+    expect(await hist('os')).toEqual([]);
+    expect((await owner.get(path('boards/jobs/history?group=baska'))).statusCode).toBe(400);
+    expect((await as('Ayşe', 'GET', path('boards/jobs/history?group=os'), LESSON)).statusCode).toBe(403);
     expect(after.find((j) => j.kind === 'wifi')!.boards[0]!.error).toBe('Ağ bulunamadı.');
     expect((await board('GET', '/api/board/jobs')).json()).toEqual([]);
     // Bütün tahtalar bitirdi: şifre silindi, yeniden denenemez
@@ -710,6 +716,12 @@ describe('akıllı tahta', () => {
     expectStatus(await owner.post(path(`boards/jobs/${pending[0]!.id}/retry`), {}), 200);
     expectStatus(await owner.del(path(`boards/jobs/${pending[0]!.id}`)), 204);
     expectStatus(await owner.del(path(`boards/jobs/${pending[1]!.id}`)), 204);
+    // Kaldır yalnızca bitmeyeni siler: biten kurulum Geçmiş'te kalır
+    expect((await hist('other')).map((j) => j.kind)).toEqual(['app']);
+    expect((await owner.get(path('boards/jobs'))).json()).toEqual([]);
+    // 1 yıldan eski kayıt silinir
+    await t.database.db.update(boardJobResults).set({ updatedAt: new Date(Date.now() - 366 * 86400_000) }).where(eq(boardJobResults.jobId, pending[0]!.id));
+    expect(await hist('other')).toEqual([]);
   });
 
   it('paketle kurma ve kaldırma: yalnızca idare; önce tahtada denenir, ad doğrulanır', async () => {
@@ -790,11 +802,17 @@ describe('akıllı tahta', () => {
     expect(file.rawPayload.equals(deb)).toBe(true);
     expectStatus(await board('POST', `/api/board/jobs/${pilot[0]!.id}/result`, { ok: true }), 204);
     const list = (await owner.get(path('boards/jobs'))).json() as { kind: string; label: string; pilot: string | null; debId: string | null }[];
-    expect(list.find((j) => j.kind === 'deb')).toMatchObject({ label: 'ornek-program 1.2', debId: up.id, pilot: expect.any(String) });
+    expect(list.find((j) => j.kind === 'deb')).toMatchObject({ label: 'ornek-program 1.2', debId: up.id, pilot: expect.any(String), offer: true, boards: [] });
     // Deneme kurulumu bitti, dosya duruyor; bütün tahtalara gönderilir ve bitince sunucudan silinir
     expectStatus(await owner.post(path('boards/jobs'), { kind: 'deb', debId: up.id }), 201);
     const all = (await board('GET', '/api/board/jobs')).json() as { id: string }[];
+    // Hata veren tahta varken dosya durur: yeniden denenebilir
+    expectStatus(await board('POST', `/api/board/jobs/${all[0]!.id}/result`, { ok: false, error: 'İnternet kesildi.' }), 204);
+    expect((await owner.get(path('boards/jobs'))).json()).toMatchObject([{ id: all[0]!.id, failed: 1, pending: 0, offer: false }]);
+    expect((await owner.post(path(`boards/jobs/${all[0]!.id}/retry`), {})).json()).toMatchObject({ count: 1 });
     expectStatus(await board('POST', `/api/board/jobs/${all[0]!.id}/result`, { ok: true }), 204);
+    expect((await owner.get(path('boards/jobs'))).json()).toEqual([]);
+    expect(((await owner.get(path('boards/jobs/history?group=deb'))).json() as { pilot: string | null }[]).map((j) => Boolean(j.pilot))).toEqual([false, true]);
     expect((await board('GET', `/api/board/debs/${up.id}`)).statusCode).toBe(404);
 
     // Platformun doğruladığı program: okul göremez yükleyemez; listeden doğrudan kurulur
@@ -832,10 +850,12 @@ describe('akıllı tahta', () => {
     const pilot = (await board('GET', '/api/board/jobs')).json() as { id: string; kind: string }[];
     expect(pilot[0]).toMatchObject({ kind: 'osupdate', params: { pilot: expect.any(String) } });
     expectStatus(await board('POST', `/api/board/jobs/${pilot[0]!.id}/result`, { ok: true, detail: { count: 143, minutes: 12, reboot: true } }), 204);
-    const list = (await owner.get(path('boards/jobs'))).json() as { kind: string; pilot: string | null; boards: { note: string | null }[] }[];
+    const list = (await owner.get(path('boards/jobs'))).json() as { kind: string; pilot: string | null; offer: boolean; boards: unknown[] }[];
     const row = list.find((j) => j.kind === 'osupdate')!;
     expect(row.pilot).not.toBeNull();
-    expect(row.boards[0]!.note).toBe('143 paket güncellendi · 12 dk · yeniden başlatılacak');
+    expect(row).toMatchObject({ offer: true, boards: [] });
+    const past = (await owner.get(path('boards/jobs/history?group=os'))).json() as { boards: { note: string | null; upToDate: boolean }[] }[];
+    expect(past[0]!.boards[0]).toMatchObject({ note: '143 paket güncellendi · 12 dk', upToDate: false });
     // Deneme sorunsuz bitti: bütün tahtalara gönderilir
     const r = await owner.post(path('boards/jobs'), { kind: 'osupdate' });
     expectStatus(r, 201);

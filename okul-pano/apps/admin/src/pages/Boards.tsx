@@ -1,4 +1,4 @@
-import { BoardJobs } from './BoardJobs.tsx';
+import { BoardJobHistory, BoardJobs, type JobHistoryGroup } from './BoardJobs.tsx';
 import { PlanView } from './BoardPlan.tsx';
 import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockLookCard, LockPanoCard, FaultList, GrubCard, NoiseCard, PanelKeysCard, UsageReport, UsbCard, VolumeCard } from './BoardsExtra.tsx';
 import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, boardSendText, boardShutdownAllText, boardShutdownSkipped, boardShutdownText, errorText, type BoardShutdownAllPreview, type BoardShutdownAllResult, type BoardShutdownResult, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
@@ -1478,6 +1478,7 @@ export function BoardsPage() {
   const canFaults = manager || Boolean(me && schoolInfo.data?.settings.boardFaultContacts?.includes(me.user.id));
   const openFaultCount = all.reduce((n, b) => n + (b.openFaults?.length ?? 0), 0);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('sekme') === 'arizalar' ? 'faults' : 'boards'));
+  const [historyTab, setHistoryTab] = useState<'log' | JobHistoryGroup>('log');
   const [view, setView] = useState<'boxes' | 'plan'>('boxes');
   // Kart (tasarım D + E şeridi): üstüne tıklamak tahtanın penceresini açar; kartta yalnızca Kilitle / Uzaktan aç,
   // seyrek işlemler pencerenin "İşlemler" bölümünde
@@ -1877,22 +1878,40 @@ export function BoardsPage() {
 
       {tab === 'events' && manager && (
         <Card className="p-5">
-          <h2 className="text-base font-bold">Son kayıtlar</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Tahtayı kim, ne zaman açtı ya da kilitledi. Yalnızca idare görür; 30 gün sonra silinir.</p>
-          <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-white/10">
-            {(events.data ?? []).slice(0, 200).map((e) => (
-              <li key={e.id} className="flex gap-3 py-2">
-                <span className="w-28 shrink-0 text-xs text-slate-500">{formatDateTime(e.at)}</span>
-                <span className="min-w-0 flex-1">
-                  <b>{nameOf.get(e.boardId) ?? 'Tahta'}</b> · {ACTION[e.action] ?? e.action}
-                  {e.userName ? ` · ${e.userName}` : ''}
-                  {e.via ? ` (${VIA[e.via] ?? e.via})` : ''}
-                  {e.note ? <span className="text-slate-500"> · {e.note}</span> : null}
-                </span>
-              </li>
-            ))}
-            {!events.data?.length && <li className="py-2 text-slate-500">Henüz kayıt yok.</li>}
-          </ul>
+          <div className="mb-4">
+            <Segmented
+              value={historyTab}
+              onChange={setHistoryTab}
+              options={[
+                { value: 'log', label: 'Tahta kayıtları' },
+                { value: 'os', label: 'Pardus güncellemeleri' },
+                { value: 'deb', label: '.deb kurulumları' },
+                { value: 'other', label: 'Program ve ayarlar' },
+              ]}
+            />
+          </div>
+          {historyTab === 'log' ? (
+            <>
+              <h2 className="text-base font-bold">Son kayıtlar</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Tahtayı kim, ne zaman açtı ya da kilitledi. Yalnızca idare görür; 30 gün sonra silinir.</p>
+              <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-white/10">
+                {(events.data ?? []).slice(0, 200).map((e) => (
+                  <li key={e.id} className="flex gap-3 py-2">
+                    <span className="w-28 shrink-0 text-xs text-slate-500">{formatDateTime(e.at)}</span>
+                    <span className="min-w-0 flex-1">
+                      <b>{nameOf.get(e.boardId) ?? 'Tahta'}</b> · {ACTION[e.action] ?? e.action}
+                      {e.userName ? ` · ${e.userName}` : ''}
+                      {e.via ? ` (${VIA[e.via] ?? e.via})` : ''}
+                      {e.note ? <span className="text-slate-500"> · {e.note}</span> : null}
+                    </span>
+                  </li>
+                ))}
+                {!events.data?.length && <li className="py-2 text-slate-500">Henüz kayıt yok.</li>}
+              </ul>
+            </>
+          ) : (
+            <BoardJobHistory key={historyTab} group={historyTab} />
+          )}
         </Card>
       )}
 

@@ -239,6 +239,11 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   gönderir; paket adları tahta programının içindedir (`jobs.py`), komutlar kabuksuz çalışır. Tahta kurulumu
   güncellemeyle aynı koşulda yapar (kilitli, sınav ve acil durum yok, ders dışında). Wi-Fi şifresi sunucuda şifreli
   durur ve bütün tahtalar bitirince silinir.
+- **Biten kurulumlar Geçmiş'te (tasarım B):** Toplu işler satırlarında yalnızca süren iş görünür: bekleyen ve hata
+  veren tahtalar, bir de denemesi bitmişse "Bütün tahtalara gönder" (14 gün). Biten tahtalar beklemeden Geçmiş
+  sekmesine geçer. Geçmiş dört bölümdür: Tahta kayıtları (30 gün), Pardus güncellemeleri, .deb kurulumları, Program
+  ve ayarlar (1 yıl). Her gönderim bir satırdır, dokununca tahtalar açılır. "Kaldır" yalnızca bekleyen ve hata veren
+  tahtaları siler. Hata veren tahta varken okulun .deb dosyası sunucuda kalır (en çok 14 gün), "Yeniden dene" çalışır.
 - **Paket adıyla kurma ve kaldırma (0.17.0):** Toplu işler › "Başka program". Okul müdürü, müdür yardımcıları ve
   tahta sorumluları kullanır ("Ekranlar" yetkisi tek başına yetmez). Paket adı Debian kuralına uymalıdır; tahta programının kendisi
   seçilemez. Önce "Dene": internete bağlı, 0.17.0 ya da daha yeni sürümlü bir tahtada `apt-get -s` çalışır, hiçbir şey
@@ -265,7 +270,7 @@ kapanmaz: kilit pencere üstüne gelir, açılınca kaldığı yerden devam edil
   kaldırılmaz, okulun değiştirdiği yapılandırma dosyaları korunur. Kurulum ayrı bir systemd biriminde çalışır; tahta
   programı kendini güncellerse yarıda kesilmez. Çekirdek, masaüstü ya da sistemin temel paketleri güncellendiyse tahta
   kilitli ve ders dışındayken (teneffüste en az 4 dakika kalmışsa) kendini yeniden başlatır; açıksa kilitlenmesi
-  beklenir. Sonuç tahta tahta görünür ("143 paket güncellendi · 12 dk · yeniden başlatılacak"). Tahta programı
+  beklenir. Sonuç Geçmiş sekmesinde tahta tahta görünür ("143 paket güncellendi · 12 dk"). Tahta programı
   0.25.0'dan eski tahtalara gönderilmez.
   - **0.30.1:** Uygun an kurulum listesinden ayrı olarak dakikada bir aranır (sunucuya ulaşılamasa da). Bilgisayar
     bu arada kapatılıp açıldıysa güncelleme uygulanmış sayılır ve "yeniden başlatma bekliyor" kalkar (açılış kimliği
