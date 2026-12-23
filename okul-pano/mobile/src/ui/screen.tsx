@@ -209,6 +209,9 @@ export function Screen<T = never>({
           )}
           ListFooterComponent={list.after ? <View style={{ paddingHorizontal: 16, paddingTop: list.top ?? 12 }}>{list.after}</View> : undefined}
           initialNumToRender={20}
+          // Android varsayılanı (true) ekran dışına kayan parçayı pencereden söker: başlıktaki alttan açılan sayfa (Modal)
+          // kapanıp yeniden kurulur, yazı kutularında seçme / kopyalama / yapıştırma çalışmaz. Satırlar yine sanaldır.
+          removeClippedSubviews={false}
         />
       ) : scroll ? (
         <ScrollView {...scrollProps} ref={scroller}>

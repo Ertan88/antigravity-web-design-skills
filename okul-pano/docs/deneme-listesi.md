@@ -3,6 +3,14 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## İşletme penceresi takılması (mobil 1.54.69, Android telefonda)
+
+- [ ] İşletmeler listesinde aşağı kaydırıp alttaki bir işletmede Düzenle'ye dokununca pencere hemen açılıyor.
+- [ ] Pencerede yazı kutusuna dokununca klavye açılıyor, pencere kapanmıyor ya da titremiyor.
+- [ ] Kutudaki yazıya basılı tutunca seçme, kopyalama ve yapıştırma çalışıyor; Kaydet sonrası bilgi değişiyor.
+- [ ] Aynı listede "Öğrenci ekle" ve Koordinatörler › Değiştir pencereleri de takılmadan açılıyor.
+- [ ] Arama kutusunda basılı tutunca yapıştırma çalışıyor; uzun liste akıcı kayıyor.
+
 ## 23 Aralık 2026 (Panel: iki sütunlu sol menü)
 
 - [ ] Solda ana bölümler, sağda seçili bölümün sayfaları görünüyor; bölüme tıklayınca açık sayfa değişmiyor.

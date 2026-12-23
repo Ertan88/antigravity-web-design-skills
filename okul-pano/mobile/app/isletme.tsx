@@ -336,6 +336,7 @@ function Isletmelerim() {
   ) : null;
 
   return (
+    <>
     <Screen<Intern | Business>
       title={tab === "students" ? "Öğrenciler" : "İşletmeler"}
       list={(tab === "students" ? { ...studentsTab.list, after: (<>{studentsTab.list.after}{unplacedCard}</>) } : businessList) as unknown as ScreenList<Intern | Business>}
@@ -478,6 +479,8 @@ function Isletmelerim() {
           )}
         </>
       )}
+    </Screen>
+      {/* Alttan açılan sayfalar listenin dışında durur: liste kayınca ya da klavye açılınca etkilenmez */}
       {adding && <AddStudentsSheet onClose={() => setAdding(false)} />}
       {addingFor && <AddStudentsSheet presetBusinessId={addingFor} onClose={() => setAddingFor(null)} />}
       {editing && (
@@ -490,7 +493,7 @@ function Isletmelerim() {
           }}
         />
       )}
-    </Screen>
+    </>
   );
 }
 
