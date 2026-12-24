@@ -77,7 +77,8 @@ async function panelLogin(page, user) {
   await page.fill('input[type=password]', user.password);
   await page.getByRole('button', { name: 'Giriş yap' }).click();
 }
-const expectText = async (page, text, timeout = 15000) => page.getByText(text).first().waitFor({ timeout });
+// Yalnızca görünen yazı aranır (kapalı açılır bölümlerdeki gizli metinler sayılmaz)
+const expectText = async (page, text, timeout = 15000) => page.getByText(text).locator('visible=true').first().waitFor({ timeout });
 
 await step('Panel: müdür girişi ve Genel Bakış', async (page) => {
   await panelLogin(page, MUDUR);
