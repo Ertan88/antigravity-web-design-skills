@@ -55,7 +55,7 @@ export function ConductSettingsCards({ settings, onSave }: { settings: SchoolSet
 }
 
 /**
- * Gözlem kayıtlarının saklama süresi (KVKK) ve rehberlik uyarısı: Genel Ayarlar › Öğrenci takibi sekmesinde.
+ * Gözlem kayıtlarının saklama süresi (KVKK) ve rehberlik uyarısı: Genel Ayarlar › Öğrenci işlemleri sekmesinde.
  * Her değişiklik hemen kaydedilir.
  */
 export function ConductDataSettings() {

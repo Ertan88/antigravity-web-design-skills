@@ -3,6 +3,18 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Menü, Okul Sorunları, Platforma Yaz ve Yardım (mobil 1.54.81)
+
+- [ ] Menüde okulun tam adı sığıyor, altında rol yazmıyor; en altta adın altında e-posta yerine unvan yazıyor.
+- [ ] Sayfa arama kutusu menünün altında; "logo", "usb", "öğrenci" yazınca ilgili sayfa ya da ayar çıkıyor.
+- [ ] Akıllı Tahtalar › Ayarlar'a tıklayınca yedi başlık menüde altında açılıyor, sayfada ikinci menü yok.
+- [ ] Genel Ayarlar'ın başlıkları menüde altında; başka sayfalardaki "Ayarlar" bağlantıları doğru başlığı açıyor.
+- [ ] Menü dar hâldeyken simgeye tıklayınca bölüm yandan tam boy açılıyor, sayfa kaymıyor; seçince ya da dışarı tıklayınca kapanıyor.
+- [ ] Okul Sorunları: kart sürüklenince durumu değişiyor; boş sütunlarda açıklama var.
+- [ ] Platforma Yaz menüde yok, Yardım sayfasının üstünden açılıyor; talep sağda okunup yanıtlanıyor.
+- [ ] Yardım: konu kartları ve arama çalışıyor, konu adının yanında sayı yok. Öğretmen hesabında yalnızca öğretmeni ilgilendiren sorular var.
+- [ ] Web ve telefonda "Öğrenci Takibi" yerine "Öğrenci İşlemleri" yazıyor.
+
 ## Sol menü: iki bölge, arama, daraltma
 
 - [ ] Üstte "Günlük İşler", ince çizginin altında "Yönetim ve Ayarlar"; Tanımlamalar'da Panolar, Kart Başlıkları, Zil Saatleri, Gözlem Kriterleri.

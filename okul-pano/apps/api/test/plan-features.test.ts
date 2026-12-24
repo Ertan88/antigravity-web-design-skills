@@ -50,7 +50,7 @@ describe('paket özellikleri', () => {
     const note = inbox.items.find((n) => n.kind === 'plan-features');
     expect(note?.body).toContain('Akıllı tahtalar artık kilitlenmez');
 
-    // Okula özel istisna: öğrenci takibi açılır
+    // Okula özel istisna: öğrenci işlemleri açılır
     const r = await root.patch(`/api/platform/schools/${schoolId}`, { featureOverrides: { conduct: true } });
     expectStatus(r, 200);
     expectStatus(await owner.get(path('conduct/criteria')), 200);

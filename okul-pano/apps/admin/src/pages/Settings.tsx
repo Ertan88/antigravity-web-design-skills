@@ -15,7 +15,6 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Selec
 import { confirm } from '../components/confirm.tsx';
 import { downloadJson } from '../lib/download.ts';
 import { Link, useSearchParams } from 'react-router-dom';
-import clsx from 'clsx';
 import { AssignmentsLink, type SettingsTab } from '../components/SettingsLink.tsx';
 import { TickerSources } from './TickerSources.tsx';
 import { ConductDataSettings } from './Conduct.tsx';
@@ -24,6 +23,7 @@ import { InternshipSettingsDialog } from './InternshipSettings.tsx';
 import { TitleRoleDialog } from './users/dialogs.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
+import { SETTINGS_SECTIONS } from '../lib/nav.ts';
 import { useFeature, useInternshipAccess, useList, useSchool, useSchoolPath, type School, type TeacherOption } from '../lib/data.ts';
 import { LockedFeature } from '../components/LockedFeature.tsx';
 import { useForm } from '../lib/form.ts';
@@ -255,17 +255,6 @@ function SchoolTypeField({ id, value, derived, onChange }: { id: string; value: 
 }
 
 /** Genel Ayarlar kategorileri (sırasıyla); `keywords` "Ayar ara" kutusunda aranır */
-const TABS: { key: SettingsTab; label: string; hint: string; keywords: string }[] = [
-  { key: 'okul', label: 'Okul', hint: 'Ad, logo, konum, KVKK', keywords: 'okul adı türü kurum kodu logo il ilçe konum hava durumu kvkk aydınlatma örnek veri' },
-  { key: 'gorev', label: 'Görev dağılımı', hint: 'Görev → hesap rolü', keywords: 'görev dağılımı bildirim onay izin nöbet sorun sorumlu rol görev rol eşleştirme görevlendirme akıllı tahta sorumlusu arıza' },
-  { key: 'moduller', label: 'Modüller', hint: 'Duyuru onayı, staj, taşımalı', keywords: 'modül duyuru onayı mesleki eğitim işletme staj taşımalı eğitim servis' },
-  { key: 'takvim', label: 'Takvim ve zil', hint: 'MEB takvimi, arife, öğle arası', keywords: 'takvim meb tatil arife yarım gün son zil öğle arası teneffüs zil' },
-  { key: 'ogrenci', label: 'Öğrenci takibi', hint: 'Saklama süresi, uyarı', keywords: 'öğrenci gözlem saklama süresi kvkk rehberlik uyarı eksi' },
-  { key: 'mesleki', label: 'Mesleki eğitim', hint: 'Koordinatör, staj, alanlar', keywords: 'mesleki eğitim staj koordinatör müdür yardımcısı program adı teknik atp alan meslek öğretmeni branş' },
-  { key: 'pano', label: 'Pano ve yayın', hint: 'Özel günler, kayan yazı', keywords: 'pano özel gün mesaj kayan yazı rss günün sözü hava uyarısı bugün tarihte' },
-  { key: 'destek', label: 'Destek', hint: 'Süreli erişim', keywords: 'destek erişim platform yardım' },
-];
-
 export function Settings() {
   const { schoolId, reloadMe, can, school: access } = useAuth();
   const role = access?.role;
@@ -274,7 +263,6 @@ export function Settings() {
   const internshipOn = useFeature('internship');
   const titles = useList<TeacherOption>('teacher-titles');
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState('');
   const [rolesOpen, setRolesOpen] = useState(false);
   const path = useSchoolPath();
   const qc = useQueryClient();
@@ -329,61 +317,34 @@ export function Settings() {
   const full = can('settings.manage');
   // Koordinatör müdür yardımcısı ve "Mesleki eğitimi yönetir" yetkisi olan, ayar yetkisi olmasa da Mesleki eğitim sekmesini görür
   const internshipManager = Boolean(internship.data?.manage);
-  const tabs = TABS.filter((t) => (t.key === 'mesleki' ? full || internshipManager : full));
-  const needle = query.trim().toLocaleLowerCase('tr-TR');
-  const listed = needle ? tabs.filter((t) => `${t.label} ${t.keywords}`.toLocaleLowerCase('tr-TR').includes(needle)) : tabs;
+  const tabs = SETTINGS_SECTIONS.filter((t) => (t.key === 'mesleki' ? full || internshipManager : full));
   const asked = params.get('sekme') as SettingsTab | null;
-  const active: SettingsTab | undefined = tabs.find((t) => t.key === asked)?.key ?? tabs[0]?.key;
-  const open = (k: SettingsTab) => {
-    setParams({ sekme: k }, { replace: true });
-    setQuery('');
-  };
+  const tab = tabs.find((t) => t.key === asked) ?? tabs[0];
+  const active = tab?.key;
+  const open = (k: SettingsTab) => setParams({ sekme: k }, { replace: true });
 
-  if (!tabs.length)
+  if (!tab)
     return <EmptyState icon={<Settings2 className="size-6" />} title="Bu sayfa için yetkiniz yok" description="Okul ayarlarını okul müdürü ve ayar yetkisi verilen kişiler değiştirir." />;
 
   return (
     <div>
-      <PageHeader title="Genel Ayarlar" description="Okulun bütün ayarları kategorilere ayrılmış olarak burada. Panoların görünümü ve düzeni Panolar sayfasında." />
+      <PageHeader title={tab.label} description={tab.hint} />
       {form.errors._form && (
         <div className="mb-4">
           <Alert tone="red">{form.errors._form}</Alert>
         </div>
       )}
-      {/* Düzen (A): solda arama ve kategori listesi, sağda seçili kategori; telefonda liste açılır seçime döner */}
-      <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label="Ayar kategorileri" className="grid content-start gap-1 lg:sticky lg:top-20">
-          <div className="relative mb-1 hidden lg:block">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Ayar ara" aria-label="Ayar ara" className="pl-9" />
-          </div>
-          <div className="lg:hidden">
-            <Select value={active} onChange={(e) => open(e.target.value as SettingsTab)} aria-label="Ayar kategorisi">
-              {tabs.map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {listed.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => open(t.key)}
-              aria-current={active === t.key ? 'page' : undefined}
-              className={clsx(
-                'hidden rounded-xl px-3 py-2 text-left transition-colors lg:block',
-                active === t.key ? 'bg-ink text-surface' : 'text-slate-600 hover:bg-slate-100 dark:hover:bg-white/5',
-              )}
-            >
-              <span className="block text-sm font-bold">{t.label}</span>
-              <span className={clsx('block text-xs', active === t.key ? 'text-surface/70' : 'text-slate-400')}>{t.hint}</span>
-            </button>
-          ))}
-          {needle && !listed.length && <p className="hidden px-3 text-sm text-slate-500 lg:block">Aramaya uyan ayar yok.</p>}
-        </nav>
-
+      {/* Bölümler sol menüde (Genel Ayarlar altında); telefonda menü kapalı olduğundan sayfada seçim kutusu var */}
+      <div>
+        <div className="mb-5 lg:hidden">
+          <Select value={active} onChange={(e) => open(e.target.value as SettingsTab)} aria-label="Ayar bölümü">
+            {tabs.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+        </div>
         <div className="grid min-w-0 content-start gap-5">
           {active === 'okul' && (
             <>

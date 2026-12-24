@@ -1,13 +1,14 @@
 /*
  * Sol menü. Üstte günlük işler, ince ayırıcının altında yönetim ve ayarlar. Bölüme tıklayınca sayfaları altında açılır
- * (aynı anda tek bölüm); alt sayfalar ince dikey çizgiyle bağlı, içeriden başlar ve simgesizdir. Arama, menüdeki
- * sayfaları süzer (Ctrl+K). Bilgisayarda menü simge şeridine daraltılabilir; seçim bu tarayıcıda kalır.
+ * (aynı anda tek bölüm); alt sayfalar ince dikey çizgiyle bağlı, içeriden başlar ve simgesizdir. Ayar sayfalarının
+ * bölümleri de menüdedir. Alttaki arama menüdeki sayfaları ve ayarları süzer (Ctrl+K). Bilgisayarda menü simge
+ * şeridine daraltılabilir (seçim bu tarayıcıda kalır); o zaman bölümler sayfanın üstüne, yandan tam boy açılır.
  */
 import { schoolFullName } from '@okulpano/shared';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Fragment, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useInternshipAccess, useSchool } from '../lib/data.ts';
@@ -15,18 +16,20 @@ import { inNavItem, NAV, type NavItem } from '../lib/nav.ts';
 import { openCount, useCoverDay } from '../pages/covers/Covers.tsx';
 import { AccountSwitchButton } from './AccountSwitch.tsx';
 import { BrandMark, BrandName } from './Brand.tsx';
-import { Building2, CalendarRange, ChevronRight, ChevronsUpDown, Download, Inbox, LayoutDashboard, Lifebuoy2, Lock, LogOut, Mail, MonitorSmartphone, Presentation, School, Search, SidebarClose, SidebarOpen, UserCog } from './icons.tsx';
+import { Building2, CalendarRange, ChevronRight, ChevronsUpDown, Download, Inbox, LayoutDashboard, Lifebuoy2, Lock, LogOut, Mail, MonitorSmartphone, Presentation, School, Search, SidebarClose, SidebarOpen, UserCog, X } from './icons.tsx';
 import { Select } from './ui.tsx';
 
 function SchoolSwitcher() {
   const { me, school, setSchoolId } = useAuth();
   if (!me || me.schools.length === 0) return null;
+  const note = school?.support ? 'Destek erişimi' : me.schools.length > 1 ? `${me.schools.length} okul` : '';
   const body = (
     <>
       <SchoolBadge name={school?.name ?? ''} logo={school?.logoUrl ?? null} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold text-ink">{school ? schoolFullName(school.name, school.schoolType) : 'Okul seçin'}</div>
-        <div className="text-xs text-slate-500">{me.schools.length > 1 ? `${me.schools.length} okul` : school ? (school.support ? 'Destek erişimi' : roleLabel(school)) : ''}</div>
+        <div className="line-clamp-3 text-sm leading-snug font-bold text-ink">{school ? schoolFullName(school.name, school.schoolType) : 'Okul seçin'}</div>
+        {/* Tek okulu olanda ikinci satır yok; unvan altta, kullanıcının adının altında */}
+        {note && <div className="text-xs text-slate-500">{note}</div>}
       </div>
     </>
   );
@@ -128,8 +131,9 @@ export function useRail(): [boolean, (v: boolean) => void] {
 
 const row = 'flex w-full items-center gap-3 rounded-xl px-3 text-left font-semibold transition';
 const rowTone = (active: boolean) => (active ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-200/60 hover:text-ink');
-const topRow = ({ isActive }: { isActive: boolean }) => clsx(row, 'min-h-9 py-1.5 text-[13.5px]', rowTone(isActive));
-const subRow = ({ isActive }: { isActive: boolean }) => clsx(row, 'min-h-8 py-1 text-xs-plus', rowTone(isActive));
+const topRow = (on: boolean) => clsx(row, 'min-h-9 py-1.5 text-[13.5px]', rowTone(on));
+const subRow = (on: boolean) => clsx(row, 'min-h-8 py-1 text-xs-plus', rowTone(on));
+const tree = 'mt-0.5 mb-2 ml-5 space-y-0.5 border-l border-slate-300 pl-2.5';
 
 /** Satırın sağındaki işaretler: paket kilidi ve bekleyen iş sayısı */
 function NavMarks({ locked, count, active }: { locked?: boolean; count: number; active?: boolean }) {
@@ -144,7 +148,19 @@ function NavMarks({ locked, count, active }: { locked?: boolean; count: number; 
 const Caption = ({ children }: { children: ReactNode }) => <div className="px-3 pt-3 pb-1 text-2xs font-extrabold tracking-wider text-slate-500">{children}</div>;
 const Divider = () => <div className="mx-3 mt-3 h-px bg-slate-200" />;
 
-type Section = { title: string; icon: NavItem['icon']; zone?: 'admin'; items: NavItem[] };
+/** Menüde çizilen satır: adresi, seçili mi, işaretleri ve varsa altındaki bölümler */
+interface Row {
+  to: string;
+  label: string;
+  icon: NavItem['icon'];
+  keywords: string;
+  on: boolean;
+  locked: boolean;
+  count: number;
+  sub?: Row[];
+}
+/** `direct`: tek sayfalı bölüm, başlığı doğrudan bağlantıdır */
+type Section = { title: string; icon: NavItem['icon']; zone?: 'admin'; rows: Row[]; direct: boolean };
 /** Aramada büyük/küçük harf ve Türkçe karakter farkı aranmaz ("odev" → "ödev", "IZIN" → "izin") */
 const plain = (s: string) =>
   s
@@ -153,6 +169,9 @@ const plain = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replaceAll('ı', 'i');
 const exact = (to: string) => to === '/platform' || to === '/akilli-tahtalar';
+
+/** Yandan açılan panelde arama */
+const SEARCH = 'arama';
 
 export function Sidebar({ onNavigate, rail = false, onRail }: { onNavigate?: () => void; rail?: boolean; onRail?: (v: boolean) => void }) {
   const { me, can, logout, school: access } = useAuth();
@@ -179,71 +198,106 @@ export function Sidebar({ onNavigate, rail = false, onRail }: { onNavigate?: () 
   const nav = platformOnly ? [] : NAV;
   // Paket: okulun paketinde olmayan özellik menüde kilitli görünür (tasarım B)
   const isLocked = (i: NavItem) => Boolean(i.feature && school.data?.features && !school.data.features[i.feature]);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const toRow = (item: NavItem): Row => {
+    const here = item.to === '/' || exact(item.to) ? pathname === item.to : inNavItem(pathname, item.to);
+    const subs = item.sub?.items.filter((x) => !x.when || x.when(settings, who)) ?? [];
+    const asked = new URLSearchParams(search).get(item.sub?.param ?? '');
+    const active = subs.find((x) => x.key === asked)?.key ?? subs[0]?.key;
+    return {
+      to: item.to,
+      label: item.label,
+      icon: item.icon,
+      keywords: item.keywords ?? '',
+      on: here || pathname === item.also,
+      locked: isLocked(item),
+      count: item.badge ? badges[item.badge] : 0,
+      sub: subs.length
+        ? subs.map((x) => ({ to: `${item.to}?${item.sub!.param}=${x.key}`, label: x.label, icon: item.icon, keywords: x.keywords, on: here && x.key === active, locked: false, count: 0 }))
+        : undefined,
+    };
+  };
   const sections: Section[] = nav
     .filter((g) => g.title)
     .map((g) => ({
-      title: g.title,
-      icon: g.icon,
-      zone: g.zone,
-      items: g.items.filter((i) => (!i.permission || can(i.permission)) && (isLocked(i) && i.lockedWhen ? i.lockedWhen(settings, who) : !i.when || i.when(settings, who))),
+      group: g,
+      items: g.items.filter((i) => !i.hidden && (!i.permission || can(i.permission)) && (isLocked(i) && i.lockedWhen ? i.lockedWhen(settings, who) : !i.when || i.when(settings, who))),
     }))
-    .filter((g) => g.items.length);
+    .filter((g) => g.items.length)
+    .map(({ group: g, items }) => {
+      const rows = items.map(toRow);
+      const base = { title: g.title, icon: g.icon, zone: g.zone };
+      if (rows.length > 1) return { ...base, rows, direct: false };
+      // Tek sayfalı bölüm: sayfanın kendi bölümleri varsa (Genel Ayarlar) onlar açılır, yoksa başlık bağlantıdır
+      if (rows[0]!.sub) return { ...base, rows: rows[0]!.sub, direct: false };
+      return { ...base, title: items[0]!.soloLabel ?? items[0]!.label, rows, direct: true };
+    });
+  const platformRows = PLATFORM_NAV.map(toRow);
   // Destek erişimiyle okula bakan platform yöneticisi: Platform sayfaları da bir bölümdür
-  if (me?.user.isSuperAdmin && !platformOnly) sections.push({ title: 'Platform', icon: Building2, zone: 'admin', items: PLATFORM_NAV });
-  const current = sections.find((g) => g.items.some((i) => inNavItem(pathname, i.to)))?.title ?? null;
+  if (me?.user.isSuperAdmin && !platformOnly) sections.push({ title: 'Platform', icon: Building2, zone: 'admin', rows: platformRows, direct: false });
+  const current = sections.find((g) => g.rows.some((r) => r.on))?.title ?? null;
+  // Adın altında unvan: kadrodaki unvan, yoksa hesap rolü; platform hesabında "Platform yöneticisi"
+  const position = me?.user.isSuperAdmin ? 'Platform yöneticisi' : access ? roleLabel(access) : '';
+  const home = toRow({ to: '/', label: 'Genel Bakış', icon: LayoutDashboard });
   // Açık bölüm; sayfa değişince o sayfanın bölümü açılır. Genel Bakış ve Hesabım'da son açılan bölüm kalır
   const [opened, setOpened] = useState<string | null>(current);
-  // Daraltılmış menüde simgenin yanında çıkan ad ya da sayfa listesi
-  const [fly, setFly] = useState<{ title: string; top: number; list: boolean } | null>(null);
+  // Daraltılmış menü: simgenin üstüne gelince adı, tıklayınca bölümün sayfaları yandan tam boy açılır (sayfanın üstünde)
+  const [tip, setTip] = useState<{ title: string; top: number } | null>(null);
+  const [panel, setPanel] = useState<string | null>(null);
   useEffect(() => {
     if (current) setOpened(current);
-    setFly(null);
-  }, [current, pathname]);
+    setPanel(null);
+    setTip(null);
+  }, [current, pathname, search]);
   const root = useRef<HTMLDivElement>(null);
   // Seçili sayfa menünün görünmeyen kısmında kalmasın (alttaki yönetim bölgesi, kısa ekran)
   useEffect(() => {
     root.current?.querySelector('nav a[aria-current=page]')?.scrollIntoView({ block: 'nearest' });
-  }, [pathname, opened, sections.length]);
-  const badgeOf = (items: NavItem[]) => items.reduce((n, i) => n + (i.badge ? badges[i.badge] : 0), 0);
+  }, [pathname, search, opened, sections.length]);
+  const badgeOf = (g: Section) => g.rows.reduce((n, r) => n + r.count, 0);
 
-  // Arama: menüdeki sayfaların adında, bölümünde ve anahtar sözcüklerinde
+  // Arama: menüdeki sayfaların ve ayar bölümlerinin adında, bölümünde ve anahtar sözcüklerinde
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const words = plain(query.trim()).split(/\s+/).filter(Boolean);
-  const home: NavItem = { to: '/', label: 'Genel Bakış', icon: LayoutDashboard };
-  const found = words.length
-    ? [{ title: '', items: [home] }, ...sections, { title: '', items: [{ to: '/hesap', label: 'Hesabım', icon: UserCog, keywords: 'şifre güvenlik profil' }] as NavItem[] }]
-        .flatMap((g) => g.items.map((item) => ({ item, group: g.title === item.label ? '' : g.title })))
-        .filter(({ item, group }) => words.every((w) => plain(`${item.label} ${group} ${item.keywords ?? ''}`).includes(w)))
-    : [];
+  const account: Row = { to: '/hesap', label: 'Hesabım', icon: UserCog, keywords: 'şifre güvenlik profil', on: false, locked: false, count: 0 };
+  const all = [
+    { row: home, group: '' },
+    ...sections.flatMap((g) => g.rows.flatMap((r) => [{ row: r, group: g.direct ? '' : g.title }, ...(r.sub ?? []).map((x) => ({ row: x, group: `${g.title} › ${r.label}` }))])),
+    { row: account, group: '' },
+  ];
+  const found = words.length ? all.filter(({ row: r, group }) => words.every((w) => plain(`${r.label} ${group} ${r.keywords}`).includes(w))) : [];
   const go = (to: string) => {
     setQuery('');
+    setPanel(null);
     navigate(to);
     onNavigate?.();
   };
-  const focusSearch = () => {
-    onRail?.(false);
-    requestAnimationFrame(() => input.current?.focus());
+  const openSearch = () => {
+    if (rail) setPanel(SEARCH);
+    else input.current?.focus();
   };
+  // Daraltılmış menüde arama kutusu yandan açılan panelle birlikte gelir
+  useEffect(() => {
+    if (panel === SEARCH) input.current?.focus();
+  }, [panel]);
   useEffect(() => {
     // Yalnızca bilgisayardaki menü dinler (telefondaki çekmece ayrı bir kopyadır)
     if (!onRail || platformOnly) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k' && root.current?.offsetParent !== null) {
         e.preventDefault();
-        onRail(false);
-        requestAnimationFrame(() => input.current?.focus());
+        openSearch();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onRail, platformOnly]);
+  });
   useEffect(() => {
-    if (!fly?.list) return;
+    if (!panel) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !root.current?.contains(e.target as Node)) setFly(null);
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !root.current?.contains(e.target as Node)) setPanel(null);
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
@@ -251,66 +305,108 @@ export function Sidebar({ onNavigate, rail = false, onRail }: { onNavigate?: () 
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', close);
     };
-  }, [fly?.list]);
+  }, [panel]);
 
-  const label = (g: Section, only: NavItem) => (g.items.length === 1 ? (only.soloLabel ?? only.label) : g.title);
-  const subLinks = (g: Section) =>
-    g.items.map((item) => (
-      <NavLink key={item.to} to={item.to} end={exact(item.to)} onClick={onNavigate} className={subRow}>
-        {({ isActive }) => (
-          <>
-            <span className={clsx('min-w-0 leading-tight', isLocked(item) && !isActive && 'opacity-60')}>{item.label}</span>
-            <NavMarks locked={isLocked(item)} count={item.badge ? badges[item.badge] : 0} active={isActive} />
-          </>
-        )}
-      </NavLink>
-    ));
+  /** Bölümün sayfaları. Sayfanın kendi bölümleri (Akıllı Tahtalar › Ayarlar) o sayfadayken, yandan açılan panelde hep açıktır */
+  const links = (rows: Row[], wide = false) =>
+    rows.map((r) => {
+      const open = Boolean(r.sub && (r.on || wide));
+      return (
+        <div key={r.to}>
+          <Link
+            to={r.sub?.[0]?.to ?? r.to}
+            aria-current={r.on && !r.sub ? 'page' : undefined}
+            aria-expanded={r.sub ? open : undefined}
+            onClick={() => {
+              setPanel(null);
+              onNavigate?.();
+            }}
+            className={clsx(subRow(r.on && !r.sub), wide && 'min-h-10 text-sm', r.sub && open && 'text-ink')}
+          >
+            <span className={clsx('min-w-0 leading-tight', r.locked && !r.on && 'opacity-60')}>{r.label}</span>
+            <NavMarks locked={r.locked} count={r.count} active={r.on} />
+            {r.sub && <ChevronRight className={clsx('ml-auto size-4 shrink-0 text-slate-400 transition-transform', open && 'rotate-90')} />}
+          </Link>
+          {open && <div className={clsx(tree, 'ml-3')}>{links(r.sub!, wide)}</div>}
+        </div>
+      );
+    });
+  const results = (
+    <>
+      {found.map(({ row: r, group }) => (
+        <button key={`${group}${r.to}`} type="button" onClick={() => go(r.to)} className={clsx(row, 'min-h-11 py-1.5 text-[13.5px]', rowTone(false))}>
+          <r.icon className="size-[18px] shrink-0" />
+          <span className="min-w-0 flex-1 leading-tight">
+            {r.label}
+            {group && <span className="block text-2xs font-medium text-slate-500">{group}</span>}
+          </span>
+          <NavMarks locked={r.locked} count={0} />
+        </button>
+      ))}
+      {!found.length && <p className="px-3 py-4 text-sm text-slate-500">Bu adla bir sayfa yok.</p>}
+    </>
+  );
+  const searchBox = (
+    <label className="flex h-10 items-center gap-2.5 rounded-xl bg-surface px-3 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-ink">
+      <Search className="size-4 shrink-0 text-slate-400" />
+      <input
+        ref={input}
+        type="search"
+        aria-label="Menüde sayfa ara"
+        placeholder="Sayfa ara…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && found[0]) go(found[0].row.to);
+          if (e.key === 'Escape') {
+            setQuery('');
+            input.current?.blur();
+          }
+        }}
+        className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-ink placeholder:text-slate-500 focus:ring-0 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+      />
+    </label>
+  );
 
   if (rail) {
-    const places: Section[] = [{ title: 'Genel Bakış', icon: LayoutDashboard, items: [home] }, ...(platformOnly ? PLATFORM_NAV.map((i) => ({ title: i.label, icon: i.icon, items: [i] })) : sections)];
-    const tip = (title: string) => ({
-      onMouseEnter: (e: SyntheticEvent<HTMLElement>) => !fly?.list && setFly({ title, top: e.currentTarget.getBoundingClientRect().top, list: false }),
-      onMouseLeave: () => !fly?.list && setFly(null),
+    const places: Section[] = [
+      { title: home.label, icon: home.icon, rows: [home], direct: true },
+      ...(platformOnly ? platformRows.map((r) => ({ title: r.label, icon: r.icon, rows: [r], direct: true })) : sections),
+    ];
+    const hint = (title: string) => ({
+      onMouseEnter: (e: SyntheticEvent<HTMLElement>) => !panel && setTip({ title, top: e.currentTarget.getBoundingClientRect().top }),
+      onMouseLeave: () => setTip(null),
     });
     const tile = (active: boolean) => clsx('relative grid size-10 shrink-0 place-items-center rounded-xl transition', rowTone(active));
-    const open = fly?.list ? places.find((g) => g.title === fly.title) : undefined;
+    const toggle = (title: string) => {
+      setTip(null);
+      setPanel(panel === title ? null : title);
+    };
+    const shown = places.find((g) => g.title === panel);
     return (
       <div ref={root} className="flex h-full flex-col items-center border-r border-slate-200 bg-slate-50 dark:bg-night-base">
         <BrandMark className="mt-5 size-9 shrink-0 drop-shadow-sm" />
-        <button type="button" aria-label="Menüyü genişlet" onClick={() => onRail?.(false)} className={clsx(tile(false), 'mt-3')} {...tip('Menüyü genişlet')}>
+        <button type="button" aria-label="Menüyü genişlet" onClick={() => onRail?.(false)} className={clsx(tile(false), 'mt-3 mb-2')} {...hint('Menüyü genişlet')}>
           <SidebarOpen className="size-[19px]" />
         </button>
-        {!platformOnly && (
-          <button type="button" aria-label="Sayfa ara" onClick={focusSearch} className={clsx(tile(false), 'mb-2')} {...tip('Sayfa ara (Ctrl + K)')}>
-            <Search className="size-[19px]" />
-          </button>
-        )}
-        <nav aria-label="Menü" className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto pb-3 [scrollbar-width:none]" onScroll={() => setFly(null)}>
+        <nav aria-label="Menü" className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto pb-3 [scrollbar-width:none]" onScroll={() => setTip(null)}>
           {places.map((g, i) => {
-            const only = g.items.length === 1 ? g.items[0]! : null;
-            const name = label(g, g.items[0]!);
             const inner = (
               <>
                 <g.icon className="size-[19px]" />
-                {badgeOf(g.items) > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-rose-600" />}
+                {badgeOf(g) > 0 && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-rose-600" />}
               </>
             );
+            const on = g.rows.some((r) => r.on);
             return (
               <Fragment key={g.title}>
                 {g.zone === 'admin' && places[i - 1]?.zone !== 'admin' && <div className="my-1.5 h-px w-8 shrink-0 bg-slate-200" />}
-                {only ? (
-                  <NavLink to={only.to} end={only.to === '/' || exact(only.to)} aria-label={name} className={({ isActive }) => tile(isActive)} {...tip(name)}>
+                {g.direct ? (
+                  <Link to={g.rows[0]!.to} aria-label={g.title} aria-current={on ? 'page' : undefined} className={tile(on && !panel)} onClick={() => setPanel(null)} {...hint(g.title)}>
                     {inner}
-                  </NavLink>
+                  </Link>
                 ) : (
-                  <button
-                    type="button"
-                    aria-label={name}
-                    aria-expanded={open === g}
-                    className={tile(current === g.title)}
-                    {...tip(name)}
-                    onClick={(e) => setFly(open === g ? null : { title: g.title, top: e.currentTarget.getBoundingClientRect().top, list: true })}
-                  >
+                  <button type="button" aria-label={g.title} aria-expanded={panel === g.title} className={tile(panel ? panel === g.title : on)} onClick={() => toggle(g.title)} {...hint(g.title)}>
                     {inner}
                   </button>
                 )}
@@ -318,44 +414,51 @@ export function Sidebar({ onNavigate, rail = false, onRail }: { onNavigate?: () 
             );
           })}
         </nav>
-        <div className="flex w-full justify-center border-t border-slate-200 py-3">
-          <NavLink to="/hesap" aria-label="Hesabım" className="grid size-10 place-items-center rounded-full bg-tile-sky text-xs font-extrabold text-tile-sky-ink" {...tip('Hesabım')}>
+        <div className="flex w-full flex-col items-center gap-2 border-t border-slate-200 py-3">
+          {!platformOnly && (
+            <button type="button" aria-label="Sayfa ara" onClick={() => (panel === SEARCH ? setPanel(null) : openSearch())} className={tile(panel === SEARCH)} {...hint('Sayfa ara')}>
+              <Search className="size-[19px]" />
+            </button>
+          )}
+          <Link to="/hesap" aria-label="Hesabım" className="grid size-10 place-items-center rounded-full bg-tile-sky text-xs font-extrabold text-tile-sky-ink" {...hint('Hesabım')}>
             {initials(me?.user.fullName)}
-          </NavLink>
+          </Link>
         </div>
-        {fly && !fly.list && (
-          <div aria-hidden className="pointer-events-none fixed left-[70px] z-40 rounded-xl border border-slate-200 bg-elevated px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-ink shadow-lg dark:border-white/15" style={{ top: fly.top + 3 }}>
-            {fly.title}
+        {tip && !panel && (
+          <div aria-hidden className="pointer-events-none fixed left-[70px] z-40 rounded-xl border border-slate-200 bg-elevated px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-ink shadow-lg dark:border-white/15" style={{ top: tip.top + 3 }}>
+            {tip.title}
           </div>
         )}
-        {fly && open && (
-          <div className="fixed left-[70px] z-40 w-60 rounded-2xl border border-slate-200 bg-elevated p-2 shadow-2xl dark:border-white/15" style={{ top: `clamp(0.5rem, ${fly.top}px, calc(100dvh - ${open.items.length * 2.125 + 3.5}rem))` }}>
-            <div className="px-3 pt-1 pb-1.5 text-sm font-extrabold text-ink">{open.title}</div>
-            <div className="grid gap-0.5">{subLinks(open)}</div>
+        {(shown || panel === SEARCH) && (
+          <div role="dialog" aria-label={shown?.title ?? 'Sayfa ara'} className="fixed inset-y-0 left-[76px] z-40 flex w-72 flex-col border-r border-slate-200 bg-elevated shadow-2xl dark:border-white/15">
+            <div className="flex items-center gap-2 px-6 pt-6 pb-3">
+              <h2 className="flex-1 text-lg font-extrabold tracking-tight text-ink">{shown?.title ?? 'Sayfa ara'}</h2>
+              <button type="button" aria-label="Kapat" onClick={() => setPanel(null)} className="-mr-2 grid size-9 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-200/60 hover:text-ink">
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">{shown ? links(shown.rows, true) : words.length > 0 && results}</div>
+            {!shown && <div className="border-t border-slate-200 p-3">{searchBox}</div>}
           </div>
         )}
       </div>
     );
   }
 
-  const section = (g: Section) => {
-    const only = g.items.length === 1 ? g.items[0]! : null;
-    if (only) {
+  const section = (g: Section, index: number) => {
+    if (g.direct) {
+      const r = g.rows[0]!;
       return (
-        <NavLink key={g.title} to={only.to} onClick={onNavigate} className={topRow}>
-          {({ isActive }) => (
-            <>
-              <g.icon className="size-[18px] shrink-0" />
-              <span className={clsx('min-w-0', isLocked(only) && !isActive && 'opacity-60')}>{label(g, only)}</span>
-              <NavMarks locked={isLocked(only)} count={badgeOf(g.items)} active={isActive} />
-            </>
-          )}
-        </NavLink>
+        <Link key={g.title} to={r.to} aria-current={r.on ? 'page' : undefined} onClick={onNavigate} className={topRow(r.on)}>
+          <g.icon className="size-[18px] shrink-0" />
+          <span className={clsx('min-w-0', r.locked && !r.on && 'opacity-60')}>{g.title}</span>
+          <NavMarks locked={r.locked} count={r.count} active={r.on} />
+        </Link>
       );
     }
     const isOpen = opened === g.title;
-    const id = `${onNavigate ? 'm' : ''}nav-${sections.findIndex((s) => s.title === g.title)}`;
-    const count = isOpen ? 0 : badgeOf(g.items);
+    const id = `${onNavigate ? 'm' : ''}nav-${g.zone ?? 'gunluk'}-${index}`;
+    const count = isOpen ? 0 : badgeOf(g);
     return (
       <div key={g.title}>
         <button
@@ -369,12 +472,17 @@ export function Sidebar({ onNavigate, rail = false, onRail }: { onNavigate?: () 
           <span className="min-w-0 flex-1">{g.title}</span>
           {count > 0 ? <NavMarks count={count} /> : <ChevronRight className={clsx('size-4 shrink-0 text-slate-400 transition-transform', isOpen && 'rotate-90')} />}
         </button>
-        <div id={id} hidden={!isOpen} className="mt-0.5 mb-2 ml-5 space-y-0.5 border-l border-slate-300 pl-2.5">
-          {subLinks(g)}
+        <div id={id} hidden={!isOpen} className={tree}>
+          {links(g.rows)}
         </div>
       </div>
     );
   };
+  const homeLink = (r: Row) => (
+    <Link key={r.to} to={r.to} aria-current={r.on ? 'page' : undefined} onClick={onNavigate} className={topRow(r.on)}>
+      <r.icon className="size-[18px] shrink-0" /> {r.label}
+    </Link>
+  );
   const daily = sections.filter((g) => g.zone !== 'admin');
   const admin = sections.filter((g) => g.zone === 'admin');
 
@@ -382,10 +490,7 @@ export function Sidebar({ onNavigate, rail = false, onRail }: { onNavigate?: () 
     <div ref={root} className="relative flex h-full flex-col overflow-hidden border-r border-slate-200 bg-slate-50 text-slate-600 dark:bg-night-base">
       <div className="relative flex items-center gap-2.5 px-5 pt-5 pb-4">
         <BrandMark className="size-9 shrink-0 drop-shadow-sm" />
-        <div className="leading-tight">
-          <BrandName className="block text-[17px] font-extrabold tracking-tight text-ink" />
-          <div className="text-2xs font-medium text-slate-500">Yönetim Paneli</div>
-        </div>
+        <BrandName className="block text-[17px] font-extrabold tracking-tight text-ink" />
         {onRail && (
           <button type="button" aria-label="Menüyü daralt" title="Menüyü daralt" onClick={() => onRail(true)} className="-mr-2 ml-auto grid size-9 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-200/60 hover:text-ink">
             <SidebarClose className="size-[19px]" />
@@ -401,84 +506,39 @@ export function Sidebar({ onNavigate, rail = false, onRail }: { onNavigate?: () 
           <PhoneShortcuts />
         </div>
       )}
-      {platformOnly ? (
-        <nav aria-label="Menü" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
-          {[home, ...PLATFORM_NAV].map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.to === '/' || exact(item.to)} onClick={onNavigate} className={topRow}>
-              <item.icon className="size-[18px]" /> {item.label}
-            </NavLink>
-          ))}
-        </nav>
-      ) : (
-        <>
-          <div className="px-3 pb-3">
-            <label className="flex h-10 items-center gap-2.5 rounded-xl bg-surface px-3 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-ink">
-              <Search className="size-4 shrink-0 text-slate-400" />
-              <input
-                ref={input}
-                type="search"
-                aria-label="Menüde sayfa ara"
-                placeholder="Sayfa ara…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && found[0]) go(found[0].item.to);
-                  if (e.key === 'Escape') {
-                    setQuery('');
-                    input.current?.blur();
-                  }
-                }}
-                className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-ink placeholder:text-slate-500 focus:ring-0 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-              />
-              {onRail && !query && <kbd className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-sans text-2xs font-bold text-slate-500 ring-1 ring-slate-200">Ctrl K</kbd>}
-            </label>
-          </div>
-          <nav aria-label="Menü" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
-            {words.length > 0 ? (
+      <nav aria-label="Menü" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
+        {platformOnly ? (
+          [home, ...platformRows].map(homeLink)
+        ) : words.length > 0 ? (
+          results
+        ) : (
+          <>
+            {homeLink(home)}
+            {daily.length > 0 && <Caption>GÜNLÜK İŞLER</Caption>}
+            {daily.map(section)}
+            {admin.length > 0 && (
               <>
-                {found.map(({ item, group }) => (
-                  <button key={item.to} type="button" onClick={() => go(item.to)} className={clsx(row, 'min-h-11 py-1.5 text-[13.5px]', rowTone(false))}>
-                    <item.icon className="size-[18px] shrink-0" />
-                    <span className="min-w-0 flex-1 leading-tight">
-                      {item.label}
-                      {group && <span className="block text-2xs font-medium text-slate-500">{group}</span>}
-                    </span>
-                    <NavMarks locked={isLocked(item)} count={0} />
-                  </button>
-                ))}
-                {!found.length && <p className="px-3 py-4 text-sm text-slate-500">Bu adla bir sayfa yok.</p>}
-              </>
-            ) : (
-              <>
-                <NavLink to="/" end onClick={onNavigate} className={topRow}>
-                  <LayoutDashboard className="size-[18px] shrink-0" /> Genel Bakış
-                </NavLink>
-                {daily.length > 0 && <Caption>GÜNLÜK İŞLER</Caption>}
-                {daily.map(section)}
-                {admin.length > 0 && (
-                  <>
-                    <Divider />
-                    <Caption>YÖNETİM VE AYARLAR</Caption>
-                    {admin.map(section)}
-                  </>
-                )}
+                <Divider />
+                <Caption>YÖNETİM VE AYARLAR</Caption>
+                {admin.map(section)}
               </>
             )}
-          </nav>
-        </>
-      )}
+          </>
+        )}
+      </nav>
       <div className="relative border-t border-slate-200 p-3">
+        {!platformOnly && <div className="pb-2">{searchBox}</div>}
         <AccountSwitchButton />
         <div className="flex items-center gap-1">
-          <NavLink to="/hesap" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-2 py-2 transition hover:bg-slate-200/60">
+          <Link to="/hesap" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-2 py-2 transition hover:bg-slate-200/60">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-tile-sky text-xs font-extrabold text-tile-sky-ink">
               {initials(me?.user.fullName)}
             </div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold text-ink">{me?.user.fullName}</div>
-              <div className="truncate text-xs text-slate-500">{me?.user.email}</div>
+              <div className="truncate text-xs text-slate-500">{position}</div>
             </div>
-          </NavLink>
+          </Link>
           <button
             type="button"
             title="Çıkış yap"

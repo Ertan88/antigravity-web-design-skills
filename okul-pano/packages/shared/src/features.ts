@@ -8,7 +8,7 @@
 export const FEATURES = {
   boards: 'Akıllı tahta kilidi',
   internship: 'Mesleki eğitim',
-  conduct: 'Öğrenci takibi',
+  conduct: 'Öğrenci işlemleri',
   backup: 'Okul yedeği',
 } as const;
 export type Feature = keyof typeof FEATURES;

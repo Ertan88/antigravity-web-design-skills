@@ -8,10 +8,12 @@ import {
   AlertTriangle,
   Bolt,
   Camera,
+  CheckCircle2,
   Desk,
   Dots,
   Droplet,
   Filter,
+  Inbox,
   Send,
   ShieldCheck,
   Spray,
@@ -23,7 +25,7 @@ import {
 } from '../components/icons.tsx';
 import { shrinkImage } from '../components/ImageUpload.tsx';
 import { useToast } from '../components/Toast.tsx';
-import { Alert, Badge, Button, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, UploadBar } from '../components/ui.tsx';
+import { Alert, Badge, Button, Field, Input, Modal, PageHeader, Select, Spinner, Textarea, UploadBar } from '../components/ui.tsx';
 import { api, type UploadProgress } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useSchoolPath } from '../lib/data.ts';
@@ -45,6 +47,43 @@ export const CATEGORY_STYLE: Record<IssueCategory, { icon: AppIcon; cls: string 
   furniture: { icon: Desk, cls: 'bg-stone-200 text-stone-700 dark:bg-night-stone-raised dark:text-night-stone-ink' },
   other: { icon: Dots, cls: 'bg-slate-100 text-slate-700' },
 };
+
+/** Kart ve boş hâllerdeki renkli simge kutusu */
+const CATEGORY_TILE: Record<IssueCategory, string> = {
+  repair: 'bg-tile-peach text-tile-peach-ink',
+  cleaning: 'bg-tile-mint text-tile-mint-ink',
+  heating: 'bg-tile-rose text-tile-rose-ink',
+  electric: 'bg-tile-sun text-tile-sun-ink',
+  it: 'bg-tile-sky text-tile-sky-ink',
+  security: 'bg-tile-lilac text-tile-lilac-ink',
+  water: 'bg-tile-sky text-tile-sky-ink',
+  furniture: 'bg-tile-peach text-tile-peach-ink',
+  other: 'bg-slate-200 text-slate-700',
+};
+
+/** Sütunların simgesi, rengi ve boşken ne işe yaradığını anlatan yazı */
+const COLUMN: Record<IssueStatus, { title: string; icon: AppIcon; tile: string; empty: string; hint: string }> = {
+  new: { title: 'Yeni', icon: Inbox, tile: 'bg-tile-rose text-tile-rose-ink', empty: 'Yeni bildirim yok', hint: 'Öğretmenlerin bildirdiği sorunlar önce buraya düşer.' },
+  in_progress: { title: 'İşlemde', icon: Tool, tile: 'bg-tile-sun text-tile-sun-ink', empty: 'İşlemde sorun yok', hint: 'Üstlendiğiniz sorunu buraya sürükleyin.' },
+  resolved: { title: 'Çözüldü · son 7 gün', icon: CheckCircle2, tile: 'bg-tile-mint text-tile-mint-ink', empty: 'Bu hafta çözülen yok', hint: 'Çözülen sorunlar 7 gün burada kalır.' },
+};
+
+const Tile = ({ icon: I, cls, size = 'size-9' }: { icon: AppIcon; cls: string; size?: string }) => (
+  <span className={clsx('grid shrink-0 place-items-center rounded-xl', size, cls)}>
+    <I className={size === 'size-14' ? 'size-6' : 'size-[18px]'} />
+  </span>
+);
+
+/** Kesik çizgili boş alan: simge, başlık ve ne olacağını anlatan cümle */
+function EmptyBox({ icon, cls, title, text }: { icon: AppIcon; cls: string; title: string; text: string }) {
+  return (
+    <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 px-6 py-10 text-center dark:border-white/15">
+      <Tile icon={icon} cls={cls} size="size-14" />
+      <h3 className="mt-4 text-base font-bold text-ink">{title}</h3>
+      <p className="mt-1 max-w-64 text-sm text-slate-500">{text}</p>
+    </div>
+  );
+}
 
 const STATUS_TONE: Record<IssueStatus, 'red' | 'amber' | 'green'> = { new: 'red', in_progress: 'amber', resolved: 'green' };
 
@@ -96,10 +135,10 @@ export function Issues() {
   const toast = useToast();
   const rows = (list.data ?? []).filter((r) => !cat || r.category === cat);
   const weekAgo = Date.now() - 7 * 86400_000;
-  const cols: { status: IssueStatus; title: string; items: SchoolIssue[] }[] = [
-    { status: 'new', title: 'Yeni', items: rows.filter((r) => r.status === 'new').sort((a, b) => Number(b.urgent) - Number(a.urgent)) },
-    { status: 'in_progress', title: 'İşlemde', items: rows.filter((r) => r.status === 'in_progress') },
-    { status: 'resolved', title: 'Çözüldü · son 7 gün', items: rows.filter((r) => r.status === 'resolved' && Date.parse(r.resolvedAt ?? r.updatedAt) > weekAgo) },
+  const cols: { status: IssueStatus; items: SchoolIssue[] }[] = [
+    { status: 'new', items: rows.filter((r) => r.status === 'new').sort((a, b) => Number(b.urgent) - Number(a.urgent)) },
+    { status: 'in_progress', items: rows.filter((r) => r.status === 'in_progress') },
+    { status: 'resolved', items: rows.filter((r) => r.status === 'resolved' && Date.parse(r.resolvedAt ?? r.updatedAt) > weekAgo) },
   ];
   const move = async (id: string, status: IssueStatus) => {
     try {
@@ -109,7 +148,6 @@ export function Issues() {
       toast.error(errorText(err, 'Değiştirilemedi'));
     }
   };
-  const counts = { new: cols[0]!.items.length, in_progress: cols[1]!.items.length };
 
   return (
     <div>
@@ -117,7 +155,7 @@ export function Issues() {
         title="Okul Sorunları"
         description={
           manager
-            ? `Öğretmenlerin bildirdiği sorunlar · ${counts.new} yeni, ${counts.in_progress} işlemde. Kartı sürükleyerek ya da açıp durumunu değiştirin; bildirimi gönderen her adımda haberdar olur.`
+            ? 'Öğretmenlerin bildirdiği arıza, temizlik ve benzeri sorunlar'
             : 'Okuldaki bir sorunu (arıza, temizlik, ısınma…) idareye bildirin; durumunu buradan izleyin.'
         }
         actions={
@@ -147,38 +185,43 @@ export function Issues() {
       {list.isLoading ? (
         <Spinner />
       ) : manager ? (
-        <div className="grid gap-3 lg:grid-cols-3">
-          {cols.map((c) => (
-            <div
-              key={c.status}
-              className="min-h-80 rounded-3xl bg-slate-100/80 p-2.5 dark:bg-white/5"
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                const id = e.dataTransfer.getData('text/plain');
-                if (id) void move(id, c.status);
-              }}
-            >
-              <div className="mb-2 flex justify-between px-2 text-xs font-extrabold text-slate-500">
-                <span>{c.title}</span>
-                <span>{c.items.length}</span>
-              </div>
-              <div className="space-y-2">
-                {c.items.map((r) => (
-                  <IssueCard key={r.id} issue={r} onOpen={() => setParams({ id: r.id })} />
-                ))}
-                {!c.items.length && <div className="px-2 py-6 text-center text-xs text-slate-500">Boş</div>}
-              </div>
-            </div>
-          ))}
+        <div className="grid gap-4 lg:grid-cols-3">
+          {cols.map((c) => {
+            const col = COLUMN[c.status];
+            return (
+              <section
+                key={c.status}
+                aria-label={col.title}
+                className="rounded-3xl bg-slate-100 p-3.5 ring-1 ring-slate-200 lg:min-h-[60vh]"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  const id = e.dataTransfer.getData('text/plain');
+                  if (id) void move(id, c.status);
+                }}
+              >
+                <div className="mb-3 flex items-center gap-3 px-1">
+                  <Tile icon={col.icon} cls={col.tile} />
+                  <h2 className="flex-1 text-base font-bold text-ink">{col.title}</h2>
+                  <span className="rounded-full bg-surface px-3 py-1 text-xs font-extrabold text-ink tabular-nums">{c.items.length}</span>
+                </div>
+                <div className="space-y-2.5">
+                  {c.items.map((r) => (
+                    <IssueCard key={r.id} issue={r} onOpen={() => setParams({ id: r.id })} />
+                  ))}
+                  {!c.items.length && <EmptyBox icon={col.icon} cls={col.tile} title={col.empty} text={cat ? `Seçili konuda (${ISSUE_CATEGORIES[cat]}) kayıt yok.` : col.hint} />}
+                </div>
+              </section>
+            );
+          })}
         </div>
       ) : rows.length ? (
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((r) => (
             <IssueCard key={r.id} issue={r} onOpen={() => setParams({ id: r.id })} showStatus />
           ))}
         </div>
       ) : (
-        <EmptyState icon={<AlertTriangle className="size-6" />} title="Bildiriminiz yok" description="Okulda bir sorun görürseniz “Sorun bildir” ile idareye iletin." />
+        <EmptyBox icon={AlertTriangle} cls="bg-tile-lilac text-tile-lilac-ink" title={cat ? 'Bu konuda bildiriminiz yok' : 'Bildiriminiz yok'} text="Okulda bir sorun görürseniz “Sorun bildir” ile idareye iletin." />
       )}
       {creating && (
         <IssueForm
@@ -204,19 +247,28 @@ function IssueCard({ issue: r, onOpen, showStatus }: { issue: SchoolIssue; onOpe
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/plain', r.id)}
       onClick={onOpen}
-      className={clsx('block w-full rounded-2xl bg-surface p-3 text-left shadow-[0_1px_2px_rgba(28,25,23,0.06)] ring-1 ring-slate-200/70 hover:ring-slate-300', r.urgent && r.status !== 'resolved' && 'shadow-[inset_3px_0_0_#dc2626]')}
+      className={clsx('flex w-full flex-col justify-start rounded-2xl bg-surface p-4 text-left ring-1 ring-slate-200 transition hover:ring-slate-300', r.urgent && r.status !== 'resolved' && 'shadow-[inset_4px_0_0_#dc2626]')}
     >
-      <div className="flex flex-wrap items-center gap-1.5">
-        {r.urgent && r.status !== 'resolved' && <Badge tone="red">Acil</Badge>}
-        <CategoryPill category={r.category} />
-        {showStatus && <Badge tone={STATUS_TONE[r.status]}>{ISSUE_STATUSES[r.status]}</Badge>}
+      <div className="flex items-start gap-3">
+        <Tile icon={CATEGORY_STYLE[r.category].icon} cls={CATEGORY_TILE[r.category]} size="size-10" />
+        <div className="min-w-0 flex-1">
+          <div className="text-base leading-snug font-bold break-words text-ink">{r.location}</div>
+          <div className="text-xs-plus text-slate-500">{ISSUE_CATEGORIES[r.category]}</div>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {r.urgent && r.status !== 'resolved' && <Badge tone="red">Acil</Badge>}
+          {showStatus && <Badge tone={STATUS_TONE[r.status]}>{ISSUE_STATUSES[r.status]}</Badge>}
+        </div>
       </div>
-      <div className="mt-1.5 text-sm font-bold text-ink">
-        {r.location} · <span className="font-semibold">{r.description.length > 70 ? `${r.description.slice(0, 69)}…` : r.description}</span>
-      </div>
-      <div className="mt-1 text-xs text-slate-500">
-        {r.mine ? 'Siz' : r.reporterName} · {ago(r.createdAt)}
-        {r.assigneeName ? ` · ${r.assigneeName} ilgileniyor` : ''}
+      <p className="mt-2.5 line-clamp-2 text-sm text-slate-600">{r.description}</p>
+      <div className="mt-2.5 flex items-center gap-2 text-xs-plus text-slate-500">
+        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-tile-sky text-2xs font-extrabold text-tile-sky-ink">
+          {(r.reporterName ?? '').trim().charAt(0).toLocaleUpperCase('tr-TR')}
+        </span>
+        <span className="min-w-0">
+          {r.mine ? 'Siz' : r.reporterName} · {ago(r.createdAt)}
+          {r.assigneeName ? ` · ${r.assigneeName} ilgileniyor` : ''}
+        </span>
       </div>
       {r.lastMessage && <div className="mt-1.5 truncate rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-white/5">{r.lastMessage}</div>}
     </button>

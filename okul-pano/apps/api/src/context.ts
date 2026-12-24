@@ -146,7 +146,7 @@ export function schoolGuard(permission?: Permission) {
         throw forbidden(`${ended === 'plan' ? 'Abonelik süreniz' : 'Deneme süreniz'} doldu; panel salt okunur. Aboneliği ${ended === 'plan' ? 'yenilemek' : 'başlatmak'} için bizimle iletişime geçin.`);
       }
     }
-    // Paket: Profesyonel özellikler (akıllı tahta, mesleki eğitim, öğrenci takibi, yedek) Temel pakette kapalı. Veri
+    // Paket: Profesyonel özellikler (akıllı tahta, mesleki eğitim, öğrenci işlemleri, yedek) Temel pakette kapalı. Veri
     // silinmez; yalnızca erişim kapanır. Platform yöneticisi okula özel açıp kapatabilir.
     // Eşleşen rotaya bakılır: adresin farklı yazılması (ör. %62oards) kilidi aşamaz
     const segment = (req.routeOptions.url ?? '').split('/')[4];

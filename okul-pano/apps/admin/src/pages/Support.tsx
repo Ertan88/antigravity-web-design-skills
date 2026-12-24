@@ -1,9 +1,9 @@
 import { SUPPORT_AREAS, SUPPORT_KINDS, SUPPORT_STATUSES, type SupportArea, type SupportKind, type SupportStatus, type SupportTicket, errorText } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bug, Bulb, Check, HelpCircle, Lifebuoy2, Lock, MoodSad, Paperclip, Send, X } from '../components/icons.tsx';
+import { ArrowLeft, Bug, Bulb, Check, HelpCircle, Lifebuoy2, Lock, MoodSad, Paperclip, Search, Send, X } from '../components/icons.tsx';
 import { FilterChips, InboxRow, KindIcon, SearchBox, SidePanel } from '../components/platformUi.tsx';
 import { timeAgo } from '../lib/format.ts';
 import { shrinkImage } from '../components/ImageUpload.tsx';
@@ -23,142 +23,202 @@ import { Thread } from './Issues.tsx';
 const KIND_ICON: Record<SupportKind, typeof Bug> = { problem: Bug, suggestion: Bulb, complaint: MoodSad, question: HelpCircle };
 const KIND_TONE: Record<SupportKind, 'red' | 'amber' | 'blue' | 'slate'> = { problem: 'red', suggestion: 'amber', complaint: 'slate', question: 'blue' };
 const STATUS_TONE: Record<SupportStatus, 'red' | 'amber' | 'green'> = { new: 'red', answered: 'amber', resolved: 'green' };
-const when = (iso: string) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
-function TicketTable({ rows, onOpen, platform }: { rows: SupportTicket[]; onOpen: (id: string) => void; platform?: boolean }) {
+const KIND_CARDS: { kind: SupportKind; title: string; text: string }[] = [
+  { kind: 'problem', title: 'Hata bildir', text: 'Çalışmayan ya da yanlış görünen bir şey' },
+  { kind: 'suggestion', title: 'Öneri', text: 'Eklenmesini istediğiniz bir özellik' },
+  { kind: 'complaint', title: 'Şikâyet', text: 'Memnun kalmadığınız bir konu' },
+  { kind: 'question', title: 'Soru', text: 'Nasıl yapıldığını bilmediğiniz bir iş' },
+];
+const KIND_TILE: Record<SupportKind, string> = {
+  problem: 'bg-tile-rose text-tile-rose-ink',
+  suggestion: 'bg-tile-sun text-tile-sun-ink',
+  complaint: 'bg-tile-peach text-tile-peach-ink',
+  question: 'bg-tile-sky text-tile-sky-ink',
+};
+function KindTile({ kind, className = 'size-11' }: { kind: SupportKind; className?: string }) {
+  const I = KIND_ICON[kind];
   return (
-    <div className="overflow-hidden rounded-3xl bg-surface ring-1 ring-slate-200/70">
-      <table className="rt-cards min-w-full text-sm">
-        <thead className="text-left text-2xs font-bold tracking-wide text-slate-400 uppercase">
-          <tr>
-            <th className="px-4 py-2.5">Tür</th>
-            <th className="px-3 py-2.5">Konu</th>
-            {platform && <th className="px-3 py-2.5">Okul</th>}
-            <th className="px-3 py-2.5">Gönderen</th>
-            <th className="px-3 py-2.5">Son hareket</th>
-            <th className="px-3 py-2.5">Durum</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {rows.map((r) => (
-            <tr key={r.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => onOpen(r.id)}>
-              <td className="px-4 py-2.5">
-                <Badge tone={KIND_TONE[r.kind]}>{SUPPORT_KINDS[r.kind]}</Badge>
-              </td>
-              <td className="px-3 py-2.5">
-                <div className="font-bold text-ink">{r.subject}</div>
-                {r.lastMessage && <div className="max-w-md truncate text-xs text-slate-500">{r.lastMessage}</div>}
-              </td>
-              {platform && <td className="px-3 py-2.5 text-slate-600">{r.schoolName}</td>}
-              <td className="px-3 py-2.5 text-slate-600">{r.userName}</td>
-              <td className="px-3 py-2.5 text-xs whitespace-nowrap text-slate-500">{when(r.updatedAt)}</td>
-              <td className="px-3 py-2.5">
-                <Badge tone={STATUS_TONE[r.status]}>{SUPPORT_STATUSES[r.status]}</Badge>
-              </td>
-            </tr>
-          ))}
-          {!rows.length && (
-            <tr>
-              <td colSpan={platform ? 6 : 5} className="h-[52vh] align-middle">
-                <EmptyState icon={<Lifebuoy2 className="size-6" />} title="Henüz talep yok" description="Gönderdiğiniz talepler ve gelen yanıtlar burada listelenir. Yeni talep için sağ üstteki düğmeyi kullanın." />
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+    <span className={clsx('grid shrink-0 place-items-center rounded-xl', KIND_TILE[kind], className)}>
+      <I className="size-5" />
+    </span>
   );
 }
 
-function TicketDialog({ id, base, platform, onClose }: { id: string; base: string; platform?: boolean; onClose: () => void }) {
+/** Sağdaki yazışma: başlık, iletiler ve yanıt kutusu */
+function Conversation({ id, base, onBack }: { id: string; base: string; onBack: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const key = ['support', base, id];
   const q = useQuery({ queryKey: key, queryFn: () => api<SupportTicket>(`${base}/${id}`) });
   const [reply, setReply] = useState('');
   const [busy, setBusy] = useState(false);
-  const send = async (method: 'POST' | 'PATCH', url: string, body: unknown) => {
+  const t = q.data;
+  const count = t?.messages?.length ?? 0;
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (end.current) end.current.scrollTop = end.current.scrollHeight;
+  }, [count]);
+  const send = async () => {
+    if (!reply.trim() || busy) return;
     setBusy(true);
     try {
-      qc.setQueryData(key, await api<SupportTicket>(url, { method, body }));
+      qc.setQueryData(key, await api<SupportTicket>(`${base}/${id}/messages`, { method: 'POST', body: { body: reply } }));
+      setReply('');
       void qc.invalidateQueries({ queryKey: ['support', base, 'list'] });
-      return true;
     } catch (err) {
       toast.error(errorText(err, 'Gönderilemedi'));
-      return false;
     } finally {
       setBusy(false);
     }
   };
-  const t = q.data;
-  const messages = (t?.messages ?? []).map((m) => ({ ...m, userName: m.fromPlatform ? 'Okul Yayın Destek' : m.userName }));
+  const back = (
+    <button type="button" aria-label="Taleplere dön" onClick={onBack} className="-ml-2 grid size-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 lg:hidden">
+      <ArrowLeft className="size-5" />
+    </button>
+  );
+  if (!t)
+    return (
+      <div className="p-5">
+        {back}
+        {q.isError ? <Alert tone="red">{errorText(q.error, 'Talep açılamadı')}</Alert> : <Spinner />}
+      </div>
+    );
+  const messages = (t.messages ?? []).map((m) => ({ ...m, userName: m.fromPlatform ? 'Okul Yayın Destek' : m.userName }));
   return (
-    <Modal open onClose={onClose} size="lg" title={t?.subject ?? 'Talep'} description={t ? `${SUPPORT_KINDS[t.kind]} · ${SUPPORT_AREAS[t.area]}${platform ? ` · ${t.schoolName} · ${t.userName}` : ''}` : undefined}>
-      {!t ? (
-        <Spinner />
-      ) : (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Badge tone={STATUS_TONE[t.status]}>{SUPPORT_STATUSES[t.status]}</Badge>
-            {platform && t.status !== 'resolved' && (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void send('PATCH', `${base}/${id}`, { status: 'resolved' })}>
-                Çözüldü olarak kapat
-              </Button>
-            )}
-          </div>
-          <Thread messages={messages} />
-          {messages
-            .filter((m) => m.attachmentUrl)
-            .map((m) => (
-              <a key={m.id} href={m.attachmentUrl!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 underline">
-                <Paperclip className="size-3.5" /> Ek görüntü
-              </a>
-            ))}
-          <div className="flex gap-2">
-            <Input value={reply} maxLength={2000} placeholder="Yanıt yazın…" onChange={(e) => setReply(e.target.value)} />
-            <Button icon={<Send className="size-4" />} loading={busy} disabled={!reply.trim()} onClick={() => void send('POST', `${base}/${id}/messages`, { body: reply }).then((ok) => ok && setReply(''))}>
-              Gönder
-            </Button>
+    <>
+      <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-4">
+        {back}
+        <KindTile kind={t.kind} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg leading-snug font-bold break-words text-ink">{t.subject}</h2>
+          <div className="text-xs-plus text-slate-500">
+            {SUPPORT_KINDS[t.kind]} · {SUPPORT_AREAS[t.area]} · {t.userName}
           </div>
         </div>
-      )}
-    </Modal>
+        <Badge tone={STATUS_TONE[t.status]}>{SUPPORT_STATUSES[t.status]}</Badge>
+      </div>
+      <div ref={end} className="min-h-60 flex-1 space-y-3 overflow-y-auto p-5">
+        <Thread messages={messages} />
+        {messages
+          .filter((m) => m.attachmentUrl)
+          .map((m) => (
+            <a key={m.id} href={m.attachmentUrl!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 underline">
+              <Paperclip className="size-3.5" /> Ek görüntü
+            </a>
+          ))}
+      </div>
+      <form
+        className="flex gap-2 border-t border-slate-200 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
+        <Input value={reply} maxLength={2000} placeholder="Yanıt yazın…" aria-label="Yanıt" onChange={(e) => setReply(e.target.value)} />
+        <Button type="submit" icon={<Send className="size-4" />} loading={busy} disabled={!reply.trim()}>
+          Gönder
+        </Button>
+      </form>
+    </>
   );
 }
 
-/** Okul: Platforma Yaz (yalnızca okul müdürü ve yöneticiler) */
+/** Okul: Platforma Yaz. Solda talepler, sağda yazışma; seçili talep yokken türü seçilen dört kart */
 export function SupportPage() {
   const { school, can } = useAuth();
   const base = useSchoolPath('support');
   const [params, setParams] = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<SupportKind | null>(null);
+  const [query, setQuery] = useState('');
   // Herkes yazar; müdür, müdür yardımcıları ve "Platforma yazar" yetkisi verilenler okulun bütün taleplerini görür
   const manager = school?.role === 'owner' || school?.role === 'admin' || can('support.contact');
   const list = useQuery({ queryKey: ['support', base, 'list'], queryFn: () => api<SupportTicket[]>(base) });
+  const all = list.data ?? [];
+  const q = query.trim().toLocaleLowerCase('tr');
+  const rows = q ? all.filter((r) => [r.subject, r.lastMessage, r.userName].some((x) => (x ?? '').toLocaleLowerCase('tr').includes(q))) : all;
+  const openId = params.get('id');
   return (
     <div>
       <PageHeader
         title="Platforma Yaz"
-        description={`Okul Yayın ekibine hata, öneri, şikâyet ya da soru gönderin. Yanıt geldiğinde telefonunuza ve bildirim kutunuza haber gelir.${manager ? '' : ' Talepleriniz yalnızca size ve Okul Yayın ekibine görünür.'}`}
+        description={`Okul Yayın ekibine yazın; yanıt gelince telefonunuza ve bildirim kutunuza haber gelir.${manager ? '' : ' Talepleriniz yalnızca size ve Okul Yayın ekibine görünür.'}`}
         actions={
-          <Button icon={<Send className="size-4" />} onClick={() => setCreating(true)}>
+          <Button icon={<Send className="size-4" />} onClick={() => setCreating('problem')}>
             Yeni talep
           </Button>
         }
       />
-      {/* Liste alanı talep yokken de yerinde durur: sütun başlıkları ve boş satır */}
-      {list.isLoading ? <Spinner /> : <TicketTable rows={list.data ?? []} onOpen={(id) => setParams({ id })} />}
-      {creating && <NewTicket base={base} onClose={() => setCreating(false)} onCreated={(id) => setParams({ id })} />}
-      {params.get('id') && <TicketDialog id={params.get('id')!} base={base} onClose={() => setParams({})} />}
+      <div className="overflow-hidden rounded-3xl bg-surface ring-1 ring-slate-200 lg:grid lg:h-[max(520px,calc(100dvh-250px))] lg:grid-cols-[340px_minmax(0,1fr)]">
+        {/* Telefonda önce liste, talep açılınca yazışma görünür */}
+        <div className={clsx('flex min-h-0 flex-col border-slate-200 lg:border-r', openId && 'max-lg:hidden')}>
+          <label className="relative m-4 mb-2 block">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Taleplerde ara…" aria-label="Taleplerde ara" className="pl-10" />
+          </label>
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 pb-4">
+            {list.isLoading ? (
+              <Spinner />
+            ) : list.isError ? (
+              <Alert tone="red">{errorText(list.error, 'Talepler alınamadı')}</Alert>
+            ) : rows.length ? (
+              rows.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-current={openId === r.id || undefined}
+                  onClick={() => setParams({ id: r.id })}
+                  className={clsx('flex w-full items-center gap-3 rounded-2xl p-3 text-left transition', openId === r.id ? 'bg-slate-100' : 'hover:bg-slate-50')}
+                >
+                  <KindTile kind={r.kind} className="size-10" />
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-sm leading-snug font-bold text-ink">{r.subject}</span>
+                    <span className="block truncate text-xs text-slate-500">{r.lastMessage ?? r.userName}</span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-2xs text-slate-500">{timeAgo(r.updatedAt)}</span>
+                    <Badge tone={STATUS_TONE[r.status]}>{SUPPORT_STATUSES[r.status]}</Badge>
+                  </span>
+                </button>
+              ))
+            ) : (
+              <div className="flex flex-col items-center justify-center px-4 py-10 text-center lg:h-full">
+                <div className="text-base font-bold text-ink">{q ? 'Bu aramaya uyan talep yok' : 'Henüz talep yok'}</div>
+                <p className="text-sm text-slate-500">{q ? 'Başka bir sözcükle arayın.' : 'Gönderdikleriniz burada listelenir.'}</p>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className={clsx('flex min-h-0 min-w-0 flex-col', !openId && 'max-lg:border-t max-lg:border-slate-200')}>
+          {openId ? (
+            <Conversation key={openId} id={openId} base={base} onBack={() => setParams({})} />
+          ) : (
+            <div className="m-auto w-full max-w-2xl p-5 sm:p-10">
+              <h2 className="text-xl font-extrabold tracking-tight text-ink">Size nasıl yardımcı olalım?</h2>
+              <p className="mt-1 text-sm text-slate-500">Türünü seçin, form hazır açılsın.</p>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {KIND_CARDS.map((k) => (
+                  <button key={k.kind} type="button" onClick={() => setCreating(k.kind)} className="flex flex-col items-start rounded-2xl p-5 text-left ring-1 ring-slate-200 transition hover:bg-slate-50 hover:ring-slate-300">
+                    <KindTile kind={k.kind} />
+                    <span className="mt-4 text-base font-bold text-ink">{k.title}</span>
+                    <span className="text-sm text-slate-500">{k.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+      {creating && <NewTicket base={base} kind={creating} onClose={() => setCreating(null)} onCreated={(id) => setParams({ id })} />}
     </div>
   );
 }
 
-function NewTicket({ base, onClose, onCreated }: { base: string; onClose: () => void; onCreated: (id: string) => void }) {
+function NewTicket({ base, kind, onClose, onCreated }: { base: string; kind: SupportKind; onClose: () => void; onCreated: (id: string) => void }) {
   const { schoolId } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
-  const [v, setV] = useState({ kind: 'problem' as SupportKind, area: 'other' as SupportArea, subject: '', body: '', attachmentUrl: null as string | null });
+  const [v, setV] = useState({ kind, area: 'other' as SupportArea, subject: '', body: '', attachmentUrl: null as string | null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);

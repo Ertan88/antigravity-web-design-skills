@@ -13,6 +13,7 @@ import { useToast } from '../components/Toast.tsx';
 import { Alert, Button, Card, DELETE_TONE, DeleteButton, EmptyState, Field, Input, Modal, PageHeader, Segmented, Select, Spinner, Textarea, Toggle } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
+import { BOARD_SETTINGS_SECTIONS } from '../lib/nav.ts';
 import { useList, useSchool, useSchoolPath, type ClassGroup, type School } from '../lib/data.ts';
 import { formatDateTime, timeAgo } from '../lib/format.ts';
 
@@ -1488,7 +1489,7 @@ export function BoardsPage() {
   const canFaults = manager || Boolean(me && schoolInfo.data?.settings.boardFaultContacts?.includes(me.user.id));
   // Eski bildirim bağlantıları (?sekme=arizalar) da Arızalar'ı açar
   const { bolum } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const asked = bolum ?? params.get('sekme');
   const tab = (Object.keys(TABS) as Tab[]).find((k) => TABS[k].path && TABS[k].path === asked) ?? 'boards';
   const [historyTab, setHistoryTab] = useState<'log' | JobHistoryGroup>('log');
@@ -1566,7 +1567,8 @@ export function BoardsPage() {
     );
   };
   const [noticeOpen, setNoticeOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<BoardSettingsTab>('open');
+  const settingsSection = BOARD_SETTINGS_SECTIONS.find((x) => x.key === params.get('bolum')) ?? BOARD_SETTINGS_SECTIONS[0]!;
+  const settingsTab = settingsSection.key;
   const [fileOpen, setFileOpen] = useState(false);
   // Tasarım A: özet satırları; "Değiştir" yalnızca o parçayı açar. Kaydet, bir şey değişince çıkar
   const [part, setPart] = useState<FormPart | null>(null);
@@ -1768,8 +1770,8 @@ export function BoardsPage() {
   return (
     <div>
       <PageHeader
-        title={TABS[tab].title}
-        description={tab === 'boards' ? 'Tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmen, katın nöbetçisi ve idare telefonla karekodu okutarak açar.' : undefined}
+        title={tab === 'settings' ? settingsSection.label : TABS[tab].title}
+        description={tab === 'settings' ? settingsSection.hint : tab === 'boards' ? 'Tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmen, katın nöbetçisi ve idare telefonla karekodu okutarak açar.' : undefined}
       />
 
       {tab === 'faults' && canFaults && <FaultList onChanged={() => void refresh()} />}
@@ -1910,69 +1912,52 @@ export function BoardsPage() {
       )}
 
       {tab === 'settings' && manager && (
-        // Düzen (A): solda başlıklar, sağda seçili bölüm (Genel Ayarlar sayfasıyla aynı); telefonda açılır seçim
-        <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <nav aria-label="Tahta ayar bölümleri" className="grid content-start gap-1 lg:sticky lg:top-20">
-            <div className="lg:hidden">
-              <Select value={settingsTab} onChange={(e) => setSettingsTab(e.target.value as BoardSettingsTab)} aria-label="Ayar bölümü">
-                {BOARD_SETTINGS_TABS.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            {BOARD_SETTINGS_TABS.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setSettingsTab(t.key)}
-                aria-current={settingsTab === t.key ? 'page' : undefined}
-                className={clsx(
-                  'hidden rounded-xl px-3 py-2 text-left transition-colors lg:block',
-                  settingsTab === t.key ? 'bg-ink text-surface' : 'text-slate-600 hover:bg-slate-100 dark:hover:bg-white/5',
-                )}
-              >
-                <span className="block text-sm font-bold">{t.label}</span>
-                <span className={clsx('block text-xs', settingsTab === t.key ? 'text-surface/70' : 'text-slate-400')}>{t.hint}</span>
-              </button>
-            ))}
-          </nav>
+        // Bölümler sol menüde (Akıllı Tahtalar › Ayarlar altında); telefonda sayfada seçim kutusu var
+        <div>
+          <div className="mb-5 lg:hidden">
+            <Select value={settingsTab} onChange={(e) => setParams({ bolum: e.target.value }, { replace: true })} aria-label="Ayar bölümü">
+              {BOARD_SETTINGS_SECTIONS.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          </div>
           <div className="grid min-w-0 content-start gap-5">
-            {settingsTab === 'open' && (
+            {settingsTab === 'acma' && (
               <>
                 <RulesCard />
                 <BioUnlockCard />
                 <AfterHoursCard />
               </>
             )}
-            {settingsTab === 'look' && (
+            {settingsTab === 'kilit-ekrani' && (
               <>
                 <LockLookCard />
                 <LockPanoCard />
               </>
             )}
-            {settingsTab === 'update' && <ChannelCard />}
-            {settingsTab === 'sound' && (
+            {settingsTab === 'guncelleme' && <ChannelCard />}
+            {settingsTab === 'ses' && (
               <>
                 <VolumeCard />
                 <NoiseCard />
               </>
             )}
-            {settingsTab === 'security' && (
+            {settingsTab === 'guvenlik' && (
               <>
                 <UsbCard />
                 <PanelKeysCard />
                 <CleanSessionsCard />
               </>
             )}
-            {settingsTab === 'faults' && (
+            {settingsTab === 'ariza' && (
               <>
                 <FaultContactsCard />
                 <OutdoorCard options={options.data} onSaved={() => void options.refetch()} />
               </>
             )}
-            {settingsTab === 'setup' && (
+            {settingsTab === 'kurulum' && (
               <>
                 <EnrollCard />
                 <GrubCard />
@@ -2134,13 +2119,3 @@ function BoardActions({ board, manager, pending, onLock, onUnlock, onShutdown, o
   );
 }
 
-type BoardSettingsTab = 'open' | 'look' | 'sound' | 'security' | 'faults' | 'setup' | 'update';
-const BOARD_SETTINGS_TABS: { key: BoardSettingsTab; label: string; hint: string }[] = [
-  { key: 'open', label: 'Açma ve kilit', hint: 'Kim açar, parmak izi, ders sonrası' },
-  { key: 'look', label: 'Kilit ekranı', hint: 'Arka plan, pano bilgileri' },
-  { key: 'sound', label: 'Ses ve gürültü', hint: 'Ses sınırı, gürültü uyarısı' },
-  { key: 'security', label: 'Güvenlik', hint: 'USB bellek, klavye, hesaplar' },
-  { key: 'faults', label: 'Arıza ve nöbet', hint: 'Arıza sorumluları, nöbet yerleri' },
-  { key: 'setup', label: 'Kurulum', hint: 'Toplu kurulum, açılış menüsü şifresi, kurulum komutu' },
-  { key: 'update', label: 'Güncelleme', hint: 'Kanal: kararlı ya da deneme' },
-];

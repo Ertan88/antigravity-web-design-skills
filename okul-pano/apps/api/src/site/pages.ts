@@ -12,7 +12,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** Paketlerin içeriği (`packages/shared/src/features.ts` ile aynı ayrım). Fiyat satış başlayınca eklenir. */
 const PLAN_ITEMS = {
   basic: ['Koridor panosu: zil, şu an derste, nöbetçiler', 'Duyuru, kayan yazı, sınav sayacı', 'Ders programı, nöbet, izin ve görevlendirme', 'Sınav ve çalışma takvimi, okul sorunları', 'Mobil uygulama (bütün öğretmenler)'],
-  pro: ['Temel paketteki her şey', 'Akıllı tahta kilidi (Pardus)', 'Öğrenci takibi: gözlem, ayın öğrencisi, rehberlik', 'İşletmelerde mesleki eğitim', 'Okul yedeği'],
+  pro: ['Temel paketteki her şey', 'Akıllı tahta kilidi (Pardus)', 'Öğrenci işlemleri: gözlem, ayın öğrencisi, rehberlik', 'İşletmelerde mesleki eğitim', 'Okul yedeği'],
 };
 
 const MARK = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="15" fill="#0E5E66"/><rect x="9" y="16" width="46" height="30" rx="7" fill="none" stroke="#fff" stroke-width="3.5"/><rect x="15" y="22" width="7" height="18" rx="2" fill="#fff"/><rect x="25" y="22" width="24" height="18" rx="2.5" fill="#fff"/><path d="M34 26.5 L41.5 31 L34 35.5 Z" fill="#0E5E66"/><circle cx="52" cy="15" r="5.5" fill="#F5B83D" stroke="#0E5E66" stroke-width="3"/><rect x="25" y="50" width="14" height="3.5" rx="1.75" fill="#fff"/></svg>`;
@@ -243,7 +243,7 @@ function homeBody(i: SiteInfo): string {
   <div class="center"><div class="kick">Paketler</div><h2 style="margin-top:8px">Temel ve Profesyonel</h2><p class="lead" style="margin-top:10px">Denemede okul yedeği dışındaki bütün özellikler açıktır. Fiyat için bizimle iletişime geçin.</p></div>
   <div class="grid3 swipe prices">
     ${priceCard({ name: 'Temel', amount: 'Teklif', unit: 'okul başına', desc: 'Pano ve okulun günlük işleri.', items: PLAN_ITEMS.basic, href: trialHref(i), cta: trialText(i, true) })}
-    ${priceCard({ name: 'Profesyonel', tag: 'En kapsamlı', amount: 'Teklif', unit: 'okul başına', desc: 'Temel paketin yanında akıllı tahta ve öğrenci takibi.', items: PLAN_ITEMS.pro, best: true, href: trialHref(i), cta: trialText(i, true) })}
+    ${priceCard({ name: 'Profesyonel', tag: 'En kapsamlı', amount: 'Teklif', unit: 'okul başına', desc: 'Temel paketin yanında akıllı tahta ve öğrenci işlemleri.', items: PLAN_ITEMS.pro, best: true, href: trialHref(i), cta: trialText(i, true) })}
     ${priceCard({ name: 'Kurum', amount: 'Teklif', unit: 'birden çok okul', desc: 'Kampüs, kolej ve okul grupları için.', items: ['Profesyonel paketteki her şey', 'Okullar arası tek giriş', 'Toplu kurulum ve eğitim'], href: '/iletisim?konu=quote', cta: 'Teklif iste' })}
   </div>
 </div></section>`;

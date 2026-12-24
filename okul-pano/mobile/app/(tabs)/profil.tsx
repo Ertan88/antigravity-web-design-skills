@@ -228,7 +228,7 @@ export default function Menu() {
     });
   }
 
-  // Gruplar web paneliyle aynı ad ve sırada: Dijital Pano · Eğitim Planlaması · Personel · Öğrenci takibi · Mesleki eğitim ·
+  // Gruplar web paneliyle aynı ad ve sırada: Dijital Pano · Eğitim Planlaması · Personel · Öğrenci işlemleri · Mesleki eğitim ·
   // İletişim · Yönetim ve Ayarlar. Boş kalan grup görünmez.
   if (role !== 'platform') {
     const add = (title: string, items: (Item | false | undefined)[]) => {
@@ -282,7 +282,7 @@ export default function Menu() {
         to: role === 'teacher' ? '/izinlerim' : '/izin',
       },
     ]);
-    add('Öğrenci takibi', [
+    add('Öğrenci işlemleri', [
       (managerial || isTeacher || counsel) && { title: 'Gözlem', subtitle: 'Öğrencilere artı / eksi, öğrenci kartları', icon: 'clipboard-outline', to: '/gozlem', feature: 'conduct' },
       (managerial || counsel) && { title: 'Rehberlik uyarıları', subtitle: 'Kısa sürede çok eksi alan öğrenciler', icon: 'heart-outline', to: '/rehberlik', feature: 'conduct' },
       { title: 'Doğum günleri', subtitle: 'Bugün doğum günü olan öğrenciler', icon: 'gift-outline', to: '/dogum-gunleri' },

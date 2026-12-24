@@ -1,4 +1,5 @@
 import type { Feature, Permission, SchoolSettings } from '@okulpano/shared';
+import type { SettingsTab } from '../components/SettingsLink.tsx';
 import { useAuth } from './auth.tsx';
 import {
   AlertTriangle,
@@ -46,6 +47,12 @@ export interface NavItem {
   badge?: 'coverOpen' | 'boardFaults';
   /** Menü aramasında adın yanında aranan sözcükler */
   keywords?: string;
+  /** Sayfanın kendi bölümleri: menüde öğenin altında açılır; adres "sayfa?anahtar=bölüm" (ilk bölüm varsayılan) */
+  sub?: { param: string; items: { key: string; label: string; keywords: string; when?: NavItem['when'] }[] };
+  /** Menüde satırı yok; başlık ve üst çubuk için adı durur */
+  hidden?: boolean;
+  /** Bu adreste de seçili görünür (menüde satırı olmayan bağlı sayfa) */
+  also?: string;
   /** Bölümde tek satır kaldıysa gösterilecek ad (ör. paket kilitliyken "Akıllı Tahtalar") */
   soloLabel?: string;
   /** Paket özelliği: okulun paketinde yoksa menüde kilitli görünür, sayfa yerine tanıtım kartı açılır */
@@ -62,6 +69,31 @@ export interface NavItem {
 /** Menünün alt bölgesinin adı (menüde ve sayfa üst başlığında) */
 export const ADMIN_ZONE = 'Yönetim ve Ayarlar';
 
+/** Genel Ayarlar'ın bölümleri: `/ayarlar?sekme=` */
+export const SETTINGS_SECTIONS: { key: SettingsTab; label: string; hint: string; keywords: string; when?: NavItem['when'] }[] = [
+  { key: 'okul', label: 'Okul', hint: 'Ad, logo, konum ve KVKK', keywords: 'okul adı türü kurum kodu logo il ilçe konum hava durumu kvkk aydınlatma örnek veri yedek' },
+  { key: 'gorev', label: 'Görev Dağılımı', hint: 'Göreve göre önerilen hesap rolü', keywords: 'bildirim onay izin nöbet sorun sorumlu rol görev eşleştirme görevlendirme akıllı tahta sorumlusu arıza' },
+  { key: 'moduller', label: 'Modüller', hint: 'Duyuru onayı, mesleki eğitim ve taşımalı eğitim', keywords: 'modül duyuru onayı mesleki eğitim işletme staj taşımalı eğitim servis' },
+  { key: 'takvim', label: 'Takvim ve Zil', hint: 'MEB takvimi, arife ve öğle arası', keywords: 'meb tatil arife yarım gün son zil öğle arası teneffüs' },
+  { key: 'ogrenci', label: 'Öğrenci İşlemleri', hint: 'Saklama süresi ve rehberlik uyarısı', keywords: 'gözlem saklama süresi kvkk rehberlik uyarı eksi öğrenci takibi' },
+  { key: 'mesleki', label: 'Mesleki Eğitim', hint: 'Koordinatör, staj ve alanlar', keywords: 'staj koordinatör müdür yardımcısı program adı teknik atp alan meslek öğretmeni branş' },
+  { key: 'pano', label: 'Pano ve Yayın', hint: 'Özel günler ve kayan yazı', keywords: 'özel gün mesaj rss günün sözü hava uyarısı bugün tarihte' },
+  { key: 'destek', label: 'Destek', hint: 'Okul Yayın ekibine süreli erişim', keywords: 'erişim platform yardım' },
+];
+for (const s of SETTINGS_SECTIONS) if (s.key !== 'mesleki') s.when = (_s, who) => who.can('settings.manage');
+
+/** Akıllı tahta ayarlarının bölümleri: `/akilli-tahtalar/ayarlar?bolum=` */
+export type BoardSettingsTab = 'acma' | 'kilit-ekrani' | 'ses' | 'guvenlik' | 'ariza' | 'kurulum' | 'guncelleme';
+export const BOARD_SETTINGS_SECTIONS: { key: BoardSettingsTab; label: string; hint: string; keywords: string }[] = [
+  { key: 'acma', label: 'Açma ve Kilit', hint: 'Kim açar, parmak izi ve ders sonrası', keywords: 'kim açar parmak izi karekod ders sonrası' },
+  { key: 'kilit-ekrani', label: 'Kilit Ekranı', hint: 'Arka plan ve pano bilgileri', keywords: 'arka plan tema pano bilgileri' },
+  { key: 'ses', label: 'Ses ve Gürültü', hint: 'Ses sınırı ve gürültü uyarısı', keywords: 'ses sınırı mikrofon uyarı' },
+  { key: 'guvenlik', label: 'Güvenlik', hint: 'USB bellek, klavye ve hesaplar', keywords: 'usb bellek klavye tuş hesap şifre' },
+  { key: 'ariza', label: 'Arıza ve Nöbet', hint: 'Arıza sorumluları ve nöbet yerleri', keywords: 'arıza sorumlu nöbet yeri kat' },
+  { key: 'kurulum', label: 'Kurulum', hint: 'Toplu kurulum, açılış menüsü şifresi ve kurulum komutu', keywords: 'kurulum komutu anahtar açılış menüsü şifresi' },
+  { key: 'guncelleme', label: 'Güncelleme', hint: 'Kararlı ya da deneme kanalı', keywords: 'kanal kararlı deneme sürüm' },
+];
+
 export interface NavGroup {
   title: string;
   /** Ana bölüm sütunundaki simge */
@@ -72,7 +104,7 @@ export interface NavGroup {
 }
 
 /**
- * Menü iki bölgedir. Günlük İşler: Dijital Pano · Akıllı Tahtalar · Eğitim Planlaması · Personel · Öğrenci Takibi ·
+ * Menü iki bölgedir. Günlük İşler: Dijital Pano · Akıllı Tahtalar · Eğitim Planlaması · Personel · Öğrenci İşlemleri ·
  * Mesleki Eğitim · İletişim. Yönetim ve Ayarlar: Kişiler ve Yetkiler · Tanımlamalar · Genel Ayarlar · Etkinlik Geçmişi.
  * Yetkisi olmayan kişide boş kalan grup görünmez.
  */
@@ -132,7 +164,7 @@ export const NAV: NavGroup[] = [
       { to: '/akilli-tahtalar/toplu-isler', feature: 'boards', label: 'Toplu İşler', icon: ListChecks, when: boardsVisible, lockedWhen: () => false },
       { to: '/akilli-tahtalar/gecmis', feature: 'boards', label: 'Geçmiş', icon: History, when: boardsVisible, lockedWhen: () => false },
       { to: '/akilli-tahtalar/kullanim', feature: 'boards', label: 'Kullanım', icon: Gauge, when: boardsVisible, lockedWhen: () => false },
-      { to: '/akilli-tahtalar/ayarlar', feature: 'boards', label: 'Ayarlar', icon: Settings, when: boardsVisible, lockedWhen: () => false },
+      { to: '/akilli-tahtalar/ayarlar', sub: { param: 'bolum', items: BOARD_SETTINGS_SECTIONS }, feature: 'boards', label: 'Ayarlar', icon: Settings, when: boardsVisible, lockedWhen: () => false },
     ],
   },
   {
@@ -158,7 +190,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: 'Öğrenci Takibi',
+    title: 'Öğrenci İşlemleri',
     icon: GraduationCap,
     items: [
       { to: '/ogrenciler', label: 'Öğrenciler', icon: Cake, permission: 'students.manage' },
@@ -208,8 +240,8 @@ export const NAV: NavGroup[] = [
       // Herkes bildirir; idare pano görünümünde yönetir
       { to: '/sorunlar', label: 'Okul Sorunları', icon: AlertTriangle },
       // Herkes yazar (öğretmen yalnızca kendi taleplerini görür)
-      { to: '/platforma-yaz', label: 'Platforma Yaz', icon: Lifebuoy2 },
-      { to: '/yardim', label: 'Yardım', icon: HelpCircle },
+      { to: '/platforma-yaz', hidden: true, label: 'Platforma Yaz', icon: Lifebuoy2 },
+      { to: '/yardim', also: '/platforma-yaz', keywords: 'platforma yaz destek soru hata öneri şikâyet', label: 'Yardım', icon: HelpCircle },
     ],
   },
   // Yönetim ve ayarlar bölgesi: ince ayırıcının altında; tek sayfalı bölümler doğrudan bağlantıdır
@@ -239,7 +271,7 @@ export const NAV: NavGroup[] = [
     icon: Settings,
     zone: 'admin',
     items: [
-      { to: '/ayarlar', label: 'Genel Ayarlar', icon: Settings, keywords: 'okul logo modül destek yedek kvkk görev dağılımı', when: (_s, who) => who.can('settings.manage') || Boolean(who.internship?.manage) },
+      { to: '/ayarlar', label: 'Genel Ayarlar', sub: { param: 'sekme', items: SETTINGS_SECTIONS }, icon: Settings, keywords: 'okul logo modül destek yedek kvkk görev dağılımı', when: (_s, who) => who.can('settings.manage') || Boolean(who.internship?.manage) },
     ],
   },
   {

@@ -421,7 +421,7 @@ Zayıf TV işlemcilerinde edinilen dersler:
   atlar. Gelemeyen görevli çizelgede kutunun sağındaki kırmızı × ile çıkarılır ("Geri al" bildirimi çıkar). Nöbet sayıları yalnızca Nöbet dengesi
   (istatistik) bölümünde görünür; çizelgedeki seçim listesinde ad yanında sayı yazılmaz.
 - **Paketler (Temel / Profesyonel):** Pakete bağlı özellikler `packages/shared/src/features.ts` dosyasındadır
-  (`boards` akıllı tahta kilidi, `internship` mesleki eğitim, `conduct` öğrenci takibi, `backup` okul yedeği).
+  (`boards` akıllı tahta kilidi, `internship` mesleki eğitim, `conduct` öğrenci işlemleri, `backup` okul yedeği).
   Ücretsiz denemede okul yedeği dışında hepsi açıktır; Temel'de hepsi kapalıdır. Platform yöneticisi bir özelliği tek
   bir okula açıp kapatabilir (`featureOverrides`). Pakete bağlı yeni bir sayfa eklenince:
   - sunucuda yolu `FEATURE_ROUTES` ile korunur (`schoolGuard` 403 `feature_locked` döner),

@@ -171,3 +171,7 @@ export const Filter = wrap(T.IconFilter, 'Filter');
 export const Zap = wrap(T.IconBolt, 'Zap');
 export const Receipt = wrap(T.IconReceipt, 'Receipt');
 export const PackageIcon = wrap(T.IconPackage, 'PackageIcon');
+export const Rocket = wrap(T.IconRocket, 'Rocket');
+export const ShieldLock = wrap(T.IconShieldLock, 'ShieldLock');
+export const Tv = wrap(T.IconDeviceTv, 'Tv');
+export const Briefcase = wrap(T.IconBriefcase, 'Briefcase');
