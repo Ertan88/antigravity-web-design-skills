@@ -14,6 +14,7 @@ import {
   validations,
   type SheetIssue,
 } from '../excel.ts';
+import { tableEnd } from './signatures.ts';
 import { clearRows, excelDate, openTemplate, putRow, sheetTitle, takeRow } from './template.ts';
 
 /*
@@ -173,7 +174,11 @@ export async function parseDutiesWorkbook(data: Buffer): Promise<{
 
   const matrix = findMatrix(ws);
   if (matrix) {
-    for (let r = matrix.row + 1; r <= ws.rowCount; r++) {
+    // Üç ya da daha çok günü dolu satır nöbet satırıdır; imza bölümünde yan yana bu kadar ad olmaz
+    const isTableRow = (r: number) =>
+      Boolean(cellText(ws.getRow(r).getCell(matrix.areaCol).value)) && [...matrix.days.keys()].filter((c) => cellText(ws.getRow(r).getCell(c).value)).length >= 3;
+    const end = tableEnd(ws, matrix.row + 1, { isTableRow });
+    for (let r = matrix.row + 1; r <= end; r++) {
       const row = ws.getRow(r);
       const area = tidyName(cellText(row.getCell(matrix.areaCol).value));
       const cells = [...matrix.days].flatMap(([col, day]) => {
@@ -239,7 +244,25 @@ export async function parseDutiesWorkbook(data: Buffer): Promise<{
   // Gün hücresi yalnızca bloğun ilk satırına yazılmış olabilir (birleştirilmemiş): aşağı doğru taşınır
   let lastDay: number | null = null;
 
-  for (let r = dataStart; r <= ws.rowCount; r++) {
+  // Tablonun altındaki imzacılar okunmaz. Gün adı ya da sıra no taşıyan satır kesin olarak tabloya aittir.
+  const text = (r: number, c: number) => cellText(ws.getRow(r).getCell(c).value);
+  const areasSeen = new Set<string>();
+  const isTableRow = (r: number) => {
+    const hasNo = Array.from({ length: Math.max(0, cols.teacher! - cols.weekday! - 1) }, (_, i) => text(r, cols.weekday! + 1 + i)).some((t) => /^\d{1,2}[.)]?$/.test(t));
+    const own = weekdayOf(text(r, cols.weekday!)) !== null || hasNo;
+    if (own) areasSeen.add(fold(text(r, cols.area!)));
+    return own;
+  };
+  const end = tableEnd(ws, dataStart, {
+    isTableRow,
+    isKnownRow: (r) => {
+      const area = fold(text(r, cols.area!));
+      return Boolean(area) && areasSeen.has(area);
+    },
+    gapEnds: true,
+  });
+
+  for (let r = dataStart; r <= end; r++) {
     const row = ws.getRow(r);
     const dayText = cellText(row.getCell(cols.weekday!).value);
     // Çizelgenin altındaki açıklamalar ("1 . Bu nöbet çizelgesi … tarihinden itibaren geçerlidir.")

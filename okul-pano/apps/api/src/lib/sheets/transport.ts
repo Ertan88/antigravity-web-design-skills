@@ -14,7 +14,8 @@ import {
   validations,
   type SheetIssue,
 } from '../excel.ts';
-import { MONTHS, SUPERVISOR_ALIASES, titleTextOf } from './duties.ts';
+import { MONTHS, SUPERVISOR_ALIASES, titleTextOf, weekdayOf } from './duties.ts';
+import { tableEnd } from './signatures.ts';
 import { clearRows, excelDate, openTemplate, putRow, sheetTitle, takeRow, type RowShape } from './template.ts';
 
 /*
@@ -35,6 +36,7 @@ export interface TransportEntry {
 }
 
 const DATE_ALIASES = ['nobet tarihi', 'tarih', 'gorev tarihi', 'servis tarihi'];
+const DAY_HEADERS = ['nobet gunu', 'gun', 'gunu', 'gunler'];
 const TEACHER_RE = /^(nobetci |gorevli |servis )?(ogretmen|ogretmenler|nobetci|gorevli)( adi soyadi)?( \d)?$/;
 
 export async function parseTransportWorkbook(
@@ -45,14 +47,16 @@ export async function parseTransportWorkbook(
     for (let r = 1; r <= Math.min(ws.rowCount, 10); r++) {
       let dateCol: number | undefined;
       let supCol: number | undefined;
+      let dayCol: number | undefined;
       const teacherCols: number[] = [];
       ws.getRow(r).eachCell((cell, col) => {
         const text = fold(cellText(cell.value));
         if (dateCol === undefined && DATE_ALIASES.includes(text)) dateCol = col;
+        else if (dayCol === undefined && DAY_HEADERS.includes(text)) dayCol = col;
         else if (TEACHER_RE.test(text) && !teacherCols.includes(col)) teacherCols.push(col);
         else if (SUPERVISOR_ALIASES.name.includes(text as never)) supCol = col;
       });
-      if (dateCol !== undefined && teacherCols.length) return { row: r, dateCol, teacherCols, supCol };
+      if (dateCol !== undefined && teacherCols.length) return { row: r, dateCol, dayCol, teacherCols, supCol };
     }
     return null;
   };
@@ -64,7 +68,12 @@ export async function parseTransportWorkbook(
 
   const byDate = new Map<string, TransportEntry>();
   const issues: SheetIssue[] = [];
-  for (let r = header.row + 1; r <= ws.rowCount; r++) {
+  // Tablonun altındaki imzacılar ve onay tarihi okunmaz: nöbet satırında tarihle birlikte gün adı da vardır
+  const hasDate = (r: number) => parseDateCell(ws.getRow(r).getCell(header.dateCol).value) !== null;
+  const hasDay = (r: number) => header.dayCol !== undefined && hasDate(r) && weekdayOf(cellText(ws.getRow(r).getCell(header.dayCol).value)) !== null;
+  const rows = Array.from({ length: Math.max(0, ws.rowCount - header.row) }, (_, i) => header.row + 1 + i);
+  const end = tableEnd(ws, header.row + 1, { isTableRow: rows.some(hasDay) ? hasDay : hasDate, gapEnds: true });
+  for (let r = header.row + 1; r <= end; r++) {
     const row = ws.getRow(r);
     const dateCell = row.getCell(header.dateCol).value;
     const rawDate = cellText(dateCell);

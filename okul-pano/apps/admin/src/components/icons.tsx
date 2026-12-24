@@ -100,6 +100,7 @@ export const Menu = wrap(T.IconMenu2, 'Menu');
 export const Minus = wrap(T.IconMinus, 'Minus');
 export const MonitorSmartphone = wrap(T.IconDevices, 'MonitorSmartphone');
 export const Monitor = wrap(T.IconDeviceDesktop, 'Monitor');
+export const Smartphone = wrap(T.IconDeviceMobile, 'Smartphone');
 export const Moon = wrap(T.IconMoon, 'Moon');
 export const OctagonAlert = wrap(T.IconAlertOctagon, 'OctagonAlert');
 export const Pencil = wrap(T.IconPencil, 'Pencil');

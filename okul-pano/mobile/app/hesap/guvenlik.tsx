@@ -1,16 +1,16 @@
-import { errorText } from '@okulpano/shared';
+import { errorText, mfaGuide } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { AccountCard } from '../../src/accountCard.tsx';
 import { api } from '../../src/api.ts';
 import { useAuth } from '../../src/auth.tsx';
 import { timeAgo } from '../../src/day.ts';
 import { PasskeyCard } from '../../src/passkey.tsx';
 import { SECURITY_KEY, useSecurity } from '../../src/security.ts';
-import { colors, font } from '../../src/theme.ts';
-import { Badge, Banner, Button, Card, ErrorNote, ListRow, Loading, Screen, SectionTitle, T, confirm } from '../../src/ui.tsx';
+import { colors, font, tiles } from '../../src/theme.ts';
+import { Badge, Banner, Button, Card, ErrorNote, Icon, ListRow, Loading, Screen, SectionTitle, T, confirm } from '../../src/ui.tsx';
 
 /** Güvenlik sayfası (eski bağlantılar ve bildirimler için): içerik Hesabım'daki ile aynı */
 export default function Guvenlik() {
@@ -19,6 +19,53 @@ export default function Guvenlik() {
       <AccountCard />
       <SecurityContent />
     </Screen>
+  );
+}
+
+const GUIDE_ICONS = { app: ['phone-portrait-outline', 'sky'], add: ['qr-code-outline', 'sun'], code: ['shield-checkmark-outline', 'mint'] } as const;
+
+/** İki adımlı doğrulama satırının altında açılır kapanır kısa kullanım (tasarım B) */
+function MfaGuide({ last }: { last: boolean }) {
+  const [open, setOpen] = useState(false);
+  const guide = mfaGuide('phone');
+  return (
+    <View style={{ borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.divider }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, opacity: pressed ? 0.7 : 1 })}
+      >
+        <T weight="700">{guide.title}</T>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />
+      </Pressable>
+      {open && (
+        <View style={{ gap: 10, paddingBottom: 14 }}>
+          {guide.steps.map((s) => {
+            const [icon, tone] = GUIDE_ICONS[s.key];
+            return (
+              <View key={s.key} style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.primarySoft }}>
+                <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: tiles[tone].bg }}>
+                  <Icon name={icon} size={20} color={tiles[tone].fg} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T weight="700">{s.title}</T>
+                  <T size={font.md} color={colors.muted}>
+                    {s.text}
+                  </T>
+                </View>
+              </View>
+            );
+          })}
+          <T size={font.md} color={colors.muted}>
+            <T size={font.md} weight="700">
+              {guide.lost.title}
+            </T>{' '}
+            {guide.lost.text}
+          </T>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -58,8 +105,8 @@ export function SecurityContent() {
           title="İki adımlı doğrulama"
           subtitle={!mfa ? '…' : mfa.enabled ? `Açık · ${mfa.recoveryLeft} yedek kod` : mfa.required ? 'Kapalı · bu hesapta zorunlu' : 'Kapalı'}
           onPress={() => router.push('/hesap/dogrulama')}
-          last={Boolean(me?.user.isSuperAdmin)}
         />
+        <MfaGuide last={Boolean(me?.user.isSuperAdmin)} />
         {!me?.user.isSuperAdmin && <ListRow tile={{ icon: 'trash-outline', tone: 'rose' }} title="Hesabı sil" subtitle="Giriş hesabınız silinir; okul kayıtları kalır" onPress={() => router.push('/hesap/sil')} last />}
       </Card>
 

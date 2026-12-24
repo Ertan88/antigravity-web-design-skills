@@ -3,6 +3,17 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## İki adımlı doğrulama: "Nasıl kullanılır?" (mobil 1.54.83)
+
+- [ ] Panelde Hesabım › Güvenlik sayfasında "İki adımlı doğrulama" satırının altında "Nasıl kullanılır?" bölümü var; dokununca üç adım ve yedek kod notu açılıyor, yeniden dokununca kapanıyor.
+- [ ] Bölüm doğrulama açıldıktan sonra da okunuyor. Açık ve koyu temada yazılar net.
+- [ ] Telefonda ikinci adım QR kod yerine "Doğrulayıcı uygulamada aç" düğmesini anlatıyor.
+
+## Nöbet çizelgelerinde imzacılar
+
+- [ ] Altında imzacılar (ad, "Müdür Yardımcısı", "Okul Müdürü", "UYGUNDUR", tarih) olan okul ve servis nöbet çizelgesi yüklenince imzacılar için uyarı çıkmıyor; imzacılar nöbetçi ya da nöbetçi müdür yardımcısı olarak gelmiyor.
+- [ ] Aynı dosyada tablodaki son günün bütün nöbetleri geliyor; tablodaki gerçek eksik (ör. boş nöbet yeri) yine bildiriliyor.
+
 ## Nöbet çizelgesi: yeni Excel şablonları, nöbet yeri silme, örnek veri adları
 
 - [ ] Nöbet Çizelgesi tablosunda yer adlarının yanında kalem yok. Ad, "Nöbet yerleri" penceresinden değişiyor.

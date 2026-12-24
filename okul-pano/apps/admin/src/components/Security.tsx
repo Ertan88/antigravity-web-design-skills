@@ -1,13 +1,13 @@
 import { confirm } from './confirm.tsx';
 import { DeleteAccountCard } from './DeleteAccountCard.tsx';
-import { changePasswordSchema, errorText, passwordProblem } from '@okulpano/shared';
+import { changePasswordSchema, errorText, mfaGuide, passwordProblem } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { api } from '../lib/api.ts';
 import { passwordContext, useAuth } from '../lib/auth.tsx';
 import { useForm } from '../lib/form.ts';
 import { timeAgo } from '../lib/format.ts';
-import { KeyRound, MonitorSmartphone, ShieldCheck } from './icons.tsx';
+import { ChevronDown, KeyRound, MonitorSmartphone, QrCodeIcon, ShieldCheck, Smartphone } from './icons.tsx';
 import { PasswordRules } from './PasswordRules.tsx';
 import { QrCode } from './QrCode.tsx';
 import { useToast } from './Toast.tsx';
@@ -37,6 +37,46 @@ function Row({ icon, title, detail, action }: { icon: React.ReactNode; title: st
         <div className="text-sm text-slate-500">{detail}</div>
       </div>
       <div className="shrink-0">{action}</div>
+    </div>
+  );
+}
+
+const GUIDE_ICONS = {
+  app: { icon: Smartphone, tone: 'bg-tile-sky text-tile-sky-ink' },
+  add: { icon: QrCodeIcon, tone: 'bg-tile-sun text-tile-sun-ink' },
+  code: { icon: ShieldCheck, tone: 'bg-tile-mint text-tile-mint-ink' },
+};
+
+/** İki adımlı doğrulama satırının altında açılır kapanır kısa kullanım (tasarım B) */
+function MfaGuide() {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const guide = mfaGuide('web');
+  return (
+    <div className="border-t border-slate-200/70 dark:border-white/10">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 py-3.5 text-left font-semibold text-ink">
+        {guide.title}
+        <ChevronDown className={`size-4 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      <div id={id} hidden={!open} className="pb-4">
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {guide.steps.map((s) => {
+            const { icon: StepIcon, tone } = GUIDE_ICONS[s.key];
+            return (
+              <li key={s.key} className="rounded-2xl bg-slate-100 p-3.5 dark:bg-white/5">
+                <span className={`mb-2.5 flex size-10 items-center justify-center rounded-full ${tone}`}>
+                  <StepIcon className="size-5" />
+                </span>
+                <div className="font-semibold text-ink">{s.title}</div>
+                <p className="text-sm text-slate-500">{s.text}</p>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-3.5 border-t border-slate-200/70 pt-3 text-sm text-slate-500 dark:border-white/10">
+          <b className="font-semibold text-ink">{guide.lost.title}</b> {guide.lost.text}
+        </p>
+      </div>
     </div>
   );
 }
@@ -76,6 +116,7 @@ export function SecurityTab() {
             </Button>
           }
         />
+        <MfaGuide />
         <Row
           icon={<MonitorSmartphone className="size-5" />}
           title="Açık oturumlar"

@@ -50,3 +50,4 @@ export * from './boardPlan.ts';
 export * from './dpa.ts';
 export * from './faq.ts';
 export * from './password.ts';
+export * from './mfaGuide.ts';
