@@ -159,7 +159,7 @@ export function PeriodList({ periods, lunchThresholdMin, onPeriod, gapControls, 
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9, opacity: g.every((p) => pastNos?.has(p.no)) ? 0.5 : 1 }}>
                 <View style={{ width: 46, paddingTop: 8 }}>
                   <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{first.start}</Text>
-                  <Text style={{ fontSize: 10.5, fontWeight: '600', color: colors.faint }}>{last.end}</Text>
+                  <Text style={{ fontSize: font.xs, fontWeight: '600', color: colors.faint }}>{last.end}</Text>
                 </View>
                 <View style={{ flex: 1, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, gap: 4, backgroundColor: lilac.bg, borderWidth: 1, borderColor: lilac.sub }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -244,7 +244,7 @@ function LessonRow({ p, now, past, onPeriod, note, elevated }: { p: Period; now:
     >
       <View style={{ width: 46 }}>
         <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.ink }}>{p.start}</Text>
-        <Text style={{ fontSize: 10.5, fontWeight: '600', color: colors.faint }}>{p.end}</Text>
+        <Text style={{ fontSize: font.xs, fontWeight: '600', color: colors.faint }}>{p.end}</Text>
       </View>
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, paddingHorizontal: 11, paddingVertical: 8, backgroundColor: now ? colors.primary : elevated ? colors.card : colors.primarySoft, borderWidth: elevated && !now ? 1 : 0, borderColor: colors.borderStrong }}>
         <Text style={{ fontSize: font.md, fontWeight: '700', color: now ? colors.onPrimary : colors.ink }}>{p.no}. Ders</Text>

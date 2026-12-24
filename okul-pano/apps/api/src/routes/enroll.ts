@@ -68,7 +68,7 @@ export async function enrollRoutes(app: FastifyInstance) {
   /** Dar yetkiyle yalnızca "Öğretmen" rolü; yönetici hesabını yalnızca okul müdürü açar */
   function checkRole(req: FastifyRequest, role: EnrollRole) {
     if (role !== 'teacher' && !fullAccess(req)) throw forbidden('Bu yetkiyle yalnızca öğretmen hesabı açılabilir.');
-    if (role === 'admin' && req.ctx.role !== 'owner') throw forbidden('Yönetici hesabını yalnızca okul müdürü açabilir.');
+    if (role === 'admin' && req.ctx.role !== 'owner') throw forbidden('Müdür yardımcısı hesabını yalnızca okul müdürü açabilir.');
   }
   /** Onay bekleyen bildirimi: idareciler ve hesap açma yetkisi olanlar */
   async function enrollers(schoolId: string) {
@@ -238,12 +238,13 @@ export async function enrollRoutes(app: FastifyInstance) {
     checkRole(req, role);
     const done = await complete(e, req.ctx.userId, role);
     await audit(req, 'create', 'Kullanıcı', done.userId, `${done.fullName} (${e.email}) toplantı QR'ı ile katıldı, onaylandı`);
-    await tell(app.deps, [done.userId], { kind: 'enroll', title: 'Hesabınız onaylandı', body: `${req.ctx.school.name} · artık giriş yapabilirsiniz`, to: '/', schoolId: req.ctx.schoolId });
+    const school = schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType);
+    await tell(app.deps, [done.userId], { kind: 'enroll', title: 'Hesabınız onaylandı', body: `${school} · artık giriş yapabilirsiniz`, to: '/', schoolId: req.ctx.schoolId });
     if (e.email) {
       await trySendMail(env, {
         to: e.email,
-        subject: `${req.ctx.school.name} · Okulyayın hesabınız onaylandı`,
-        text: `Merhaba ${done.fullName},\n\n${req.ctx.school.name} Okulyayın hesabınız onaylandı. E-postanız ve belirlediğiniz şifreyle mobil uygulamaya ya da ${env.PUBLIC_URL.replace(/\/$/, '')}/app/ adresine giriş yapabilirsiniz.\n`,
+        subject: `${school} · Okulyayın hesabınız onaylandı`,
+        text: `Merhaba ${done.fullName},\n\n${school} Okulyayın hesabınız onaylandı. E-postanız ve belirlediğiniz şifreyle mobil uygulamaya ya da ${env.PUBLIC_URL.replace(/\/$/, '')}/app/ adresine giriş yapabilirsiniz.\n`,
       });
     }
     return { ok: true };

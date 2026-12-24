@@ -313,7 +313,7 @@ export function HeroBell({ data }: { data: MeToday }) {
           return (
             <View key={`${p.no}-${p.start}`} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
               <View style={{ alignSelf: 'stretch', height: 6, borderRadius: 3, backgroundColor: on ? W : done(p) ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.2)' }} />
-              <Text style={{ fontSize: 10.5, fontWeight: on ? '800' : '600', color: on ? W : 'rgba(255,255,255,0.6)' }}>{p.no}</Text>
+              <Text style={{ fontSize: font.xs, fontWeight: on ? '800' : '600', color: on ? W : 'rgba(255,255,255,0.6)' }}>{p.no}</Text>
             </View>
           );
         })}

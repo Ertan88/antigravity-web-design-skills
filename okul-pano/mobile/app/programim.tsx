@@ -112,7 +112,7 @@ export function ProgramimScreen({ back }: { back?: boolean }) {
               }}
             >
               <Text style={{ fontSize: font.md, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{WEEKDAY_SHORT[d]}</Text>
-              <Text style={{ fontSize: 10.5, fontWeight: '600', color: on ? colors.onPrimary : colors.faint, opacity: on ? 0.7 : 1 }}>{n ? `${n} ders` : 'boş'}</Text>
+              <Text style={{ fontSize: font.xs, fontWeight: '600', color: on ? colors.onPrimary : colors.faint, opacity: on ? 0.7 : 1 }}>{n ? `${n} ders` : 'boş'}</Text>
             </Pressable>
           );
         })}

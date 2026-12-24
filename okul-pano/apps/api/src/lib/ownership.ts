@@ -83,7 +83,7 @@ export async function transferOwnership(
     action: 'update',
     entity: 'Okul müdürlüğü',
     entityId: target!.id,
-    summary: `Müdürlük ${prev?.fullName ?? '—'} → ${owner!.fullName}${current ? (input.keep === 'leave' ? ' (eski müdür okuldan çıktı)' : ' (eski müdür yönetici olarak kaldı)') : ''}`.slice(0, 200),
+    summary: `Müdürlük ${prev?.fullName ?? '—'} → ${owner!.fullName}${current ? (input.keep === 'leave' ? ' (eski müdür okuldan çıktı)' : ' (eski müdür, müdür yardımcısı olarak kaldı)') : ''}`.slice(0, 200),
   });
 
   // Hesabı henüz açılmamış kişiye davet; açık hesaba bildirim ve e-posta
@@ -100,7 +100,7 @@ export async function transferOwnership(
     });
   } else {
     const title = 'Okul müdürlüğü size devredildi';
-    const body = `${schoolFullName(school.name, school.settings?.schoolType)} okulunun müdür hesabı artık sizsiniz. Yönetici atama ve destek erişimi verme yetkileri sizde.`;
+    const body = `${schoolFullName(school.name, school.settings?.schoolType)} okulunun müdür hesabı artık sizsiniz. Müdür yardımcısı atama ve destek erişimi verme yetkileri sizde.`;
     notifyUsers(deps, [owner!.id], { kind: 'owner', title, body, url: '/' });
     await addToInbox(db, [owner!.id], { key: `owner:${schoolId}:${Date.now()}`, kind: 'owner', title, body, schoolId, openSchoolId: schoolId });
     await trySendMail(deps.env, { to: owner!.email, subject: `${schoolFullName(school.name, school.settings?.schoolType)} · ${title}`, text: `Merhaba ${owner!.fullName},\n\n${body}\n` });

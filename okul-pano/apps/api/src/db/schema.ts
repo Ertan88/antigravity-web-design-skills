@@ -147,6 +147,8 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull().unique(),
+    /** Bu oturumun yerine geçtiği anahtarın özeti: yenileme yanıtı cihaza ulaşmadıysa cihaz eski anahtarla devam eder */
+    prevTokenHash: text('prev_token_hash'),
     userAgent: text('user_agent'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     /** Hesap geçişiyle açılan oturumda geçişi yapan platform hesabı ("Platform hesabına dön" yalnızca bunda görünür) */
@@ -155,7 +157,7 @@ export const sessions = pgTable(
     lockedAt: timestamp('locked_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index('sessions_user_idx').on(t.userId)],
+  (t) => [index('sessions_user_idx').on(t.userId), index('sessions_prev_token_idx').on(t.prevTokenHash)],
 );
 
 /**
@@ -849,7 +851,7 @@ export const schoolIssues = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('school_issues_school_idx').on(t.schoolId, t.status)],
+  (t) => [index('school_issues_school_idx').on(t.schoolId, t.status), index('school_issues_photo_idx').on(t.photoUrl)],
 );
 
 export const schoolIssueMessages = pgTable(

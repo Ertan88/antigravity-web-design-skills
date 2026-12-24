@@ -17,6 +17,14 @@ object Prefs {
 
     fun setPin(c: Context, v: String?) = sp(c).edit().putString("pin", v).apply()
 
+    /** Art arda yanlış şifre sayısı ve bekleme bitişi: uygulama ya da TV yeniden açılınca da geçerli */
+    fun pinFails(c: Context): Int = sp(c).getInt("pinFails", 0)
+
+    fun pinWaitUntil(c: Context): Long = sp(c).getLong("pinWaitUntil", 0L)
+
+    fun setPinFails(c: Context, fails: Int, waitUntil: Long) =
+        sp(c).edit().putInt("pinFails", fails).putLong("pinWaitUntil", waitUntil).apply()
+
     /** TV açılınca panoyu kendiliğinden başlat */
     fun autostart(c: Context): Boolean = sp(c).getBoolean("autostart", true)
 

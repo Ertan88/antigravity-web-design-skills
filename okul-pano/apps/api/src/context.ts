@@ -85,8 +85,8 @@ export function accessUser(req: FastifyRequest): AccessPayload {
 
 /**
  * Destek erişimi süreli ve sınırlıdır (KVKK). Destek hesabı kişi ekleyemez, yetki değiştiremez, şifre sıfırlayamaz (süre
- * bitince de sürecek bir giriş bırakamaz) ve okulun verisini dosya olarak indiremez. Denetim, isteğin yazılışına değil
- * eşleşen rotaya bakar.
+ * bitince de sürecek bir giriş bırakamaz), okulun verisini dosya olarak indiremez ve akıllı tahtaları yalnızca görür
+ * (kilitleyemez, açamaz, iş gönderemez, tahta ayarını değiştiremez). Denetim, isteğin yazılışına değil eşleşen rotaya bakar.
  */
 function refuseSupport(req: FastifyRequest): void {
   const route = (req.routeOptions.url ?? '').split('/');
@@ -94,6 +94,7 @@ function refuseSupport(req: FastifyRequest): void {
   const last = route.at(-1) ?? '';
   if (req.method !== 'GET' && (segment === 'members' || segment === 'enrollments' || segment === 'transfer-ownership'))
     throw forbidden('Destek erişimiyle kişi eklenemez, yetki değiştirilemez ve şifre sıfırlanamaz. Bu işlemi okul yapar.');
+  if (req.method !== 'GET' && segment === 'boards') throw forbidden('Destek erişimiyle akıllı tahtalar yalnızca görülür. Bu işlemi okul yapar.');
   if (last === 'export' || last === 'restore' || /\.(zip|xlsx|pdf)$/.test(last))
     throw forbidden('Destek erişimiyle yedek alınamaz, geri yüklenemez ve veri dışa aktarılamaz.');
 }
@@ -138,15 +139,15 @@ export function schoolGuard(permission?: Permission) {
       if (!m) throw forbidden('Bu okula erişiminiz yok.');
       if (!school.isActive) throw forbidden('Okul hesabı askıya alınmış ya da onay bekliyor. Lütfen destek ile iletişime geçin.');
       // Deneme süresi dolan okulda panel salt okunur: görüntüleme ve dışa aktarma serbest, değişiklik yapılamaz
-      // (destek erişimi verilebilir: okul yardım isteyebilsin)
       // (destek erişimi verilebilir: okul yardım isteyebilsin; Veri İşleme Sözleşmesi de onaylanabilir)
-      if (req.method !== 'GET' && trialStatus(school)?.expired && !/\/(support-access|dpa|owner-change\/object)$/.test(req.url.split('?')[0]!)) {
+      if (req.method !== 'GET' && trialStatus(school)?.expired && !/\/(support-access|dpa|owner-change\/object)$/.test(req.routeOptions.url ?? '')) {
         throw forbidden('Deneme süreniz doldu; panel salt okunur. Aboneliği başlatmak için bizimle iletişime geçin.');
       }
     }
     // Paket: Profesyonel özellikler (akıllı tahta, mesleki eğitim, öğrenci takibi, yedek) Temel pakette kapalı. Veri
     // silinmez; yalnızca erişim kapanır. Platform yöneticisi okula özel açıp kapatabilir.
-    const segment = req.url.split('?')[0]!.split('/')[4];
+    // Eşleşen rotaya bakılır: adresin farklı yazılması (ör. %62oards) kilidi aşamaz
+    const segment = (req.routeOptions.url ?? '').split('/')[4];
     const feature = segment && Object.hasOwn(FEATURE_ROUTES, segment) ? FEATURE_ROUTES[segment] : undefined;
     if (feature && !schoolFeatures(school)[feature]) {
       throw new HttpError(403, `${FEATURES[feature]} Profesyonel pakette kullanılır.`, FEATURE_LOCKED_CODE);

@@ -20,7 +20,7 @@ export default function PlatformDestek() {
   const rows = all.filter((t) => (tab === 'open' ? t.status !== 'resolved' : t.status === 'resolved'));
   const waiting = all.filter((t) => t.status === 'new').length;
   return (
-    <Screen back title="Destek talepleri" subtitle={waiting ? `${waiting} talep yanıt bekliyor` : 'Okul müdürü ve yöneticilerinden'} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
+    <Screen back title="Destek talepleri" subtitle={waiting ? `${waiting} talep yanıt bekliyor` : 'Okullardan gelenler'} refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       <ErrorNote error={q.error} />
       <Segmented
         value={tab}

@@ -47,12 +47,12 @@ describe('platform hesap bul', () => {
     expect((await ownerC.get('/api/platform/accounts?email=yardimci@hesap.test')).statusCode).toBe(403);
   });
 
-  it('yeni şifre verir, sonra hesabı siler (giriş kapanır, okul listesinden çıkar)', async () => {
+  it('şifre sıfırlama bağlantısı ister, sonra hesabı siler (giriş kapanır, okul listesinden çıkar)', async () => {
     const acc = (await find('yardimci@hesap.test')).json();
     const pw = await root.post(`/api/platform/accounts/${acc.id}/password`, {});
+    // Yanıtta şifre de bağlantı da yoktur; bağlantı yalnızca kişinin e-postasına gider
     expectStatus(pw, 200);
-    const { password } = pw.json();
-    expect((await login(t.app, 'yardimci@hesap.test', password)).token).toBeTruthy();
+    expect(pw.json()).toEqual({ linkSent: true, email: 'yardimci@hesap.test' });
     expectStatus(await root.del(`/api/platform/accounts/${acc.id}`), 204);
     expect((await find('yardimci@hesap.test')).statusCode).toBe(404);
     const ownerC = client(t.app, (await login(t.app, 'mudur@hesap.test', 'MudurSifre42-Kx7vq')).token);

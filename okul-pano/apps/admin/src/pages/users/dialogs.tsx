@@ -120,7 +120,7 @@ export function TitleRoleDialog({
       open={open}
       onClose={onClose}
       title="Görev → rol"
-      description="Kadrodaki göreve göre hesap açılırken önerilecek rol. Müdür yardımcısı görevi için Yönetici önerilir; isterseniz değiştirin. Her öğretmen için ayrıca da değiştirebilirsiniz."
+      description="Kadrodaki göreve göre hesap açılırken önerilecek rol. Müdür yardımcısı görevi için Müdür yardımcısı rolü önerilir; isterseniz değiştirin. Her öğretmen için ayrıca da değiştirebilirsiniz."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -131,7 +131,7 @@ export function TitleRoleDialog({
             onClick={async () => {
               setSaving(true);
               try {
-                // Varsayılan öneriyle aynı olanlar saklanmaz (ör. müdür yardımcısı → Yönetici); farklı seçim saklanır
+                // Varsayılan öneriyle aynı olanlar saklanmaz (ör. müdür yardımcısı → Müdür yardımcısı); farklı seçim saklanır
                 const nameOf = (id: string) => titles.find((t) => t.id === id)?.name;
                 await onSave(Object.fromEntries(Object.entries(draft).filter(([id, r]) => r !== defaultTitleRole(nameOf(id)))));
               } finally {

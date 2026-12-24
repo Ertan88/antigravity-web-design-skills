@@ -344,7 +344,7 @@ export function Timetable() {
                         <td key={d} className="p-0 align-top">
                           <div
                             className={clsx(
-                              'group relative flex h-full min-h-16 w-full flex-col justify-center gap-1 rounded-lg px-2.5 py-1.5 text-left',
+                              'group relative flex h-full min-h-16 w-full flex-col justify-center gap-1 rounded-lg px-2 py-1.5 text-left 2xl:px-2.5',
                               e ? 'bg-brand-50 ring-1 ring-brand-100' : beyond ? 'items-center' : 'items-center bg-slate-50 ring-1 ring-slate-100',
                             )}
                           >
@@ -352,9 +352,9 @@ export function Timetable() {
                               mode === 'class' ? (
                                 <>
                                   {lines.map((l) => (
-                                    <div key={l.key} className={clsx('min-w-0', editable && 'pr-[4.6rem]')}>
-                                      {l.group && <div className="line-clamp-1 text-[10.5px] font-bold tracking-wide text-slate-400 uppercase">{l.group}</div>}
-                                      <div className="line-clamp-3 leading-snug font-semibold break-words text-ink" title={l.subject}>
+                                    <div key={l.key} className={clsx('min-w-0', editable && 'pr-[3.9rem] 2xl:pr-[4.6rem]')}>
+                                      {l.group && <div className="line-clamp-1 text-2xs font-bold tracking-wide text-slate-400 uppercase">{l.group}</div>}
+                                      <div className="line-clamp-3 text-xs-plus leading-snug font-semibold break-words hyphens-auto text-ink 2xl:text-sm" title={l.subject}>
                                         {l.subject}
                                       </div>
                                       <div className="line-clamp-2 text-xs leading-snug break-words text-slate-500" title={l.teachers || undefined}>
@@ -364,9 +364,9 @@ export function Timetable() {
                                   ))}
                                   {editable && (
                                     // Düzenle ve sil yan yana, hücrenin sağ üstünde (hücreden taşmaz)
-                                    <div className="absolute top-1.5 right-1.5 flex gap-1.5">
-                                      <EditButton onClick={() => openCell(d, p)} />
-                                      <DeleteButton label="Dersi sil" what="Bu ders" onConfirm={() => clear.mutate(list.map((x) => x.id))} />
+                                    <div className="absolute top-1.5 right-1 flex gap-1 2xl:right-1.5 2xl:gap-1.5">
+                                      <EditButton className="max-2xl:size-7!" onClick={() => openCell(d, p)} />
+                                      <DeleteButton className="max-2xl:size-7!" label="Dersi sil" what="Bu ders" onConfirm={() => clear.mutate(list.map((x) => x.id))} />
                                     </div>
                                   )}
                                 </>

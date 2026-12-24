@@ -9,12 +9,13 @@ import { z } from 'zod';
 import { audit, schoolGuard } from '../context.ts';
 import * as schema from '../db/schema.ts';
 import { badRequest, forbidden, HttpError, parse } from '../lib/errors.ts';
+import { SCHOOL_DATA, type SchoolTable } from '../lib/schoolTables.ts';
 import { detectImageType, IMAGE_TYPES } from '../lib/storage.ts';
 
 /*
  * Okul yedeği (ücretli sürüm): okulun bütün kayıtları ve görselleri tek ZIP dosyasında iner; aynı okula geri
- * yüklenebilir. Hesaplar, üyelikler, panolar (TV eşleştirmeleri), bildirimler ve platformla yazışmalar yedeğe girmez
- * ve geri yüklemede değişmez. Geri yükleme yalnızca aynı okulun yedeğini kabul eder; başka okula ya da başka okulun
+ * yüklenebilir. Hesaplar, üyelikler, panolar ve tahtalar (cihaz bağlantıları), bildirimler ve platformla yazışmalar
+ * yedeğe girmez ve geri yüklemede değişmez (hangi tablonun girdiği: lib/schoolTables.ts). Geri yükleme yalnızca aynı okulun yedeğini kabul eder; başka okula ya da başka okulun
  * kaydına bağlanan satırlar alınmaz (KVKK: okullar birbirinden ayrıdır).
  */
 
@@ -23,41 +24,7 @@ const VERSION = 1;
 /** Geri yüklenecek dosyanın en büyük boyutu */
 const MAX_BYTES = 150 * 1024 * 1024;
 
-type SchoolTable = PgTable & { schoolId: PgColumn };
-
-/** Okul verisi tabloları, bağımlılık sırasıyla (önce başvurulan). Silme bunun tersi sırayla yapılır. */
-const TABLES: [string, SchoolTable][] = [
-  ['branslar', schema.teacherBranches],
-  ['unvanlar', schema.teacherTitles],
-  ['ogretmenler', schema.teachers],
-  ['siniflar', schema.classGroups],
-  ['isletmeler', schema.businesses],
-  ['ogrenciler', schema.students],
-  ['stajDonemleri', schema.internshipPeriods],
-  ['stajDevam', schema.internshipMarks],
-  ['nobetler', schema.duties],
-  ['nobetciMudurYardimcilari', schema.dutySupervisors],
-  ['nobetGorevlendirmeleri', schema.dutySubstitutions],
-  ['tasimaliGorevliler', schema.transportDuties],
-  ['izinler', schema.teacherLeaves],
-  ['dersGorevlendirmeleri', schema.lessonCovers],
-  ['tatiller', schema.schoolHolidays],
-  ['sinavlar', schema.exams],
-  ['sinavTakvimi', schema.examSchedule],
-  ['basarilar', schema.achievements],
-  ['etkinlikler', schema.schoolEvents],
-  ['kitaplar', schema.books],
-  ['duyurular', schema.announcements],
-  ['kayanYazi', schema.tickerItems],
-  ['zilCizelgeleri', schema.bellSchedules],
-  ['zilDegisiklikleri', schema.bellOverrides],
-  ['dersProgrami', schema.timetableEntries],
-  ['gozlemKriterleri', schema.conductCriteria],
-  ['gozlemKayitlari', schema.conductEntries],
-  ['ayinOgrencisi', schema.conductAwards],
-  ['rehberlikUyarilari', schema.conductAlerts],
-  ['okulSorunlari', schema.schoolIssues],
-];
+const TABLES: [string, SchoolTable][] = SCHOOL_DATA.filter((d) => d.backup).map((d) => [d.name, d.table]);
 /** Okul kimliği olmayan, sorunlara bağlı yazışmalar */
 const ISSUE_MESSAGES = 'okulSorunuYazismalari';
 
@@ -215,6 +182,8 @@ export async function backupRoutes(app: FastifyInstance) {
     const data = new Map<string, Record<string, unknown>[]>();
     for (const [name] of [...TABLES, [ISSUE_MESSAGES]] as [string][]) {
       const text = await zip.file(`veri/${name}.json`)?.async('string');
+      // Eski yedekte bulunmayan bölüm: okuldaki kayıtlara dokunulmaz
+      if (text === undefined && name !== ISSUE_MESSAGES) continue;
       let rows: unknown;
       try {
         rows = text ? JSON.parse(text) : [];
@@ -241,7 +210,9 @@ export async function backupRoutes(app: FastifyInstance) {
     await db.transaction(async (tx) => {
       // Üyeliklerin öğretmen bağlantısı öğretmenler silinince boşalır; geri yüklemeden sonra yeniden kurulur
       const links = await tx.select({ id: schema.memberships.id, teacherId: schema.memberships.teacherId }).from(schema.memberships).where(eq(schema.memberships.schoolId, schoolId));
-      for (const [, table] of [...TABLES].reverse()) await tx.delete(table).where(eq(table.schoolId, schoolId));
+      // Tahtaların sınıfı da aynı biçimde: sınıflar silinince boşalır
+      const boardRooms = await tx.select({ id: schema.boards.id, classGroupId: schema.boards.classGroupId }).from(schema.boards).where(eq(schema.boards.schoolId, schoolId));
+      for (const [name, table] of [...TABLES].reverse()) if (data.has(name)) await tx.delete(table).where(eq(table.schoolId, schoolId));
 
       /** Geri yüklenen kimlikler (tablo adı → kimlikler): başvurular yalnızca bunlara bağlanabilir */
       const ids = new Map<string, Set<string>>();
@@ -274,10 +245,14 @@ export async function backupRoutes(app: FastifyInstance) {
         ids.set(tname, new Set(out.map((r) => r.id as string)));
         restored[name] = out.length;
       };
-      for (const [name, table] of TABLES) await insertRows(name, table, { schoolId });
+      for (const [name, table] of TABLES) if (data.has(name)) await insertRows(name, table, { schoolId });
       await insertRows(ISSUE_MESSAGES, schema.schoolIssueMessages, {});
 
-      const teachers = ids.get(getTableConfig(schema.teachers).name)!;
+      const classes = ids.get(getTableConfig(schema.classGroups).name);
+      for (const b of boardRooms) {
+        if (b.classGroupId && classes?.has(b.classGroupId)) await tx.update(schema.boards).set({ classGroupId: b.classGroupId }).where(eq(schema.boards.id, b.id));
+      }
+      const teachers = ids.get(getTableConfig(schema.teachers).name) ?? new Set<string>();
       for (const l of links) {
         if (l.teacherId && teachers.has(l.teacherId)) await tx.update(schema.memberships).set({ teacherId: l.teacherId }).where(eq(schema.memberships.id, l.id));
       }

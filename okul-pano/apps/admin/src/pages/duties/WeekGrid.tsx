@@ -37,7 +37,7 @@ export function WeekGrid({
       <table className="w-full min-w-[760px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-slate-100 bg-slate-50">
-            <th scope="col" className="sticky left-0 z-10 w-32 bg-slate-50 px-4 sm:w-44 py-3 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <th scope="col" className="sticky left-0 z-10 w-px bg-slate-50 px-4 py-3 whitespace-nowrap text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
               Nöbet yeri
             </th>
             {days.map((d) => (
@@ -52,7 +52,8 @@ export function WeekGrid({
             <tr key={area} className="align-middle">
               <th scope="row" className="sticky left-0 z-10 bg-surface px-4 py-3 text-left font-semibold text-ink">
                 <span className="flex items-center gap-1.5">
-                  <span className="min-w-0 break-words">{area}</span>
+                  {/* Sütun en uzun ada göre genişler; çok uzun ad kelime arasından ikinci satıra iner */}
+                  <span className="w-max max-w-28 break-words sm:max-w-44">{area}</span>
                   {editable && (
                     <IconButton label={`${area} adını değiştir`} onClick={() => onRename(area)} className="size-7">
                       <Pencil className="size-3.5" />

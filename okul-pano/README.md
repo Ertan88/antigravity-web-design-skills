@@ -118,7 +118,7 @@ npm run build     # üretim derlemesi
 
 ## Sunucuya kurulum
 
-**Ücretsiz deneme yayını (kredi kartı gerekmez):** Render + Neon ile birkaç adımda; ayrıntılı rehber
+**Ücretsiz deneme yayını (kredi kartı gerekmez):** Render + Supabase ile birkaç adımda; ayrıntılı rehber
 [docs/ucretsiz-yayin.md](docs/ucretsiz-yayin.md).
 
 **Türkiye'deki bir sunucu (VPS, KVKK için önerilen):** tek komutla kurulum, otomatik HTTPS ve gece yedeği;

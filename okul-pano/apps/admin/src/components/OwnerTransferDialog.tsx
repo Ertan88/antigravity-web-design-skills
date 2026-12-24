@@ -67,9 +67,9 @@ export function OwnerTransferDialog({
       title: 'Müdürlük devredilsin mi?',
       message: ownerIsMe ? `${schoolName} okulunun müdürü ${target?.fullName ?? ''} olacak.` : `${schoolName} okulunun müdürü 48 saat sonra ${target?.fullName ?? ''} olacak.${currentOwner ? ` ${currentOwner.fullName} bu sürede itiraz edebilir.` : ''}`,
       effects: [
-        { text: `${target?.fullName ?? 'Yeni müdür'} kullanıcı ekler, yönetici atar ve okulun bütün ayarlarını yönetir`, ok: true },
+        { text: `${target?.fullName ?? 'Yeni müdür'} kullanıcı ekler, müdür yardımcısı atar ve okulun bütün ayarlarını yönetir`, ok: true },
         v.keep === 'admin'
-          ? { text: `${who} yönetici olarak kal${ownerIsMe ? 'ırsınız' : 'ır'}; yönetici atama ve müdürlüğü devretme yetkisi gider` }
+          ? { text: `${who} müdür yardımcısı olarak kal${ownerIsMe ? 'ırsınız' : 'ır'}; müdür yardımcısı atama ve müdürlüğü devretme yetkisi gider` }
           : { text: `${who} okuldan çık${ownerIsMe ? 'arsınız' : 'ar'}; ${ownerIsMe ? 'başka okulda kaydı yoksa hesap silinir' : 'hesabı silinmez'}` },
         { text: 'Okulun verileri (çizelgeler, duyurular, kayıtlar) olduğu gibi kalır', ok: true },
       ],
@@ -156,7 +156,7 @@ export function OwnerTransferDialog({
           <div className="grid gap-2 sm:grid-cols-2">
             {(
               [
-                ['admin', ownerIsMe ? 'Yönetici olarak kalayım' : 'Yönetici olarak kalsın', 'Paneli kullanmaya devam eder; yönetici atayamaz.'],
+                ['admin', ownerIsMe ? 'Müdür yardımcısı olarak kalayım' : 'Müdür yardımcısı olarak kalsın', 'Paneli kullanmaya devam eder; müdür yardımcısı atayamaz.'],
                 ['leave', ownerIsMe ? 'Okuldan çıkayım' : 'Okuldan çıksın', ownerIsMe ? 'Okula erişimi biter; başka okulda kaydı yoksa hesabı silinir.' : 'Okula erişimi biter; hesabı silinmez.'],
               ] as const
             ).map(([k, title, text]) => (

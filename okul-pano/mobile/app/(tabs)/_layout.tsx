@@ -237,7 +237,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab, bottom, sc
                   </View>
                 )}
               </View>
-              <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: focused ? "800" : "700", color: focused ? colors.ink : colors.muted, maxWidth: "100%" }}>
+              <Text numberOfLines={1} style={{ fontSize: font.xs, fontWeight: focused ? "800" : "700", color: focused ? colors.ink : colors.muted, maxWidth: "100%" }}>
                 {label}
               </Text>
             </Pressable>,

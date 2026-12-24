@@ -35,13 +35,13 @@ describe('şifre değişince hesap bağlantısı', () => {
     expect((await call('GET', '/api/auth/linked-account', refreshCookie)).json()).toMatchObject({ side: 'platform', linked: false });
   });
 
-  it('platform yöneticisi okul hesabının şifresini yenileyince de bağlantı kalkar', async () => {
+  it('platform şifreyi değiştiremez: e-posta gönderilemiyorsa şifre de bağlantı da olduğu gibi kalır', async () => {
     const { refreshCookie } = await login(t.app, SUPER.email, SUPER.password);
     expectStatus(await call('POST', '/api/auth/linked-account', refreshCookie, { email: OWNER.email, password: 'YeniMudur456!-Kx7vq' }), 200);
     const acc = (await root.get(`/api/platform/accounts?email=${encodeURIComponent(OWNER.email)}`)).json() as { id: string };
     expect(acc.id).toBeTruthy();
-    expectStatus(await root.post(`/api/platform/accounts/${acc!.id}/password`, {}), 200);
-    expect(await t.database.db.select().from(accountLinks)).toHaveLength(0);
+    expectStatus(await root.post(`/api/platform/accounts/${acc!.id}/password`, {}), 400);
+    expect(await t.database.db.select().from(accountLinks)).toHaveLength(1);
     expect(schoolId).toBeTruthy();
   });
 });

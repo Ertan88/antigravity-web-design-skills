@@ -194,7 +194,7 @@ export default function Menu() {
           right: support.length ? <Badge tone="primary">{String(support.length)}</Badge> : undefined,
           to: '/platform/destek-okullar',
         },
-        { title: 'Destek talepleri', subtitle: 'Okul müdürü ve yöneticilerinden gelen sorun, öneri, soru', icon: 'lifebuoy', to: '/platform/destek' },
+        { title: 'Destek talepleri', subtitle: 'Okullardan gelen sorun, öneri, soru', icon: 'lifebuoy', to: '/platform/destek' },
         {
           title: 'İletişim talepleri',
           subtitle: 'Tanıtım sitesinden gelen tanıtım, teklif ve sorular',

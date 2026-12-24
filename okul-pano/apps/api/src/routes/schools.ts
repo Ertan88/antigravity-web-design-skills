@@ -112,8 +112,9 @@ export async function schoolRoutes(app: FastifyInstance) {
     // yalnızca kendi ekranından (meslek öğretmeni denetimiyle) değişir.
     if (merged) {
       const current = schoolSettingsSchema.parse(req.ctx.school.settings ?? {});
-      if (req.ctx.isSupport && JSON.stringify(merged.boardFaultContacts) !== JSON.stringify(current.boardFaultContacts))
-        throw forbidden('Tahta sorumlularını destek erişimi değiştiremez; okul müdürü seçer.');
+      const changed = (Object.keys(merged) as (keyof typeof merged)[]).filter((k) => JSON.stringify(merged[k]) !== JSON.stringify(current[k]));
+      if (req.ctx.isSupport && changed.some((k) => k.startsWith('board')))
+        throw forbidden('Destek erişimi akıllı tahta ayarlarını ve tahta sorumlularını değiştiremez. Bu işlemi okul yapar.');
       if (merged.internshipManagerUserId !== current.internshipManagerUserId) {
         const canPick = !req.ctx.isSupport && (req.ctx.role === 'owner' || req.ctx.granted.includes('internship.manage'));
         if (!canPick) throw forbidden('Koordinatör müdür yardımcısını yalnızca okul müdürü ve "Mesleki eğitimi yönetir" yetkisi verilenler değiştirebilir.');
@@ -287,6 +288,21 @@ export async function schoolRoutes(app: FastifyInstance) {
       screens: screenRows.length,
       screensOnline: screenRows.filter((r) => bus.isOnline(r.id)).length,
     };
+  });
+
+  /**
+   * Etkinlik geçmişini temizler: yalnızca okul müdürü. Temizleyen ve silinen kayıt sayısı yeni bir kayıt olarak kalır;
+   * son yedek ve geri yükleme kaydı da kalır (Okul yedeği bölümündeki tarih bundan okunur).
+   */
+  app.delete('/api/schools/:schoolId/audit', { preHandler: [app.authenticate, schoolGuard()], config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
+    const { role, isSupport, schoolId } = req.ctx;
+    if (role !== 'owner' || isSupport) throw forbidden('Etkinlik geçmişini yalnızca okul müdürü temizler.');
+    const gone = await db
+      .delete(auditLogs)
+      .where(and(eq(auditLogs.schoolId, schoolId), sql`${auditLogs.id} not in (select distinct on (action) id from audit_logs where school_id = ${schoolId} and entity = 'backup' order by action, created_at desc)`))
+      .returning({ id: auditLogs.id });
+    await audit(req, 'delete', 'Etkinlik geçmişi', null, `Geçmiş temizlendi (${gone.length} kayıt)`);
+    return { ok: true, count: gone.length };
   });
 
   app.get('/api/schools/:schoolId/audit', { preHandler: [app.authenticate, schoolGuard('users.manage')] }, async (req) => {

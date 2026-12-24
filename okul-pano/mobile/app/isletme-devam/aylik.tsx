@@ -146,7 +146,7 @@ export default function AylikCizelge() {
                     {[1, 2, 3, 4, 5].map((wd) => {
                       const x = w.days.find((y) => y.day.weekday === wd);
                       return (
-                        <Text key={wd} style={{ flex: 1, textAlign: 'center', fontSize: 10, fontWeight: '700', color: x?.day.date === today ? colors.info : colors.faint }}>
+                        <Text key={wd} style={{ flex: 1, textAlign: 'center', fontSize: font.xs, fontWeight: '700', color: x?.day.date === today ? colors.info : colors.faint }}>
                           {x ? `${WD[wd]} ${Number(x.day.date.slice(8))}` : ''}
                         </Text>
                       );
@@ -173,7 +173,7 @@ export default function AylikCizelge() {
                               const t = TONE[c] ?? TONE['']!;
                               return (
                                 <View key={h} style={{ flex: 1, height: 22, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: t.bg, borderWidth: t.border ? 1 : 0, borderColor: t.border, borderStyle: t.dashed ? 'dashed' : 'solid' }}>
-                                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: t.fg }}>{letter(c)}</Text>
+                                  <Text style={{ fontSize: font.xs, fontWeight: '800', color: t.fg }}>{letter(c)}</Text>
                                 </View>
                               );
                             })}
@@ -192,8 +192,8 @@ export default function AylikCizelge() {
         <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 10, gap: 4 }}>
           <View style={{ flexDirection: 'row' }}>
             <Text style={{ flex: 1, fontSize: font.sm, fontWeight: '800', color: colors.ink }}>Ay toplamı</Text>
-            <Text style={{ width: 64, textAlign: 'center', fontSize: 10, fontWeight: '800', color: colors.faint }}>ÖZÜRLÜ</Text>
-            <Text style={{ width: 64, textAlign: 'center', fontSize: 10, fontWeight: '800', color: colors.faint }}>ÖZÜRSÜZ</Text>
+            <Text style={{ width: 64, textAlign: 'center', fontSize: font.xs, fontWeight: '800', color: colors.faint }}>ÖZÜRLÜ</Text>
+            <Text style={{ width: 64, textAlign: 'center', fontSize: font.xs, fontWeight: '800', color: colors.faint }}>ÖZÜRSÜZ</Text>
           </View>
           {rows.map((s) => (
             <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 3, borderTopWidth: 1, borderTopColor: colors.divider }}>

@@ -22,8 +22,9 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, lt, or, sql } from 'drizzl
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppDeps } from '../context.ts';
-import { accessUser, schoolGuard } from '../context.ts';
+import { accessUser, UUID_RE, schoolGuard } from '../context.ts';
 import { memberships, schoolIssueMessages, schoolIssues, schools, supportMessages, supportTickets, users } from '../db/schema.ts';
+import { issuePhotoAllowed, issuePhotoUrl, issueUploadUrl, readIssueUpload } from '../lib/issuePhoto.ts';
 import { badRequest, forbidden, HttpError, notFound, parse } from '../lib/errors.ts';
 import { notifyUsers } from '../lib/push.ts';
 import { addToInbox } from './notifications.ts';
@@ -126,7 +127,7 @@ export async function issueRoutes(app: FastifyInstance) {
         location: r.location,
         description: r.description,
         urgent: r.urgent,
-        photoUrl: r.photoUrl,
+        photoUrl: r.photoUrl ? issuePhotoUrl(r.id, app.deps.env.JWT_SECRET) : null,
         status: r.status as IssueStatus,
         reporterName: names.get(r.reporterUserId ?? '') ?? 'Silinmiş kullanıcı',
         mine: r.reporterUserId === me,
@@ -183,20 +184,32 @@ export async function issueRoutes(app: FastifyInstance) {
     return (await present([row], req.ctx.userId, true, req))[0];
   });
 
+  /** Fotoğrafın kendisi: oturum yerine yanıttaki süreli imza denetlenir (görsel etiketi oturum anahtarı gönderemez) */
+  app.get('/api/issue-photos/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const { until, sig } = parse(z.object({ until: z.coerce.number().int(), sig: z.string().max(100) }), req.query);
+    if (!UUID_RE.test(id) || !issuePhotoAllowed(id, until, sig, app.deps.env.JWT_SECRET)) throw notFound('Fotoğraf bulunamadı.');
+    const [row] = await db.select({ photoUrl: schoolIssues.photoUrl }).from(schoolIssues).where(eq(schoolIssues.id, id));
+    const file = row?.photoUrl ? await storage.readImage(row.photoUrl) : null;
+    if (!file) throw notFound('Fotoğraf bulunamadı.');
+    return reply.header('Cache-Control', 'private, max-age=3600').type(file.contentType).send(file.data);
+  });
+
   /** Fotoğraf: her üye yükleyebilir (yalnızca sorun bildirimi için) */
   app.post(`${base}/photo`, { ...member, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     const file = await req.file();
     if (!file) throw badRequest('Dosya bulunamadı.');
     const url = await storage.saveImage(req.ctx.schoolId, await file.toBuffer());
-    return reply.status(201).send({ url });
+    return reply.status(201).send({ url: issueUploadUrl(url, app.deps.env.JWT_SECRET) });
   });
 
   app.post(base, { ...member, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = parse(issueCreateSchema, req.body);
-    if (body.photoUrl && !body.photoUrl.startsWith(`/uploads/${req.ctx.schoolId}/`)) throw badRequest('Fotoğraf bu okula ait değil.');
+    const photoUrl = body.photoUrl ? readIssueUpload(body.photoUrl, app.deps.env.JWT_SECRET) : null;
+    if (body.photoUrl && !photoUrl?.startsWith(`/uploads/${req.ctx.schoolId}/`)) throw badRequest('Fotoğraf okunamadı. Fotoğrafı yeniden ekleyin.');
     const [row] = await db
       .insert(schoolIssues)
-      .values({ schoolId: req.ctx.schoolId, reporterUserId: req.ctx.userId, category: body.category, location: body.location, description: body.description, urgent: body.urgent, photoUrl: body.photoUrl ?? null })
+      .values({ schoolId: req.ctx.schoolId, reporterUserId: req.ctx.userId, category: body.category, location: body.location, description: body.description, urgent: body.urgent, photoUrl })
       .returning();
     const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
     const to = await recipients(req.ctx.schoolId, body.category);
@@ -386,7 +399,7 @@ export async function issueRoutes(app: FastifyInstance) {
     await db.insert(supportMessages).values({ ticketId: row!.id, userId: req.ctx.userId, body: body.body, attachmentUrl: body.attachmentUrl ?? null });
     await tell(app.deps, await superAdmins(), {
       kind: 'support-ticket',
-      title: `Yeni ${SUPPORT_KINDS[body.kind].toLocaleLowerCase('tr-TR')} · ${req.ctx.school.name}`,
+      title: `Yeni ${SUPPORT_KINDS[body.kind].toLocaleLowerCase('tr-TR')} · ${schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)}`,
       body: `${body.subject}: ${short(body.body)}`,
       to: `/platform/destek?id=${row!.id}`,
       push: { body: 'Ayrıntı uygulamada.' },
@@ -402,7 +415,7 @@ export async function issueRoutes(app: FastifyInstance) {
     await db.insert(supportMessages).values({ ticketId: row.id, userId: req.ctx.userId, body });
     // Okul yeniden yazınca talep yeniden açılır
     const [updated] = await db.update(supportTickets).set({ status: 'new', updatedAt: new Date() }).where(eq(supportTickets.id, row.id)).returning();
-    await tell(app.deps, await superAdmins(), { kind: 'support-ticket', title: `Yanıt · ${req.ctx.school.name}`, body: `${row.subject}: ${short(body)}`, to: `/platform/destek?id=${row.id}`, push: { body: 'Ayrıntı uygulamada.' } });
+    await tell(app.deps, await superAdmins(), { kind: 'support-ticket', title: `Yanıt · ${schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)}`, body: `${row.subject}: ${short(body)}`, to: `/platform/destek?id=${row.id}`, push: { body: 'Ayrıntı uygulamada.' } });
     return reply.status(201).send((await presentTickets([updated!], req.ctx.userId, true))[0]);
   });
 

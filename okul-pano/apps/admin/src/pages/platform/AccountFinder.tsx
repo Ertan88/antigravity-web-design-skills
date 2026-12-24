@@ -7,7 +7,6 @@ import { useToast } from '../../components/Toast.tsx';
 import { Alert, Button, Input, Modal } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { formatDate, timeAgo } from '../../lib/format.ts';
-import { CredentialsDialog, type Credentials } from '../users/Credentials.tsx';
 
 interface Account {
   id: string;
@@ -32,8 +31,8 @@ const initials = (name: string) =>
     .join('');
 
 /**
- * Platform yöneticisi: hesabı tam e-postayla bulur (toplu liste yok, KVKK). Okul müdürü olmayan hesabı siler ya da yeni
- * şifre verir. Okul listesinde görünmeyen hesaplar (örnek kurulum, okulsuz kalan) için.
+ * Platform yöneticisi: hesabı tam e-postayla bulur (toplu liste yok, KVKK). Okul müdürü olmayan hesabı siler ya da
+ * şifre sıfırlama bağlantısı gönderir (şifreyi platform görmez, kişi kendisi belirler). Okul listesinde görünmeyen hesaplar (örnek kurulum, okulsuz kalan) için.
  */
 export function AccountFinderDialog({ open, onClose, onChanged }: { open: boolean; onClose: () => void; onChanged: () => void }) {
   const toast = useToast();
@@ -41,7 +40,6 @@ export function AccountFinderDialog({ open, onClose, onChanged }: { open: boolea
   const [account, setAccount] = useState<Account | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'find' | 'delete' | 'password' | 'mfa' | null>(null);
-  const [credentials, setCredentials] = useState<Credentials | null>(null);
 
   const close = () => {
     setEmail('');
@@ -99,17 +97,19 @@ export function AccountFinderDialog({ open, onClose, onChanged }: { open: boolea
     }
   };
 
-  const newPassword = async () => {
+  const sendReset = async () => {
     if (!account) return;
     const ok = await confirm({
-      title: 'Yeni şifre verilsin mi?',
-      message: `${account.fullName} için yeni geçici şifre üretilir; açık oturumları kapanır.`,
-      confirmLabel: 'Yeni şifre ver',
+      title: 'Sıfırlama bağlantısı gönderilsin mi?',
+      message: `${account.email} adresine şifre sıfırlama bağlantısı gider. Kişi yeni şifresini kendisi belirler; o ana kadar eski şifresi geçerlidir.`,
+      confirmLabel: 'Bağlantıyı gönder',
+      tone: 'neutral',
     });
     if (!ok) return;
     setBusy('password');
     try {
-      setCredentials(await api<Credentials>(`/api/platform/accounts/${account.id}/password`, { method: 'POST', body: {} }));
+      const r = await api<{ email: string }>(`/api/platform/accounts/${account.id}/password`, { method: 'POST', body: {} });
+      toast.success(`Sıfırlama bağlantısı ${r.email} adresine gönderildi`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -221,8 +221,8 @@ export function AccountFinderDialog({ open, onClose, onChanged }: { open: boolea
                 <Button variant="delete" icon={<Trash2 className="size-4" />} disabled={blocked} loading={busy === 'delete'} onClick={() => void remove()}>
                   Hesabı sil
                 </Button>
-                <Button variant="secondary" icon={<KeyRound className="size-4" />} loading={busy === 'password'} onClick={() => void newPassword()}>
-                  Yeni şifre ver
+                <Button variant="secondary" icon={<KeyRound className="size-4" />} loading={busy === 'password'} onClick={() => void sendReset()}>
+                  Sıfırlama bağlantısı gönder
                 </Button>
                 {account.mfaEnabled && (
                   <Button variant="secondary" loading={busy === 'mfa'} onClick={() => void resetMfa()}>
@@ -235,7 +235,6 @@ export function AccountFinderDialog({ open, onClose, onChanged }: { open: boolea
           </div>
         )}
       </Modal>
-      <CredentialsDialog value={credentials} onClose={() => setCredentials(null)} />
     </>
   );
 }

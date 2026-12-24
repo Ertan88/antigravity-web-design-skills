@@ -1,5 +1,5 @@
 # Okul Pano'yu Render'da ücretsiz yayına alma (Blueprint). Adımlar: okul-pano/docs/ucretsiz-yayin.md
-# Veritabanı Neon'da (ücretsiz PostgreSQL); görseller de veritabanında saklanır (FILE_STORAGE=db),
+# Veritabanı Supabase'de (PostgreSQL); görseller de veritabanında saklanır (FILE_STORAGE=db),
 # çünkü Render'ın ücretsiz sunucusunda kalıcı disk yoktur.
 services:
   - type: web
@@ -22,7 +22,7 @@ services:
         value: db
       - key: JWT_SECRET
         generateValue: true
-      # Neon'daki veritabanının bağlantı adresi (postgresql://...): kurulumda sorulur
+      # Supabase'deki veritabanının (Session pooler) bağlantı adresi (postgresql://...): kurulumda sorulur
       - key: DATABASE_URL
         sync: false
       # İlk açılışta oluşturulacak platform yöneticisi: kurulumda sorulur
@@ -30,9 +30,6 @@ services:
         sync: false
       - key: SEED_SUPERADMIN_PASSWORD
         sync: false
-      # Tanıtım için örnek okul (örnek hesapların şifresi yöneticinin şifresiyle aynıdır). İstemiyorsanız false yapın.
-      - key: SEED_DEMO
-        value: "true"
       # Aydınlatma metni şablonunda "verilerin saklandığı yer" olarak yazılır. Kendi sunucunuza geçince değiştirin.
       - key: DATA_REGION
         value: Almanya (Frankfurt)

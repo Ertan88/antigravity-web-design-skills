@@ -7,7 +7,6 @@ import { useSearchParams } from 'react-router-dom';
 import { CrudPage } from '../components/CrudPage.tsx';
 import { useExcelDownload } from '../components/ExcelButtons.tsx';
 import { confirm } from '../components/confirm.tsx';
-import { MoreMenu, type MenuItem } from '../components/platformUi.tsx';
 import { ExcelImportDialog, NewTeachersOption, type ImportPreview } from '../components/ExcelImportDialog.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner } from '../components/ui.tsx';
@@ -319,24 +318,6 @@ export function Duties() {
   const add = (weekday = Math.min(todayWeekday(), 5), area = '') =>
     setOpenRequest({ values: { month, weekday, area, teacherId: '', sortOrder: area ? orderFor(area) : Math.max(0, ...monthDuties.map((d) => d.sortOrder)) + 1 }, key: Date.now() });
 
-  const dutyMenu: MenuItem[] = [
-    { label: 'Nöbet yerleri', icon: <MapPin className="size-4" />, onClick: () => setAreasOpen({ initial: null }), hidden: !manage || !areas.length },
-    {
-      label: copySource ? `${monthLabel(copySource)} listesini kopyala` : '',
-      icon: <CopyPlus className="size-4" />,
-      onClick: () => copySource && void copyFrom(copySource),
-      hidden: !manage || !copySource,
-    },
-    { label: "Excel'den yükle", icon: <Upload className="size-4" />, onClick: () => dutyFile.current?.click(), hidden: !manage },
-    { label: "Excel'e aktar", icon: <FileDown className="size-4" />, onClick: () => void dutyExcel.download('export') },
-    { label: 'Örnek şablon', icon: <FileSpreadsheet className="size-4" />, onClick: () => void dutyExcel.download('template'), hidden: !manage },
-    { label: 'Bu ayı temizle', icon: <Eraser className="size-4" />, onClick: () => void clearMonth(), danger: true, hidden: !manage || !monthDuties.length },
-  ];
-  const transportMenu: MenuItem[] = [
-    { label: "Excel'den yükle", icon: <Upload className="size-4" />, onClick: () => transportInput.current?.click(), hidden: !manage },
-    { label: "Excel'e aktar", icon: <FileDown className="size-4" />, onClick: () => void transportExcel.download('export') },
-    { label: 'Örnek şablon', icon: <FileSpreadsheet className="size-4" />, onClick: () => void transportExcel.download('template'), hidden: !manage },
-  ];
   const fileInput = (ref: React.RefObject<HTMLInputElement | null>, onFile: (f: File) => void) => (
     <input
       ref={ref}
@@ -350,6 +331,67 @@ export function Duties() {
         e.target.value = '';
       }}
     />
+  );
+
+  // Bütün işlemler listenin üstündeki tek araç çubuğunda (Öğretmen Kadrosu'ndaki gibi)
+  const toolbarClass = 'flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5';
+  const dutyToolbar = (
+    <div className={toolbarClass}>
+      {manage && (
+        <>
+          <Button size="sm" icon={<Plus className="size-4" />} onClick={() => add()}>
+            Nöbet yeri ekle
+          </Button>
+          {areas.length > 0 && (
+            <Button size="sm" variant="secondary" icon={<MapPin className="size-4" />} onClick={() => setAreasOpen({ initial: null })}>
+              Nöbet yerleri
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" icon={<Upload className="size-4" />} onClick={() => dutyFile.current?.click()}>
+            Excel'den yükle
+          </Button>
+          {fileInput(dutyFile, setExcelFile)}
+        </>
+      )}
+      <Button size="sm" variant="secondary" icon={<FileDown className="size-4" />} loading={dutyExcel.busy === 'export'} disabled={!monthDuties.length} onClick={() => void dutyExcel.download('export')}>
+        Excel'e aktar
+      </Button>
+      {manage && (
+        <Button size="sm" variant="secondary" icon={<FileSpreadsheet className="size-4" />} loading={dutyExcel.busy === 'template'} onClick={() => void dutyExcel.download('template')}>
+          Örnek şablon
+        </Button>
+      )}
+      {manage && copySource && (
+        <Button size="sm" variant="secondary" icon={<CopyPlus className="size-4" />} onClick={() => void copyFrom(copySource)}>
+          {monthLabel(copySource)} listesini kopyala
+        </Button>
+      )}
+      {manage && monthDuties.length > 0 && (
+        <Button size="sm" variant="delete" className="ml-auto" icon={<Eraser className="size-3.5" />} onClick={() => void clearMonth()}>
+          Bu ayı temizle
+        </Button>
+      )}
+    </div>
+  );
+  const transportToolbar = (
+    <div className={toolbarClass}>
+      {manage && (
+        <>
+          <Button size="sm" variant="secondary" icon={<Upload className="size-4" />} onClick={() => transportInput.current?.click()}>
+            Excel'den yükle
+          </Button>
+          {fileInput(transportInput, setTransportFile)}
+        </>
+      )}
+      <Button size="sm" variant="secondary" icon={<FileDown className="size-4" />} loading={transportExcel.busy === 'export'} onClick={() => void transportExcel.download('export')}>
+        Excel'e aktar
+      </Button>
+      {manage && (
+        <Button size="sm" variant="secondary" icon={<FileSpreadsheet className="size-4" />} loading={transportExcel.busy === 'template'} onClick={() => void transportExcel.download('template')}>
+          Örnek şablon
+        </Button>
+      )}
+    </div>
   );
 
   return (
@@ -380,7 +422,7 @@ export function Duties() {
         }
         replaceContent={
           view === 'transport' && showTransport ? (
-            <TransportView month={month} />
+            <TransportView month={month} toolbar={transportToolbar} />
           ) : view === 'supervisor' ? (
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-tile-mint/40 px-5 py-3.5">
@@ -409,6 +451,7 @@ export function Duties() {
             </Card>
           ) : (
             <Card className="overflow-hidden">
+              {dutyToolbar}
               {duties.isLoading ? (
                 <Spinner />
               ) : monthDuties.length === 0 ? (
@@ -416,20 +459,6 @@ export function Duties() {
                   icon={<ShieldCheck className="size-6" />}
                   title={`${monthLabel(month)} için nöbet listesi yok`}
                   description="Bu ayın çizelgesini Excel'den yükleyin, başka bir aydan kopyalayın ya da tek tek ekleyin. Pano, bu ayın listesi gelene kadar en son ayın listesini gösterir."
-                  action={
-                    manage && (
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <Button icon={<Plus className="size-4" />} onClick={() => add()}>
-                          Nöbet ekle
-                        </Button>
-                        {copySource && (
-                          <Button variant="secondary" icon={<CopyPlus className="size-4" />} onClick={() => void copyFrom(copySource)}>
-                            {monthLabel(copySource)} listesini kopyala
-                          </Button>
-                        )}
-                      </div>
-                    )
-                  }
                 />
               ) : (
                 <WeekGrid
@@ -448,7 +477,8 @@ export function Duties() {
         icon={<ShieldCheck className="size-6" />}
         emptyTitle={`${monthLabel(month)} için nöbet listesi yok`}
         emptyText=""
-        addLabel="Nöbet ekle"
+        addLabel="Nöbet yeri ekle"
+        newTitle={openRequest?.values.area ? 'Nöbet ekle' : 'Nöbet yeri ekle'}
         openRequest={openRequest}
         editRequest={editRequest}
         modalFooterStart={(editing, close) =>
@@ -465,26 +495,6 @@ export function Duties() {
               Sil
             </Button>
           )
-        }
-        headerActions={
-          view === 'transport' && showTransport ? (
-            hasTransport && (
-              <>
-                <MoreMenu text="Diğer" label="Diğer işlemler" items={transportMenu} />
-                {fileInput(transportInput, setTransportFile)}
-              </>
-            )
-          ) : view === 'duties' ? (
-            <>
-              <MoreMenu text="Diğer" label="Diğer işlemler" items={dutyMenu} width={260} />
-              {fileInput(dutyFile, setExcelFile)}
-              {manage && (
-                <Button icon={<Plus className="size-4" />} onClick={() => add()}>
-                  Nöbet ekle
-                </Button>
-              )}
-            </>
-          ) : undefined
         }
         schema={dutySchema}
         columns={[]}

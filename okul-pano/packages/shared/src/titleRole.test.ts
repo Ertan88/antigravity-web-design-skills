@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultTitleRole, titleRoleFor } from './schemas.ts';
 
 describe('ünvandan rol önerisi', () => {
-  it('müdür yardımcısı ve başyardımcısı Yönetici, diğerleri Öğretmen', () => {
+  it('müdür yardımcısı ve başyardımcısı müdür yardımcısı rolünde, diğerleri Öğretmen', () => {
     for (const t of ['Müdür Yardımcısı', 'MÜDÜR YARDIMCISI', 'Müdür Başyardımcısı', 'Müdür Baş Yardımcısı', 'Müd. Yrd.', 'Müdür Yrd.']) expect(defaultTitleRole(t)).toBe('admin');
     for (const t of ['Öğretmen', 'Uzman Öğretmen', 'Müdür', 'Rehber Öğretmen', '', null]) expect(defaultTitleRole(t)).toBe('teacher');
   });

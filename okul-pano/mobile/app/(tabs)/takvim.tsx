@@ -282,7 +282,7 @@ function DatesCard({ c, scanning, onScan }: { c: CalendarRow; scanning: boolean;
                 >
                   <View style={{ width: 52, borderRadius: 12, paddingVertical: 6, alignItems: 'center', backgroundColor: tone.bg }}>
                     <Text style={{ fontSize: font.xl, fontWeight: '800', lineHeight: 21, color: tone.fg }}>{Number(l.start.slice(8))}</Text>
-                    <Text style={{ fontSize: 10, fontWeight: '800', color: tone.fg }}>{MONTHS_SHORT[Number(l.start.slice(5, 7))]}</Text>
+                    <Text style={{ fontSize: font.xs, fontWeight: '800', color: tone.fg }}>{MONTHS_SHORT[Number(l.start.slice(5, 7))]}</Text>
                   </View>
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

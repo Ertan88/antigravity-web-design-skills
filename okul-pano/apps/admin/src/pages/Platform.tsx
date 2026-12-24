@@ -615,7 +615,7 @@ function SchoolPanel({
                 )}
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-slate-500">Abonelik açık</span>
-                <Toggle checked={s.isActive} onChange={(x) => onActive(x)} />
+                <Toggle checked={s.isActive} onChange={(x) => onActive(x)} name="Abonelik açık" />
               </div>
             </>,
           )}

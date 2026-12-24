@@ -74,7 +74,17 @@ kalır; burada tekrarlanmaz.
 - Arayüzde düğmeyi gizlemek güvenlik sayılmaz; aynı denetim sunucuda da yapılır.
 - Destek erişimi (`isSupport`) kişisel verileri (öğrenci devamı, gözlem, rehberlik) göremez. Kişi ekleyemez, yetki
   değiştiremez, şifre sıfırlayamaz, yedek alamaz ve veri dışa aktaramaz; denetim `context.ts` içindeki `refuseSupport` ile
-  eşleşen rotaya bakarak yapılır. Dosya indiren yeni uç nokta `export` ile ya da `.xlsx`, `.pdf`, `.zip` ile biter.
+  eşleşen rotaya bakarak yapılır. Akıllı tahtaları yalnızca görür: açamaz, kilitleyemez, kapatamaz, ayarını değiştiremez. Dosya indiren yeni uç nokta `export` ile ya da `.xlsx`, `.pdf`, `.zip` ile biter.
+- Yetki ve paket denetimleri adresin yazılışına değil, eşleşen rotaya (`req.routeOptions.url`) bakar.
+- Bütün tahtaları kilitlemek idarenin ve o günün nöbetçi öğretmenlerinin işidir; tek tahtayı açmış olmak yetmez.
+- Platform, var olan bir okul hesabının şifresini görmez ve değiştirmez; yalnızca kişinin e-postasına sıfırlama bağlantısı gönderir.
+- İstemcinin adresi `x-forwarded-for` başlığından ancak güvenilen ara sunucu (`lib/clientIp.ts`) yazdıysa okunur.
+- Sorun fotoğrafı `/uploads/` altından verilmez; yalnızca süreli, imzalı adresle açılır (`lib/issuePhoto.ts`).
+- Yeni bir okul tablosu eklenince `lib/schoolTables.ts` içinde "yedekte ve dışa aktarımda var" ya da "nedeniyle yok" diye
+  yazılır; yazılmazsa test kırmızı olur.
+- Etkinlik geçmişini yalnızca okul müdürü temizler (basılı tutarak); temizleyen kişi ve zamanı kayıt olarak kalır.
+- Sunucu tek kopya çalışacak biçimde yazılmıştır (canlı bağlantılar, istek sınırı ve zamanlanmış işler bellektedir).
+  İkinci kopya açılmadan önce bunlar ortak bir yere (ör. Redis ya da PostgreSQL) taşınır.
 - **Var olan hesap okula yalnızca kişinin kendi onayıyla eklenir** (`lib/joinRequest.ts`). Onay bağlantısı yalnızca kişinin
   e-postasına gider; isteyene, yanıta ya da ekrana yazılmaz. Üyelik açan her yeni yol bu denetimden geçer.
 - Okul, yalnızca kendi açtığı (`users.opened_by_school_id`) ve başka okula bağlı olmayan hesabın şifresini belirler ya da
@@ -211,6 +221,9 @@ kalır; burada tekrarlanmaz.
 - Tek dokunuşla kayıt değiştiren düğmeler (uzat, görevlendir, sil) yanlışlıkla basılmaya karşı onay ya da geri alma
   sunar.
 - Acil durum düğmesi yalnızca ana sayfanın başlığındadır; diğer sayfalarda yoktur.
+- Boş listede ortaya "ekle" düğmesi konmaz; ekleme düğmesi sayfanın üstünde ya da listenin araç çubuğundadır.
+- `admin` rolünün adı her yerde "Müdür yardımcısı"dır ("Yönetici" yazılmaz); dar yerde "Md. Yrd.".
+- En küçük yazı panel ve mobilde 11, panoda 15 pikseldir; karşıtlık en az 4,5'tir.
 - Mobilde ana sayfa dışındaki bütün sayfaların başlığı aynı açık petrol tonlu şeritte durur (sekme sayfası, alt
   sayfa ve Menü'den açılan sayfa aynı görünür). Şerit ortak `Screen` bileşenindedir; sayfalar kendi başlık rengini
   vermez. Ana sayfanın renkli karşılama alanı ve acil durum ekranı bunun dışındadır. Renkler `colors.band*`.

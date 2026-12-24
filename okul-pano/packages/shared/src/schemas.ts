@@ -272,7 +272,7 @@ export const schoolSettingsSchema = z.object({
   issueOwners: z.record(z.string().max(20), z.uuid()).default({}),
   /** Okul sorunları: kategori → ek sorumlular (ör. meslek ya da bilişim öğretmeni); bildirim alır, durumu değiştirebilir */
   issueHelpers: z.record(z.string().max(20), z.array(z.uuid()).max(10)).default({}),
-  /** Kadrodaki ünvan → hesap açılırken önerilen rol (okul belirler; ör. "Müdür Yardımcısı" → Yönetici) */
+  /** Kadrodaki ünvan → hesap açılırken önerilen rol (okul belirler; ör. "Müdür Yardımcısı" → müdür yardımcısı rolü) */
   titleRoles: z.record(z.uuid(), z.enum(['admin', 'teacher', 'counselor'])).default({}),
   /** KVKK aydınlatma metni: okulun kendi metni, herkese açık /aydinlatma/<okul> adresinde yayınlanır */
   privacyNotice: z.string().max(20000).default(''),
@@ -974,12 +974,12 @@ export const conductAwardSchema = z.object({
 
 /* ---------- Öğretmen hesabı açma (katılım) ---------- */
 
-/** Önerilen / seçilen hesap rolü: Yönetici, Öğretmen (yalnızca kendi bilgileri), Rehber öğretmen */
-export const ENROLL_ROLES = { teacher: 'Öğretmen', counselor: 'Rehber öğretmen', admin: 'Yönetici' } as const;
+/** Önerilen / seçilen hesap rolü: Müdür yardımcısı, Öğretmen (yalnızca kendi bilgileri), Rehber öğretmen */
+export const ENROLL_ROLES = { teacher: 'Öğretmen', counselor: 'Rehber öğretmen', admin: 'Müdür yardımcısı' } as const;
 export type EnrollRole = keyof typeof ENROLL_ROLES;
 
 /**
- * Ünvana göre varsayılan rol önerisi: MEB ünvanı müdür yardımcısı ya da müdür başyardımcısı ise Yönetici, diğerleri
+ * Ünvana göre varsayılan rol önerisi: MEB ünvanı müdür yardımcısı ya da müdür başyardımcısı ise Müdür yardımcısı, diğerleri
  * Öğretmen. Okul "Ünvan → rol" ile her ünvan için başka rol seçebilir (okulun seçimi her zaman önceliklidir).
  */
 export function defaultTitleRole(title?: string | null): EnrollRole {

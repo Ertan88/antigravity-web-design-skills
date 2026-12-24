@@ -56,6 +56,12 @@ def gpg_ok(deb, sig):
     return r.returncode == 0
 
 
+def deb_version(deb):
+    """Paketin kendi içinde yazan sürüm (imzanın kapsadığı bilgi)"""
+    r = subprocess.run(["dpkg-deb", "-f", deb, "Version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
 def install(deb):
     """Kurulum hizmetin denetim grubunun dışında çalışır (hizmet yeniden başlarken yarıda kalmasın). Yeni sürüm
     tahtada olmayan bir pakete bağlıysa dpkg yarıda kalır; o zaman eksik paket Pardus deposundan tamamlanır."""
@@ -106,6 +112,10 @@ def check_and_install(manifest_url, current, state_dir, log, progress=None):
         raise RuntimeError("paket özeti tutmuyor")
     if not gpg_ok(deb, sig):
         raise RuntimeError("paket imzası doğrulanamadı")
+    # Bildirimdeki sürüm numarası imzalı değildir: eski ama imzalı bir paket "yeni" diye sunulmasın
+    real = deb_version(deb)
+    if real != m["version"] or parse_version(real) <= parse_version(current):
+        raise RuntimeError("paketin içindeki sürüm bildirimle uyuşmuyor: {} / {}".format(real, m["version"]))
     # Dönüş için: şu an kurulu sürümün paketi (ilk güncellemede yoksa dönüş yapılamaz)
     cur = os.path.join(state_dir, "current.deb")
     pending = {"version": m["version"], "attempts": 0, "prev": os.path.join(state_dir, "prev.deb") if os.path.exists(cur) else None}

@@ -1,6 +1,6 @@
 import { checkUserPassword } from '../lib/passwordRule.ts';
 import { branchIsVocational, changePasswordSchema, initialPasswordSchema, effectivePermissions, schoolFullName, isInternshipSubject, loginSchema, pushTokenSchema, updateProfileSchema } from '@okulpano/shared';
-import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { accessUser } from '../context.ts';
@@ -16,6 +16,8 @@ import { badRequest, conflict, HttpError, notFound, parse, unauthorized } from '
 const ACCESS_TTL = '15m';
 const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000;
 const COOKIE = 'op_refresh';
+/** Aynı anahtarla aynı anda gelen yenilemeler için süre */
+const REFRESH_GRACE_MS = 60_000;
 
 /** Adres başına geniş sınır: aynı okul ağından dakikada en çok 120 giriş denemesi */
 const ipHits = new Map<string, { n: number; start: number }>();
@@ -43,12 +45,13 @@ export async function authRoutes(app: FastifyInstance) {
     });
   }
 
-  async function issueSession(req: FastifyRequest, userId: string, viaUserId: string | null = null, lockedAt: Date | null = null) {
+  async function issueSession(req: FastifyRequest, userId: string, viaUserId: string | null = null, lockedAt: Date | null = null, prevTokenHash: string | null = null) {
     const refreshToken = randomToken('rt');
     const [row] = await db.insert(sessions).values({
       userId,
       viaUserId,
       lockedAt,
+      prevTokenHash,
       tokenHash: sha256(refreshToken),
       userAgent: req.headers['user-agent']?.slice(0, 200) ?? null,
       expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
@@ -144,8 +147,28 @@ export async function authRoutes(app: FastifyInstance) {
       .select({ session: sessions, user: users })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
-      .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, new Date())));
+      .where(and(or(eq(sessions.tokenHash, sha256(token)), eq(sessions.prevTokenHash, sha256(token))), gt(sessions.expiresAt, new Date())))
+      // Çerezdeki anahtarın kendi oturumu önce; yoksa onun yerine geçen en yeni oturum
+      .orderBy(sql`${sessions.tokenHash} = ${sha256(token)} desc`, desc(sessions.createdAt))
+      .limit(1);
     return row ?? null;
+  }
+
+  /**
+   * Yenileme anahtarını kullanır. Anahtar bir kez kullanılır ve yerine yenisi geçer; ama yanıt cihaza ulaşmamış olabilir
+   * (zayıf internet). O zaman cihaz eski anahtarı yeniden gönderir ve yerine geçen anahtar henüz hiç kullanılmamıştır:
+   * oturum eski anahtarla sürer. Yerine geçen anahtar kullanıldıysa (cihaz onu almış demektir) eski anahtar geçersizdir.
+   */
+  async function takeSession(tokenHash: string) {
+    const alive = gt(sessions.expiresAt, new Date());
+    const [own] = await db.delete(sessions).where(and(eq(sessions.tokenHash, tokenHash), alive)).returning();
+    if (own) return own;
+    const [next] = await db.select().from(sessions).where(and(eq(sessions.prevTokenHash, tokenHash), alive)).orderBy(desc(sessions.createdAt)).limit(1);
+    if (!next) return null;
+    // Aynı anda yenileyen iki sekme: ilk 60 saniyede öteki sekmenin aldığı anahtar da geçerli kalır
+    if (Date.now() - next.createdAt.getTime() < REFRESH_GRACE_MS) return next;
+    const [late] = await db.delete(sessions).where(eq(sessions.id, next.id)).returning();
+    return late ?? null;
   }
 
   app.post('/api/auth/lock', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
@@ -177,7 +200,7 @@ export async function authRoutes(app: FastifyInstance) {
     return { accessToken: accessToken(user, s.id) };
   });
 
-  /** Yenileme anahtarı her kullanımda döndürülür (rotation); çalınan eski anahtar işe yaramaz. */
+  /** Yenileme anahtarı her kullanımda döndürülür (rotation); yerine geçen anahtar kullanıldıktan sonra eskisi işe yaramaz. */
   app.post('/api/auth/refresh', async (req, reply) => {
     const fromBody = (req.body as { refreshToken?: unknown } | undefined)?.refreshToken;
     const token = typeof fromBody === 'string' ? fromBody : req.cookies[COOKIE];
@@ -186,10 +209,7 @@ export async function authRoutes(app: FastifyInstance) {
       const held = await panelSession(req);
       if (held && isLocked(held.session)) return reply.status(423).send(lockedBody(held.user));
     }
-    const [session] = await db
-      .delete(sessions)
-      .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, new Date())))
-      .returning();
+    const session = await takeSession(sha256(token));
     if (!session) {
       if (typeof fromBody !== 'string') reply.clearCookie(COOKIE, { path: '/api/auth' });
       throw unauthorized('Oturumun süresi doldu, lütfen yeniden giriş yapın.');
@@ -197,7 +217,7 @@ export async function authRoutes(app: FastifyInstance) {
     const [user] = await db.select().from(users).where(eq(users.id, session.userId));
     if (!user) throw unauthorized();
     // Hesap geçişiyle açılmış oturum yenilenince de "Platform hesabına dön" bilgisi korunur
-    const s = await issueSession(req, user.id, session.viaUserId, session.lockedAt);
+    const s = await issueSession(req, user.id, session.viaUserId, session.lockedAt, sha256(token));
     // Uygulama (/app) kendi anahtarını yenilerken aynı tarayıcıdaki panelin çerezine dokunmaz: yoksa kilitli panelin
     // yerine açık bir oturum geçerdi. Çerez zaten aynı oturumunsa (uygulamadan giriş yapılmışsa) birlikte yenilenir.
     if (typeof fromBody !== 'string' || req.cookies[COOKIE] === fromBody) setRefreshCookie(reply, s.token);
@@ -304,7 +324,7 @@ export async function authRoutes(app: FastifyInstance) {
       .orderBy(asc(memberships.createdAt))
       .limit(1);
     if (!row) return null;
-    const roleLabel = row.role === 'owner' ? 'Okul müdürü' : row.role === 'admin' ? 'Yönetici' : null;
+    const roleLabel = row.role === 'owner' ? 'Okul müdürü' : row.role === 'admin' ? 'Müdür yardımcısı' : null;
     return { schoolName: schoolFullName(row.name, row.settings?.schoolType), title: row.title?.trim() || roleLabel, branch: row.branch?.trim() || null };
   }
 
@@ -431,7 +451,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/api/auth/logout', async (req, reply) => {
     const fromBody = (req.body as { refreshToken?: unknown } | undefined)?.refreshToken;
     const token = typeof fromBody === 'string' ? fromBody : req.cookies[COOKIE];
-    if (token) await db.delete(sessions).where(eq(sessions.tokenHash, sha256(token)));
+    if (token) await db.delete(sessions).where(or(eq(sessions.tokenHash, sha256(token)), eq(sessions.prevTokenHash, sha256(token))));
     reply.clearCookie(COOKIE, { path: '/api/auth' });
     return reply.status(204).send();
   });

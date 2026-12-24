@@ -139,6 +139,7 @@ services:
       SEED_SUPERADMIN_EMAIL: ${SEED_SUPERADMIN_EMAIL:-}
       SEED_SUPERADMIN_PASSWORD: ${SEED_SUPERADMIN_PASSWORD:-}
       SEED_DEMO: ${SEED_DEMO:-false}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
       PUSH_ACCESS_TOKEN: ${PUSH_ACCESS_TOKEN:-}
       # Telefon bildirimleri (Firebase, FCM v1): .env'de FIREBASE_SERVICE_ACCOUNT='{...hizmet hesabı JSON...}'
       FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
@@ -438,6 +439,8 @@ ask ADMIN_PASSWORD "Platform yöneticisi şifresi (en az 12 karakter)" "" gizli
 case "$ADMIN_PASSWORD" in *"'"* | *'"'* | *'$'* | *'\'*) die "Şifrede ' \" \$ ve \\ karakterleri kullanılamaz." ;; esac
 ask SEED_DEMO "Tanıtım için örnek okul da kurulsun mu? (evet/hayir)" hayir
 case "$SEED_DEMO" in e | E | evet | Evet | EVET | true) SEED_DEMO=true ;; *) SEED_DEMO=false ;; esac
+# Örnek hesapların şifresi yöneticininkinden ayrıdır; kurulum sonunda bir kez yazılır
+DEMO_PASSWORD=$(openssl rand -hex 8)
 
 # Alan adı bu sunucuyu göstermiyorsa HTTPS sertifikası alınamaz: uyar (kurulum devam eder)
 if [ "$DOMAIN" != localhost ]; then
@@ -466,6 +469,7 @@ JWT_SECRET=$(openssl rand -hex 32)
 SEED_SUPERADMIN_EMAIL=$ADMIN_EMAIL
 SEED_SUPERADMIN_PASSWORD='$ADMIN_PASSWORD'
 SEED_DEMO=$SEED_DEMO
+SEED_DEMO_PASSWORD=$DEMO_PASSWORD
 ENV
 umask 022
 write_files
@@ -476,7 +480,7 @@ say "Uygulamanın açılması bekleniyor"
 wait_healthy
 
 # İlk yönetici oluşturuldu: şifre artık sunucuda düz metin olarak durmasın (uygulama yeni ayarla yeniden açılır)
-sed -i '/^SEED_SUPERADMIN_PASSWORD=/d' "$DIR/.env"
+sed -i '/^SEED_SUPERADMIN_PASSWORD=/d;/^SEED_DEMO_PASSWORD=/d' "$DIR/.env"
 docker compose up -d app >/dev/null 2>&1
 wait_healthy
 say "HTTPS bekleniyor"
@@ -495,7 +499,7 @@ cat <<DONE
   Android uygulamada sunucu adresi: https://$DOMAIN
 
   Giriş: $ADMIN_EMAIL ve belirlediğiniz şifre
-$(if [ "$SEED_DEMO" = true ]; then echo "  Örnek okul: mudur@okulpano.local / ogretmen@okulpano.local (şifre aynı)"; fi)
+$(if [ "$SEED_DEMO" = true ]; then echo "  Örnek okul: mudur@okulpano.local / ogretmen@okulpano.local (şifre: $DEMO_PASSWORD)"; fi)
 
   Yedekler  : $DIR/yedekler (her gece 03.30, son 14 gün)
   Güncelleme: kendiliğinden her gece 03.45 ya da panelden (Genel Bakış › Durum › Sunucu)

@@ -1,8 +1,8 @@
 import { DUTY_PACKAGES, normalizeName } from '@okulpano/shared';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
-import { Check, Pencil, Search, Users as UsersIcon } from '../../components/icons.tsx';
-import { ACTION_SHAPE, Badge, Button, Card, EDIT_TONE, EmptyState, Input, Modal } from '../../components/ui.tsx';
+import { Check, Pencil, Search, Users as UsersIcon, X } from '../../components/icons.tsx';
+import { ACTION_SHAPE, Badge, Button, Card, EDIT_TONE, EmptyState, IconButton, Input, Modal } from '../../components/ui.tsx';
 import { monthsAgo } from '../../lib/format.ts';
 import { Avatar, PersonCard, RolePill, type CardContext } from './PersonCard.tsx';
 import { isUnusedAccount, STATUS, type Person } from './people.ts';
@@ -106,7 +106,7 @@ export function PeopleTab({
       )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Card className="overflow-hidden">
+        <Card className="@container overflow-hidden">
           {!visible.length ? (
             <EmptyState icon={<UsersIcon className="size-6" />} title={people.length ? 'Bu süzgeçte kimse yok' : 'Kadroda öğretmen yok'} description={people.length ? undefined : 'Önce Öğretmen Kadrosu sayfasından öğretmenleri ekleyin ya da Excel’den yükleyin.'} />
           ) : (
@@ -120,14 +120,20 @@ export function PeopleTab({
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold text-ink">{p.fullName}</div>
                         <div className="truncate text-xs text-slate-500">{p.sub}</div>
+                        {/* Liste darken (sağdaki kart açıkken 1280-1366 px ekran) ada yer kalsın diye rol adın altına iner */}
+                        {filter !== 'unused' && (
+                          <div className="mt-1 hidden sm:block @2xl:hidden">
+                            <RolePill role={p.role} />
+                          </div>
+                        )}
                         {/* Dar ekranda ad sığsın diye etiket adın altına iner */}
                         {filter === 'unused' && <div className="mt-1 sm:hidden">{unusedBadge(p)}</div>}
                       </div>
                       {filter === 'unused' && <span className="hidden sm:block">{unusedBadge(p)}</span>}
-                      <div className={clsx('hidden w-36 shrink-0', filter !== 'unused' && 'sm:block')}>
+                      <div className={clsx('hidden w-36 shrink-0', filter !== 'unused' && '@2xl:block')}>
                         <RolePill role={p.role} />
                       </div>
-                      <div className={clsx('hidden w-40 shrink-0 flex-wrap gap-1', filter !== 'unused' && 'xl:flex')}>
+                      <div className={clsx('hidden w-40 shrink-0 flex-wrap gap-1', filter !== 'unused' && '@4xl:flex')}>
                         {p.role === 'owner' || p.role === 'admin' ? (
                           <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-700">Tüm bölümler</span>
                         ) : p.duties.length ? (
@@ -146,9 +152,10 @@ export function PeopleTab({
                       </div>
                       <button
                         type="button"
-                        onClick={() => setSelectedKey(p.key)}
-                        aria-label={`${p.fullName} düzenle`}
-                        title="Düzenle"
+                        onClick={() => setSelectedKey(on ? null : p.key)}
+                        aria-label={on ? `${p.fullName} düzenlemeyi kapat` : `${p.fullName} düzenle`}
+                        aria-pressed={on}
+                        title={on ? 'Düzenlemeyi kapat' : 'Düzenle'}
                         className={clsx(
                           ACTION_SHAPE,
                           on ? 'bg-ink text-surface ring-1 ring-ink' : EDIT_TONE,
@@ -167,6 +174,10 @@ export function PeopleTab({
         {wide &&
           (selected ? (
             <Card className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto p-6">
+              {/* Kaydedilmemiş değişiklik varsa kapatınca atılır */}
+              <IconButton label="Düzenlemeyi kapat" className="float-right -mt-2 -mr-2 ml-2" onClick={() => setSelectedKey(null)}>
+                <X className="size-4" />
+              </IconButton>
               <PersonCard key={selected.key} person={selected} ctx={ctx} />
             </Card>
           ) : (

@@ -305,7 +305,7 @@ function Row({ entry: e, first, onEdit, onRemove }: { entry: Entry; first: boole
       <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: bar }} />
       <View style={{ width: 50, alignItems: 'center', paddingVertical: 6, borderRadius: radius.sm, backgroundColor: colors.bg }}>
         <Text style={{ fontSize: font.xl, lineHeight: 22, fontWeight: '800', color: colors.ink }}>{Number(e.start.slice(8, 10))}</Text>
-        <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.faint }}>{weekdayShort(e.start)}</Text>
+        <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.faint }}>{weekdayShort(e.start)}</Text>
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <T weight="800" color={e.kind === 'bridge' ? colors.warning : colors.ink}>

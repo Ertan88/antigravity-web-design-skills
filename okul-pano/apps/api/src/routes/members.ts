@@ -59,7 +59,7 @@ export async function memberRoutes(app: FastifyInstance) {
     if (m.membership.role === 'owner') throw forbidden('Okul müdürünün yetkileri buradan değiştirilemez.');
     if (m.membership.userId === req.ctx.userId) throw forbidden('Kendi yetkilerinizi değiştiremezsiniz.');
     // Yönetici atama ve yöneticileri değiştirme okul müdüründe (müdür); yönetici editör ekler ve yetki verir
-    if (m.membership.role === 'admin' && req.ctx.role !== 'owner') throw forbidden('Yöneticileri yalnızca okul müdürü değiştirebilir.');
+    if (m.membership.role === 'admin' && req.ctx.role !== 'owner') throw forbidden('Müdür yardımcılarını yalnızca okul müdürü değiştirebilir.');
     return m;
   }
 
@@ -96,19 +96,19 @@ export async function memberRoutes(app: FastifyInstance) {
       effectivePermissions: effectivePermissions(r.role, r.permissions),
       /** Bir yöneticinin "Yönetici yapılsın" önerisi (müdürün onayını bekler) */
       promotionRequest:
-        r.role === 'editor' && promotionRequestedAt ? { byName: (promotionRequestedBy && names.get(promotionRequestedBy)) || 'Bir yönetici', at: promotionRequestedAt.toISOString() } : null,
+        r.role === 'editor' && promotionRequestedAt ? { byName: (promotionRequestedBy && names.get(promotionRequestedBy)) || 'Bir müdür yardımcısı', at: promotionRequestedAt.toISOString() } : null,
     }));
   });
 
   /* ---------- Yönetici önerisi: yönetici önerir, müdür onaylar (Yönetici atamayı yalnızca müdür yapar) ---------- */
 
   app.post(`${base}/:memberId/promotion-request`, manage, async (req) => {
-    if (req.ctx.role !== 'admin') throw forbidden(req.ctx.role === 'owner' ? 'Müdür olarak kişiyi doğrudan Yönetici yapabilirsiniz.' : 'Öneriyi yalnızca yöneticiler gönderebilir.');
+    if (req.ctx.role !== 'admin') throw forbidden(req.ctx.role === 'owner' ? 'Müdür olarak kişiyi doğrudan müdür yardımcısı yapabilirsiniz.' : 'Öneriyi yalnızca müdür yardımcıları gönderebilir.');
     const m = await loadMember(req);
-    if (m.membership.role !== 'editor') throw badRequest(`${m.fullName} zaten yönetici.`);
+    if (m.membership.role !== 'editor') throw badRequest(`${m.fullName} zaten müdür yardımcısı.`);
     if (m.membership.promotionRequestedAt) throw conflict(`${m.fullName} için öneri zaten gönderildi; müdürün onayını bekliyor.`);
     await db.update(memberships).set({ promotionRequestedBy: req.ctx.userId, promotionRequestedAt: new Date() }).where(eq(memberships.id, m.membership.id));
-    await audit(req, 'update', 'Yönetici önerisi', m.membership.id, `${m.fullName} için Yönetici önerildi`);
+    await audit(req, 'update', 'Müdür yardımcılığı önerisi', m.membership.id, `${m.fullName} için müdür yardımcılığı önerildi`);
     const [owner] = await db
       .select({ id: users.id, email: users.email, fullName: users.fullName })
       .from(memberships)
@@ -116,10 +116,10 @@ export async function memberRoutes(app: FastifyInstance) {
       .where(and(eq(memberships.schoolId, req.ctx.schoolId), eq(memberships.role, 'owner')));
     const [me] = await db.select({ fullName: users.fullName }).from(users).where(eq(users.id, req.ctx.userId));
     if (owner) {
-      const title = 'Yönetici önerisi';
-      const body = `${me?.fullName ?? 'Bir yönetici'}, ${m.fullName} kişisinin Yönetici yapılmasını öneriyor. Kişiler ve Yetkiler'den onaylayabilirsiniz.`;
+      const title = 'Müdür yardımcılığı önerisi';
+      const body = `${me?.fullName ?? 'Bir müdür yardımcısı'}, ${m.fullName} kişisinin müdür yardımcısı yapılmasını öneriyor. Kişiler ve Yetkiler'den onaylayabilirsiniz.`;
       // Telefona adsız (KVKK); adlar bildirim kutusunda ve e-postada
-      notifyUsers(app.deps, [owner.id], { kind: 'approval', title, body: "Bir kişinin Yönetici yapılması önerildi. Kişiler ve Yetkiler'den onaylayabilirsiniz.", url: '/kullanicilar' });
+      notifyUsers(app.deps, [owner.id], { kind: 'approval', title, body: "Bir kişinin müdür yardımcısı yapılması önerildi. Kişiler ve Yetkiler'den onaylayabilirsiniz.", url: '/kullanicilar' });
       await addToInbox(db, [owner.id], { key: `promotion:${m.membership.id}:${Date.now()}`, kind: 'approval', title, body, to: '/kullanicilar', schoolId: req.ctx.schoolId, openSchoolId: req.ctx.schoolId });
       await trySendMail(app.deps.env, { to: owner.email, subject: `${schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)} · ${title}`, text: `Merhaba ${owner.fullName},\n\n${body}\n` });
     }
@@ -129,11 +129,11 @@ export async function memberRoutes(app: FastifyInstance) {
   app.post(`${base}/:memberId/promotion-request/approve`, manage, async (req) => {
     if (req.ctx.role !== 'owner') throw forbidden('Öneriyi yalnızca okul müdürü onaylayabilir.');
     const m = await loadMember(req);
-    if (m.membership.role !== 'editor') throw badRequest(`${m.fullName} zaten yönetici.`);
+    if (m.membership.role !== 'editor') throw badRequest(`${m.fullName} zaten müdür yardımcısı.`);
     await db.update(memberships).set({ role: 'admin', permissions: adminGrants(m.membership.permissions), promotionRequestedBy: null, promotionRequestedAt: null }).where(eq(memberships.id, m.membership.id));
-    await audit(req, 'update', 'Yönetici önerisi', m.membership.id, `${m.fullName} Yönetici yapıldı (öneri onaylandı)`);
-    const title = 'Yönetici yapıldınız';
-    const body = `${schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)} için artık Yönetici olarak bütün bölümleri düzenleyebilirsiniz.`;
+    await audit(req, 'update', 'Müdür yardımcılığı önerisi', m.membership.id, `${m.fullName} müdür yardımcısı yapıldı (öneri onaylandı)`);
+    const title = 'Müdür yardımcısı yapıldınız';
+    const body = `${schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)} için artık müdür yardımcısı olarak bütün bölümleri düzenleyebilirsiniz.`;
     notifyUsers(app.deps, [m.membership.userId], { kind: 'approved', title, body, url: '/' });
     await addToInbox(db, [m.membership.userId], { key: `promoted:${m.membership.id}:${Date.now()}`, kind: 'approved', title, body, schoolId: req.ctx.schoolId, openSchoolId: req.ctx.schoolId });
     return { ok: true };
@@ -145,13 +145,13 @@ export async function memberRoutes(app: FastifyInstance) {
     const m = await loadMember(req);
     if (!m.membership.promotionRequestedAt) return reply.status(204).send();
     await db.update(memberships).set({ promotionRequestedBy: null, promotionRequestedAt: null }).where(eq(memberships.id, m.membership.id));
-    await audit(req, 'update', 'Yönetici önerisi', m.membership.id, `${m.fullName} için Yönetici önerisi ${req.ctx.role === 'owner' ? 'reddedildi' : 'geri çekildi'}`);
+    await audit(req, 'update', 'Müdür yardımcılığı önerisi', m.membership.id, `${m.fullName} için müdür yardımcılığı önerisi ${req.ctx.role === 'owner' ? 'reddedildi' : 'geri çekildi'}`);
     return reply.status(204).send();
   });
 
   app.post(base, manage, async (req, reply) => {
     const body = parse(createMemberSchema, req.body);
-    if (body.role !== 'editor' && req.ctx.role !== 'owner') throw forbidden('Yönetici atamayı yalnızca okul müdürü yapabilir.');
+    if (body.role !== 'editor' && req.ctx.role !== 'owner') throw forbidden('Müdür yardımcısı atamayı yalnızca okul müdürü yapabilir.');
     await checkTeacher(req, body.teacherId);
     const email = body.email.toLowerCase();
     if (body.password) checkPassword(body.password, [body.fullName, email, schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)]);
@@ -252,7 +252,7 @@ export async function memberRoutes(app: FastifyInstance) {
   app.patch(`${base}/:memberId`, assign, async (req) => {
     const m = await loadMember(req);
     const body = parse(updateMemberSchema, req.body);
-    if (body.role && body.role !== 'editor' && req.ctx.role !== 'owner') throw forbidden('Yönetici atamayı yalnızca okul müdürü yapabilir.');
+    if (body.role && body.role !== 'editor' && req.ctx.role !== 'owner') throw forbidden('Müdür yardımcısı atamayı yalnızca okul müdürü yapabilir.');
     const role = body.role ?? m.membership.role;
     // "Rol ve görev verir" yetkisi: yalnızca öğretmen, rehber öğretmen ve editör; yalnızca kendisinde olan görevler
     if (limited(req) && m.membership.role !== 'editor') throw forbidden('Müdür yardımcılarını yalnızca okul müdürü değiştirebilir.');

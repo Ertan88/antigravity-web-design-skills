@@ -621,12 +621,12 @@ export function WeekStrip({
             className={clsx(
               'flex min-w-0 flex-col gap-1.5 rounded-2xl p-3 text-left transition',
               on ? 'ring-2 ring-ink' : 'ring-1 ring-slate-200 hover:ring-slate-300',
-              d.date < todayIso && 'opacity-60',
+              d.date < todayIso && 'bg-slate-50 opacity-90',
             )}
           >
-            <span className="flex justify-between text-xs font-bold tracking-wide text-slate-600 uppercase">
+            <span className="flex flex-wrap justify-between gap-x-2 text-xs font-bold tracking-wide text-slate-600 uppercase">
               {WEEKDAY_NAMES[d.weekday]}
-              <span className="font-medium normal-case text-slate-400">
+              <span className="font-medium normal-case text-slate-500">
                 {shortDate(d.date)}
                 {d.date === todayIso && ' · bugün'}
               </span>

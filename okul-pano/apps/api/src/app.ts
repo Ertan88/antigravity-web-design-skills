@@ -6,6 +6,8 @@ import { resolve } from 'node:path';
 import cookie from '@fastify/cookie';
 import { autoLinkTeachers, autoLinkTeachersForUser } from './lib/teacherLink.ts';
 import helmet from '@fastify/helmet';
+import { isTrustedProxy } from './lib/clientIp.ts';
+import { isIssuePhoto } from './lib/issuePhoto.ts';
 import { boardLandingPage } from './lib/boardLanding.ts';
 import jwt from '@fastify/jwt';
 import multipart from '@fastify/multipart';
@@ -110,7 +112,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
           serializers: { req: (req) => ({ method: req.method, url: req.url.split('?')[0] }) },
         }
       : false,
-    trustProxy: true,
+    trustProxy: isTrustedProxy,
   });
   app.decorate('deps', deps);
   app.decorateRequest('ctx', null as never);
@@ -310,6 +312,13 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   }
 
   /* ---------- Statik dosyalar: yüklenen görseller ve derlenmiş ön yüzler ---------- */
+  // Sorun fotoğrafı açık adresten verilmez; yetkili kişiye süreli adres gider (lib/issuePhoto.ts)
+  app.addHook('onRequest', async (req, reply) => {
+    if (!/^\/uploads\//.test(req.routeOptions.url ?? '')) return;
+    const name = /[0-9a-f-]{36}\.(?:png|jpg|gif|webp)$/.exec(decodeURIComponent(req.url.split('?')[0]!));
+    const school = /[0-9a-f-]{36}(?=\/)/.exec(decodeURIComponent(req.url));
+    if (name && school && (await isIssuePhoto(database.db, `/uploads/${school[0]}/${name[0]}`))) return reply.status(404).send({ error: 'not_found', message: 'Dosya bulunamadı.' });
+  });
   await app.register(fastifyStatic, {
     root: localStorage.root,
     prefix: '/uploads/',

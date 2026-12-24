@@ -413,7 +413,10 @@ export function unlockRoutes(app: FastifyInstance, ctx: Ctx) {
     const rows = await db.select().from(boards).where(eq(boards.schoolId, req.ctx.schoolId));
     const target = rows.filter((b) => (!floor || b.floor === floor) && (!kind || b.kind === kind) && (zone === undefined || (b.kind === 'workshop' && zoneKey(b.zone ?? '') === zoneKey(zone))));
     if (!boardAdmin(req)) {
-      if (!target.length || !(await canLock(req, target[0]!))) throw forbidden('Tahtaları kilitleme yetkiniz yok.');
+      // Toplu kilitleme yalnızca idarenin ve o günün nöbetçisinin işi: tek tahtayı açmış olmak yetmez
+      const t = req.ctx.teacherId;
+      const day = t && target.length ? await boardDay(db, req.ctx.school as typeof schools.$inferSelect, target[0]!, nowFor(req)) : null;
+      if (!t || !day?.dutyTeacherIds.includes(t)) throw forbidden('Bütün tahtaları yalnızca idare ve o günün nöbetçi öğretmenleri kilitler.');
     }
     for (const b of target) {
       await db.update(boards).set(lockedNow(b)).where(eq(boards.id, b.id));

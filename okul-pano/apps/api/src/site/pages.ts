@@ -233,7 +233,7 @@ function homeBody(i: SiteInfo): string {
 </div></section>`;
 
   const kvkk = `<section class="sec"><div class="wrap">
-  ${feat('Güvenlik ve KVKK', 'Okulun verisi okulda kalır', ['Panoda kişisel veri yok: devamsızlık, telefon ve not gösterilmez', 'Öğretmen yalnızca kendi işini görür; yetkiler göreve göre verilir', 'Destek ekibi okul verisini ancak müdürün verdiği süreli izinle görür', 'Saklama süreleri tanımlı; eski kayıtlar kendiliğinden silinir', 'Şifreler özetlenerek saklanır, bağlantılar yalnızca HTTPS ile kurulur'], img('panel-nobet', 1440, 900, 'Nöbet çizelgesi sayfası'), false, 'hide')}
+  ${feat('Güvenlik ve KVKK', 'Okulun verisi okulda kalır', ['Panoda devamsızlık, telefon ve not gösterilmez', 'Öğretmen yalnızca kendi işini görür; yetkiler göreve göre verilir', 'Destek ekibi okul verisini ancak müdürün verdiği süreli izinle görür', 'Saklama süreleri tanımlı; eski kayıtlar kendiliğinden silinir', 'Şifreler özetlenerek saklanır, bağlantılar yalnızca HTTPS ile kurulur'], img('panel-nobet', 1440, 900, 'Nöbet çizelgesi sayfası'), false, 'hide')}
 </div></section>`;
 
   const priceCard = (o: { name: string; tag?: string; amount: string; unit: string; desc: string; items: string[]; best?: boolean; href: string; cta: string }) =>
@@ -485,7 +485,7 @@ ${processors(i)}
 <ul>
 <li>Okulun verisini yalnızca o okulun yetkili kullanıcıları görür; her kullanıcı görevine göre verilen yetkiler kadarını görür.</li>
 <li>Okul Yayın ekibi, okul müdürü süreli destek erişimi vermedikçe okulun verilerini göremez. Destek erişimiyle yapılan işlemler okulun etkinlik geçmişine düşer.</li>
-<li>Koridor panosunda ve akıllı tahtanın kilit ekranında kişisel veri gösterilmez (devamsızlık, telefon, not, gözlem yoktur).</li>
+<li>Koridor panosunda okulun seçimine göre nöbetçi ve izinli öğretmenlerin adı ile doğum günü olan öğrencinin kısaltılmış adı görünebilir; bu kartları okul kapatabilir. Panoda ve akıllı tahtanın kilit ekranında devamsızlık, telefon, not ve gözlem kaydı gösterilmez.</li>
 </ul>
 <h2>Mobil uygulama</h2>
 <ul>
@@ -527,7 +527,7 @@ ${processors(i)}
 <h2>Deneme ve paketler</h2>
 <ul>
 <li>Yeni okullar ${i.trialDays} günlük ücretsiz deneme süresiyle başlar. Denemede okul yedeği dışındaki bütün özellikler açıktır.</li>
-<li>Deneme bitince panel salt okunur olur, panolarda “abonelik sona erdi” ekranı çıkar. Veriler silinmez.</li>
+<li>Deneme bitince panel salt okunur olur, panolarda “abonelik sona erdi” ekranı çıkar. Veriler kendiliğinden silinmez; okul istediğinde kalıcı olarak silinir.</li>
 <li>Hizmet Temel ve Profesyonel paket olarak sunulur. Pakette olmayan bölümler kilitli görünür; paket değişince daha önce girilen kayıtlar silinmez, yalnızca erişim kapanır ve okulun belirlediği saklama süreleri işlemeye devam eder. Akıllı tahta kilidi pakette yoksa tahtalar kilitlenmez.</li>
 <li>Şu an ücretli satış yapılmamaktadır. Satış başladığında koşullar ve fiyatlar bu sayfada ve sözleşmelerde ayrıca yayınlanır.</li>
 </ul>

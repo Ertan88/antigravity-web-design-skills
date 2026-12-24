@@ -1,4 +1,4 @@
-# Okul Pano'yu ücretsiz yayına alma (Render + Neon ya da Supabase)
+# Okul Pano'yu ücretsiz yayına alma (Render + Supabase)
 
 Kredi kartı gerekmez; hesapları GitHub ile açarsınız. Sonunda şu adresler çalışır
 (`okul-pano` kısmı Render'ın verdiği ada göre değişebilir):
@@ -10,16 +10,9 @@ Kredi kartı gerekmez; hesapları GitHub ile açarsınız. Sonunda şu adresler 
 | Mobil uygulamanın web sürümü | `https://okul-pano.onrender.com/app/` |
 | Android uygulamada "Sunucu adresi" | `https://okul-pano.onrender.com` |
 
-## 1. Veritabanı: Neon (ücretsiz PostgreSQL)
+## 1. Veritabanı: Supabase (ücretsiz PostgreSQL)
 
-1. [neon.tech](https://neon.tech) › **Sign up** › GitHub ile giriş.
-2. **Create project**: ad `okul-pano`, Postgres sürümü varsayılan, bölge **AWS Europe Central (Frankfurt)**.
-3. Proje açılınca **Connect** düğmesi › bağlantı adresini kopyalayın. `postgresql://...neon.tech/neondb?sslmode=require...`
-   ile başlayan satırın tamamı. Bu adresi kimseyle paylaşmayın.
-
-### 1b. Ya da veritabanı: Supabase (ücretsiz PostgreSQL)
-
-Neon yerine Supabase de kullanılabilir. Uygulama Supabase'in yalnızca PostgreSQL veritabanını kullanır; Supabase'in
+Üretim sunucusunun verisi Supabase'dedir (KVKK belgeleri de buna göre yazılıdır: `yurt-disi-aktarim.md`). Uygulama Supabase'in yalnızca PostgreSQL veritabanını kullanır; Supabase'in
 giriş (Auth), depolama (Storage) ve hazır REST adresi (Data API) kullanılmaz.
 
 1. [supabase.com](https://supabase.com) › **Start your project** › GitHub ile giriş.
@@ -41,6 +34,15 @@ giriş (Auth), depolama (Storage) ve hazır REST adresi (Data API) kullanılmaz.
 5. **Advisors › Security Advisor** sayfasında "RLS disabled" uyarısı kalmamalıdır (sunucu yeni sürümle
    açıldıktan sonra **Rerun linter**).
 
+### 1b. Kendi denemeniz için: Neon
+
+Yalnızca ayrı bir deneme kurulumu içindir. Gerçek okul verisi burada tutulacaksa KVKK belgeleri de değiştirilmelidir.
+
+1. [neon.tech](https://neon.tech) › **Sign up** › GitHub ile giriş.
+2. **Create project**: ad `okul-pano`, Postgres sürümü varsayılan, bölge **AWS Europe Central (Frankfurt)**.
+3. Proje açılınca **Connect** düğmesi › bağlantı adresini kopyalayın. `postgresql://...neon.tech/neondb?sslmode=require...`
+   ile başlayan satırın tamamı. Bu adresi kimseyle paylaşmayın.
+
 ## 2. Uygulama: Render (ücretsiz web sunucusu)
 
 1. [render.com](https://render.com) › **Get Started** › GitHub ile giriş; GitHub'da Render'a
@@ -48,11 +50,11 @@ giriş (Auth), depolama (Storage) ve hazır REST adresi (Data API) kullanılmaz.
 2. Panelde **New** › **Blueprint** › depoyu seçin. Dal (branch) olarak `claude/okul-dijital-pano-4oao0y`
    seçin (kod ana dala alınmışsa `main`).
 3. Render depodaki `render.yaml` dosyasını okur ve üç bilgi sorar:
-   - `DATABASE_URL`: 1. adımda kopyaladığınız Neon adresi (ya da 1b'deki Supabase adresi)
+   - `DATABASE_URL`: 1. adımda kopyaladığınız Supabase adresi
    - `SEED_SUPERADMIN_EMAIL`: kendi e-postanız (platform yöneticisi olacaksınız)
    - `SEED_SUPERADMIN_PASSWORD`: güçlü bir şifre (en az 12 karakter)
 4. **Apply**. İlk derleme 10-15 dakika sürer (Logs sekmesinden izlenir). Logda
-   `İlk açılış: platform yöneticisi ve örnek okul oluşturuldu` yazısını görünce hazırdır.
+   `İlk açılış: platform yöneticisi oluşturuldu` yazısını görünce hazırdır.
 5. Üstteki `https://...onrender.com` adresine `/admin/` ekleyip girin.
 
 ### Giriş hesapları
@@ -60,13 +62,13 @@ giriş (Auth), depolama (Storage) ve hazır REST adresi (Data API) kullanılmaz.
 | Hesap | E-posta | Şifre |
 |---|---|---|
 | Platform yöneticisi (siz) | 3. adımda yazdığınız e-posta | 3. adımdaki şifre |
-| Örnek okul müdürü | `mudur@okulpano.local` | aynı şifre |
-| Örnek öğretmen (mobil) | `ogretmen@okulpano.local` | aynı şifre |
-| Örnek editör | `editor@okulpano.local` | aynı şifre |
+| Örnek okul müdürü | `mudur@okulpano.local` | `SEED_DEMO_PASSWORD` |
+| Örnek öğretmen (mobil) | `ogretmen@okulpano.local` | `SEED_DEMO_PASSWORD` |
+| Örnek editör | `editor@okulpano.local` | `SEED_DEMO_PASSWORD` |
 
-Örnek okul tanıtım içindir. Gerçek okul için platform yöneticisi olarak panelden yeni okul açın; örnek okulu
-istediğiniz zaman silebilirsiniz. Örnek okul hiç kurulmasın isterseniz Render'da `SEED_DEMO` değerini
-`false` yapın (yalnızca veritabanı boşken, ilk açılışta etkilidir).
+Örnek okul kendiliğinden kurulmaz. Tanıtım için isterseniz ilk açılıştan önce Render'da `SEED_DEMO` değerini `true`,
+`SEED_DEMO_PASSWORD` değerini de yöneticininkinden farklı bir şifre yapın (yalnızca veritabanı boşken etkilidir).
+Gerçek okulların bulunduğu sunucuda örnek okul bulundurmayın.
 
 ## 3. TV'ler ve telefonlar
 
@@ -106,7 +108,7 @@ okul müdürüne, müdür yardımcılarına ve "Panolar" görevi verilenlere tel
 (kesinti başına bir kez); pano geri gelince "yeniden bağlandı" bildirimi gelir. Akşam, hafta sonu ve tatilde
 bildirim gitmez. Sabah açılmayan pano için "bugün henüz bağlanmadı" yazar.
 - **Aylık süre:** ücretsiz planda ayda 750 saat çalışma hakkı vardır; tek sunucu için bütün ay yeter.
-- **Veritabanı:** Neon ve Supabase ücretsiz planları 0,5 GB. Supabase ücretsiz projeyi bir hafta hiç kullanılmazsa
+- **Veritabanı:** Supabase ücretsiz planı 0,5 GB. Supabase ücretsiz projeyi bir hafta hiç kullanılmazsa
   duraklatır (panoların sürekli bağlantısı varken olmaz; uzun tatilde panelden **Restore** ile açılır). Görseller de veritabanında durduğu için duyuru görsellerini
   makul boyutta tutun (panel 10 MB'a kadar kabul eder; 1-2 MB yeterlidir).
 - **Telefon bildirimleri:** Expo hesabı bağlanana kadar uzaktan bildirim gitmez (bkz. `mobile/README.md`).
@@ -131,7 +133,7 @@ kimseyle paylaşılmaz.
 
 ## Okullara satmaya başlayınca
 
-- Render'da **Starter** plana geçmek (aylık ~7 $) uykuyu kaldırır; Neon'da veri büyüdükçe ücretli plana geçilir.
+- Render'da **Starter** plana geçmek (aylık ~7 $) uykuyu kaldırır; Supabase'de veri büyüdükçe ücretli plana geçilir.
 - Ya da kendi sunucunuz (VPS): depo kökündeki `docker-compose.yml` ile PostgreSQL + uygulama + otomatik
   HTTPS tek komutla kurulur (README › Sunucuya kurulum). Oracle Cloud'un "Always Free" sanal sunucusu da
   ücretsiz ve her zaman açıktır, ancak kayıtta kredi kartı doğrulaması ister.

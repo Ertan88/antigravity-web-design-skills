@@ -277,11 +277,11 @@ export default function ZilSaatleri() {
                       onPress={() => setShiftTab(sh)}
                       style={{ flex: 1, borderRadius: 16, padding: 10, borderWidth: 2, borderColor: on ? (m ? colors.gold : colors.info) : 'transparent', backgroundColor: m ? colors.goldSoft : colors.infoSoft }}
                     >
-                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: m ? colors.gold : colors.info }}>
+                      <Text style={{ fontSize: font.xs, fontWeight: '800', color: m ? colors.gold : colors.info }}>
                         {m ? 'SABAHÇI' : 'ÖĞLENCİ'} · {sum.classCount} SINIF
                       </Text>
                       <Text style={{ fontSize: font.lg, fontWeight: '800', color: colors.ink, marginTop: 2 }}>{sum.range ?? 'Zil yok'}</Text>
-                      <Text style={{ fontSize: 10.5, color: colors.faint }} numberOfLines={1}>
+                      <Text style={{ fontSize: font.xs, color: colors.faint }} numberOfLines={1}>
                         {sum.name ?? (m ? 'Bütün sınıflar' : 'Öğlenci sınıf seçin')}
                       </Text>
                     </Pressable>
@@ -340,9 +340,9 @@ export default function ZilSaatleri() {
                     borderColor: on ? colors.primary : d.holiday ? colors.warningBorder : colors.border,
                   }}
                 >
-                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: on ? colors.onPrimary : colors.faint }}>{WEEKDAY_SHORT[d.weekday]!.toLocaleUpperCase('tr-TR')}</Text>
+                  <Text style={{ fontSize: font.xs, fontWeight: '800', color: on ? colors.onPrimary : colors.faint }}>{WEEKDAY_SHORT[d.weekday]!.toLocaleUpperCase('tr-TR')}</Text>
                   <Text style={{ fontSize: font.base, fontWeight: '800', color: on ? colors.onPrimary : colors.ink }}>{dayNum(d.date)}</Text>
-                  <Text style={{ fontSize: 9.5, fontWeight: '700', color: on ? colors.onPrimary : d.holiday ? colors.warning : colors.faint }}>{sub}</Text>
+                  <Text style={{ fontSize: font.xs, fontWeight: '700', color: on ? colors.onPrimary : d.holiday ? colors.warning : colors.faint }}>{sub}</Text>
                 </Pressable>
               );
             })}
@@ -377,7 +377,7 @@ export default function ZilSaatleri() {
                 <View key={b.target} style={{ gap: 6, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: colors.warningSoft }}>
-                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.warning }}>sınıfa özel</Text>
+                      <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.warning }}>sınıfa özel</Text>
                     </View>
                     <T size={font.md} weight="700">{`${nameOf(b)} · ${classSetLabel((b.classIds ?? []).map((id) => classById.get(id)?.name ?? '').filter(Boolean), allNames)}`}</T>
                   </View>
@@ -411,15 +411,15 @@ export default function ZilSaatleri() {
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                         {special && (
                           <View style={{ borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1, backgroundColor: colors.warningSoft }}>
-                            <Text style={{ fontSize: 10, fontWeight: '800', color: colors.warning }}>sınıfa özel</Text>
+                            <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.warning }}>sınıfa özel</Text>
                           </View>
                         )}
                         {used.map((d) => (
                           <View key={d} style={{ borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1, backgroundColor: colors.primarySoft }}>
-                            <Text style={{ fontSize: 10, fontWeight: '800', color: colors.muted }}>{d}</Text>
+                            <Text style={{ fontSize: font.xs, fontWeight: '800', color: colors.muted }}>{d}</Text>
                           </View>
                         ))}
-                        {!used.length && <Text style={{ fontSize: 10.5, color: colors.faint }}>Bu hafta çalmıyor</Text>}
+                        {!used.length && <Text style={{ fontSize: font.xs, color: colors.faint }}>Bu hafta çalmıyor</Text>}
                       </View>
                     </View>
                     {editable && (

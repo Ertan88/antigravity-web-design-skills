@@ -98,7 +98,7 @@ function IssueRow({ issue: r, showStatus }: { issue: SchoolIssue; showStatus: bo
         </View>
         {r.urgent && r.status !== 'resolved' ? (
           <View style={{ backgroundColor: colors.danger, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#fff' }}>ACİL</Text>
+            <Text style={{ fontSize: font.xs, fontWeight: '800', color: '#fff' }}>ACİL</Text>
           </View>
         ) : null}
         {showStatus && <StatusPill status={r.status} />}

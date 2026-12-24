@@ -1,5 +1,6 @@
 """python3 -m unittest discover -s tests (tahta klasöründe)"""
 
+import json
 import os
 import shutil
 import subprocess
@@ -751,6 +752,45 @@ class UpdateProgressTest(unittest.TestCase):
                 self.assertEqual(len(f.read()), 200_000)
         finally:
             shutil.rmtree(d)
+
+
+@unittest.skipUnless(shutil.which("dpkg-deb"), "dpkg-deb yok")
+class UpdateVersionTest(unittest.TestCase):
+    """Bildirimdeki sürüm imzalı değildir: eski imzalı paket "yeni" diye sunulursa kurulmaz"""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.state = os.path.join(self.d, "durum")
+        self.saved = (updater.gpg_ok, updater.install)
+        self.installed = []
+        updater.gpg_ok = lambda deb, sig: True
+        updater.install = self.installed.append
+
+    def tearDown(self):
+        updater.gpg_ok, updater.install = self.saved
+        shutil.rmtree(self.d)
+
+    def offer(self, real, claimed):
+        root = os.path.join(self.d, "kok")
+        os.makedirs(os.path.join(root, "DEBIAN"), exist_ok=True)
+        with open(os.path.join(root, "DEBIAN", "control"), "w") as f:
+            f.write("Package: deneme\nVersion: {}\nArchitecture: all\nMaintainer: Deneme <a@b.invalid>\nDescription: deneme\n".format(real))
+        deb = os.path.join(self.d, "p.deb")
+        subprocess.run(["dpkg-deb", "--build", root, deb], check=True, stdout=subprocess.DEVNULL)
+        open(deb + ".sig", "w").close()
+        manifest = os.path.join(self.d, "tahta.json")
+        with open(manifest, "w") as f:
+            json.dump({"version": claimed, "file": "p.deb", "sha256": updater.sha256_of(deb), "sig": "p.deb.sig"}, f)
+        return updater.check_and_install("file://" + manifest, "0.30.0", self.state, lambda *_: None)
+
+    def test_old_package_with_new_number_refused(self):
+        with self.assertRaises(RuntimeError):
+            self.offer("0.20.0", "0.31.0")
+        self.assertEqual(self.installed, [])
+
+    def test_matching_version_installs(self):
+        self.assertEqual(self.offer("0.31.0", "0.31.0"), (True, "0.31.0"))
+        self.assertEqual(len(self.installed), 1)
 
 
 class AudioEnvTest(unittest.TestCase):

@@ -57,6 +57,13 @@ function TicketTable({ rows, onOpen, platform }: { rows: SupportTicket[]; onOpen
               </td>
             </tr>
           ))}
+          {!rows.length && (
+            <tr>
+              <td colSpan={platform ? 6 : 5} className="h-[52vh] align-middle">
+                <EmptyState icon={<Lifebuoy2 className="size-6" />} title="Henüz talep yok" description="Gönderdiğiniz talepler ve gelen yanıtlar burada listelenir. Yeni talep için sağ üstteki düğmeyi kullanın." />
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
@@ -139,7 +146,8 @@ export function SupportPage() {
           </Button>
         }
       />
-      {list.isLoading ? <Spinner /> : list.data?.length ? <TicketTable rows={list.data} onOpen={(id) => setParams({ id })} /> : <EmptyState icon={<Lifebuoy2 className="size-6" />} title="Henüz talep yok" description="Bir sorun yaşarsanız ya da öneriniz varsa “Yeni talep” ile yazın." />}
+      {/* Liste alanı talep yokken de yerinde durur: sütun başlıkları ve boş satır */}
+      {list.isLoading ? <Spinner /> : <TicketTable rows={list.data ?? []} onOpen={(id) => setParams({ id })} />}
       {creating && <NewTicket base={base} onClose={() => setCreating(false)} onCreated={(id) => setParams({ id })} />}
       {params.get('id') && <TicketDialog id={params.get('id')!} base={base} onClose={() => setParams({})} />}
     </div>
@@ -262,7 +270,7 @@ export function PlatformSupportPage() {
   const openId = params.get('id');
   return (
     <div>
-      <PageHeader title="Destek talepleri" description="Okul müdürleri ve yöneticilerinden gelen sorun, öneri ve sorular. Yanıtınız gönderenin telefonuna ve bildirim kutusuna gider." />
+      <PageHeader title="Destek talepleri" description="Okullardan gelen sorun, öneri ve sorular. Yanıtınız gönderenin telefonuna ve bildirim kutusuna gider." />
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <SearchBox value={query} onChange={setQuery} placeholder="Konu, okul ya da kişi" label="Talep ara" />
         <FilterChips

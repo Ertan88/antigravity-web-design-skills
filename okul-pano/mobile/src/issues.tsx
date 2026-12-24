@@ -73,7 +73,7 @@ export function ThreadView({ messages }: { messages: IssueMessage[] }) {
               paddingVertical: 9,
             }}
           >
-            <Text style={{ fontSize: 10.5, fontWeight: '700', color: m.mine ? colors.onPrimary : colors.muted, opacity: 0.75, marginBottom: 2 }}>
+            <Text style={{ fontSize: font.xs, fontWeight: '700', color: m.mine ? colors.onPrimary : colors.muted, opacity: 0.75, marginBottom: 2 }}>
               {m.userName} · {timeText(m.at)}
             </Text>
             <Text style={{ fontSize: font.md, lineHeight: 20, color: m.mine ? colors.onPrimary : colors.ink }}>{m.body}</Text>

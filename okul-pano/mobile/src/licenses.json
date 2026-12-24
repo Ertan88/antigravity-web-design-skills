@@ -15,6 +15,11 @@
   "license": "MIT"
  },
  {
+  "name": "@simplewebauthn/browser",
+  "version": "14.0.0",
+  "license": "MIT"
+ },
+ {
   "name": "@tabler/icons-react-native",
   "version": "3.50.0",
   "license": "MIT"
@@ -22,6 +27,11 @@
  {
   "name": "@tanstack/react-query",
   "version": "5.105.0",
+  "license": "MIT"
+ },
+ {
+  "name": "barcode-detector",
+  "version": "3.2.3",
   "license": "MIT"
  },
  {
@@ -40,13 +50,13 @@
   "license": "MIT"
  },
  {
-  "name": "expo-calendar",
-  "version": "58.0.6",
+  "name": "expo-camera",
+  "version": "58.0.14",
   "license": "MIT"
  },
  {
-  "name": "expo-camera",
-  "version": "58.0.14",
+  "name": "expo-clipboard",
+  "version": "58.0.4",
   "license": "MIT"
  },
  {
@@ -120,6 +130,11 @@
   "license": "MIT"
  },
  {
+  "name": "expo-screen-orientation",
+  "version": "58.0.4",
+  "license": "MIT"
+ },
+ {
   "name": "expo-secure-store",
   "version": "58.0.2",
   "license": "MIT"
@@ -142,6 +157,11 @@
  {
   "name": "expo-system-ui",
   "version": "58.0.7",
+  "license": "MIT"
+ },
+ {
+  "name": "expo-task-manager",
+  "version": "58.0.13",
   "license": "MIT"
  },
  {

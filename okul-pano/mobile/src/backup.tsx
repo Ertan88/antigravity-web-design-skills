@@ -48,7 +48,7 @@ export function BackupCard() {
         {s.locked && <Badge tone="warning">🔒 Profesyonel pakette</Badge>}
       </View>
       <T size={font.md} color={colors.muted}>
-        Okulun bütün kayıtları ve görselleri tek dosyada (ZIP) iner. Dosya kişisel veri içerir, güvenli saklayın. Geri yükleme bilgisayardan, web panelinin Genel Ayarlar sayfasından yapılır.
+        Okulun bütün kayıtları ve görselleri tek dosyada (ZIP) iner. Kullanıcı hesapları, panolar, akıllı tahtalar, etkinlik geçmişi ve platforma yazılanlar yedekte yer almaz. Dosya kişisel veri içerir, güvenli saklayın. Geri yükleme bilgisayardan, web panelinin Genel Ayarlar sayfasından yapılır.
       </T>
       {s.locked ? (
         <Card tone="warning">

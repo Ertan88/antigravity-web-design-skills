@@ -468,7 +468,7 @@ export function Settings() {
                 <AssignmentsLink label="Görev dağılımını aç" />
               </Card>
               <Card className="grid gap-3 p-6 sm:p-8">
-                <SettingRow title="Görev → hesap rolü" text="Kadrodaki göreve göre hesap açılırken önerilen rol (ör. Müdür Yardımcısı → Yönetici).">
+                <SettingRow title="Görev → hesap rolü" text="Kadrodaki göreve göre hesap açılırken önerilen rol (ör. Müdür Başyardımcısı → Müdür yardımcısı).">
                   <Button size="sm" variant="secondary" onClick={() => setRolesOpen(true)}>
                     Düzenle
                   </Button>
@@ -482,7 +482,7 @@ export function Settings() {
                 checked={s.requireApproval}
                 onChange={(x) => setting('requireApproval', x)}
                 label="Duyurular onaydan sonra yayınlansın"
-                description="Açıkken 'Duyuruları onaylama' yetkisi olmayan kullanıcıların (ör. öğretmenler) eklediği ya da değiştirdiği duyurular, okul müdürü, yöneticiler veya bu yetkiyi verdiğiniz kişiler onaylayınca panoya çıkar."
+                description="Açıkken 'Duyuruları onaylama' yetkisi olmayan kullanıcıların (ör. öğretmenler) eklediği ya da değiştirdiği duyurular, okul müdürü, müdür yardımcıları veya bu yetkiyi verdiğiniz kişiler onaylayınca panoya çıkar."
               />
               <Toggle
                 checked={Boolean(s.internshipEnabled)}
@@ -643,7 +643,7 @@ function SpecialDaysSection({ value, schoolName, onChange }: { value: SpecialDay
                         {open === d.id ? 'Kapat' : 'Düzenle'}
                       </Button>
                     )}
-                    <Toggle checked={on} onChange={(x) => setDay(d.id, { enabled: x })} label="" />
+                    <Toggle checked={on} onChange={(x) => setDay(d.id, { enabled: x })} name={d.name} />
                   </div>
                   {on && open === d.id && (
                     <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3">

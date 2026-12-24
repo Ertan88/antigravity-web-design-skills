@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { and, eq } from 'drizzle-orm';
@@ -15,6 +15,8 @@ export interface FileStorage {
   saveImage(schoolId: string, data: Buffer): Promise<string>;
   /** Yüklenmiş görseli siler (adres: /uploads/<okul>/<ad>); yoksa sessizce geçer */
   deleteImage?(url: string): Promise<void>;
+  /** Yüklenmiş görselin içeriği; yoksa null */
+  readImage(url: string): Promise<{ contentType: string; data: Buffer } | null>;
 }
 
 /** "/uploads/<okul>/<ad>" → { schoolId, name } (geçersizse null) */
@@ -59,6 +61,12 @@ export class LocalStorage implements FileStorage {
     return `${this.publicPrefix}/${schoolId}/${name}`;
   }
 
+  async readImage(url: string): Promise<{ contentType: string; data: Buffer } | null> {
+    const p = parseUploadUrl(url.replace(this.publicPrefix, '/uploads'));
+    const data = p ? await readFile(join(this.root, p.schoolId, p.name)).catch(() => null) : null;
+    return p && data ? { contentType: IMAGE_TYPES[p.name.split('.').pop()!]!, data } : null;
+  }
+
   async deleteImage(url: string): Promise<void> {
     const p = parseUploadUrl(url.replace(this.publicPrefix, '/uploads'));
     if (p) await rm(join(this.root, p.schoolId, p.name), { force: true });
@@ -80,6 +88,11 @@ export class DbStorage implements FileStorage {
   async deleteImage(url: string): Promise<void> {
     const p = parseUploadUrl(url);
     if (p) await this.db.delete(storedFiles).where(and(eq(storedFiles.schoolId, p.schoolId), eq(storedFiles.name, p.name)));
+  }
+
+  async readImage(url: string): Promise<{ contentType: string; data: Buffer } | null> {
+    const p = parseUploadUrl(url);
+    return p ? this.read(p.schoolId, p.name) : null;
   }
 
   async read(schoolId: string, name: string): Promise<{ contentType: string; data: Buffer } | null> {

@@ -63,7 +63,7 @@ export async function requestOwnerChange(
   });
   const name = schoolFullName(school.name, school.settings?.schoolType);
   const title = 'Okul müdürü değiştirilmek isteniyor';
-  const keep = input.keep === 'leave' ? 'Siz okuldan çıkarsınız; hesabınız silinmez.' : 'Siz yönetici olarak kalırsınız.';
+  const keep = input.keep === 'leave' ? 'Siz okuldan çıkarsınız; hesabınız silinmez.' : 'Siz müdür yardımcısı olarak kalırsınız.';
   await tell(
     deps,
     schoolId,

@@ -38,7 +38,7 @@ interface CoverDay {
   duties: { dutyId: string; area: string; absentName: string; substitute: { id: string; teacherName: string } | null; candidates: Candidate[] }[];
 }
 
-const tagStyle = { fontSize: 10, fontWeight: '800', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden' } as const;
+const tagStyle = { fontSize: font.xs, fontWeight: '800', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden' } as const;
 
 /** Aday çipleri: nöbetçi "NÖBETÇİ"; ders satırında diğerleri "DERSİ YOK" (o gün dersi olan, o saatte boş) */
 function Candidates({ list, busy, onPick, freeTag = false }: { list: Candidate[]; busy: boolean; onPick: (id: string) => void; freeTag?: boolean }) {

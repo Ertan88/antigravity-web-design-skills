@@ -87,7 +87,7 @@ export function BackupCard({ slug }: { slug: string }) {
         )}
       </div>
       <p className="mt-1 text-sm text-slate-500">
-        Okulun bütün kayıtları ve görselleri tek dosyada (ZIP) iner; gerektiğinde aynı okula geri yüklenir. Dosya kişisel veri içerir, güvenli saklayın.
+        Okulun bütün kayıtları ve görselleri tek dosyada (ZIP) iner; gerektiğinde aynı okula geri yüklenir. Kullanıcı hesapları, panolar, akıllı tahtalar, etkinlik geçmişi ve platforma yazılanlar yedekte yer almaz. Dosya kişisel veri içerir, güvenli saklayın.
       </p>
       {s.locked ? (
         <div className="mt-4">

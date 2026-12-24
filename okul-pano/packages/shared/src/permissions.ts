@@ -45,7 +45,7 @@ export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as Permission[];
 
 export const ROLES = {
   owner: 'Okul müdürü',
-  admin: 'Yönetici',
+  admin: 'Müdür yardımcısı',
   editor: 'Editör',
 } as const;
 

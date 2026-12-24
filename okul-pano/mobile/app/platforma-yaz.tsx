@@ -51,7 +51,7 @@ export default function PlatformaYaz() {
         <Empty icon="lifebuoy" title="Henüz talebiniz yok" text="Yanıt geldiğinde telefonunuza ve bildirim kutunuza düşer." />
       )}
       <T size={font.sm} color={colors.faint}>
-        {manager ? 'Talepler okulunuzun bütün yöneticilerine görünür.' : 'Talepleriniz yalnızca size ve Okul Yayın ekibine görünür.'}
+        {manager ? 'Talepler okulunuzun müdürüne ve müdür yardımcılarına görünür.' : 'Talepleriniz yalnızca size ve Okul Yayın ekibine görünür.'}
       </T>
     </Screen>
   );

@@ -70,7 +70,7 @@ function SchoolBadge({ name, logo }: { name: string; logo: string | null }) {
 
 /** Öğretmen kaydı bağlıysa kadrodaki ünvan (Müdür Yardımcısı, Uzman Öğretmen…), değilse rol */
 const roleLabel = (s: { role: string; teacherId?: string | null; teacherTitle?: string | null }) =>
-  s.teacherTitle || (({ owner: 'Okul müdürü', admin: 'Yönetici', editor: s.teacherId ? 'Öğretmen' : 'Editör' }) as Record<string, string>)[s.role] || s.role;
+  s.teacherTitle || (({ owner: 'Okul müdürü', admin: 'Müdür yardımcısı', editor: s.teacherId ? 'Öğretmen' : 'Editör' }) as Record<string, string>)[s.role] || s.role;
 
 const initials = (name: string | undefined) =>
   (name ?? '')
@@ -307,7 +307,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           <span className="hidden truncate font-semibold text-slate-800 lg:inline">{nav?.item.label ?? ''}</span>
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <EmergencyButton />
+          {pathname === '/' && <EmergencyButton />}
           <NotificationBell />
           <ThemeToggle />
         </div>

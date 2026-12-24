@@ -24,7 +24,7 @@ const TONE = {
 function DayTile({ tone, icon, label, title, hint, to }: { tone: keyof typeof TONE; icon: ReactNode; label: string; title: string; hint?: string | null; to?: string }) {
   const body = (
     <>
-      <div className="flex items-center gap-2 pr-9 text-xs-plus font-bold opacity-75">
+      <div className="flex items-center gap-2 pr-9 text-xs-plus font-bold opacity-90">
         {icon}
         {label}
       </div>

@@ -135,7 +135,7 @@ export function ConductCriteria() {
                   </Td>
                   <Td className="text-slate-500">{c.noteRequired ? 'Zorunlu' : 'İsteğe bağlı'}</Td>
                   <Td>
-                    <Toggle checked={c.isActive} onChange={(v) => patch.mutate({ id: c.id, body: { isActive: v } })} />
+                    <Toggle checked={c.isActive} onChange={(v) => patch.mutate({ id: c.id, body: { isActive: v } })} name={`${c.label} açık`} />
                   </Td>
                   <Td className="text-right whitespace-nowrap">
                     <IconButton label="Düzenle" onClick={() => openForm(c)}>

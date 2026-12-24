@@ -40,6 +40,8 @@ export interface CrudPageProps<T extends { id: string }, F extends Record<string
   emptyTitle: string;
   emptyText: string;
   addLabel: string;
+  /** Yeni kayıt penceresinin başlığı düğmenin adından farklıysa */
+  newTitle?: string;
   columns: Column<T>[];
   /** Listeyi süzmek/sıralamak için */
   select?: (rows: T[]) => T[];
@@ -177,6 +179,7 @@ export function CrudPage<T extends { id: string; isActive?: boolean }, F extends
           checked={st ? st.checked : Boolean(row.isActive)}
           disabled={!editable || Boolean(st?.disabled)}
           onChange={(v) => ops.patch.mutate({ id: row.id, body: { isActive: v } })}
+          name="Yayında"
         />
       </span>
     );
@@ -264,13 +267,6 @@ export function CrudPage<T extends { id: string; isActive?: boolean }, F extends
             icon={p.icon}
             title={p.emptyTitle}
             description={p.emptyText}
-            action={
-              editable && (
-                <Button icon={<Plus className="size-4" />} onClick={() => openNew()}>
-                  {p.addLabel}
-                </Button>
-              )
-            }
           />
         ) : (
           <>
@@ -326,7 +322,7 @@ export function CrudPage<T extends { id: string; isActive?: boolean }, F extends
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={editing ? `${p.label} düzenle` : p.addLabel}
+        title={editing ? `${p.label} düzenle` : (p.newTitle ?? p.addLabel)}
         size={p.modalSize}
         footer={
           <>

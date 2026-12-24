@@ -64,11 +64,14 @@ describe('kimlik doğrulama', () => {
     expect(me.json().schools[0].permissions).toContain('users.manage');
   });
 
-  it('yenileme anahtarı tek kullanımlıktır (rotation)', async () => {
+  it('yenileme anahtarı döner: yenisi kullanılınca eskisi geçersizdir', async () => {
     const { refreshCookie } = await login(t.app, 'mudur@a.local', 'MudurA123!-Kx7vq');
     const first = await t.app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { op_refresh: refreshCookie } });
     expectStatus(first, 200);
     expect(first.json().accessToken).toBeTruthy();
+    // Yanıt kaybolmuş olabilir: eski anahtar, yenisi kullanılana kadar geçerlidir (ayrıntı: access-hardening.test.ts)
+    const next = first.cookies.find((c) => c.name === 'op_refresh')!.value;
+    expectStatus(await t.app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { op_refresh: next } }), 200);
     const replay = await t.app.inject({ method: 'POST', url: '/api/auth/refresh', cookies: { op_refresh: refreshCookie } });
     expect(replay.statusCode).toBe(401);
   });

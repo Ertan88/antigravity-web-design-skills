@@ -434,6 +434,12 @@ class MainActivity : Activity() {
             showMenu()
             return
         }
+        // Saat geri alınırsa bekleme sonsuza kadar sürmesin: en çok bekleme süresi kadar
+        val left = Prefs.pinWaitUntil(this) - System.currentTimeMillis()
+        if (left in 1..PIN_WAIT_MS) {
+            toast("Çok sayıda yanlış şifre girildi. ${(left + 59_999) / 60_000} dakika sonra yeniden deneyin")
+            return
+        }
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             hint = "Şifre"
@@ -445,7 +451,19 @@ class MainActivity : Activity() {
             .setMessage("Okul yönetiminin panelde belirlediği şifreyi girin.")
             .setView(padded(input))
             .setPositiveButton("Aç") { _, _ ->
-                if (input.text.toString() == pin) showMenu() else toast("Şifre yanlış")
+                if (input.text.toString() == pin) {
+                    Prefs.setPinFails(this, 0, 0L)
+                    showMenu()
+                } else {
+                    val fails = Prefs.pinFails(this) + 1
+                    if (fails >= PIN_TRIES) {
+                        Prefs.setPinFails(this, 0, System.currentTimeMillis() + PIN_WAIT_MS)
+                        toast("Şifre yanlış. ${PIN_WAIT_MS / 60_000} dakika beklemeniz gerekiyor")
+                    } else {
+                        Prefs.setPinFails(this, fails, 0L)
+                        toast("Şifre yanlış. ${PIN_TRIES - fails} deneme hakkınız kaldı")
+                    }
+                }
             }
             .setNegativeButton("Vazgeç", null)
             .showTracked()
@@ -1068,6 +1086,9 @@ class MainActivity : Activity() {
     companion object {
         private val BG = Color.parseColor("#080E1C")
         private const val LOADING = "Okul Yayın Pano açılıyor…"
+        /** Gizli ayarlar: bu kadar yanlış şifreden sonra beklenir (tahtadaki kural gibi) */
+        private const val PIN_TRIES = 5
+        private const val PIN_WAIT_MS = 5 * 60_000L
         /** Panonun kullandığı tarayıcı özellikleri (color-mix vb.) için en düşük motor sürümü */
         private const val MIN_WEBVIEW = 111
         /** Panodan çıkıldıktan sonra geri gelme süresi */

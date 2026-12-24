@@ -273,7 +273,7 @@ function NextCard({ slot, nowMin, soon, tone }: { slot: Slot; nowMin: number; so
 /** İzinli öğretmen yerine girilen dersin etiketi (ders listesi, şu an ve sıradaki ders kartları) */
 export function CoverTag() {
   return (
-    <Text style={{ fontSize: 10, fontWeight: '800', color: '#1c1917', backgroundColor: '#f59e0b', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden', letterSpacing: 0.3 }}>
+    <Text style={{ fontSize: font.xs, fontWeight: '800', color: '#1c1917', backgroundColor: '#f59e0b', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1, overflow: 'hidden', letterSpacing: 0.3 }}>
       GÖREV
     </Text>
   );

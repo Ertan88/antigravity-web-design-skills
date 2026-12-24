@@ -187,6 +187,19 @@ function statusCards(c: ControlCenter, cover: CoverSummary | undefined, duty: Du
   const open = duty ? duty.entries.filter((e) => e.onLeave && !e.substitute).length : 0;
   const people = duty ? new Set(duty.entries.map((e) => (e.onLeave ? e.substitute?.teacherId : e.teacherId)).filter(Boolean)).size : 0;
   const off = c.screens.offline;
+  // Son zilden sonra sunucu yarını verir; hangi gün olduğu kutuda yazar (yanındaki Nöbet kutusu bugünü gösterir)
+  const dayWord = cover && cover.date !== cover.today ? relativeDayWord(cover.date, cover.today) : '';
+  const absentText = !cover
+    ? ''
+    : cover.holiday
+      ? `${dayWord ? '' : 'Bugün '}${isLessonFree(cover.holiday) ? 'ders yok' : 'tatil'}`
+      : openLessons
+        ? `${openLessons} ders boş`
+        : cover.absent.length
+          ? dayWord
+            ? 'Görevlendirildi'
+            : 'Dersler görevlendirildi'
+          : 'İzinli yok';
   return [
     {
       key: 'absent',
@@ -194,7 +207,7 @@ function statusCards(c: ControlCenter, cover: CoverSummary | undefined, duty: Du
       icon: 'people-outline',
       label: 'İzinli',
       value: cover?.holiday ? '–' : (cover?.absent.length ?? '–'),
-      caption: !cover ? '' : cover.holiday ? (isLessonFree(cover.holiday) ? 'Bugün ders yok' : 'Bugün tatil') : openLessons ? `${openLessons} ders boş` : cover.absent.length ? 'Dersler görevlendirildi' : 'İzinli yok',
+      caption: !cover ? '' : `${dayWord ? `${dayWord} · ` : ''}${absentText}`,
       to: canCover ? '/gorevlendirme' : '/nobet',
     },
     {

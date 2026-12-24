@@ -2,7 +2,7 @@ import { holidayFullName, isHalfDayHoliday, labelOf, errorText } from '@okulpano
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Bus, Sunrise, Sunset, Utensils, Wand2 } from '../components/icons.tsx';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ExcelImportDialog, NewTeachersOption, type ImportPreview } from '../components/ExcelImportDialog.tsx';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, Card, EmptyState, Select, Spinner } from '../components/ui.tsx';
@@ -259,7 +259,7 @@ const SHIFTS = [
  * Taşımalı eğitim (Nöbet Çizelgesi'nin sekmesi): servisle gelen öğrencileri sabah karşılayan, öğle yemeğini
  * kontrol eden ve akşam servise bindiren görevli öğretmenler. Modül bu sekmeden açılıp kapanır.
  */
-export function TransportView({ month }: { month: string }) {
+export function TransportView({ month, toolbar }: { month: string; toolbar?: ReactNode }) {
   const { can, schoolId } = useAuth();
   const editable = can('duties.manage');
   const school = useSchool();
@@ -320,6 +320,7 @@ export function TransportView({ month }: { month: string }) {
       )}
 
       <Card className="overflow-hidden">
+        {toolbar}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/70 bg-amber-50/60 px-5 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">

@@ -72,7 +72,7 @@ jobs:
           docker run -d --name app --network host \
             -e DATABASE_URL=postgres://okulpano:okulpano@localhost:5432/okulpano \
             -e JWT_SECRET=ci-denemesi-icin-en-az-otuz-iki-karakterlik-anahtar \
-            -e FILE_STORAGE=db -e SEED_DEMO=true \
+            -e FILE_STORAGE=db -e SEED_DEMO=true -e SEED_DEMO_PASSWORD=Ci-Ornek-2026 \
             -e SEED_SUPERADMIN_EMAIL=ci@ornek.com -e SEED_SUPERADMIN_PASSWORD=Ci-Deneme-2026 \
             okul-pano:ci
           for i in $(seq 1 60); do curl -fs localhost:3000/api/health && break; sleep 2; done
@@ -80,7 +80,7 @@ jobs:
           for p in /admin/ /display/ /app/; do curl -fs -o /dev/null "localhost:3000$p"; echo "$p tamam"; done
           docker logs app | grep "İlk açılış"
           T=$(curl -fs -X POST localhost:3000/api/auth/login -H 'content-type: application/json' \
-            -d '{"email":"mudur@okulpano.local","password":"Ci-Deneme-2026"}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["accessToken"])')
+            -d '{"email":"mudur@okulpano.local","password":"Ci-Ornek-2026"}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["accessToken"])')
           SID=$(curl -fs localhost:3000/api/me -H "authorization: Bearer $T" | python3 -c 'import json,sys;print(json.load(sys.stdin)["schools"][0]["id"])')
           IMG=$(curl -fs "localhost:3000/api/schools/$SID/announcements" -H "authorization: Bearer $T" \
             | python3 -c 'import json,sys;print([a["imageUrl"] for a in json.load(sys.stdin) if a.get("imageUrl")][0])')
@@ -94,7 +94,7 @@ jobs:
           npm install --no-save --prefix /tmp/pw playwright@1.49.1
           npx --prefix /tmp/pw playwright install --with-deps chromium
           PLAYWRIGHT_PATH=/tmp/pw/node_modules/playwright/index.js BASE_URL=http://localhost:3000 \
-            ADMIN_EMAIL=ci@ornek.com ADMIN_PASSWORD=Ci-Deneme-2026 MUDUR_PASSWORD=Ci-Deneme-2026 OGRETMEN_PASSWORD=Ci-Deneme-2026 \
+            ADMIN_EMAIL=ci@ornek.com ADMIN_PASSWORD=Ci-Deneme-2026 MUDUR_PASSWORD=Ci-Ornek-2026 OGRETMEN_PASSWORD=Ci-Ornek-2026 \
             node okul-pano/e2e/smoke.mjs
       - name: Tarayıcı testi hata görüntüleri (yalnızca örnek veri)
         if: failure()
@@ -117,7 +117,7 @@ jobs:
           curl -fsk -o /dev/null https://localhost/admin/
           echo " · HTTPS panel tamam"
           # İlk açılıştan sonra yönetici şifresi sunucuda düz metin olarak kalmamalı
-          if sudo grep -q SEED_SUPERADMIN_PASSWORD /opt/okul-pano/.env; then echo "HATA: şifre .env'de kaldı"; exit 1; fi
+          if sudo grep -qE 'SEED_(SUPERADMIN|DEMO)_PASSWORD' /opt/okul-pano/.env; then echo "HATA: şifre .env'de kaldı"; exit 1; fi
           echo "şifre .env'den silindi"
           curl -fsk -X POST https://localhost/api/auth/login -H 'content-type: application/json' \
             -d '{"email":"ci@ornek.com","password":"Ci-Deneme-2026-uzun"}' -o /dev/null

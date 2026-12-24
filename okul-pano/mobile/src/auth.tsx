@@ -367,12 +367,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 /**
  * Kişinin okuldaki adı: öğretmen kaydı bağlıysa kadrodaki ünvanı (Müdür Yardımcısı, Uzman Öğretmen…),
- * değilse rolü ("Okul müdürü", "Yönetici", "Öğretmen", "Editör")
+ * değilse rolü ("Okul müdürü", "Müdür yardımcısı", "Öğretmen", "Editör")
  */
 export function membershipLabel(s: SchoolAccess): string {
   if (s.teacherTitle) return s.teacherTitle;
   if (s.role === 'owner') return 'Okul müdürü';
-  if (s.role === 'admin') return 'Yönetici';
+  if (s.role === 'admin') return 'Müdür yardımcısı';
   // Kadroda olmayan kişi (ör. memur, içerik sorumlusu) panelde olduğu gibi "Editör"
   return s.teacherId ? 'Öğretmen' : 'Editör';
 }

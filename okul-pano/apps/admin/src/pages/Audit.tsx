@@ -1,5 +1,8 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { History } from '../components/icons.tsx';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { confirm } from '../components/confirm.tsx';
+import { useToast } from '../components/Toast.tsx';
+import { Eraser, History } from '../components/icons.tsx';
 import { Badge, Button, Card, EmptyState, PageHeader, Spinner, Table, Td } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -24,7 +27,10 @@ const ACTION: Record<string, { label: string; tone: 'green' | 'blue' | 'red' | '
 };
 
 export function Audit() {
-  const { schoolId } = useAuth();
+  const { schoolId, school } = useAuth();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [clearing, setClearing] = useState(false);
   const path = useSchoolPath('audit');
   const q = useInfiniteQuery({
     queryKey: [schoolId, 'audit'],
@@ -34,9 +40,44 @@ export function Audit() {
   });
   const rows = q.data?.pages.flat() ?? [];
 
+  /** Yalnızca okul müdürü; temizleyen kişi ve zamanı yeni kayıt olarak kalır (sunucu yazar) */
+  const clear = async () => {
+    const ok = await confirm({
+      title: 'Etkinlik geçmişi temizlensin mi?',
+      message: 'Bugüne kadarki bütün kayıtlar silinir ve geri getirilemez. Kimin neyi değiştirdiği artık görülemez.',
+      effects: [{ text: 'Geçmişi kimin, ne zaman temizlediği kayıt olarak kalır', ok: true }],
+      tone: 'danger',
+      confirmLabel: 'Temizle',
+      hold: true,
+      holdLabel: 'Temizlemek için basılı tutun',
+    });
+    if (!ok) return;
+    setClearing(true);
+    try {
+      const res = await api<{ count: number }>(path, { method: 'DELETE' });
+      await qc.invalidateQueries({ queryKey: [schoolId, 'audit'] });
+      toast.success(`${res.count} kayıt silindi`);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setClearing(false);
+    }
+  };
+
   return (
     <>
-      <PageHeader title="Etkinlik Geçmişi" description="Panelde kimin, ne zaman, neyi değiştirdiği. Kayıtlar silinemez." />
+      <PageHeader
+        title="Etkinlik Geçmişi"
+        description="Panelde kimin, ne zaman, neyi değiştirdiği. Geçmişi yalnızca okul müdürü temizleyebilir."
+        actions={
+          school?.role === 'owner' &&
+          rows.length > 0 && (
+            <Button variant="delete" icon={<Eraser className="size-4" />} loading={clearing} onClick={() => void clear()}>
+              Geçmişi temizle
+            </Button>
+          )
+        }
+      />
       <Card>
         {q.isLoading ? (
           <Spinner />

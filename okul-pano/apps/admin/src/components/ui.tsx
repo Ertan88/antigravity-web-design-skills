@@ -401,10 +401,13 @@ export function Toggle({
   label,
   description,
   disabled,
+  name,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label?: string;
+  /** Yanında yazı olmayan anahtarın ekran okuyucudaki adı */
+  name?: string;
   description?: string;
   disabled?: boolean;
 }) {
@@ -414,6 +417,7 @@ export function Toggle({
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={label || name}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={clsx(

@@ -17,11 +17,11 @@ export const INVITE_TTL_MS = 7 * 86400_000;
 
 const panelUrl = (deps: AppDeps, path = '') => `${deps.env.PUBLIC_URL.replace(/\/$/, '')}/admin/${path}`;
 
-/** Davet e-postasındaki rol: üyelikten okunur ("Yönetici", "Rehber öğretmen", "Öğretmen", "Editör") ve editörün yetkileri */
+/** Davet e-postasındaki rol: üyelikten okunur ("Müdür yardımcısı", "Rehber öğretmen", "Öğretmen", "Editör") ve editörün yetkileri */
 export function inviteRole(m: { role: string; permissions?: readonly string[] | null; teacherId?: string | null }): { label: string; permissions: string[] } {
   const perms = (m.permissions ?? []).filter((p): p is Permission => p in PERMISSIONS);
   if (m.role === 'owner') return { label: 'Okul müdürü', permissions: [] };
-  if (m.role === 'admin') return { label: 'Yönetici', permissions: [] };
+  if (m.role === 'admin') return { label: 'Müdür yardımcısı', permissions: [] };
   const label = perms.includes('conduct.counsel' as Permission) ? 'Rehber öğretmen' : m.teacherId ? 'Öğretmen' : 'Editör';
   return { label, permissions: perms.filter((p) => p !== 'conduct.counsel').map((p) => PERMISSIONS[p]) };
 }
@@ -72,12 +72,12 @@ export async function createInvite(
 }
 
 /** Şifre sıfırlama bağlantısı: yalnızca kişinin e-postasına gider, isteyene gösterilmez. Şifre bağlantı açılınca değişir. */
-export async function sendResetLink(deps: AppDeps, opts: { userId: string; schoolId: string; email: string; fullName: string; createdBy: string }): Promise<boolean> {
+export async function sendResetLink(deps: AppDeps, opts: { userId: string; schoolId: string; email: string; fullName: string; createdBy: string; byPlatform?: boolean }): Promise<boolean> {
   const token = await newInviteToken(deps.db, opts);
   const sent = await trySendMail(deps.env, {
     to: opts.email,
     subject: 'Okulyayın şifre sıfırlama bağlantınız',
-    text: `Merhaba ${opts.fullName},\n\nOkulunuz sizin için şifre sıfırlama bağlantısı istedi. Yeni şifrenizi belirlemek için bağlantıyı açın (7 gün geçerli):\n${panelUrl(deps, `davet?token=${encodeURIComponent(token)}`)}\n\nŞifrenizi değiştirmek istemiyorsanız e-postayı yok sayın; mevcut şifreniz geçerli kalır.\n`,
+    text: `Merhaba ${opts.fullName},\n\n${opts.byPlatform ? 'Okulyayın destek ekibi' : 'Okulunuz'} sizin için şifre sıfırlama bağlantısı istedi. Yeni şifrenizi belirlemek için bağlantıyı açın (7 gün geçerli):\n${panelUrl(deps, `davet?token=${encodeURIComponent(token)}`)}\n\nŞifrenizi değiştirmek istemiyorsanız e-postayı yok sayın; mevcut şifreniz geçerli kalır.\n`,
   });
   if (!sent) await deps.db.delete(userInvites).where(eq(userInvites.tokenHash, sha256(token)));
   return sent;
@@ -289,11 +289,12 @@ export async function signupRoutes(app: FastifyInstance) {
 export async function runTrialReminders(deps: AppDeps, now = Date.now()): Promise<number> {
   const { db, env } = deps;
   const rows = await db
-    .select({ id: schools.id, name: schools.name, plan: schools.plan, trialEndsAt: schools.trialEndsAt, trialNotice: schools.trialNotice })
+    .select({ id: schools.id, name: schools.name, settings: schools.settings, plan: schools.plan, trialEndsAt: schools.trialEndsAt, trialNotice: schools.trialNotice })
     .from(schools)
     .where(and(eq(schools.plan, 'trial'), eq(schools.isActive, true)));
   let sent = 0;
   for (const s of rows) {
+    const school = schoolFullName(s.name, s.settings?.schoolType);
     const status = trialStatus(s, now);
     const due = dueTrialReminder(status, s.trialNotice);
     if (due === null || !status) continue;
@@ -306,11 +307,11 @@ export async function runTrialReminders(deps: AppDeps, now = Date.now()): Promis
     for (const o of owners) {
       await trySendMail(env, {
         to: o.email,
-        subject: due === 0 ? `${s.name} · Okulyayın deneme süreniz doldu` : `${s.name} · Okulyayın denemenizin bitmesine ${due} gün kaldı`,
+        subject: due === 0 ? `${school} · Okulyayın deneme süreniz doldu` : `${school} · Okulyayın denemenizin bitmesine ${due} gün kaldı`,
         text:
           due === 0
-            ? `Merhaba ${o.fullName},\n\n${s.name} için Okulyayın deneme süresi ${when} tarihinde doldu. Panel salt okunur, panolarda içerik gösterilmiyor. Verileriniz 30 gün saklanır.\n\nAboneliği başlatmak için bizimle iletişime geçin.\n`
-            : `Merhaba ${o.fullName},\n\n${s.name} için Okulyayın deneme süreniz ${when} tarihinde bitiyor. Kesintisiz devam etmek için aboneliği başlatın; bütün içerikleriniz olduğu gibi kalır.\n`,
+            ? `Merhaba ${o.fullName},\n\n${school} için Okulyayın deneme süresi ${when} tarihinde doldu. Panel salt okunur, panolarda içerik gösterilmiyor. Verileriniz kendiliğinden silinmez; silinmesini isterseniz bize yazın.\n\nAboneliği başlatmak için bizimle iletişime geçin.\n`
+            : `Merhaba ${o.fullName},\n\n${school} için Okulyayın deneme süreniz ${when} tarihinde bitiyor. Kesintisiz devam etmek için aboneliği başlatın; bütün içerikleriniz olduğu gibi kalır.\n`,
       });
     }
     await db.update(schools).set({ trialNotice: due }).where(eq(schools.id, s.id));

@@ -77,7 +77,7 @@ function useEmergencyMutations() {
   return { start, stop };
 }
 
-/** Üst bardaki kırmızı düğme: acil durum başlatma penceresi */
+/** Ana sayfanın üst çubuğundaki kırmızı düğme: acil durum başlatma penceresi (diğer sayfalarda yoktur, KURALLAR 3.3) */
 export function EmergencyButton() {
   const { can, schoolId } = useAuth();
   const active = useEmergency();
@@ -93,6 +93,7 @@ export function EmergencyButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
+        aria-label="Acil durum"
         className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-red-600 px-3 text-sm font-bold text-white shadow-[0_1px_2px_rgba(220,38,38,0.4)] transition hover:bg-alarm-deep"
       >
         <Siren className="size-4" />
@@ -187,7 +188,7 @@ export function EmergencyBanner() {
         </span>
         <span className="text-sm text-red-100">
           {e.message && <>“{e.message}” · </>}
-          {e.startedBy ?? 'Bir yönetici'} · {timeAgo(e.startedAt)} başlattı{e.sound ? ' · siren açık' : ''}
+          {e.startedBy ?? 'Okul idaresi'} · {timeAgo(e.startedAt)} başlattı{e.sound ? ' · siren açık' : ''}
         </span>
         {can('emergency.manage') && (
           <button

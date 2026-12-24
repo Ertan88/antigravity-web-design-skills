@@ -6,17 +6,17 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { accessUser } from '../context.ts';
 import { auditLogs, memberships, mfaRecoveryCodes, schools, sessions, trustedDevices, users } from '../db/schema.ts';
-import { hashPassword, readablePassword, verifyPassword } from '../lib/crypto.ts';
-import { dropLinksTo } from '../lib/accountLinks.ts';
+import { hashPassword, verifyPassword } from '../lib/crypto.ts';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.ts';
 import { trySendMail } from '../lib/mailer.ts';
 import { INVITE_PENDING } from './members.ts';
+import { sendResetLink } from './signup.ts';
 
 const findSchema = z.object({ email: z.email('Geçerli bir e-posta girin').max(160) });
 
 /**
  * Platform yöneticisi: hesabı tam e-postayla bulur (hesaplar toplu listelenmez, KVKK), hangi okulda hangi rolde olduğunu
- * gösterir; okul müdürü olmayan hesabı siler ya da yeni şifre verir. Örnek kurulumdan ya da okulsuz kalan hesaplar için.
+ * gösterir; okul müdürü olmayan hesabı siler ya da kişiye şifre sıfırlama bağlantısı gönderir. Örnek kurulumdan ya da okulsuz kalan hesaplar için.
  */
 export async function platformAccountsRoutes(app: FastifyInstance) {
   const { db, env } = app.deps;
@@ -116,21 +116,19 @@ export async function platformAccountsRoutes(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
-  /** Yeni geçici şifre: bütün oturumlar kapanır; e-posta ayarlıysa kişiye gönderilir */
-  app.post('/api/platform/accounts/:id/password', platform, async (req) => {
+  /**
+   * Şifre sıfırlama bağlantısı: yalnızca kişinin kendi e-postasına gider; platform yöneticisi şifreyi de bağlantıyı da
+   * görmez. Şifre, kişi bağlantıyı açıp yenisini belirleyince değişir. Gönderilemezse hiçbir şey değişmez.
+   */
+  app.post('/api/platform/accounts/:id/password', { ...platform, config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (req) => {
     const a = await load((req.params as { id: string }).id);
     if (a.user.isSuperAdmin) throw badRequest('Platform yöneticisinin şifresi Hesabım sayfasından değiştirilir.');
-    const password = readablePassword();
-    await db.update(users).set({ passwordHash: await hashPassword(password), mustChangePassword: true }).where(eq(users.id, a.user.id));
-    await db.delete(sessions).where(eq(sessions.userId, a.user.id));
-    await dropLinksTo(db, a.user.id);
-    await log(accessUser(req).sub, a.schoolsOf.map((m) => m.schoolId), 'update', `Platform yöneticisi ${a.user.fullName} şifresini yeniledi`);
-    const emailed = await trySendMail(env, {
-      to: a.user.email,
-      subject: 'Okulyayın şifreniz yenilendi',
-      text: `Merhaba ${a.user.fullName},\n\nOkulyayın şifreniz yenilendi.\n\nAdres: ${env.PUBLIC_URL.replace(/\/$/, '')}/giris\nE-posta: ${a.user.email}\nŞifre: ${password}\n\nGiriş yaptıktan sonra Hesabım sayfasından şifrenizi değiştirin.\n`,
-    });
-    return { password, emailed, email: a.user.email, fullName: a.user.fullName };
+    const first = a.schoolsOf[0];
+    if (!first) throw badRequest('Bu hesap hiçbir okula bağlı değil; giriş yapsa da açabileceği okul yok.');
+    const sent = await sendResetLink(app.deps, { userId: a.user.id, schoolId: first.schoolId, email: a.user.email, fullName: a.user.fullName, createdBy: accessUser(req).sub, byPlatform: true });
+    if (!sent) throw badRequest('Bağlantı gönderilemedi: e-posta ayarı eksik ya da e-posta sağlayıcısı yanıt vermedi. Hesabın şifresi değişmedi.');
+    await log(accessUser(req).sub, a.schoolsOf.map((m) => m.schoolId), 'update', `Platform yöneticisi ${a.user.fullName} için şifre sıfırlama bağlantısı gönderdi`);
+    return { linkSent: true, email: a.user.email };
   });
 
   /**

@@ -3,6 +3,22 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Denetim raporunun kalan maddeleri (mobil 1.54.74, tahta 0.30.3, TV 1.5.1)
+
+- [ ] Nöbet çizelgesinde bütün işlemler listenin üstündeki çubukta görünüyor; "Nöbet yeri ekle" yeni yeri ekliyor, uzun yer adları okunuyor.
+- [ ] Duyurular, Kayan Yazı, Sınav Sayacı, Başarılar, Etkinlik Takvimi, Haftanın Kitabı ve İzinli Öğretmenler sayfalarında liste boşken ortada ekle düğmesi yok.
+- [ ] Platforma Yaz sayfasında talep yokken de liste alanı görünüyor.
+- [ ] Kişiler ve Yetkiler'de kalemle açılan sağdaki kart, çarpıyla ya da kaleme yeniden basınca kapanıyor; küçük ekranda adlar okunuyor.
+- [ ] Müdür "Geçmişi temizle" düğmesine basılı tutunca kayıtlar siliniyor, temizleme kaydı kalıyor; müdür yardımcısında düğme yok.
+- [ ] Platform › Hesap bul › "Sıfırlama bağlantısı gönder" şifre göstermiyor; kişinin e-postasındaki bağlantıyla yeni şifre belirleniyor.
+- [ ] Nöbetçi olmayan öğretmen bütün tahtaları kilitleyemiyor; idare ve o günün nöbetçisi kilitleyebiliyor.
+- [ ] Bildirilen sorunun fotoğrafı web'de ve mobilde açılıyor.
+- [ ] İnternet zayıfken uygulama kendiliğinden çıkış yapmıyor.
+- [ ] Mobil Merkez'de son zilden sonra "İzinli" kutusunda "Yarın" yazıyor.
+- [ ] TV'nin gizli ayarlarında beş yanlış şifreden sonra beş dakika bekleniyor.
+- [ ] Tahta 0.30.3 sürümüne kendiliğinden güncelleniyor.
+- [ ] Panoda nöbet yeri, sınav sayacı (Gün, Saat) ve hava kartı yazıları uzaktan okunuyor, düzen değişmemiş.
+
 ## Hesap ve okul erişimi (mobil 1.54.73)
 
 - [ ] Başka okulda hesabı olan kişi eklenince sonuçta "Hesabı var: onay e-postası gitti, onaylayınca eklenir" yazıyor; kişi onaylamadan Kişiler ve Yetkiler'de hesabı görünmüyor.

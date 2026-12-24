@@ -7,37 +7,10 @@ import { join, resolve } from 'node:path';
 import { accessUser, schoolGuard, UUID_RE } from '../context.ts';
 import * as schema from '../db/schema.ts';
 import { badRequest, forbidden, notFound, parse } from '../lib/errors.ts';
+import { SCHOOL_DATA } from '../lib/schoolTables.ts';
 import { IMAGE_TYPES } from '../lib/storage.ts';
 
 const { memberships, schools, users } = schema;
-
-/** Okula ait bütün tablolar (dışa aktarma). Gizli alanlar (anahtar özetleri) çıkarılır. */
-const SCHOOL_TABLES: Record<string, PgTable & { schoolId: PgColumn }> = {
-  ogretmenler: schema.teachers,
-  branslar: schema.teacherBranches,
-  unvanlar: schema.teacherTitles,
-  siniflar: schema.classGroups,
-  ogrenciler: schema.students,
-  nobetler: schema.duties,
-  nobetciMudurYardimcilari: schema.dutySupervisors,
-  nobetGorevlendirmeleri: schema.dutySubstitutions,
-  tasimaliGorevliler: schema.transportDuties,
-  izinler: schema.teacherLeaves,
-  tatiller: schema.schoolHolidays,
-  sinavlar: schema.exams,
-  basarilar: schema.achievements,
-  etkinlikler: schema.schoolEvents,
-  kitaplar: schema.books,
-  duyurular: schema.announcements,
-  kayanYazi: schema.tickerItems,
-  zilCizelgeleri: schema.bellSchedules,
-  dersProgrami: schema.timetableEntries,
-  gozlemKriterleri: schema.conductCriteria,
-  gozlemKayitlari: schema.conductEntries,
-  ayinOgrencisi: schema.conductAwards,
-  rehberlikUyarilari: schema.conductAlerts,
-  etkinlikGecmisi: schema.auditLogs,
-};
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -144,11 +117,15 @@ ul{padding-left:22px}footer{margin-top:16px;color:#475569;font-size:13px;text-al
     const { schoolId, school, role, isSupport } = req.ctx;
     if (role !== 'owner' || isSupport) throw forbidden('Verileri yalnızca okul müdürü dışa aktarabilir.');
     const data: Record<string, unknown> = {};
-    for (const [name, table] of Object.entries(SCHOOL_TABLES)) {
-      data[name] = await db.select().from(table as PgTable).where(eq(table.schoolId, schoolId));
+    for (const { name, table, secret } of SCHOOL_DATA) {
+      const cols = Object.fromEntries(Object.entries(getTableColumns(table)).filter(([key]) => !secret?.includes(key))) as Record<string, PgColumn>;
+      data[name] = await db.select(cols).from(table as PgTable).where(eq(table.schoolId, schoolId));
     }
-    const { tokenHash: _t, ...screenCols } = getTableColumns(schema.screens);
-    data.panolar = await db.select(screenCols).from(schema.screens).where(eq(schema.screens.schoolId, schoolId));
+    data.okulSorunuYazismalari = await db
+      .select(getTableColumns(schema.schoolIssueMessages))
+      .from(schema.schoolIssueMessages)
+      .innerJoin(schema.schoolIssues, eq(schema.schoolIssues.id, schema.schoolIssueMessages.issueId))
+      .where(eq(schema.schoolIssues.schoolId, schoolId));
     data.kullanicilar = await db
       .select({ email: users.email, fullName: users.fullName, role: memberships.role, permissions: memberships.permissions, teacherId: memberships.teacherId })
       .from(memberships)

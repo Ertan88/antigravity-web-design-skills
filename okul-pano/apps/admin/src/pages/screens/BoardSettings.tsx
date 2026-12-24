@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { LayoutEditor } from '../../components/LayoutEditor.tsx';
 import { SaveBar } from '../../components/SaveBar.tsx';
 import { useToast } from '../../components/Toast.tsx';
-import { Card, Field, Input, Segmented, Select, Spinner, Toggle } from '../../components/ui.tsx';
+import { Alert, Card, Field, Input, Segmented, Select, Spinner, Toggle } from '../../components/ui.tsx';
 import { TimeInput } from '../../components/pickers.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
@@ -361,7 +361,7 @@ export function Appearance({ editable }: { editable: boolean }) {
       >
         <Field
           label="Gizli ayarlar şifresi"
-          help="TV’de OK tuşuna 5 saniye basılı tutunca (ya da Geri’ye art arda 5 kez basınca) bu şifre sorulur. Boş bırakılırsa ayarlar şifresiz açılır; öğrencilerin panodan çıkmaması için bir şifre belirleyin. Pano bir sonraki güncellemede şifreyi alır."
+          help="TV’de OK tuşuna 5 saniye basılı tutunca (ya da Geri’ye art arda 5 kez basınca) bu şifre sorulur. Beş yanlış denemede 5 dakika beklenir. Pano bir sonraki güncellemede şifreyi alır."
         >
           {(id) => (
             <Input
@@ -379,6 +379,7 @@ export function Appearance({ editable }: { editable: boolean }) {
             />
           )}
         </Field>
+        {!s.tvExitPin && <Alert tone="amber">TV şifresi belirleyin. Şifre yokken kumandayı eline alan herkes panonun ayarlarına girebilir.</Alert>}
         <p className="text-sm text-slate-500">
           Kurulum: TV’de “Downloader” uygulamasına <span className="font-mono font-semibold text-ink">{location.origin}/tv</span> yazın, inen uygulamayı kurup açın ve ekrandaki kodla panoyu eşleştirin.
         </p>

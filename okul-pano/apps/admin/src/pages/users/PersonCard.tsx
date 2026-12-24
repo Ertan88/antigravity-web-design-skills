@@ -45,7 +45,7 @@ export const RolePill = ({ role }: { role: PersonRole }) => (
 );
 
 /**
- * Kişi kartı: rol (5 sabit rol), görev paketleri, diğer yetkiler ve hesap işlemleri. Yönetici atamayı yalnızca müdür
+ * Kişi kartı: rol (5 sabit rol), görev paketleri, diğer yetkiler ve hesap işlemleri. Müdür yardımcısı atamayı yalnızca müdür
  * yapar; yönetici müdüre önerir. Müdürün kendi kartında müdürlük devri.
  */
 export function PersonCard({ person, ctx }: { person: Person; ctx: CardContext }) {
@@ -384,7 +384,7 @@ function AccountBox({ person, ctx, busy, run }: { person: Person; ctx: CardConte
   );
 }
 
-/** Yönetici önerisi: yönetici önerir, müdür onaylar */
+/** Müdür yardımcılığı önerisi: müdür yardımcısı önerir, müdür onaylar */
 function PromotionRow({ person, ctx, busy, run }: { person: Person; ctx: CardContext; busy: string | null; run: Run }) {
   const { school } = useAuth();
   const m = person.member!;
@@ -394,7 +394,7 @@ function PromotionRow({ person, ctx, busy, run }: { person: Person; ctx: CardCon
       <div className="mt-3">
         <Alert tone="amber">
           <div className="space-y-2">
-            <div>{m.promotionRequest!.byName}, {person.fullName} kişisinin Müdür yardımcısı (Yönetici) yapılmasını öneriyor.</div>
+            <div>{m.promotionRequest!.byName}, {person.fullName} kişisinin müdür yardımcısı yapılmasını öneriyor.</div>
             <div className="flex gap-2">
               <Button size="sm" icon={<Check className="size-4" />} loading={busy === 'promote'} onClick={() => void run('promote', () => api(`${path}/approve`, { method: 'POST', body: {} }), `${person.fullName} artık Müdür yardımcısı`)}>
                 Onayla
@@ -422,7 +422,7 @@ function PromotionRow({ person, ctx, busy, run }: { person: Person; ctx: CardCon
       icon={<ShieldCheck className="size-4" />}
       loading={busy === 'promote'}
       onClick={async () => {
-        if (await confirm({ title: 'Müdüre önerilsin mi?', message: `${person.fullName} kişisinin Müdür yardımcısı (Yönetici) yapılması müdürün onayına gönderilir.`, confirmLabel: 'Öner', tone: 'neutral' }))
+        if (await confirm({ title: 'Müdüre önerilsin mi?', message: `${person.fullName} kişisinin müdür yardımcısı yapılması müdürün onayına gönderilir.`, confirmLabel: 'Öner', tone: 'neutral' }))
           void run('promote', () => api(path, { method: 'POST', body: {} }), 'Öneri müdüre gönderildi');
       }}
     >
