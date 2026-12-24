@@ -3,6 +3,12 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Pano bağlama yazısı ve boş ders listesi
+
+- [ ] Eşleştirilmemiş televizyonda bağlama ekranı "Panolar → Pano ekle" yazıyor; paneldeki adla aynı.
+- [ ] Panelde Boş Ders Görevleri sayfası açıldıktan hemen sonra o gün dersi olan bir öğretmene izin eklenip sayfaya dönülünce boş dersler yenilemeden görünüyor; menüdeki sayı da güncelleniyor.
+- [ ] İzin silinince ya da başka güne alınınca aynı dersler listeden kalkıyor.
+
 ## İki adımlı doğrulama: "Nasıl kullanılır?" (mobil 1.54.83)
 
 - [ ] Panelde Hesabım › Güvenlik sayfasında "İki adımlı doğrulama" satırının altında "Nasıl kullanılır?" bölümü var; dokununca üç adım ve yedek kod notu açılıyor, yeniden dokununca kapanıyor.

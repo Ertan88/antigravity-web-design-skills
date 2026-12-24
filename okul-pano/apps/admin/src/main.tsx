@@ -33,6 +33,17 @@ const queryClient = new QueryClient({
   },
 });
 
+/*
+ * Boş ders ve nöbet yerleri (cover-day) sunucuda bu kayıtlardan hesaplanır. Biri değişince (izin ekleme ya da onaylama,
+ * nöbet, ders programı, tatil vb.) Boş Ders Görevleri sayfası, menü rozeti ve Genel Bakış bandı da yenilenir.
+ */
+const COVER_SOURCES = new Set(['leaves', 'duties', 'timetable', 'classes', 'teachers', 'holidays', 'bell-schedules', 'bell-overrides']);
+queryClient.getQueryCache().subscribe((e) => {
+  if (e.type !== 'updated' || e.action.type !== 'invalidate') return;
+  const [school, resource] = e.query.queryKey;
+  if (school && COVER_SOURCES.has(String(resource))) void queryClient.invalidateQueries({ queryKey: [school, 'cover-day'] });
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

@@ -110,7 +110,7 @@ export function Pairing({ onPaired, onRestored }: { onPaired: (token: string) =>
                   Yönetim panelini açın: <strong>{ADMIN_URL.replace(/^https?:\/\//, '')}</strong>
                 </li>
                 <li>
-                  <strong>Ekranlar → Ekran Ekle</strong> bölümüne gelin
+                  <strong>Panolar → Pano ekle</strong> bölümüne gelin
                 </li>
                 <li>Yukarıdaki kodu girin; ekran kendiliğinden açılacak</li>
               </ol>
