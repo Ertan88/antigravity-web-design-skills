@@ -14,7 +14,7 @@ import { currentMonth, MonthNav, monthLabel } from '../duties/calendar.tsx';
 
 /*
  * İzinli öğretmen yerine görevlendirme: Genel Bakış'ta yalnızca tek satırlık uyarı bandı; atama, istatistik ve sınıf
- * geçmişi Personel › Görevlendirme sayfasında (menüde boş sayısı rozetli). Okul günü bitince sonraki okul günü
+ * geçmişi Personel › Boş Ders Görevleri sayfasında (menüde boş sayısı rozetli). Okul günü bitince sonraki okul günü
  * gösterilir. Öğretmen kendi görevini Genel Bakış'taki kartta görür (mobilde ders listesinde "GÖREV" etiketiyle).
  */
 
@@ -223,7 +223,7 @@ export function AssignmentsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Görevlendirme"
+        title="Boş ders görevleri"
         description="İzinli öğretmenin boş kalan dersleri ve nöbet yeri burada listelenir. Boş derse o gün okulda olup o saatte boş olan öğretmenler önerilir; öğretmenin adına dokunulunca görevlendirme yapılır ve öğretmene bildirim gider. Boş nöbet yeri yalnızca bilgi olarak yazar."
       />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

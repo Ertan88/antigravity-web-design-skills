@@ -396,7 +396,7 @@ export default function TabsLayout() {
         key="gorevlendirme"
         name="gorevlendirme"
         options={{
-          title: "Görevlendirme",
+          title: "Boş ders görevleri",
           ...hide("gorevlendirme"),
           tabBarIcon: icon("people-outline", "people"),
         }}

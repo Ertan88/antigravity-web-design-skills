@@ -42,7 +42,7 @@ interface CoverSummary {
 export function ManagerHome() {
   const { me: account, school, isTeacher, can } = useAuth();
   const center = useControlCenter();
-  // İzinli öğretmenin boş dersleri ve nöbet yeri: tek satır uyarı; atama Ders görevlendirme ekranında
+  // İzinli öğretmenin boş dersleri ve nöbet yeri: tek satır uyarı; atama Boş ders görevleri ekranında
   const cover = useSchoolQuery<CoverSummary>('cover-day', { enabled: can('duties.manage'), refetchInterval: 60_000 });
   const openLessons = cover.data && !cover.data.holiday ? cover.data.lessons.filter((l) => !l.cover).length : 0;
   const me = useMeToday();

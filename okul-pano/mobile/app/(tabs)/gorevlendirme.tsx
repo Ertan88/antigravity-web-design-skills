@@ -119,13 +119,13 @@ export default function Gorevlendirme() {
 
   if (!can('duties.manage')) {
     return (
-      <Screen back={back} title="Ders görevlendirme">
+      <Screen back={back} title="Boş ders görevleri">
         <Empty icon="lock-closed-outline" title="Nöbet yetkisi gerekli" text="İzinli öğretmen yerine görevlendirmeyi nöbet çizelgesini yöneten kişiler yapar." />
       </Screen>
     );
   }
   return (
-    <Screen back={back} title="Ders görevlendirme" subtitle="İzinli öğretmenin dersleri ve nöbet yeri" refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
+    <Screen back={back} title="Boş ders görevleri" subtitle="İzinli öğretmenin dersleri ve nöbet yeri" refreshing={q.isRefetching} onRefresh={() => void q.refetch()}>
       {shown && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Button variant="secondary" size="sm" icon="chevron-back" accessibilityLabel="Önceki gün" onPress={() => setDate(addDays(shown, -1))} />

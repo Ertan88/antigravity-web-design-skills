@@ -65,7 +65,7 @@ export interface NavGroup {
 
 /**
  * Gruplar konuya göre (web ve mobilde aynı ad ve sıra): Pano · Akıllı Tahtalar · Eğitim Planlaması · Personel · Öğrenciler ·
- * Mesleki Eğitim · İletişim · Yönetim. Yetkisi olmayan kişide boş kalan grup görünmez.
+ * Mesleki Eğitim · İletişim · Yönetim ve Ayarlar. Yetkisi olmayan kişide boş kalan grup görünmez.
  */
 /** Mesleki eğitimde kişinin yeri (sunucudan, /internship/access) */
 export interface InternshipAccess {
@@ -145,9 +145,9 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '/ogretmenler', label: 'Öğretmen Kadrosu', icon: Users, when: (_s, who) => who.can('directory.manage') || Boolean(who.teacherId) },
       { to: '/nobet', label: 'Nöbet Çizelgesi', icon: ShieldCheck, permission: 'duties.manage' },
-      { to: '/izinler', label: 'İzinli Öğretmenler', icon: UserMinus, permission: 'leaves.manage' },
       // İzinli öğretmenin boş dersleri ve nöbet yeri: atama, istatistik, sınıf geçmişi (boş sayısı rozetli)
-      { to: '/gorevlendirme', label: 'Görevlendirme', icon: CalendarCheck2, permission: 'duties.manage', badge: 'coverOpen' },
+      { to: '/gorevlendirme', label: 'Boş Ders Görevleri', icon: CalendarCheck2, permission: 'duties.manage', badge: 'coverOpen' },
+      { to: '/izinler', label: 'İzinli Öğretmenler', icon: UserMinus, permission: 'leaves.manage' },
       // Öğretmen kaydına bağlı herkes: izinli yerine girdiği dersler ve taşımalı görevleri
     ],
   },
@@ -208,7 +208,7 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: 'Yönetim',
+    title: 'Yönetim ve Ayarlar',
     icon: Settings,
     items: [
       // Dar yetki "Öğretmen hesabı açma" olan kişi yalnızca Kadro sekmesini görür

@@ -7,6 +7,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 - [ ] Sol menüde Akıllı Tahtalar altında Tahtalar, Arızalar, Toplu İşler, Geçmiş, Kullanım ve Ayarlar açılıyor; sayfanın üstünde sekme yok.
 - [ ] Açık arıza varsa sayısı menüde Arızalar'ın yanında; arıza bildirimine dokununca Arızalar sayfası açılıyor.
+- [ ] Personel sırası: Öğretmen Kadrosu, Nöbet Çizelgesi, Boş Ders Görevleri, İzinli Öğretmenler; son bölüm "Yönetim ve Ayarlar".
 - [ ] "Takvim ve Ders" bölümü web ve telefonda "Eğitim Planlaması" adıyla görünüyor.
 
 ## Ücretli paketin bitişi ve üyeliği biten okulda tahta kilidi

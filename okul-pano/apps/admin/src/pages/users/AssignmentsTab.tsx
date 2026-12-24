@@ -152,7 +152,7 @@ export function AssignmentsTab({ people }: { people: Person[] }) {
             </Box>
           );
         })}
-        <Box icon={<CalendarCheck2 className="size-4" />} title="Ders görevlendirme" text="İzinli öğretmenin boş kalan dersleri">
+        <Box icon={<CalendarCheck2 className="size-4" />} title="Boş ders görevleri" text="İzinli öğretmenin boş kalan dersleri">
           <Link to="/nobet" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline dark:text-slate-100">
             <ArrowRight className="size-3.5" />
             Günün nöbetçi müdür yardımcısı · Nöbet Çizelgesi

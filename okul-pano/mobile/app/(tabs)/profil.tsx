@@ -229,7 +229,7 @@ export default function Menu() {
   }
 
   // Gruplar web paneliyle aynı ad ve sırada: Pano · Eğitim Planlaması · Personel · Öğrenci takibi · Mesleki eğitim ·
-  // İletişim · Yönetim. Boş kalan grup görünmez.
+  // İletişim · Yönetim ve Ayarlar. Boş kalan grup görünmez.
   if (role !== 'platform') {
     const add = (title: string, items: (Item | false | undefined)[]) => {
       const list = items.filter((i): i is Item => Boolean(i));
@@ -270,11 +270,11 @@ export default function Menu() {
       { title: 'Çalışma takvimi', subtitle: 'Ders günleri, ara tatiller, bayramlar', icon: 'calendar-week', to: '/tatiller' },
     ]);
     add('Personel', [
+      can('directory.manage') && { title: 'Öğretmen kadrosu', subtitle: 'Ad, branş, görev, iletişim · ekle, düzenle', icon: 'school-outline', to: '/kadro' },
       isTeacher && !mine
         ? { title: 'Nöbetlerim', subtitle: 'Bu hafta ve yerine görevlendirmeler', icon: 'shield-checkmark-outline', to: '/nobet' }
         : can('duties.manage') && { title: 'Nöbet çizelgesi', subtitle: 'Bugünkü nöbetçiler ve haftalık çizelge', icon: 'shield-checkmark-outline', to: '/nobet?g=cizelge' },
-      can('duties.manage') && { title: 'Ders görevlendirme', subtitle: 'İzinli öğretmenin dersleri ve nöbet yeri', icon: 'people-outline', to: '/gorevlendirme' },
-      can('directory.manage') && { title: 'Öğretmen kadrosu', subtitle: 'Ad, branş, görev, iletişim · ekle, düzenle', icon: 'school-outline', to: '/kadro' },
+      can('duties.manage') && { title: 'Boş ders görevleri', subtitle: 'İzinli öğretmenin dersleri ve nöbet yeri', icon: 'people-outline', to: '/gorevlendirme' },
       // Müdür izin bildirmez (izni üst makamdan alır; kendi onayına düşmesi anlamsız)
       isTeacher && role !== 'owner' && {
         title: role === 'teacher' ? 'İzinlerim' : 'İzin bildir',
@@ -306,7 +306,7 @@ export default function Menu() {
         ? { title: 'Okul sorunları', subtitle: 'Öğretmenlerin bildirdiği arıza, temizlik, ısınma…', icon: 'alert-triangle', to: '/sorunlar' }
         : { title: 'Okula bildir', subtitle: 'Arıza, temizlik, ısınma… idareye iletin', icon: 'alert-triangle', to: '/sorunlar' },
     ]);
-    add('Yönetim', [
+    add('Yönetim ve Ayarlar', [
       (can('users.manage') || can('accounts.enroll') || can('roles.assign')) && {
         title: 'Kişiler ve yetkiler',
         subtitle: can('users.manage') ? 'Hesap aç · rol ve görev ver · iş bölümü' : 'Öğretmen hesabı aç · onay bekleyenler',
