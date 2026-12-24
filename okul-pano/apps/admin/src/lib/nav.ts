@@ -42,7 +42,9 @@ export interface NavItem {
   /** Menüde görünmesi için gereken yetki (yoksa tüm üyeler görür) */
   permission?: Permission;
   /** Menüde sayı rozeti (ör. atanmamış boşluk sayısı); Layout hesaplar */
-  badge?: 'coverOpen';
+  badge?: 'coverOpen' | 'boardFaults';
+  /** Bölümde tek satır kaldıysa gösterilecek ad (ör. paket kilitliyken "Akıllı Tahtalar") */
+  soloLabel?: string;
   /** Paket özelliği: okulun paketinde yoksa menüde kilitli görünür, sayfa yerine tanıtım kartı açılır */
   feature?: Feature;
   /** Özellik kilitliyken kimin göreceği (yoksa `when` geçerli); veri sunucudan gelmediği için ayrı kural */
@@ -62,7 +64,7 @@ export interface NavGroup {
 }
 
 /**
- * Gruplar konuya göre (web ve mobilde aynı ad ve sıra): Pano · Akıllı Tahtalar · Takvim ve Ders · Personel · Öğrenciler ·
+ * Gruplar konuya göre (web ve mobilde aynı ad ve sıra): Pano · Akıllı Tahtalar · Eğitim Planlaması · Personel · Öğrenciler ·
  * Mesleki Eğitim · İletişim · Yönetim. Yetkisi olmayan kişide boş kalan grup görünmez.
  */
 /** Mesleki eğitimde kişinin yeri (sunucudan, /internship/access) */
@@ -85,6 +87,9 @@ function internshipVisible(s: SchoolSettings | undefined, who: { internship: Int
   const a = who.internship;
   return Boolean(s?.internshipEnabled && a?.enabled && (a.all || a.teacher || a.areaHead));
 }
+
+/** Akıllı tahta sayfaları: "Ekranlar" yetkisi ve tahta sorumluları */
+const boardsVisible: NonNullable<NavItem['when']> = (s, who) => who.can('screens.manage') || Boolean(who.userId && s?.boardFaultContacts?.includes(who.userId));
 
 export const NAV: NavGroup[] = [
   {
@@ -114,11 +119,17 @@ export const NAV: NavGroup[] = [
     title: 'Akıllı Tahtalar',
     icon: Presentation,
     items: [
-      { to: '/akilli-tahtalar', feature: 'boards', label: 'Akıllı Tahtalar', icon: Presentation, when: (s, who) => who.can('screens.manage') || Boolean(who.userId && s?.boardFaultContacts?.includes(who.userId)) },
+      // Kilitliyken (paket) yalnızca bölümün adıyla tek satır görünür
+      { to: '/akilli-tahtalar', feature: 'boards', label: 'Tahtalar', soloLabel: 'Akıllı Tahtalar', icon: Presentation, when: boardsVisible },
+      { to: '/akilli-tahtalar/arizalar', feature: 'boards', label: 'Arızalar', icon: AlertTriangle, when: boardsVisible, lockedWhen: () => false, badge: 'boardFaults' },
+      { to: '/akilli-tahtalar/toplu-isler', feature: 'boards', label: 'Toplu İşler', icon: ListChecks, when: boardsVisible, lockedWhen: () => false },
+      { to: '/akilli-tahtalar/gecmis', feature: 'boards', label: 'Geçmiş', icon: History, when: boardsVisible, lockedWhen: () => false },
+      { to: '/akilli-tahtalar/kullanim', feature: 'boards', label: 'Kullanım', icon: Gauge, when: boardsVisible, lockedWhen: () => false },
+      { to: '/akilli-tahtalar/ayarlar', feature: 'boards', label: 'Ayarlar', icon: Settings, when: boardsVisible, lockedWhen: () => false },
     ],
   },
   {
-    title: 'Takvim ve Ders',
+    title: 'Eğitim Planlaması',
     icon: CalendarClock,
     items: [
       { to: '/ders-programi', label: 'Ders Programı ve Sınıflar', icon: CalendarClock, when: (_s, who) => who.can('schedule.manage') || Boolean(who.teacherId) },

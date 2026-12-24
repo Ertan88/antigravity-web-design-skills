@@ -58,7 +58,7 @@ export function callsRoutes(app: FastifyInstance, ctx: Ctx) {
       kind: 'board-fault',
       title: `${b.name}: ${label.toLocaleLowerCase('tr')}`,
       body: `${me?.fullName ?? 'Bir öğretmen'} arıza bildirdi${body.note ? `: “${body.note}”` : '.'}`,
-      to: '/akilli-tahtalar?sekme=arizalar',
+      to: '/akilli-tahtalar/arizalar',
       url: '/tahta/arizalar',
       push: { body: 'Bir öğretmen arıza bildirdi. Ayrıntı uygulamada.' },
     });

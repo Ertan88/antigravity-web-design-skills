@@ -191,7 +191,7 @@ export function App() {
         {/* Sınıflar artık ders programı sayfasında */}
         <Route path="siniflar" element={<Navigate to="/ders-programi" replace />} />
         <Route path="ekranlar" element={needsSchool(<Guard permission="screens.manage"><Screens /></Guard>)} />
-        <Route path="akilli-tahtalar" element={needsSchool(<BoardGuard><BoardsPage /></BoardGuard>)} />
+        <Route path="akilli-tahtalar/:bolum?" element={needsSchool(<BoardGuard><BoardsPage /></BoardGuard>)} />
         <Route path="kullanicilar" element={needsSchool(<Guard permission={['users.manage', 'accounts.enroll', 'roles.assign']}><Users /></Guard>)} />
         {/* Genel Ayarlar sekmeleri yetkiye göre açılır (ayar yetkisi; Mesleki eğitim sekmesi koordinatör müdür yardımcısına da) */}
         <Route path="ayarlar" element={needsSchool(<Settings />)} />

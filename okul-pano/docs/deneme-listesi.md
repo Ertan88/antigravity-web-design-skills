@@ -3,6 +3,12 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Akıllı tahta sayfaları sol menüde
+
+- [ ] Sol menüde Akıllı Tahtalar altında Tahtalar, Arızalar, Toplu İşler, Geçmiş, Kullanım ve Ayarlar açılıyor; sayfanın üstünde sekme yok.
+- [ ] Açık arıza varsa sayısı menüde Arızalar'ın yanında; arıza bildirimine dokununca Arızalar sayfası açılıyor.
+- [ ] "Takvim ve Ders" bölümü web ve telefonda "Eğitim Planlaması" adıyla görünüyor.
+
 ## Ücretli paketin bitişi ve üyeliği biten okulda tahta kilidi
 
 - [ ] Abonelikler › Ayrıntı'da ücretli okulun "Abonelik bitişi" son ders gününden sonraki ilk pazartesi; "+1 yıl" sorup bir sonraki eğitim yılına uzatıyor (web ve telefon).

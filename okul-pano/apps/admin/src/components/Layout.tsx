@@ -5,6 +5,8 @@ import { LockedFeature } from './LockedFeature.tsx';
 import { Suspense, useEffect, useState } from 'react';
 import { InitialPassword } from './InitialPassword.tsx';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import { useInternshipAccess, useList, useSchool, type ClassGroup } from '../lib/data.ts';
 import { setClassNames } from '../lib/classLabel.ts';
@@ -122,7 +124,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const internship = useInternshipAccess(Boolean(settings?.internshipEnabled));
   // Menü rozetleri: atanmamış boş ders ve nöbet yeri sayısı (nöbet yetkisi olana)
   const coverDay = useCoverDay();
-  const badges = { coverOpen: openCount(coverDay.data) };
+  // Açık tahta arızaları: yalnızca tahtaları yönetene ve özellik pakette varsa
+  const canBoards = Boolean(access && (can('screens.manage') || access.boardManager) && school.data?.features?.boards);
+  const boards = useQuery({ queryKey: [access?.id, 'boards'], queryFn: () => api<{ openFaults?: unknown[] }[]>(`/api/schools/${access!.id}/boards`), enabled: canBoards, staleTime: 60_000 });
+  const badges = { coverOpen: openCount(coverDay.data), boardFaults: canBoards && Array.isArray(boards.data) ? boards.data.reduce((n, b) => n + (b.openFaults?.length ?? 0), 0) : 0 };
   const who = {
     userId: me?.user.id ?? null,
     teacherId: access?.teacherId ?? null,
@@ -197,7 +202,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   {({ isActive }) => (
                     <>
                       <g.icon className="size-[18px] shrink-0" />
-                      <span className={clsx('min-w-0', isLocked(only) && !isActive && 'opacity-60')}>{only.label}</span>
+                      <span className={clsx('min-w-0', isLocked(only) && !isActive && 'opacity-60')}>{only.soloLabel ?? only.label}</span>
                       <NavMarks locked={isLocked(only)} count={badgeOf(g.items)} active={isActive} />
                     </>
                   )}
@@ -225,7 +230,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 </button>
                 <div id={id} hidden={!isOpen} className="mt-0.5 mb-1.5 ml-[22px] space-y-0.5 border-l-2 border-slate-200 pl-3">
                   {g.items.map((item) => (
-                    <NavLink key={item.to} to={item.to} end={item.to === '/platform'} onClick={onNavigate} className={(s) => clsx(rowClass(s), 'py-1.5!')}>
+                    <NavLink key={item.to} to={item.to} end={item.to === '/platform' || item.to === '/akilli-tahtalar'} onClick={onNavigate} className={(s) => clsx(rowClass(s), 'py-1.5!')}>
                       {({ isActive }) => (
                         <>
                           <span className={clsx('min-w-0 leading-tight', isLocked(item) && !isActive && 'opacity-60')}>{item.label}</span>

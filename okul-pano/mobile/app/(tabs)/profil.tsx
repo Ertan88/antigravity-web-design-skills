@@ -228,7 +228,7 @@ export default function Menu() {
     });
   }
 
-  // Gruplar web paneliyle aynı ad ve sırada: Pano · Takvim ve Ders · Personel · Öğrenci takibi · Mesleki eğitim ·
+  // Gruplar web paneliyle aynı ad ve sırada: Pano · Eğitim Planlaması · Personel · Öğrenci takibi · Mesleki eğitim ·
   // İletişim · Yönetim. Boş kalan grup görünmez.
   if (role !== 'platform') {
     const add = (title: string, items: (Item | false | undefined)[]) => {
@@ -257,7 +257,7 @@ export default function Menu() {
       add('Akıllı tahta', [
         { title: 'Tahtalar', subtitle: 'Kat kat açık ve kilitli tahtalar', icon: 'tv-outline', to: '/tahta', feature: 'boards' },
       ]);
-    add('Takvim ve Ders', [
+    add('Eğitim Planlaması', [
       isTeacher && !mine && { title: 'Ders programım', subtitle: 'Haftalık ders programı', icon: 'time-outline', to: '/programim' },
       (managerial || isTeacher) && {
         title: 'Sınav takvimi',

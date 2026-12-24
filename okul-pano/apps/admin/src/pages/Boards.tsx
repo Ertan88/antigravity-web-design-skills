@@ -4,6 +4,7 @@ import { BioUnlockCard, ChannelCard, CleanSessionsCard, FaultContactsCard, LockL
 import { WEEKDAY_NAMES, BOARD_EVENT_LABELS, BOARD_FAULT_LABELS, boardEventText, boardOfflineState, boardSendText, boardShutdownAllText, boardShutdownSkipped, boardShutdownText, errorText, type BoardShutdownAllPreview, type BoardShutdownAllResult, type BoardShutdownResult, formalName, sharedRoomLabels, zoneKey, zoneNames, type BoardFaultKind, type BoardStop, type PlanSpot, type SchoolSettings } from '@okulpano/shared';
 import { classLabel, gradeLabel } from '../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useParams, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { useMemo, useState, type ReactNode } from 'react';
 import { confirm } from '../components/confirm.tsx';
@@ -1425,6 +1426,15 @@ function Stat({ n, label, cls }: { n: number; label: string; cls: string }) {
 }
 
 type Tab = 'boards' | 'faults' | 'jobs' | 'events' | 'report' | 'settings';
+/** Bölümler sol menüdedir (Akıllı Tahtalar altında); adres: /akilli-tahtalar/arizalar */
+const TABS: Record<Tab, { path?: string; title: string }> = {
+  boards: { title: 'Akıllı tahtalar' },
+  faults: { path: 'arizalar', title: 'Tahta arızaları' },
+  jobs: { path: 'toplu-isler', title: 'Toplu işler' },
+  events: { path: 'gecmis', title: 'Tahta geçmişi' },
+  report: { path: 'kullanim', title: 'Tahta kullanımı' },
+  settings: { path: 'ayarlar', title: 'Akıllı tahta ayarları' },
+};
 
 export function BoardsPage() {
   const { school, schoolId, me, can } = useAuth();
@@ -1476,8 +1486,11 @@ export function BoardsPage() {
   const shown = groups.filter((x) => !floor || x.key === floor);
   // Arızalar: idare, tahta yönetimi ve okulun seçtiği tahta sorumluları görür
   const canFaults = manager || Boolean(me && schoolInfo.data?.settings.boardFaultContacts?.includes(me.user.id));
-  const openFaultCount = all.reduce((n, b) => n + (b.openFaults?.length ?? 0), 0);
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('sekme') === 'arizalar' ? 'faults' : 'boards'));
+  // Eski bildirim bağlantıları (?sekme=arizalar) da Arızalar'ı açar
+  const { bolum } = useParams();
+  const [params] = useSearchParams();
+  const asked = bolum ?? params.get('sekme');
+  const tab = (Object.keys(TABS) as Tab[]).find((k) => TABS[k].path && TABS[k].path === asked) ?? 'boards';
   const [historyTab, setHistoryTab] = useState<'log' | JobHistoryGroup>('log');
   const [view, setView] = useState<'boxes' | 'plan'>('boxes');
   // Kart (tasarım D + E şeridi): üstüne tıklamak tahtanın penceresini açar; kartta yalnızca Kilitle / Uzaktan aç,
@@ -1754,29 +1767,10 @@ export function BoardsPage() {
 
   return (
     <div>
-      <PageHeader title="Akıllı tahtalar" description="Tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmen, katın nöbetçisi ve idare telefonla karekodu okutarak açar." />
-
-      {(manager || canFaults) && (
-        <div className="mb-5 inline-flex flex-wrap gap-1 rounded-full bg-slate-200/70 p-1" role="tablist" aria-label="Bölüm">
-          {(
-            [
-              ['boards', 'Tahtalar', true],
-              ['faults', 'Arızalar', canFaults],
-              ['jobs', 'Toplu işler', manager],
-              ['events', 'Geçmiş', manager],
-              ['report', 'Kullanım', manager],
-              ['settings', 'Ayarlar', manager],
-            ] as const
-          )
-            .filter(([, , show]) => show)
-            .map(([v, l]) => (
-              <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} className={clsx('inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold transition', tab === v ? 'bg-surface text-ink shadow-sm' : 'text-slate-600 hover:text-ink')}>
-                {l}
-                {v === 'faults' && openFaultCount > 0 && <span className="rounded-full bg-red-600 px-1.5 text-2xs font-extrabold leading-5 text-white">{openFaultCount}</span>}
-              </button>
-            ))}
-        </div>
-      )}
+      <PageHeader
+        title={TABS[tab].title}
+        description={tab === 'boards' ? 'Tahtalar teneffüste ve ders dışında kilitli kalır. Ders saatinde öğretmen, katın nöbetçisi ve idare telefonla karekodu okutarak açar.' : undefined}
+      />
 
       {tab === 'faults' && canFaults && <FaultList onChanged={() => void refresh()} />}
       {tab === 'jobs' && manager && <BoardJobs floors={floors} boards={all} installer={Boolean(school?.boardInstaller)} />}
