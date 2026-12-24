@@ -92,6 +92,15 @@ describe('kimlik doğrulama', () => {
     expect((await client(t.app, ownerToken).get('/api/platform/schools')).statusCode).toBe(403);
     expect((await client(t.app, rootToken).get('/api/platform/schools')).json()).toHaveLength(2);
   });
+
+  it('platform listesindeki il, panodaki hava durumunun yer adı değil okulun ilidir', async () => {
+    const own = client(t.app, ownerToken);
+    expectStatus(await own.patch(`/api/schools/${schoolA}`, { city: 'Develi' }), 200);
+    const list = (await client(t.app, rootToken).get('/api/platform/schools')).json() as { id: string; city: string | null; district: string | null }[];
+    expect(list.find((s) => s.id === schoolA)).toMatchObject({ city: 'Kayseri', district: 'Develi' });
+    expect((await own.get(`/api/schools/${schoolA}`)).json().city).toBe('Develi');
+    expectStatus(await own.patch(`/api/schools/${schoolA}`, { city: null }), 200);
+  });
 });
 
 describe('yetkiler ve okul izolasyonu', () => {

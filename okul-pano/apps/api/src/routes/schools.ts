@@ -1,5 +1,5 @@
 import { checkPassword } from '../lib/passwordRule.ts';
-import { adminUpdateSchoolSchema, DPA_VERSION, FEATURE_KEYS, FEATURES, membershipEnd, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
+import { adminUpdateSchoolSchema, DPA_VERSION, FEATURE_KEYS, FEATURES, membershipEnd, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, schoolPlace, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
 import { requestOwnerChange } from '../lib/ownerChange.ts';
 import { schoolOwners, transferOwnership } from '../lib/ownership.ts';
 import { and, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
@@ -56,6 +56,12 @@ export function publicSchool(s: typeof schools.$inferSelect, withSecrets = false
     dpaAcceptedAt: s.dpaAcceptedAt,
     hasSampleData: Boolean(s.sampleData && Object.values(s.sampleData).some((ids) => ids.length)),
   };
+}
+
+/** Platform listesinde okulun ili ve ilçesi (`schools.city` panodaki hava durumunun yer adıdır, il olmayabilir) */
+function platformPlace(s: typeof schools.$inferSelect) {
+  const { province, district } = schoolPlace(s.settings, s.city);
+  return { city: province || null, district: district || null };
 }
 
 /**
@@ -404,6 +410,7 @@ export async function schoolRoutes(app: FastifyInstance) {
     for (const sc of screenRows) if (app.deps.bus.isOnline(sc.id)) online.set(sc.schoolId, (online.get(sc.schoolId) ?? 0) + 1);
     return rows.map((r) => ({
       ...publicSchool(r.school),
+      ...platformPlace(r.school),
       // Okul müdürünün adı ve e-postası (müdürü değiştirmek için; okulun diğer verileri KVKK gereği kapalı)
       owner: owners.get(r.school.id) ?? null,
       /** Bekleyen ya da müdürün itiraz ettiği müdür değişikliği */

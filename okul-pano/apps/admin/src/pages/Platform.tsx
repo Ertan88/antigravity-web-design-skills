@@ -3,8 +3,8 @@ import { HoldButton } from '../components/confirm.tsx';
 import { schoolFullName } from '@okulpano/shared';
 import { createSchoolSchema, academicYearLabel, membershipEnd, PLANS, planStatus, trialStatus, type Plan, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, Building2, CalendarPlus, Check, ChevronRight, Inbox, Lock, Plus, Power, Search, Trash2 } from '../components/icons.tsx';
-import { FilterChips, MoreMenu, PanelRow, PanelSection, SearchBox, SidePanel } from '../components/platformUi.tsx';
+import { ArrowLeftRight, Building2, Check, ChevronRight, Inbox, Lock, Plus, Search, Trash2 } from '../components/icons.tsx';
+import { FilterChips, PanelRow, PanelSection, SearchBox, SidePanel } from '../components/platformUi.tsx';
 import clsx from 'clsx';
 import { OwnerTransferDialog, type TransferResult } from '../components/OwnerTransferDialog.tsx';
 import { InviteDialog, type InviteResult } from './users/Credentials.tsx';
@@ -22,6 +22,8 @@ import { formatDate, formatDateTime, slugify } from '../lib/format.ts';
 type Row = School & {
   screenCount: number;
   contactPhone: string | null;
+  /** Okulun ilçesi (`city` ilidir) */
+  district?: string | null;
   createdAt: string;
   /** Platform yöneticisi bu okulun üyesi (kendi okulu) */
   member: boolean;
@@ -263,7 +265,6 @@ export function Platform() {
                   key={s.id}
                   s={s}
                   onOpen={() => setDetailId(s.id)}
-                  menu={<SchoolMenu s={s} onOwner={() => setOwnerOf(s)} onExtend={() => patch.mutate({ id: s.id, body: { extendTrialDays: 30 } })} onActive={(x) => void setActive(s, x)} onDelete={() => askDelete(s)} />}
                 />
               ))}
             </div>
@@ -445,20 +446,17 @@ function Access({ s }: { s: Row }) {
   );
 }
 
-const placeOf = (s: Row) => [s.city, s.institutionCode && `Kurum kodu ${s.institutionCode}`].filter(Boolean).join(' · ');
+const placeOf = (s: Row) => [[s.district, s.city].filter(Boolean).join(', '), s.institutionCode && `Kurum kodu ${s.institutionCode}`].filter(Boolean).join(' · ');
 
-function SchoolCard({ s, onOpen, menu }: { s: Row; onOpen: () => void; menu: ReactNode }) {
+function SchoolCard({ s, onOpen }: { s: Row; onOpen: () => void }) {
   const st = statusOf(s);
   const full = s.screenCount >= s.maxScreens;
   return (
     <Card className="flex flex-col gap-3 p-4">
-      <div className="flex items-start gap-2">
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <div className="leading-snug font-bold text-ink hover:underline">{schoolFullName(s.name, s.settings?.schoolType)}</div>
-          {placeOf(s) && <div className="mt-0.5 text-xs text-slate-500">{placeOf(s)}</div>}
-        </button>
-        {menu}
-      </div>
+      <button type="button" onClick={onOpen} className="min-w-0 text-left">
+        <div className="leading-snug font-bold text-ink hover:underline">{schoolFullName(s.name, s.settings?.schoolType)}</div>
+        {placeOf(s) && <div className="mt-0.5 text-xs text-slate-500">{placeOf(s)}</div>}
+      </button>
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={st.tone} dot>
           {st.label}
@@ -492,37 +490,21 @@ function Box({ label, value, warn }: { label: string; value: string; warn?: bool
   );
 }
 
-function SchoolMenu({ s, onOwner, onExtend, onActive, onDelete }: { s: Row; onOwner: () => void; onExtend: () => void; onActive: (x: boolean) => void; onDelete: () => void }) {
-  return (
-    <MoreMenu
-      label={`${schoolFullName(s.name, s.settings?.schoolType)}: diğer işlemler`}
-      items={[
-        { label: 'Müdürü değiştir', icon: <ArrowLeftRight className="size-4" />, onClick: onOwner },
-        { label: 'Denemeyi 30 gün uzat', icon: <CalendarPlus className="size-4" />, onClick: onExtend, hidden: s.plan !== 'trial' },
-        { label: s.isActive ? 'Aboneliği kapat' : 'Aboneliği aç', icon: <Power className="size-4" />, onClick: () => onActive(!s.isActive) },
-        { label: 'Okulu sil', icon: <Trash2 className="size-4" />, onClick: onDelete, danger: true },
-      ]}
-    />
-  );
-}
-
 /** Tek özellik: pakete göre, elle açık ya da elle kapalı */
 function FeatureRow({ feature, plan, value, onChange }: { feature: Feature; plan: Plan; value: boolean | undefined; onChange: (v: boolean | null) => void }) {
   const byPlan = planFeatures(plan)[feature];
   const current = value === undefined ? '' : value ? 'on' : 'off';
   return (
     <div className="flex items-center justify-between gap-3 text-sm">
-      <span className="text-slate-500">{FEATURES[feature]}</span>
-      <Select
-        value={current}
-        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value === 'on')}
-        className="h-9 w-48"
-        aria-label={FEATURES[feature]}
-      >
-        <option value="">Pakete göre ({byPlan ? 'Açık' : 'Kapalı'})</option>
-        <option value="on">Açık</option>
-        <option value="off">Kapalı</option>
-      </Select>
+      <span className="min-w-0 text-slate-500">{FEATURES[feature]}</span>
+      {/* Genişlik kutunun dışında verilir: etiket uzunluğuna göre değişmez, bütün kutular aynı hizada durur */}
+      <div className="w-52 shrink-0">
+        <Select value={current} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value === 'on')} className="h-9" aria-label={FEATURES[feature]}>
+          <option value="">Pakete göre ({byPlan ? 'Açık' : 'Kapalı'})</option>
+          <option value="on">Açık</option>
+          <option value="off">Kapalı</option>
+        </Select>
+      </div>
     </div>
   );
 }
@@ -604,11 +586,11 @@ function SchoolPanel({
                 </span>
                 <ScreenLimit value={s.maxScreens} onSave={(n) => onPatch({ maxScreens: n })} />
               </div>
-              {t &&
+              {s.plan === 'trial' &&
                 row(
                   'Deneme bitişi',
                   <span className="inline-flex items-center gap-2">
-                    {formatDate(t.endsAt.slice(0, 10))}
+                    {t ? formatDate(t.endsAt.slice(0, 10)) : 'Bitiş tarihi yok'}
                     <Button size="sm" variant="ghost" onClick={() => onPatch({ extendTrialDays: 30 })}>
                       +30 gün
                     </Button>
@@ -652,7 +634,8 @@ function SchoolPanel({
             <>
               {s.institutionCode && row('Kurum kodu', s.institutionCode)}
               {row('Kısa ad', <span className="font-mono text-xs">{s.slug}</span>)}
-              {s.city && row('İl', s.city)}
+              {row('İl', s.city || 'Girilmemiş')}
+              {row('İlçe', s.district || 'Girilmemiş')}
               {s.contactPhone && row('Telefon', s.contactPhone)}
               {row('Kayıt', formatDate(s.createdAt.slice(0, 10)))}
               {s.codeShared && <Badge tone="amber">Aynı kurum kodu başka bir okulda da var</Badge>}

@@ -3,6 +3,12 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Platform › Abonelikler: il, ilçe ve Ayrıntı
+
+- [ ] Ayrıntı'da "İl" okulun gerçek ilini, altındaki "İlçe" ilçesini gösteriyor (panodaki hava durumu yeri ilçe olsa bile). Mobil Abonelikler listesinde de il doğru.
+- [ ] Özellikler bölümünde dört açılır kutu aynı genişlikte ve aynı hizada (telefon genişliğinde de).
+- [ ] Okul kartında "⋯" menüsü yok; müdürü değiştirme, +30 gün, aboneliği kapatıp açma ve okulu silme Ayrıntı'da.
+
 ## Tahtada logo çerçevesi ve okul türü (tahta 0.30.5)
 
 - [ ] Okul adının altındaki okul türü yazısı beyaza yakın, nötr tonda; her arka planda okunuyor.
@@ -850,8 +856,6 @@ Yalnızca web paneli; sunucu ve mobil değişmedi.
   kayıt tarihi). Telefonda ve tablette yana kayma yok.
 - [ ] Arama okul adı, kurum kodu ve kısa adla buluyor; süzgeç (Tümü / Aktif / Denemede / Onay bekleyen / Kapalı)
   sayılarıyla doğru. Sonuç yoksa "Bu aramaya uyan okul yok" yazıyor.
-- [ ] Kartın ⋯ menüsü: Müdürü değiştir, Denemeyi 30 gün uzat (yalnızca denemede), Aboneliği kapat ya da aç (kapatırken
-  onay soruyor), Okulu sil (kısa ad yazıp basılı tutma).
 - [ ] "Ayrıntı" sağdan panel açıyor (telefonda tam ekran): paket, ekran sınırı, abonelik, deneme bitişi ve +30 gün,
   onay bekleyen denemede "Onayla", okul bilgileri, müdür. Esc ve ✕ ile kapanıyor.
 - [ ] Koyu temada panel arkadaki kartlardan ayrışıyor.

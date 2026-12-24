@@ -103,3 +103,16 @@ export function isProvince(name: string): boolean {
 export function isDistrictOf(province: string, district: string): boolean {
   return districtsOf(province).includes(district);
 }
+
+/**
+ * Okulun ili ve ilçesi. Asıl kaynak Okul bilgileri'ndeki il ve ilçedir. Girilmemişse panoda görünen yer adından
+ * bulunur: yer adı bir ilse o il, yalnızca tek bir ilde olan bir ilçeyse o ilçe ve ili. Bulunamazsa boş kalır.
+ */
+export function schoolPlace(settings: { province?: string; district?: string } | null | undefined, placeName?: string | null): { province: string; district: string } {
+  const district = settings?.district ?? '';
+  if (settings?.province) return { province: settings.province, district };
+  const place = placeName?.trim() ?? '';
+  if (isProvince(place)) return { province: place, district };
+  const found = PROVINCES.filter((p) => p.districts.includes(place));
+  return found.length === 1 ? { province: found[0]!.name, district: district || place } : { province: '', district };
+}

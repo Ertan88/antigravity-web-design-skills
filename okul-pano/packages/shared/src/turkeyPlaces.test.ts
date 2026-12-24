@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { districtsOf, isDistrictOf, isProvince, PROVINCES } from './turkeyPlaces.ts';
+import { districtsOf, isDistrictOf, isProvince, PROVINCES, schoolPlace } from './turkeyPlaces.ts';
 import { signupSchema } from './schemas.ts';
 
 describe('il ve ilçe listesi', () => {
@@ -26,5 +26,18 @@ describe('il ve ilçe listesi', () => {
     expect(signupSchema.safeParse(base).success).toBe(true);
     expect(signupSchema.safeParse({ ...base, institutionCode: '1234567' }).success).toBe(false);
     expect(signupSchema.safeParse({ ...base, district: 'Develi' }).success).toBe(false);
+  });
+});
+
+describe('okulun ili ve ilçesi', () => {
+  it('Okul bilgileri esastır; panodaki yer adı ilin yerine geçmez', () => {
+    expect(schoolPlace({ province: 'Kayseri', district: 'Develi' }, 'Develi')).toEqual({ province: 'Kayseri', district: 'Develi' });
+    expect(schoolPlace({ province: 'Kayseri', district: '' }, 'Ankara')).toEqual({ province: 'Kayseri', district: '' });
+  });
+  it('il girilmemişse yer adından bulunur; kesin değilse boş kalır', () => {
+    expect(schoolPlace({}, 'Develi')).toEqual({ province: 'Kayseri', district: 'Develi' });
+    expect(schoolPlace(null, 'Ankara')).toEqual({ province: 'Ankara', district: '' });
+    expect(schoolPlace({}, 'Ereğli')).toEqual({ province: '', district: '' });
+    expect(schoolPlace({}, null)).toEqual({ province: '', district: '' });
   });
 });
