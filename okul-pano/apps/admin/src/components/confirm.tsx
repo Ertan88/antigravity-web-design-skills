@@ -27,6 +27,8 @@ export type ConfirmOptions = {
   cancelLabel?: string;
   tone?: ConfirmTone;
   icon?: AppIcon;
+  /** Yalnızca bilgi verir: Vazgeç yoktur, tek düğme ("Tamam") pencereyi kapatır */
+  info?: boolean;
   /** Kritik işlem: düğmeye basılı tutarak onay */
   hold?: boolean;
   /** Basılı tutma düğmesinin yazısı (varsayılan "Onaylamak için basılı tutun") */
@@ -197,7 +199,7 @@ export function ConfirmHost() {
   const tone = pending.tone ?? 'danger';
   const t = TONE[tone];
   const Icon = pending.icon ?? t.icon;
-  const label = pending.confirmLabel ?? (tone === 'danger' ? 'Sil' : 'Onayla');
+  const label = pending.confirmLabel ?? (pending.info ? 'Tamam' : tone === 'danger' ? 'Sil' : 'Onayla');
 
   return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6">
@@ -249,14 +251,16 @@ export function ConfirmHost() {
           </div>
         </div>
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={() => settle(false)}
-            className="h-10 rounded-full bg-surface px-5 text-sm font-bold whitespace-nowrap text-ink ring-1 ring-slate-200 hover:bg-slate-100"
-          >
-            {pending.cancelLabel ?? 'Vazgeç'}
-          </button>
+          {!pending.info && (
+            <button
+              ref={cancelRef}
+              type="button"
+              onClick={() => settle(false)}
+              className="h-10 rounded-full bg-surface px-5 text-sm font-bold whitespace-nowrap text-ink ring-1 ring-slate-200 hover:bg-slate-100"
+            >
+              {pending.cancelLabel ?? 'Vazgeç'}
+            </button>
+          )}
           {pending.choices ? (
             pending.choices.map((c) => (
               <button
@@ -273,10 +277,11 @@ export function ConfirmHost() {
             <HoldButton label={pending.holdLabel ?? 'Onaylamak için basılı tutun'} tone={tone} disabled={Boolean(pending.typed) && !typedOk(typed, pending.typed!.value)} onDone={() => settle(true)} />
           ) : (
             <button
+              ref={pending.info ? cancelRef : undefined}
               type="button"
               disabled={Boolean(pending.typed) && !typedOk(typed, pending.typed!.value)}
               onClick={() => settle(true)}
-              className={clsx('inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold disabled:opacity-50', t.button)}
+              className={clsx('inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold disabled:opacity-50', pending.info ? TONE.neutral.button : t.button)}
             >
               {tone === 'danger' && !pending.icon && <Trash2 className="size-4" />}
               {label}

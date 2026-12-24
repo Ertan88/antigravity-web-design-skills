@@ -715,6 +715,13 @@
       "when": 1800672000000,
       "tag": "0101_school_purge",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1800758400000,
+      "tag": "0102_plan_end",
+      "breakpoints": true
     }
   ]
 }

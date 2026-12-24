@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Ücretli paketin bitişi ve üyeliği biten okulda tahta kilidi
+
+- [ ] Abonelikler › Ayrıntı'da ücretli okulun "Abonelik bitişi" son ders gününden sonraki ilk pazartesi; "+1 yıl" sorup bir sonraki eğitim yılına uzatıyor (web ve telefon).
+- [ ] Son hafta müdüre ve müdür yardımcısına panel ve uygulama her açıldığında uyarı penceresi çıkıyor; öğretmene çıkmıyor.
+- [ ] Süre dolunca panel salt okunur, panoda "üyelik sona erdi" ekranı var, tahtalar kilitlenmiyor.
+- [ ] Süre dolunca tahtadaki program panelden hâlâ kaldırılabiliyor.
+
 ## Açılır gruplu menü, gri düğmeler ve üyelik sonrası silme
 
 - [ ] Sol menüde bölüme tıklayınca sayfaları altında açılıyor, öteki bölüm kapanıyor; Akıllı Tahtalar tek tıklamayla açılıyor.

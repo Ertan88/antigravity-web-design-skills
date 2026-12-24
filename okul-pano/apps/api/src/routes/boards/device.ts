@@ -1,5 +1,5 @@
 import { effectiveChannel } from '../boardReleases.ts';
-import { BOARD_ALARM_EVENTS, BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, boardEventText, schoolSettingsSchema, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, schoolFeatures, splitSchoolName, zonedParts } from '@okulpano/shared';
+import { BOARD_ALARM_EVENTS, BOARD_EXTEND_GRACE_SEC, EXTEND_TOO_EARLY, extendOpen, boardEventText, schoolSettingsSchema, sharedRoomLabels, classDisplayName, mainClassProgram, EMERGENCY_INFO, extendUntil, membershipEnd, schoolFeatures, splitSchoolName, zonedParts } from '@okulpano/shared';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { randomBytes } from 'node:crypto';
@@ -32,6 +32,12 @@ import { badRequest, HttpError, notFound, parse } from '../../lib/errors.ts';
 import { contentMatches, CONTENT_MISMATCH } from '../../lib/fileContent.ts';
 import { tell } from '../../lib/push.ts';
 import { BOARD_TOKEN_PREFIX, PAIRING_TTL_MS, CALL_SEEN_MS, statusSchema, pkgChecks, boardInvalid, lockAnnouncements, lockBackground, lockPano } from './common.ts';
+
+/**
+ * Tahta kilitlenmez: paketinde tahta kilidi yok, okul kapalı ya da üyeliği bitmiş. Öğretmenler o okulda tahtayı
+ * açamayacağı için tahta kilitli kalmamalı. Tahta planı en geç 10 dakikada bir aldığı için o zaman uygulanır.
+ */
+const boardLockOff = (school: typeof schools.$inferSelect) => !schoolFeatures(school).boards || !school.isActive || membershipEnd(school) !== null;
 import type { Ctx } from './context.ts';
 
 export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -93,7 +99,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     const main = mainClassProgram(allClasses.map((c) => c.name));
     const label = (n: string | null | undefined) => (n ? classDisplayName(n, main) : null);
     const open = board.unlockedUntil && board.unlockedUntil > now;
-    const lockOff = !schoolFeatures(school).boards;
+    const lockOff = boardLockOff(school);
     // Eski sürümün güncellemesi için kısa süreli zilsiz plan (bkz. boardUpdateNudge)
     const empty = emptyPlanFor(board);
     reply.header('Cache-Control', 'no-store');
@@ -188,7 +194,7 @@ export function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     // kısa süre yeniden başlarken ya da tahta yeni açılırken bildirim gitmez
     // "Kilitlenmedi" de art arda iki bildirimde sürerse sorun sayılır: tahta saati birkaç saniye geride kaldıysa ya da
     // kilitlenme bildirimi yoldaysa bildirim gitmez. Paketinde tahta kilidi olmayan okulda tahta hiç kilitlenmez.
-    const lockOff = !schoolFeatures(school).boards;
+    const lockOff = boardLockOff(school);
     let problem = (cond === 'unlocked' && prev.unlockedSeen === true && !lockOff) || (cond === 'ui' && prev.uiAlive === false) ? cond : null;
     health.unlockedSeen = cond === 'unlocked';
     // İnternetsiz kodla açılmış tahta (0.28.2'den eski sürüm kendi süresini bildirmez): son açılış internetsiz koddansa

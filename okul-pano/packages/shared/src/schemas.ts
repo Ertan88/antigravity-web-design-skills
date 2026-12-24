@@ -367,6 +367,8 @@ export const adminUpdateSchoolSchema = z.object({
   isActive: z.boolean().optional(),
   /** Deneme süresini bugünden (ya da bitiş henüz gelmediyse bitişten) itibaren uzatır */
   extendTrialDays: z.number().int().min(1).max(365).optional(),
+  /** Ücretli paketi bir eğitim yılı uzatır */
+  renewPlan: z.literal(true).optional(),
   /** Deneme kötüye kullanımı işareti olan okulu onaylar: okul açılır, TV eşleştirmesi denetlenmez */
   approveTrial: z.literal(true).optional(),
   /** Okula özel özellik istisnası: true açar, false kapatır, null pakete bırakır */

@@ -1,4 +1,4 @@
-import { effectivePermissions, FEATURE_LOCKED_CODE, FEATURE_ROUTES, FEATURES, schoolFeatures, trialStatus, type Permission, type Role } from '@okulpano/shared';
+import { effectivePermissions, FEATURE_LOCKED_CODE, FEATURE_ROUTES, FEATURES, membershipEnd, schoolFeatures, type Permission, type Role } from '@okulpano/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { DB } from './db/client.ts';
@@ -138,10 +138,12 @@ export function schoolGuard(permission?: Permission) {
     } else {
       if (!m) throw forbidden('Bu okula erişiminiz yok.');
       if (!school.isActive) throw forbidden('Okul hesabı askıya alınmış ya da onay bekliyor. Lütfen destek ile iletişime geçin.');
-      // Deneme süresi dolan okulda panel salt okunur: görüntüleme ve dışa aktarma serbest, değişiklik yapılamaz
-      // (destek erişimi verilebilir: okul yardım isteyebilsin; Veri İşleme Sözleşmesi de onaylanabilir)
-      if (req.method !== 'GET' && trialStatus(school)?.expired && !/\/(support-access|dpa|owner-change\/object)$/.test(req.routeOptions.url ?? '')) {
-        throw forbidden('Deneme süreniz doldu; panel salt okunur. Aboneliği başlatmak için bizimle iletişime geçin.');
+      // Üyeliği (deneme ya da paket) biten okulda panel salt okunur: görüntüleme ve dışa aktarma serbest, değişiklik yapılamaz
+      // (destek erişimi verilebilir: okul yardım isteyebilsin; Veri İşleme Sözleşmesi de onaylanabilir;
+      // tahtadaki program da kaldırılabilir)
+      const ended = req.method === 'GET' ? null : membershipEnd(school);
+      if (ended && !/\/(support-access|dpa|owner-change\/object|boards\/:id\/remove(-code)?)$/.test(req.routeOptions.url ?? '')) {
+        throw forbidden(`${ended === 'plan' ? 'Abonelik süreniz' : 'Deneme süreniz'} doldu; panel salt okunur. Aboneliği ${ended === 'plan' ? 'yenilemek' : 'başlatmak'} için bizimle iletişime geçin.`);
       }
     }
     // Paket: Profesyonel özellikler (akıllı tahta, mesleki eğitim, öğrenci takibi, yedek) Temel pakette kapalı. Veri

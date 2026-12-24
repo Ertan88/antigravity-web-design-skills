@@ -3,7 +3,7 @@
  * Metin değişince sürüm artırılır; onayı eski sürümde kalan okulların müdürüne panelde ve telefonda onay şeridi çıkar.
  * Metnin kendisi sunucuda `/veri-isleme-sozlesmesi` sayfasındadır.
  */
-export const DPA_VERSION = 2;
+export const DPA_VERSION = 3;
 export const DPA_DATE = '24 Aralık 2026';
 export const DPA_PATH = '/veri-isleme-sozlesmesi';
 

@@ -18,6 +18,7 @@ import { EmergencyBanner, EmergencyButton } from './Emergency.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { WelcomeDialog } from './Onboarding.tsx';
 import { TrialBanner } from './TrialBanner.tsx';
+import { PlanEndNotice } from './PlanEndNotice.tsx';
 import { DpaBanner } from './DpaBanner.tsx';
 import { OwnerChangeBanner } from './OwnerChangeBanner.tsx';
 import { NotificationBell } from './Notifications.tsx';
@@ -397,6 +398,7 @@ export function Layout() {
         </ErrorBoundary>
       </main>
       <WelcomeDialog />
+      <PlanEndNotice />
     </div>
   );
 }

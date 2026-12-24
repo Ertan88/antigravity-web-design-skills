@@ -580,7 +580,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
     );
   }
 
-  // Deneme süresi doldu: içerik gösterilmez, okul yönetimine ne yapacağı söylenir
+  // Deneme ya da paket süresi doldu: içerik gösterilmez, okul yönetimine ne yapacağı söylenir
   if (school.subscriptionEnded) {
     return (
       <Stage className="theme-dark" width={stageW} height={stageH}>
@@ -590,7 +590,7 @@ export function Board({ auth, onUnauthorized }: { auth: DisplayAuth; onUnauthori
           <BrandMark size={120} className="splash-mark" />
           <div className="splash-title">{splitSchoolName(school.name, s.schoolType).name}</div>
           {splitSchoolName(school.name, s.schoolType).type && <div className="splash-slogan">{splitSchoolName(school.name, s.schoolType).type}</div>}
-          <div className="splash-sub">Okulyayın deneme süresi sona erdi. Okul yönetimi panelden aboneliği başlatabilir.</div>
+          <div className="splash-sub">Okulyayın üyeliği sona erdi. Abonelik için okul yönetimi bizimle iletişime geçebilir.</div>
         </div>
       </Stage>
     );

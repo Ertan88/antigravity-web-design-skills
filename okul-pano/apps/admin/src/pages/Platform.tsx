@@ -1,7 +1,7 @@
 import { Stepper } from '../components/numberControls.tsx';
 import { HoldButton } from '../components/confirm.tsx';
 import { schoolFullName } from '@okulpano/shared';
-import { createSchoolSchema, membershipEnd, PLANS, trialStatus, type Plan, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
+import { createSchoolSchema, academicYearLabel, membershipEnd, PLANS, planStatus, trialStatus, type Plan, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Building2, CalendarPlus, Check, ChevronRight, Inbox, Lock, Plus, Power, Search, Trash2 } from '../components/icons.tsx';
 import { FilterChips, MoreMenu, PanelRow, PanelSection, SearchBox, SidePanel } from '../components/platformUi.tsx';
@@ -108,7 +108,7 @@ export function Platform() {
 
   const create = useMutation({ mutationFn: (body: unknown) => api('/api/platform/schools', { method: 'POST', body }) });
   const patch = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Partial<Pick<School, 'plan' | 'maxScreens' | 'isActive'>> & { extendTrialDays?: number; approveTrial?: true; featureOverrides?: FeatureOverrides } }) =>
+    mutationFn: ({ id, body }: { id: string; body: Partial<Pick<School, 'plan' | 'maxScreens' | 'isActive'>> & { extendTrialDays?: number; renewPlan?: true; approveTrial?: true; featureOverrides?: FeatureOverrides } }) =>
       api(`/api/platform/schools/${id}`, { method: 'PATCH', body }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['platform', 'schools'] }),
     onError: (e) => toast.error(e.message),
@@ -430,6 +430,7 @@ function statusOf(s: Row): { key: StatusKey; label: string; tone: 'green' | 'amb
   const t = trialStatus(s);
   if (t) return { key: 'trial', label: t.expired ? 'Deneme doldu' : `Deneme · ${t.daysLeft} gün`, tone: t.expired ? 'red' : 'amber' };
   if (s.plan === 'trial') return { key: 'trial', label: 'Deneme', tone: 'amber' };
+  if (planStatus(s)?.expired) return { key: 'off', label: 'Süresi doldu', tone: 'red' };
   return { key: 'active', label: 'Aktif', tone: 'green' };
 }
 
@@ -538,7 +539,7 @@ function SchoolPanel({
 }: {
   s: Row;
   onClose: () => void;
-  onPatch: (body: { plan?: Plan; maxScreens?: number; extendTrialDays?: number; approveTrial?: true; featureOverrides?: FeatureOverrides }) => void;
+  onPatch: (body: { plan?: Plan; maxScreens?: number; extendTrialDays?: number; renewPlan?: true; approveTrial?: true; featureOverrides?: FeatureOverrides }) => void;
   approving: boolean;
   onActive: (x: boolean) => void;
   onOwner: () => void;
@@ -610,6 +611,23 @@ function SchoolPanel({
                     {formatDate(t.endsAt.slice(0, 10))}
                     <Button size="sm" variant="ghost" onClick={() => onPatch({ extendTrialDays: 30 })}>
                       +30 gün
+                    </Button>
+                  </span>,
+                )}
+              {s.plan !== 'trial' &&
+                row(
+                  'Abonelik bitişi',
+                  <span className="inline-flex items-center gap-2">
+                    {s.planEndsAt ? formatDate(s.planEndsAt.slice(0, 10)) : s.planYear ? `${academicYearLabel(s.planYear)} takvimi açıklanınca` : 'Hesaplanıyor'}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        const ok = await confirm({ title: 'Abonelik bir eğitim yılı uzatılsın mı?', subtitle: schoolFullName(s.name, s.settings?.schoolType), message: 'Yeni bitiş, sonraki eğitim yılının son ders gününden sonraki ilk pazartesi olur.', confirmLabel: 'Uzat', tone: 'neutral' });
+                        if (ok) onPatch({ renewPlan: true });
+                      }}
+                    >
+                      +1 yıl
                     </Button>
                   </span>,
                 )}

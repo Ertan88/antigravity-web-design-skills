@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { membershipEnd, PURGE_DAYS, PURGE_WARN_DAYS, schoolFullName, trialStatus } from '@okulpano/shared';
+import { membershipEnd, planStatus, PURGE_DAYS, PURGE_WARN_DAYS, schoolFullName, trialStatus } from '@okulpano/shared';
 import { and, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import type { AppDeps } from '../context.ts';
 import { memberships, schools, users } from '../db/schema.ts';
@@ -80,22 +80,24 @@ export async function runSchoolPurge(deps: AppDeps, now = Date.now()): Promise<{
         if (s.purgeAt || s.purgeWarnedAt) await db.update(schools).set({ purgeAt: null, purgeWarnedAt: null }).where(eq(schools.id, s.id));
         continue;
       }
-      // Panelden dışa aktarma yalnızca deneme bittiğinde açık kalır; kapatılan abonelikte panele girilemez
+      // Panelden dışa aktarma yalnızca deneme ya da paket süresi dolunca açık kalır; kapatılan abonelikte panele girilemez
       const keep =
-        end === 'trial'
-          ? 'O tarihe kadar verilerinizi panelden dışa aktarabilirsiniz. Aboneliği başlatırsanız hiçbir şey silinmez; bunun için bize yazın.'
+        end !== 'closed'
+          ? 'O tarihe kadar verilerinizi panelden dışa aktarabilirsiniz. Üyeliğinizi sürdürürseniz hiçbir şey silinmez; bunun için bize yazın.'
           : 'Verilerinizi almak ya da devam etmek isterseniz o tarihten önce bize yazın.';
       if (!s.purgeAt) {
+        // Panolar ve tahtalar üyeliğin bittiğini hemen öğrenir
+        deps.bus.contentChanged(s.id);
         const at = new Date(now + PURGE_DAYS * DAY);
-        const ended = trialStatus(s, now)?.endsAt;
+        const ended = (trialStatus(s, now) ?? planStatus(s, now))?.endsAt;
         const ok = await tellOwners(
           deps,
           s,
-          (n) => (end === 'trial' ? `${n} · Okulyayın deneme süreniz doldu` : `${n} · Okulyayın aboneliği kapatıldı`),
+          (n) => (end !== 'closed' ? `${n} · Okulyayın ${end === 'plan' ? 'abonelik' : 'deneme'} süreniz doldu` : `${n} · Okulyayın aboneliği kapatıldı`),
           (n) =>
-            (end === 'trial'
-              ? `${n} için Okulyayın deneme süresi ${dayText(new Date(ended!))} tarihinde doldu. Panel salt okunur, panolarda içerik gösterilmiyor.`
-              : `${n} için Okulyayın aboneliği kapatıldı. Panolar ve panel girişi durdu.`) + `\n\nOkulunuzun bütün verileri ${dayText(at)} tarihinde kalıcı olarak silinecek. ${keep}`,
+            (end !== 'closed'
+              ? `${n} için Okulyayın ${end === 'plan' ? 'abonelik' : 'deneme'} süresi ${dayText(new Date(ended!))} tarihinde doldu. Panel salt okunur, panolarda içerik gösterilmiyor, akıllı tahtalar kilitlenmiyor.`
+              : `${n} için Okulyayın aboneliği kapatıldı. Panolar ve panel girişi durdu, akıllı tahtalar kilitlenmiyor.`) + `\n\nOkulunuzun bütün verileri ${dayText(at)} tarihinde kalıcı olarak silinecek. ${keep}`,
         );
         if (!ok) continue;
         await db.update(schools).set({ purgeAt: at, purgeWarnedAt: null }).where(eq(schools.id, s.id));

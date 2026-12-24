@@ -7,6 +7,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { accessUser, audit, schoolGuard, UUID_RE } from '../context.ts';
 import { announcements, auditLogs, boards, memberships, notifications, ownerChanges, schools, screens, students, teachers, users } from '../db/schema.ts';
+import { currentPlanYear, planDates } from '../lib/planEnd.ts';
 import { boardHub } from '../lib/boards.ts';
 import { hashPassword } from '../lib/crypto.ts';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.ts';
@@ -42,6 +43,9 @@ export function publicSchool(s: typeof schools.$inferSelect, withSecrets = false
     maxScreens: s.maxScreens,
     isActive: s.isActive,
     trialEndsAt: s.trialEndsAt,
+    /** Ücretli paketin eğitim yılı ve bitişi (yılın takvimi henüz açıklanmadıysa bitiş boş) */
+    planYear: s.planYear,
+    planEndsAt: s.planEndsAt,
     closedAt: s.closedAt,
     /** Üyelik bittiyse verilerin silineceği an */
     purgeAt: s.purgeAt,
@@ -442,6 +446,7 @@ export async function schoolRoutes(app: FastifyInstance) {
           slug: body.slug,
           plan: body.plan,
           maxScreens: body.maxScreens,
+          ...(body.plan === 'trial' ? {} : await planDates(tx as unknown as typeof db, await currentPlanYear(tx as unknown as typeof db))),
           trialEndsAt: body.plan === 'trial' ? new Date(Date.now() + 30 * 86400_000) : null,
           onboarding: 'pending',
         })
@@ -469,7 +474,7 @@ export async function schoolRoutes(app: FastifyInstance) {
   app.patch('/api/platform/schools/:id', platform, async (req) => {
     const { id } = req.params as { id: string };
     if (!UUID_RE.test(id)) throw notFound();
-    const { extendTrialDays, approveTrial, featureOverrides: overrideChanges, ...body } = parse(adminUpdateSchoolSchema, req.body);
+    const { extendTrialDays, renewPlan, approveTrial, featureOverrides: overrideChanges, ...body } = parse(adminUpdateSchoolSchema, req.body);
     const [current] = await db.select().from(schools).where(eq(schools.id, id));
     if (!current) throw notFound();
     // Okula özel istisna: null olan özellik pakete bırakılır
@@ -479,6 +484,12 @@ export async function schoolRoutes(app: FastifyInstance) {
       else if (typeof v === 'boolean') overrides[k] = v;
     }
     const plan = body.plan ?? current.plan;
+    // Ücretli paket: ilk geçişte bugünün eğitim yılı, yenilemede bir sonraki yıl (bittiyse en az bugünün yılı)
+    let year: Partial<typeof schools.$inferInsert> = plan === 'trial' ? { planYear: null, planEndsAt: null } : {};
+    if (plan !== 'trial' && (current.plan === 'trial' || current.planYear == null || renewPlan)) {
+      const now = await currentPlanYear(db);
+      year = await planDates(db, renewPlan && current.planYear != null ? Math.max(current.planYear + 1, now) : now);
+    }
     const trial: Partial<typeof schools.$inferInsert> =
       plan !== 'trial'
         ? // Ücretli pakette deneme bitişi yok
@@ -496,12 +507,12 @@ export async function schoolRoutes(app: FastifyInstance) {
     const approving = flagged && (approveTrial || (body.isActive === true && !current.isActive));
     const review: Partial<typeof schools.$inferInsert> = approving ? { trialApprovedAt: new Date(), isActive: true } : {};
     // Abonelik kapanınca verilerin silinme süreci başlar; üyelik yeniden başlarsa silme tarihi hemen kalkar
-    const next = { ...current, ...body, ...trial, ...review };
+    const next = { ...current, ...body, ...trial, ...year, ...review };
     const closedAt = next.isActive ? null : current.isActive ? new Date() : current.closedAt;
     const purge = membershipEnd({ ...next, closedAt }) ? { closedAt } : { closedAt, purgeAt: null, purgeWarnedAt: null };
     const [updated] = await db
       .update(schools)
-      .set({ ...body, ...trial, ...review, ...purge, ...(overrideChanges ? { featureOverrides: overrides } : {}) })
+      .set({ ...body, ...trial, ...year, ...review, ...purge, ...(overrideChanges ? { featureOverrides: overrides } : {}) })
       .where(eq(schools.id, id))
       .returning();
     if (!updated) throw notFound();

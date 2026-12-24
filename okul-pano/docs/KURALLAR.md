@@ -153,9 +153,11 @@ kalır; burada tekrarlanmaz.
 
 ## 2. KVKK ve kişisel veri
 
-- **Üyeliği biten okulun verileri 30 gün sonra silinir** (deneme süresi dolunca ya da abonelik kapatılınca):
+- **Üyeliği biten okulun verileri 30 gün sonra silinir** (deneme ya da paket süresi dolunca, abonelik kapatılınca):
   `lib/schoolPurge.ts`. Süre müdüre e-posta gidince başlar, silmeden en az 7 gün önce hatırlatılır. Haber verilemeyen,
   onay bekleyen ya da üyeliği yeniden başlayan okul silinmez. Süre değişirse yasal sayfalar ve `DPA_VERSION` da değişir.
+- **Ücretli paket**, çalışma takvimindeki son ders gününden sonraki ilk pazartesi biter (`lib/planEnd.ts`); son hafta
+  idareye panel ve uygulama her açıldığında uyarı penceresi çıkar. Üyeliği biten okulda tahtalar kilitlenmez.
 - Gerçek okul belgeleri, öğrenci ya da öğretmen adları, telefon numaraları depoya eklenmez. Testler, örnek veriler,
   ekran görüntüleri ve videolar yalnızca uydurma verilerle hazırlanır.
 - En az veri ilkesi: bir özelliğin çalışması için gerekmeyen kişisel veri toplanmaz ve gösterilmez.

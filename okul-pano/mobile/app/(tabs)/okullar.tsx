@@ -3,8 +3,8 @@ import { useTabBack } from '../../src/tabs.ts';
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { api } from '../../src/api.ts';
-import { membershipEnd, PLANS } from '@okulpano/shared';
-import { splitSchoolName } from '@okulpano/shared/schoolName';
+import { academicYearLabel, membershipEnd, PLANS, planStatus } from '@okulpano/shared';
+import { schoolFullName, splitSchoolName } from '@okulpano/shared/schoolName';
 import { usePlatformSchools, type PlatformSchool } from '../../src/data.ts';
 import { fullDate } from '../../src/day.ts';
 import { useOpenSchool } from '../../src/platform.tsx';
@@ -98,7 +98,7 @@ function SchoolRow({ s, last, onPress }: { s: PlatformSchool; last: boolean; onP
   const left = s.plan === 'trial' ? daysLeft(s.trialEndsAt) : null;
   const tone = planTone(s.isActive ? s.plan : 'off');
   const parts = nameParts(s);
-  const badge = !s.isActive ? 'Kapalı' : left != null ? `${PLANS[s.plan]} · ${left < 0 ? 'bitti' : `${left} g`}` : PLANS[s.plan];
+  const badge = !s.isActive ? 'Kapalı' : planStatus(s)?.expired ? `${PLANS[s.plan]} · bitti` : left != null ? `${PLANS[s.plan]} · ${left < 0 ? 'bitti' : `${left} g`}` : PLANS[s.plan];
   return (
     <Pressable
       accessibilityRole="button"
@@ -149,6 +149,10 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
   const label = (t: string) => (
     <Text style={{ fontSize: font.md, fontWeight: '800', color: colors.muted }}>{t}</Text>
   );
+  const renew = async () => {
+    const ok = await confirm({ title: 'Abonelik bir eğitim yılı uzatılsın mı?', subtitle: schoolFullName(s.name, s.settings?.schoolType), message: 'Yeni bitiş, sonraki eğitim yılının son ders gününden sonraki ilk pazartesi olur.', confirmLabel: 'Uzat', tone: 'neutral' });
+    if (ok) patch.mutate({ renewPlan: true });
+  };
   const save = async () => {
     await patch.mutateAsync({ ...(plan !== s.plan ? { plan } : {}), ...(maxScreens !== s.maxScreens ? { maxScreens } : {}) });
     onClose();
@@ -209,6 +213,20 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
                 +{d} gün
               </Button>
             ))}
+          </View>
+        )}
+
+        {s.plan !== 'trial' && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              {label('Abonelik bitişi')}
+              <T size={font.md} weight="800" color={planStatus(s)?.expired ? colors.danger : colors.ink}>
+                {s.planEndsAt ? fullDate(s.planEndsAt) : s.planYear ? `${academicYearLabel(s.planYear)} takvimi açıklanınca` : 'Hesaplanıyor'}
+              </T>
+            </View>
+            <Button size="sm" variant="secondary" loading={patch.isPending && patch.variables?.renewPlan === true} onPress={() => void renew()}>
+              +1 yıl
+            </Button>
           </View>
         )}
 

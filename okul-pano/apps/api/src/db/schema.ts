@@ -246,6 +246,9 @@ export const schools = pgTable('schools', {
   purgeAt: timestamp('purge_at', { withTimezone: true }),
   /** Silmeden önceki son hatırlatmanın gittiği an; gitmediyse okul silinmez */
   purgeWarnedAt: timestamp('purge_warned_at', { withTimezone: true }),
+  /** Ücretli paketin geçerli olduğu eğitim yılı (2026: 2026-2027) ve takvimden hesaplanan bitişi (lib/planEnd.ts) */
+  planYear: integer('plan_year'),
+  planEndsAt: timestamp('plan_ends_at', { withTimezone: true }),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
   /** Deneme bitiş hatırlatması: en son gönderilen eşik (kalan gün: 7, 3, 1, 0) */
   trialNotice: integer('trial_notice'),

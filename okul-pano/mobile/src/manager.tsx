@@ -26,6 +26,7 @@ interface StatusCard {
 }
 import { WebAppStrips } from './webStrips.tsx';
 import { DpaBanner } from './dpaBanner.tsx';
+import { PlanEndNotice } from './planEnd.tsx';
 
 /** Yöneticinin ana ekranı (tasarım B): renkli başlıkta zil şeridi; üstüne binen dört durum kartı, uyarılar, tahta, hızlı ekle */
 /** Gösterilen günün boşlukları (yalnızca bant için gereken alanlar); gün bitince sonraki okul günü */
@@ -94,6 +95,7 @@ export function ManagerHome() {
       <Lift>{c ? <KpiGrid cards={statusCards(c, cover.data, duty.data, can('duties.manage'), openLessons)} /> : <Card><Loading /></Card>}</Lift>
       <WebAppStrips />
       <DpaBanner />
+      <PlanEndNotice />
       <ErrorNote error={center.error} />
       {c && (
         <>

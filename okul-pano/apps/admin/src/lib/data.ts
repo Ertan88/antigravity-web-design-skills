@@ -171,6 +171,9 @@ export interface School {
   trialEndsAt: string | null;
   /** Aboneliğin kapatıldığı an (onay bekleyen okulda boş) */
   closedAt?: string | null;
+  /** Ücretli paketin eğitim yılı ve bitişi (takvim açıklanmadıysa bitiş boş) */
+  planYear?: number | null;
+  planEndsAt?: string | null;
   /** Üyelik bittiyse verilerin silineceği an */
   purgeAt?: string | null;
   /** İlk giriş sorusu: 'pending' iken örnek veri sorulur */

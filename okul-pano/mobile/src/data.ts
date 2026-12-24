@@ -24,6 +24,9 @@ export interface SchoolInfo {
   features?: Record<Feature, boolean>;
   /** Okul adına onaylanan Veri İşleme Sözleşmesi sürümü (güncel değilse müdüre onay şeridi çıkar) */
   dpaVersion?: number | null;
+  plan: 'trial' | 'basic' | 'pro';
+  /** Ücretli paketin bitişi (yılın takvimi açıklanmadıysa boş) */
+  planEndsAt?: string | null;
   settings: { internshipEnabled?: boolean; requireApproval?: boolean; schoolType?: string; lunchThresholdMin?: number; specialDays?: unknown; slideDurationSec?: number; slideMaxDurationSec?: number; boardVolumeMax?: number; boardNoise?: boolean };
 }
 
@@ -362,6 +365,8 @@ export interface PlatformSchool {
   maxScreens: number;
   isActive: boolean;
   trialEndsAt: string | null;
+  planYear?: number | null;
+  planEndsAt?: string | null;
   closedAt?: string | null;
   /** Üyelik bittiyse verilerin silineceği an */
   purgeAt?: string | null;
