@@ -1,3 +1,4 @@
+import { DPA_VERSION } from '@okulpano/shared';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -85,7 +86,7 @@ describe('tanıtım sitesi', () => {
     // Satış başlayana kadar satış sözleşmeleri yayında değil
     for (const url of ['/mesafeli-satis', '/on-bilgilendirme']) expect((await t.app.inject({ method: 'GET', url })).statusCode, url).toBe(404);
     const dpa = await t.app.inject({ method: 'GET', url: '/veri-isleme-sozlesmesi' });
-    expect(dpa.body).toContain('Sürüm 1');
+    expect(dpa.body).toContain(`Sürüm ${DPA_VERSION}`);
     expect(dpa.body).toContain('Render Services');
     const css = await t.app.inject({ method: 'GET', url: '/site/site.css' });
     expect(css.statusCode).toBe(200);

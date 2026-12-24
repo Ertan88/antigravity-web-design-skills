@@ -1,12 +1,13 @@
 import { deleteSchoolSchema, schoolSettingsSchema, schoolFullName } from '@okulpano/shared';
-import { eq, inArray, getTableColumns } from 'drizzle-orm';
+import { eq, getTableColumns } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { accessUser, schoolGuard, UUID_RE } from '../context.ts';
 import * as schema from '../db/schema.ts';
 import { badRequest, forbidden, notFound, parse } from '../lib/errors.ts';
+import { deleteSchool } from '../lib/schoolPurge.ts';
 import { SCHOOL_DATA } from '../lib/schoolTables.ts';
 import { IMAGE_TYPES } from '../lib/storage.ts';
 
@@ -81,7 +82,7 @@ KVKK'nın 11. maddesi uyarınca kişisel verilerinizin işlenip işlenmediğini 
  * bütün verileriyle silme (platform yöneticisi; abonelik bitince).
  */
 export async function privacyRoutes(app: FastifyInstance) {
-  const { db, env, bus } = app.deps;
+  const { db, env } = app.deps;
 
   /** Herkese açık aydınlatma metni: velilere bağlantı ya da QR kodla verilir */
   app.get('/aydinlatma/:slug', async (req, reply) => {
@@ -169,23 +170,7 @@ ul{padding-left:22px}footer{margin-top:16px;color:#475569;font-size:13px;text-al
     if (!school) throw notFound('Okul bulunamadı.');
     if (confirmSlug !== school.slug) throw badRequest(`Onay için okulun kısa adını yazın: ${school.slug}`);
 
-    const memberIds = (await db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.schoolId, id))).map((m) => m.userId);
-    // Okula bağlı her şey (öğretmenler, öğrenciler, duyurular, görseller, kayıtlar…) yabancı anahtarla birlikte silinir
-    await db.delete(schools).where(eq(schools.id, id));
-    let removedUsers = 0;
-    if (memberIds.length) {
-      const still = new Set((await db.select({ userId: memberships.userId }).from(memberships).where(inArray(memberships.userId, memberIds))).map((m) => m.userId));
-      const orphans = (await db.select({ id: users.id, sa: users.isSuperAdmin }).from(users).where(inArray(users.id, memberIds))).filter(
-        (u) => !u.sa && !still.has(u.id),
-      );
-      if (orphans.length) {
-        await db.delete(users).where(inArray(users.id, orphans.map((u) => u.id)));
-        removedUsers = orphans.length;
-      }
-    }
-    await rm(join(resolve(env.UPLOAD_DIR), id), { recursive: true, force: true });
-    // Bu okulun panoları yeniden yüklenip eşleştirme ekranına düşer
-    bus.publish(id, { type: 'command', command: 'reload', screenId: null });
+    const { removedUsers } = (await deleteSchool(app.deps, id)) ?? { removedUsers: 0 };
     req.log.warn({ schoolId: id, slug: school.slug, removedUsers }, 'Okul ve verileri silindi');
     return { ok: true, removedUsers };
   });

@@ -25,6 +25,22 @@ export function trialStatus(
   return { expired: ms <= 0, daysLeft: Math.max(0, Math.ceil(ms / 86400_000)), endsAt: new Date(end).toISOString() };
 }
 
+/** Üyeliği biten okulun verileri kaç gün sonra silinir; son hatırlatma kaç gün önce gider */
+export const PURGE_DAYS = 30;
+export const PURGE_WARN_DAYS = 7;
+
+/**
+ * Üyelik bitti mi: abonelik kapatıldı ('closed') ya da deneme süresi doldu ('trial'). Onay bekleyen yeni okul da
+ * kapalıdır ama hiç kapatılmamıştır (closedAt boş); üyeliği bitmiş sayılmaz.
+ */
+export function membershipEnd(
+  school: { plan: string; trialEndsAt: string | Date | null | undefined; isActive: boolean; closedAt?: string | Date | null },
+  now: number = Date.now(),
+): 'closed' | 'trial' | null {
+  if (!school.isActive) return school.closedAt ? 'closed' : null;
+  return trialStatus(school, now)?.expired ? 'trial' : null;
+}
+
 /** Bir sonraki hatırlatma eşiği: kalan güne göre gönderilmesi gereken en küçük eşik (yoksa null) */
 export function dueTrialReminder(status: TrialStatus | null, lastSent: number | null): number | null {
   if (!status) return null;

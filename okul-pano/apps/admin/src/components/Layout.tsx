@@ -96,16 +96,22 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-200/60 hover:text-ink',
   );
 
-/** Ana bölüm sütunundaki düğme: açık sayfanın bölümü koyu, yalnızca bakılan bölüm açık zeminli */
-const sectionClass = (current: boolean, viewed: boolean) =>
-  clsx(
-    'relative flex w-full flex-col items-center gap-1 rounded-2xl px-1 py-2 text-center text-2xs leading-tight font-semibold transition',
-    current ? 'bg-brand-600 text-white' : viewed ? 'bg-slate-200 text-ink' : 'text-slate-600 hover:bg-slate-200/60 hover:text-ink',
+/** Okul menüsündeki satır (Genel Bakış, tek sayfalı bölüm, bölümün sayfası) */
+const rowClass = (s: { isActive: boolean }) => clsx(navLinkClass(s), 'rounded-2xl!');
+
+/** Satırın sağındaki işaretler: paket kilidi ve bekleyen iş sayısı */
+function NavMarks({ locked, count, active }: { locked?: boolean; count: number; active?: boolean }) {
+  return (
+    <>
+      {locked && <Lock aria-label="Profesyonel pakette" className={clsx('ml-auto size-3.5 shrink-0', active ? 'text-white/80' : 'text-slate-400')} />}
+      {count > 0 && <span className="ml-auto rounded-full bg-rose-600 px-1.5 py-px text-2xs font-extrabold text-white tabular-nums">{count}</span>}
+    </>
   );
+}
 
 /**
- * Sol menü (tasarım B, iki sütun): solda ana bölümler, sağda seçili bölümün sayfaları. Bölüme tıklamak sayfayı
- * değiştirmez, yalnızca o bölümün sayfalarını gösterir; tek sayfalı bölüm doğrudan açılır.
+ * Sol menü (tasarım A, açılır gruplar): bölüme tıklayınca sayfaları altında açılır, aynı anda tek bölüm açıktır. Bölüme
+ * tıklamak sayfayı değiştirmez; tek sayfalı bölüm doğrudan bağlantıdır.
  */
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { me, can, logout, school: access } = useAuth();
@@ -130,7 +136,6 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   // Paket: okulun paketinde olmayan özellik menüde kilitli görünür (tasarım B)
   const isLocked = (i: NavItem) => Boolean(i.feature && school.data?.features && !school.data.features[i.feature]);
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const sections = nav
     .filter((g) => g.title)
     .map((g) => ({
@@ -142,12 +147,11 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   // Destek erişimiyle okula bakan platform yöneticisi: Platform sayfaları da bir bölümdür
   if (me?.user.isSuperAdmin && !platformOnly) sections.push({ title: 'Platform', icon: Building2, items: PLATFORM_NAV });
   const current = sections.find((g) => g.items.some((i) => inNavItem(pathname, i.to)))?.title ?? null;
-  // Bakılan bölüm; sayfa değişince o sayfanın bölümüne döner. Genel Bakış ve Hesabım'da son bakılan bölüm kalır
-  const [picked, setPicked] = useState<string | null>(current);
+  // Açık bölüm; sayfa değişince o sayfanın bölümü açılır. Genel Bakış ve Hesabım'da son açılan bölüm kalır
+  const [opened, setOpened] = useState<string | null>(current);
   useEffect(() => {
-    if (current) setPicked(current);
+    if (current) setOpened(current);
   }, [current, pathname]);
-  const viewed = sections.find((g) => g.title === picked) ?? sections.find((g) => g.title === current) ?? sections[0];
   const badgeOf = (items: NavItem[]) => items.reduce((n, i) => n + (i.badge ? badges[i.badge] : 0), 0);
   return (
     <div className="relative flex h-full flex-col overflow-hidden border-r border-slate-200 bg-slate-50 text-slate-600 dark:bg-night-base">
@@ -180,60 +184,60 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </nav>
       ) : (
-        <div className="flex min-h-0 flex-1">
-          <nav aria-label="Ana bölümler" className="w-[84px] shrink-0 space-y-1 overflow-y-auto border-r border-slate-200 px-1.5 pb-3 [scrollbar-width:none]">
-            <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => sectionClass(isActive, false)}>
-              <LayoutDashboard className="size-[21px]" />
-              Genel Bakış
-            </NavLink>
-            {sections.map((g) => {
-              const count = badgeOf(g.items);
+        <nav aria-label="Menü" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]">
+          <NavLink to="/" end onClick={onNavigate} className={rowClass}>
+            <LayoutDashboard className="size-[18px] shrink-0" /> Genel Bakış
+          </NavLink>
+          {sections.map((g) => {
+            const only = g.items.length === 1 ? g.items[0]! : null;
+            if (only) {
               return (
-                <button
-                  key={g.title}
-                  type="button"
-                  aria-pressed={viewed?.title === g.title}
-                  aria-controls="nav-pages"
-                  onClick={() => {
-                    setPicked(g.title);
-                    if (g.items.length === 1) {
-                      navigate(g.items[0]!.to);
-                      onNavigate?.();
-                    }
-                  }}
-                  className={sectionClass(current === g.title, viewed?.title === g.title)}
-                >
-                  <g.icon className="size-[21px]" />
-                  {g.title}
-                  {count > 0 && <span className="absolute top-1 right-3 rounded-full bg-rose-600 px-1.5 text-2xs font-extrabold text-white tabular-nums">{count}</span>}
-                </button>
+                <NavLink key={g.title} to={only.to} onClick={onNavigate} className={rowClass}>
+                  {({ isActive }) => (
+                    <>
+                      <g.icon className="size-[18px] shrink-0" />
+                      <span className={clsx('min-w-0', isLocked(only) && !isActive && 'opacity-60')}>{only.label}</span>
+                      <NavMarks locked={isLocked(only)} count={badgeOf(g.items)} active={isActive} />
+                    </>
+                  )}
+                </NavLink>
               );
-            })}
-          </nav>
-          <nav id="nav-pages" aria-label={viewed?.title ?? 'Sayfalar'} className="min-w-0 flex-1 overflow-y-auto px-2 pb-4 [scrollbar-width:thin]">
-            {viewed && (
-              <>
-                <div className="px-3 pt-2 pb-2 text-sm font-extrabold text-ink">{viewed.title}</div>
-                <div className="space-y-0.5">
-                  {viewed.items.map((item) => (
-                    <NavLink key={item.to} to={item.to} end={item.to === '/platform'} onClick={onNavigate} className={(s) => clsx(navLinkClass(s), 'gap-2.5! rounded-2xl! px-3!')}>
+            }
+            const isOpen = opened === g.title;
+            const id = `nav-${sections.indexOf(g)}`;
+            return (
+              <div key={g.title}>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={id}
+                  onClick={() => setOpened(isOpen ? null : g.title)}
+                  className={clsx(
+                    'flex w-full items-center gap-3 rounded-2xl px-3.5 py-2 text-left text-[13.5px] font-semibold transition hover:bg-slate-200/60 hover:text-ink',
+                    isOpen || current === g.title ? 'text-ink' : 'text-slate-600',
+                  )}
+                >
+                  <g.icon className="size-[18px] shrink-0" />
+                  <span className="min-w-0 flex-1">{g.title}</span>
+                  {!isOpen && <NavMarks count={badgeOf(g.items)} />}
+                  <ChevronRight className={clsx('size-4 shrink-0 text-slate-400 transition-transform', isOpen && 'rotate-90')} />
+                </button>
+                <div id={id} hidden={!isOpen} className="mt-0.5 mb-1.5 ml-[22px] space-y-0.5 border-l-2 border-slate-200 pl-3">
+                  {g.items.map((item) => (
+                    <NavLink key={item.to} to={item.to} end={item.to === '/platform'} onClick={onNavigate} className={(s) => clsx(rowClass(s), 'py-1.5!')}>
                       {({ isActive }) => (
                         <>
-                          <item.icon className={clsx('size-[18px] shrink-0 transition-colors', isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-600')} />
                           <span className={clsx('min-w-0 leading-tight', isLocked(item) && !isActive && 'opacity-60')}>{item.label}</span>
-                          {isLocked(item) && <Lock aria-label="Profesyonel pakette" className={clsx('ml-auto size-3.5 shrink-0', isActive ? 'text-white/80' : 'text-slate-400')} />}
-                          {item.badge && badges[item.badge] > 0 && (
-                            <span className="ml-auto rounded-full bg-rose-600 px-1.5 py-px text-2xs font-extrabold text-white tabular-nums">{badges[item.badge]}</span>
-                          )}
+                          <NavMarks locked={isLocked(item)} count={item.badge ? badges[item.badge] : 0} active={isActive} />
                         </>
                       )}
                     </NavLink>
                   ))}
                 </div>
-              </>
-            )}
-          </nav>
-        </div>
+              </div>
+            );
+          })}
+        </nav>
       )}
       <div className="relative border-t border-slate-200 p-3">
         <AccountSwitchButton />

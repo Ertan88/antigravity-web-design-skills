@@ -3,7 +3,7 @@ import { useTabBack } from '../../src/tabs.ts';
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { api } from '../../src/api.ts';
-import { PLANS } from '@okulpano/shared';
+import { membershipEnd, PLANS } from '@okulpano/shared';
 import { splitSchoolName } from '@okulpano/shared/schoolName';
 import { usePlatformSchools, type PlatformSchool } from '../../src/data.ts';
 import { fullDate } from '../../src/day.ts';
@@ -174,7 +174,12 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
         </View>
         {!s.isActive && (
           <T size={font.md} color={colors.danger} weight="700">
-            Abonelik kapalı: panolar ve panel girişi durdu, veriler duruyor.
+            Abonelik kapalı: panolar ve panel girişi durdu.
+          </T>
+        )}
+        {membershipEnd(s) && (
+          <T size={font.md} weight="700">
+            {s.purgeAt ? `Veriler ${fullDate(s.purgeAt).replace(/\s\S+$/, '')} tarihinde silinecek.` : 'Verilerin silinmesi için 30 günlük süre, okula e-posta gidince başlar.'}
           </T>
         )}
 
@@ -251,7 +256,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
           {s.isActive ? (
             <>
               <T size={font.sm} color={colors.faint}>
-                Abonelik kapatılınca okulun panoları ve panel girişi durur. Veriler silinmez; abonelik yeniden başlatılınca her şey kaldığı yerden devam eder.
+                Abonelik kapatılınca okulun panoları ve panel girişi durur. Veriler 30 gün sonra kalıcı olarak silinir; bu sürede yeniden başlatılırsa her şey kaldığı yerden devam eder.
               </T>
               <Button
                 variant="secondary"
@@ -264,7 +269,8 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
                     effects: [
                       { text: 'Panolar yayını durdurur' },
                       { text: 'Okul kullanıcıları giriş yapamaz' },
-                      { text: 'Veriler silinmez; yeniden başlatınca kaldığı yerden sürer', ok: true },
+                      { text: 'Okula haber verilir, veriler 30 gün sonra kalıcı olarak silinir' },
+                      { text: 'Bu sürede yeniden başlatılırsa hiçbir şey silinmez', ok: true },
                     ],
                     tone: 'danger',
                     icon: 'power-outline',

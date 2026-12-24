@@ -1,7 +1,7 @@
 import { Stepper } from '../components/numberControls.tsx';
 import { HoldButton } from '../components/confirm.tsx';
 import { schoolFullName } from '@okulpano/shared';
-import { createSchoolSchema, PLANS, trialStatus, type Plan, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
+import { createSchoolSchema, membershipEnd, PLANS, trialStatus, type Plan, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Building2, CalendarPlus, Check, ChevronRight, Inbox, Lock, Plus, Power, Search, Trash2 } from '../components/icons.tsx';
 import { FilterChips, MoreMenu, PanelRow, PanelSection, SearchBox, SidePanel } from '../components/platformUi.tsx';
@@ -99,7 +99,7 @@ export function Platform() {
     setConfirmSlug('');
     setDeleting(s);
   };
-  // Abonelik: kapatmak onay ister (yanlışlıkla tıklanmasın); veriler silinmez
+  // Abonelik: kapatmak onay ister (yanlışlıkla tıklanmasın); veriler 30 gün sonra silinir
   const setActive = async (s: Row, x: boolean) => {
     if (!x && !(await confirm(closeSubscription(schoolFullName(s.name, s.settings?.schoolType))))) return;
     patch.mutate({ id: s.id, body: { isActive: x } });
@@ -613,6 +613,7 @@ function SchoolPanel({
                     </Button>
                   </span>,
                 )}
+              {membershipEnd(s) && row('Verilerin silinmesi', s.purgeAt ? formatDate(s.purgeAt.slice(0, 10)) : 'Okula e-posta gidince 30 gün')}
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-slate-500">Abonelik açık</span>
                 <Toggle checked={s.isActive} onChange={(x) => onActive(x)} name="Abonelik açık" />

@@ -59,7 +59,8 @@
   --color-logo-gold: #f5b83d;
   --color-alarm: #dc2626;
   --color-alarm-deep: #b91c1c;
-  --color-alarm-dim: #c53030;
+  /* Kapalı açma/kapama düğmesi (koyu temada; açık temada slate-400) */
+  --color-switch-off: #6b645d;
   --color-go: #16a34a;
   --color-go-dim: #22a55a;
   --color-pure-white: #ffffff;

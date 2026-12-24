@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { signupSchema } from '@okulpano/shared';
+import { DPA_VERSION, signupSchema } from '@okulpano/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { notifications, schools, signups, trialMarks } from '../src/db/schema.ts';
 import { runTrialMarkRetention } from '../src/lib/trialGuard.ts';
@@ -80,7 +80,7 @@ describe('web kaydı', () => {
     expect(school.settings).toMatchObject({ province: 'Kayseri', district: 'Melikgazi', schoolType: 'Ortaokulu' });
     expect(Date.parse(school.trialEndsAt) - Date.now()).toBeGreaterThan(29 * 86400_000);
     // Veri İşleme Sözleşmesi kayıtta okul adına onaylandı
-    expect(school.dpaVersion).toBe(1);
+    expect(school.dpaVersion).toBe(DPA_VERSION);
     expect(school.dpaAcceptedAt).toBeTruthy();
   });
 

@@ -297,7 +297,8 @@ export function closeSubscription(schoolName: string): ConfirmOptions {
     effects: [
       { text: 'Panolar yayını durdurur' },
       { text: 'Okul kullanıcıları giriş yapamaz' },
-      { text: 'Veriler silinmez; yeniden başlatınca kaldığı yerden sürer', ok: true },
+      { text: 'Okula haber verilir, veriler 30 gün sonra kalıcı olarak silinir' },
+      { text: 'Bu sürede yeniden başlatılırsa hiçbir şey silinmez', ok: true },
     ],
     tone: 'danger',
     icon: Power,

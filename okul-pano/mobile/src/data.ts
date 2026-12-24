@@ -362,6 +362,9 @@ export interface PlatformSchool {
   maxScreens: number;
   isActive: boolean;
   trialEndsAt: string | null;
+  closedAt?: string | null;
+  /** Üyelik bittiyse verilerin silineceği an */
+  purgeAt?: string | null;
   supportAccessUntil: string | null;
   screenCount: number;
   createdAt: string;

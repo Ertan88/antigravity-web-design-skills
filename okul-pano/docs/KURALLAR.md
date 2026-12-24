@@ -152,6 +152,10 @@ kalır; burada tekrarlanmaz.
 ---
 
 ## 2. KVKK ve kişisel veri
+
+- **Üyeliği biten okulun verileri 30 gün sonra silinir** (deneme süresi dolunca ya da abonelik kapatılınca):
+  `lib/schoolPurge.ts`. Süre müdüre e-posta gidince başlar, silmeden en az 7 gün önce hatırlatılır. Haber verilemeyen,
+  onay bekleyen ya da üyeliği yeniden başlayan okul silinmez. Süre değişirse yasal sayfalar ve `DPA_VERSION` da değişir.
 - Gerçek okul belgeleri, öğrenci ya da öğretmen adları, telefon numaraları depoya eklenmez. Testler, örnek veriler,
   ekran görüntüleri ve videolar yalnızca uydurma verilerle hazırlanır.
 - En az veri ilkesi: bir özelliğin çalışması için gerekmeyen kişisel veri toplanmaz ve gösterilmez.
@@ -227,16 +231,16 @@ kalır; burada tekrarlanmaz.
 - Mobilde ana sayfa dışındaki bütün sayfaların başlığı aynı açık petrol tonlu şeritte durur (sekme sayfası, alt
   sayfa ve Menü'den açılan sayfa aynı görünür). Şerit ortak `Screen` bileşenindedir; sayfalar kendi başlık rengini
   vermez. Ana sayfanın renkli karşılama alanı ve acil durum ekranı bunun dışındadır. Renkler `colors.band*`.
-- **Web panelinin sol menüsü iki sütundur (tasarım B):** solda ana bölümler (simge ve ad), sağda seçili bölümün
-  sayfaları. Bölüme tıklamak sayfayı değiştirmez; tek sayfalı bölüm doğrudan açılır. Sayı rozeti bölüm simgesinde de
-  görünür. Yeni sayfa var olan bir bölüme eklenir (`lib/nav.ts`); yeni ana bölüm açmadan önce sorulur. Platform
+- **Web panelinin sol menüsü tek sütundur (tasarım A, açılır gruplar):** bölüme tıklayınca sayfaları altında açılır,
+  aynı anda tek bölüm açık kalır. Bölüme tıklamak sayfayı değiştirmez; tek sayfalı bölüm (Akıllı Tahtalar) doğrudan
+  açılır. Sayı rozeti kapalı bölümün satırında da görünür. Yeni sayfa var olan bir bölüme eklenir (`lib/nav.ts`); yeni ana bölüm açmadan önce sorulur. Platform
   yöneticisinin kendi menüsü kısa olduğu için tek listedir.
 - Mobil Menü'de satırların altında açıklama yazılmaz; yalnızca sayı ya da durum gibi değişen bilgi (rozet) gösterilir.
   Hesabım ve Bildirimler menüde yer almaz: Bildirimler ana sayfadaki zil simgesinden, Hesabım menünün üstündeki ad
   kartından açılır.
   Güvenlik (şifre, iki adımlı doğrulama, açık oturumlar) Hesabım sayfasının içindedir. Bize yazın, sık sorulan sorular,
   yasal sayfalar ve Hakkında "Yardım ve destek" sayfasındadır; iletişim e-postası ve web adresi sunucunun ayarından gelir.
-- Açma/kapama düğmeleri her yerde ortak bileşenle yapılır (mobil `Toggle`, web `Toggle`): açık yeşil, kapalı kırmızı,
+- Açma/kapama düğmeleri her yerde ortak bileşenle yapılır (mobil `Toggle`, web `Toggle`): açık yeşil, kapalı gri (kırmızı yalnızca hata ve silmede),
   top yumuşak kayar; dokununca hemen döner, kaydı beklemez.
 - Şifre kutularında her zaman göster / gizle (göz) düğmesi bulunur (mobil `Field` kendiliğinden ekler).
 - Düğme yazısı kısa ve tek satırdır ("Tümü okundu"); sığmayan uzun yazı kullanılmaz.

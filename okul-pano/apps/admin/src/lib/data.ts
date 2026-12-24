@@ -169,6 +169,10 @@ export interface School {
   maxScreens: number;
   isActive: boolean;
   trialEndsAt: string | null;
+  /** Aboneliğin kapatıldığı an (onay bekleyen okulda boş) */
+  closedAt?: string | null;
+  /** Üyelik bittiyse verilerin silineceği an */
+  purgeAt?: string | null;
   /** İlk giriş sorusu: 'pending' iken örnek veri sorulur */
   onboarding: 'pending' | 'sample' | 'empty' | null;
   /** Platform desteğinin okul verilerine erişebileceği son an (KVKK; okul yöneticisi verir) */

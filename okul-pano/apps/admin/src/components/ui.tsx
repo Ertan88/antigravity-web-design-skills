@@ -422,8 +422,8 @@ export function Toggle({
         onClick={() => onChange(!checked)}
         className={clsx(
           'relative mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-out',
-          // Açık: yeşil, kapalı: kırmızı (koyu temada biraz daha yumuşak tonlar; renk ölçeği dönüşümünden etkilenmez)
-          checked ? 'bg-go dark:bg-go-dim' : 'bg-alarm dark:bg-alarm-dim',
+          // Açık: yeşil, kapalı: gri (kırmızı yalnızca hata ve silmede kullanılır)
+          checked ? 'bg-go dark:bg-go-dim' : 'bg-slate-400 dark:bg-switch-off',
         )}
       >
         <span

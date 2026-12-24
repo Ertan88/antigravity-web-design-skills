@@ -9,9 +9,9 @@ import type { UploadProgress } from '../api.ts';
 import { Icon } from './icon.tsx';
 import { TabBarInset } from './shared.tsx';
 
-/** Aç/kapa anahtarı renkleri (bütün uygulamada): açık yeşil, kapalı kırmızı; koyu temada biraz daha yumuşak tonlar */
+/** Aç/kapa anahtarı renkleri (bütün uygulamada): açık yeşil, kapalı gri (kırmızı yalnızca hata ve silmede) */
 /**
- * Açma/kapama düğmesi (her yerde bu kullanılır): açıkken yeşil, kapalıyken kırmızı. Dokununca top hemen ve yumuşakça
+ * Açma/kapama düğmesi (her yerde bu kullanılır): açıkken yeşil, kapalıyken gri. Dokununca top hemen ve yumuşakça
  * kayar, zemin rengi geçişle değişir; kayıt sunucuya giderken beklemez (değer gelince ona uyar).
  */
 export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: { value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean; accessibilityLabel?: string }) {
@@ -58,7 +58,7 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: {
 
 export function switchColors() {
   const on = dark ? '#22a55a' : '#16a34a';
-  const off = dark ? '#c53030' : '#dc2626';
+  const off = dark ? '#6b645d' : '#77706a';
   return { trackColor: { true: on, false: off }, thumbColor: '#ffffff', ios_backgroundColor: off };
 }
 

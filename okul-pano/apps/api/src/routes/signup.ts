@@ -283,7 +283,7 @@ export async function signupRoutes(app: FastifyInstance) {
 }
 
 /**
- * Deneme süresi hatırlatmaları: bitişe 7, 3, 1 gün kala ve bitince okul sahiplerine birer e-posta.
+ * Deneme süresi hatırlatmaları: bitişe 7, 3, 1 gün kala okul sahiplerine birer e-posta.
  * Sunucu açılışta ve saatte bir çalıştırır; her eşik bir kez gönderilir.
  */
 export async function runTrialReminders(deps: AppDeps, now = Date.now()): Promise<number> {
@@ -304,14 +304,12 @@ export async function runTrialReminders(deps: AppDeps, now = Date.now()): Promis
       .innerJoin(users, eq(users.id, memberships.userId))
       .where(and(eq(memberships.schoolId, s.id), eq(memberships.role, 'owner')));
     const when = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' }).format(new Date(status.endsAt));
-    for (const o of owners) {
+    // Süre dolunca giden e-posta silme tarihini de yazar; onu runSchoolPurge gönderir
+    for (const o of due === 0 ? [] : owners) {
       await trySendMail(env, {
         to: o.email,
-        subject: due === 0 ? `${school} · Okulyayın deneme süreniz doldu` : `${school} · Okulyayın denemenizin bitmesine ${due} gün kaldı`,
-        text:
-          due === 0
-            ? `Merhaba ${o.fullName},\n\n${school} için Okulyayın deneme süresi ${when} tarihinde doldu. Panel salt okunur, panolarda içerik gösterilmiyor. Verileriniz kendiliğinden silinmez; silinmesini isterseniz bize yazın.\n\nAboneliği başlatmak için bizimle iletişime geçin.\n`
-            : `Merhaba ${o.fullName},\n\n${school} için Okulyayın deneme süreniz ${when} tarihinde bitiyor. Kesintisiz devam etmek için aboneliği başlatın; bütün içerikleriniz olduğu gibi kalır.\n`,
+        subject: `${school} · Okulyayın denemenizin bitmesine ${due} gün kaldı`,
+        text: `Merhaba ${o.fullName},\n\n${school} için Okulyayın deneme süreniz ${when} tarihinde bitiyor. Kesintisiz devam etmek için aboneliği başlatın; bütün içerikleriniz olduğu gibi kalır.\n`,
       });
     }
     await db.update(schools).set({ trialNotice: due }).where(eq(schools.id, s.id));

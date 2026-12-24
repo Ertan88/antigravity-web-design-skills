@@ -7,6 +7,7 @@ import cookie from '@fastify/cookie';
 import { autoLinkTeachers, autoLinkTeachersForUser } from './lib/teacherLink.ts';
 import helmet from '@fastify/helmet';
 import { isTrustedProxy } from './lib/clientIp.ts';
+import { runSchoolPurge } from './lib/schoolPurge.ts';
 import { isIssuePhoto } from './lib/issuePhoto.ts';
 import { boardLandingPage } from './lib/boardLanding.ts';
 import jwt from '@fastify/jwt';
@@ -267,6 +268,8 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   if (env.NODE_ENV !== 'test') {
     const run = () => {
       void runTrialReminders(deps).catch((err) => app.log.error(err, 'deneme hatırlatması'));
+      // Üyeliği biten okula haber verilir, 30 gün sonra verileri silinir
+      void runSchoolPurge(deps).catch((err) => app.log.error(err, 'üyeliği biten okulların silinmesi'));
       void runConductRetention(deps).catch((err) => app.log.error(err, 'gözlem saklama süresi'));
       // Uzun süre bağlanmayan panoların anahtarı iptal edilir
       void runScreenKeyExpiry(deps).catch((err) => app.log.error(err, 'pano anahtarı süresi'));

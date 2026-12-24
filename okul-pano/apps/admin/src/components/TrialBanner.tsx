@@ -12,6 +12,7 @@ export function TrialBanner() {
   const status = school.data ? trialStatus(school.data) : null;
   if (!status) return null;
   const urgent = status.expired || status.daysLeft <= 7;
+  const longDate = (d: string) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d));
   const date = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long' }).format(new Date(status.endsAt));
   return (
     <div
@@ -24,7 +25,9 @@ export function TrialBanner() {
       <Clock className="size-4 shrink-0" />
       {status.expired ? (
         <span>
-          <strong>Deneme süreniz doldu.</strong> Panel salt okunur, panolarda içerik gösterilmiyor. Aboneliği başlatmak için bizimle iletişime geçin.
+          <strong>Deneme süreniz doldu.</strong> Panel salt okunur, panolarda içerik gösterilmiyor.{' '}
+          {school.data?.purgeAt && <>Verileriniz <strong>{longDate(school.data.purgeAt)}</strong> tarihinde kalıcı olarak silinecek. </>}
+          Aboneliği başlatmak için bizimle iletişime geçin.
         </span>
       ) : (
         <span>

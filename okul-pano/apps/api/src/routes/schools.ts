@@ -1,5 +1,5 @@
 import { checkPassword } from '../lib/passwordRule.ts';
-import { adminUpdateSchoolSchema, DPA_VERSION, FEATURE_KEYS, FEATURES, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
+import { adminUpdateSchoolSchema, DPA_VERSION, FEATURE_KEYS, FEATURES, membershipEnd, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
 import { requestOwnerChange } from '../lib/ownerChange.ts';
 import { schoolOwners, transferOwnership } from '../lib/ownership.ts';
 import { and, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
@@ -42,6 +42,9 @@ export function publicSchool(s: typeof schools.$inferSelect, withSecrets = false
     maxScreens: s.maxScreens,
     isActive: s.isActive,
     trialEndsAt: s.trialEndsAt,
+    closedAt: s.closedAt,
+    /** Üyelik bittiyse verilerin silineceği an */
+    purgeAt: s.purgeAt,
     onboarding: s.onboarding,
     supportAccessUntil: s.supportAccessUntil,
     /** Okul adına onaylanan Veri İşleme Sözleşmesi sürümü (güncel değilse müdüre onay şeridi çıkar) */
@@ -492,9 +495,13 @@ export async function schoolRoutes(app: FastifyInstance) {
     const flagged = current.trialFlags.length > 0 && !current.trialApprovedAt;
     const approving = flagged && (approveTrial || (body.isActive === true && !current.isActive));
     const review: Partial<typeof schools.$inferInsert> = approving ? { trialApprovedAt: new Date(), isActive: true } : {};
+    // Abonelik kapanınca verilerin silinme süreci başlar; üyelik yeniden başlarsa silme tarihi hemen kalkar
+    const next = { ...current, ...body, ...trial, ...review };
+    const closedAt = next.isActive ? null : current.isActive ? new Date() : current.closedAt;
+    const purge = membershipEnd({ ...next, closedAt }) ? { closedAt } : { closedAt, purgeAt: null, purgeWarnedAt: null };
     const [updated] = await db
       .update(schools)
-      .set({ ...body, ...trial, ...review, ...(overrideChanges ? { featureOverrides: overrides } : {}) })
+      .set({ ...body, ...trial, ...review, ...purge, ...(overrideChanges ? { featureOverrides: overrides } : {}) })
       .where(eq(schools.id, id))
       .returning();
     if (!updated) throw notFound();

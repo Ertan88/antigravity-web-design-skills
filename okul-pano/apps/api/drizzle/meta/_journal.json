@@ -708,6 +708,13 @@
       "when": 1800585600000,
       "tag": "0100_session_prev_token",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1800672000000,
+      "tag": "0101_school_purge",
+      "breakpoints": true
     }
   ]
 }

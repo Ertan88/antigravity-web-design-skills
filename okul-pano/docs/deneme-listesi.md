@@ -3,6 +3,15 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Açılır gruplu menü, gri düğmeler ve üyelik sonrası silme
+
+- [ ] Sol menüde bölüme tıklayınca sayfaları altında açılıyor, öteki bölüm kapanıyor; Akıllı Tahtalar tek tıklamayla açılıyor.
+- [ ] Boş ders sayısı kapalı Personel satırında da görünüyor.
+- [ ] Kapalı açma/kapama düğmeleri panelde ve telefonda gri (iki temada).
+- [ ] Deneme süresi dolan ya da aboneliği kapatılan okulun müdürüne silme tarihini yazan e-posta geliyor.
+- [ ] Abonelikler › Ayrıntı'da "Verilerin silinmesi" tarihi görünüyor; abonelik açılınca ya da süre uzatılınca kalkıyor.
+- [ ] Müdüre Veri İşleme Sözleşmesi onayı yeniden soruluyor (silme maddesi değişti).
+
 ## Sol menü: Akıllı Tahtalar ayrı bölüm (web panel)
 
 - [ ] Akıllı Tahtalar sol menüde Pano'nun altında değil, kendi ana bölümünde; tek tıklamayla açılıyor.
