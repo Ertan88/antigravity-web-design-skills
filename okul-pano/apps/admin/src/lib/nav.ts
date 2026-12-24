@@ -62,7 +62,7 @@ export interface NavGroup {
 }
 
 /**
- * Gruplar konuya göre (web ve mobilde aynı ad ve sıra): Pano · Takvim ve Ders · Personel · Öğrenciler ·
+ * Gruplar konuya göre (web ve mobilde aynı ad ve sıra): Pano · Akıllı Tahtalar · Takvim ve Ders · Personel · Öğrenciler ·
  * Mesleki Eğitim · İletişim · Yönetim. Yetkisi olmayan kişide boş kalan grup görünmez.
  */
 /** Mesleki eğitimde kişinin yeri (sunucudan, /internship/access) */
@@ -107,6 +107,13 @@ export const NAV: NavGroup[] = [
       { to: '/haftanin-kitabi', label: 'Haftanın Kitabı', icon: Library, permission: 'highlights.manage' },
       { to: '/basliklar', label: 'Başlıklar', icon: Type, permission: 'labels.manage' },
       { to: '/ekranlar', label: 'Panolar', icon: MonitorSmartphone, permission: 'screens.manage' },
+    ],
+  },
+  {
+    // Okulda ayrı bir iş (kilit, güncelleme, kurulum): panonun altında durmaz; mobil menüde de ayrı gruptur
+    title: 'Akıllı Tahtalar',
+    icon: Presentation,
+    items: [
       { to: '/akilli-tahtalar', feature: 'boards', label: 'Akıllı Tahtalar', icon: Presentation, when: (s, who) => who.can('screens.manage') || Boolean(who.userId && s?.boardFaultContacts?.includes(who.userId)) },
     ],
   },

@@ -3,6 +3,11 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Sol menü: Akıllı Tahtalar ayrı bölüm (web panel)
+
+- [ ] Akıllı Tahtalar sol menüde Pano'nun altında değil, kendi ana bölümünde; tek tıklamayla açılıyor.
+- [ ] Tahta sorumlusu olan öğretmen de bölümü görüyor; pakette yoksa kilitli kart açılıyor.
+
 ## Denetim raporunun kalan maddeleri (mobil 1.54.74, tahta 0.30.3, TV 1.5.1)
 
 - [ ] Nöbet çizelgesinde bütün işlemler listenin üstündeki çubukta görünüyor; "Nöbet yeri ekle" yeni yeri ekliyor, uzun yer adları okunuyor.
