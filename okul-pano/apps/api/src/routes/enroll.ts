@@ -20,6 +20,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
 import { enrollments, joinLinks, memberships, schools, teacherBranches, teachers, teacherTitles, users } from '../db/schema.ts';
 import { createInvite } from './signup.ts';
+import { needsConsent, requestJoin } from '../lib/joinRequest.ts';
 import { INVITE_PENDING } from './members.ts';
 import { burnPasswordCheck, hashPassword, pairingCode, randomToken, sha256, verifyPassword } from '../lib/crypto.ts';
 import { badRequest, conflict, forbidden, notFound, parse, unauthorized } from '../lib/errors.ts';
@@ -128,7 +129,7 @@ export async function enrollRoutes(app: FastifyInstance) {
       if (!userId) {
         const [taken] = await tx.select({ id: users.id }).from(users).where(eq(users.email, e.email!));
         if (taken) throw conflict('Bu e-posta başka bir hesapta kullanılıyor. Öğretmen o hesabın şifresiyle yeniden denemeli.');
-        const [u] = await tx.insert(users).values({ email: e.email!, fullName: t.fullName, passwordHash: e.passwordHash! }).returning({ id: users.id });
+        const [u] = await tx.insert(users).values({ email: e.email!, fullName: t.fullName, passwordHash: e.passwordHash!, openedBySchoolId: e.schoolId }).returning({ id: users.id });
         userId = u!.id;
       }
       await assertNotPlatformAccount(tx as unknown as typeof db, userId);
@@ -318,7 +319,7 @@ export async function enrollRoutes(app: FastifyInstance) {
     };
   });
 
-  /** Kadroda e-postası olan öğretmene davet bağlantısı (şifresini kendisi belirler). E-posta başka okulda kayıtlıysa üyelik eklenir. */
+  /** Kadroda e-postası olan öğretmene davet bağlantısı (şifresini kendisi belirler). E-posta başka okulda kayıtlıysa kişinin onayı istenir. */
   app.post(`${base}/invite`, manage, async (req) => {
     const body = parse(
       z.object({
@@ -344,25 +345,27 @@ export async function enrollRoutes(app: FastifyInstance) {
     if ((await linkedTeacherIds(req.ctx.schoolId)).has(t.id)) throw conflict(`${t.fullName} için zaten bir hesap var.`);
     const m = roleToMembership(body.role);
     let [user] = await db.select().from(users).where(eq(users.email, t.email));
-    const created = !user;
-    if (!user) [user] = await db.insert(users).values({ email: t.email, fullName: t.fullName, passwordHash: INVITE_PENDING }).returning();
+    if (!user) [user] = await db.insert(users).values({ email: t.email, fullName: t.fullName, passwordHash: INVITE_PENDING, openedBySchoolId: req.ctx.schoolId }).returning();
     const [already] = await db.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.userId, user!.id), eq(memberships.schoolId, req.ctx.schoolId)));
     if (already) throw conflict(`${t.email} bu okulda başka bir hesaba bağlı.`);
     if (user!.isSuperAdmin) throw badRequest(PLATFORM_MEMBER_ERROR);
+    if (await needsConsent(db, user!)) {
+      await requestJoin(app.deps, { user: user!, schoolId: req.ctx.schoolId, school: req.ctx.school, ...m, teacherId: t.id, createdBy: req.ctx.userId });
+      await audit(req, 'create', 'Kullanıcı onayı', user!.id, `${t.fullName} (${t.email}) için onay istendi`);
+      return { existingUser: false, awaitingConsent: true, emailed: true, inviteUrl: null };
+    }
     await db.insert(memberships).values({ userId: user!.id, schoolId: req.ctx.schoolId, role: m.role, permissions: m.permissions, teacherId: t.id });
     await audit(req, 'create', 'Kullanıcı', user!.id, `${t.fullName} (${t.email}) davet edildi`);
-    const invite = created
-      ? await createInvite(app.deps, {
-          userId: user!.id,
-          schoolId: req.ctx.schoolId,
-          school: req.ctx.school,
-          membership: { ...m, teacherId: t.id },
-          email: t.email,
-          fullName: t.fullName,
-          createdBy: req.ctx.userId,
-        })
-      : null;
-    return { existingUser: !created, emailed: invite?.emailed ?? false, inviteUrl: invite?.inviteUrl ?? null };
+    const invite = await createInvite(app.deps, {
+      userId: user!.id,
+      schoolId: req.ctx.schoolId,
+      school: req.ctx.school,
+      membership: { ...m, teacherId: t.id },
+      email: t.email,
+      fullName: t.fullName,
+      createdBy: req.ctx.userId,
+    });
+    return { existingUser: false, emailed: invite.emailed, inviteUrl: invite.inviteUrl };
   });
 
   /* ---------- Öğretmen (giriş yapmadan) ---------- */

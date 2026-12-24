@@ -26,6 +26,14 @@ export function inviteRole(m: { role: string; permissions?: readonly string[] | 
   return { label, permissions: perms.filter((p) => p !== 'conduct.counsel').map((p) => PERMISSIONS[p]) };
 }
 
+/** Şifre belirleme bağlantısının anahtarı: kişinin kullanılmamış eski bağlantıları geçersiz olur */
+export async function newInviteToken(db: AppDeps['db'], opts: { userId: string; schoolId: string; createdBy: string | null }): Promise<string> {
+  const token = randomToken('inv');
+  await db.delete(userInvites).where(and(eq(userInvites.userId, opts.userId), isNull(userInvites.usedAt)));
+  await db.insert(userInvites).values({ userId: opts.userId, schoolId: opts.schoolId, tokenHash: sha256(token), expiresAt: new Date(Date.now() + INVITE_TTL_MS), createdBy: opts.createdBy });
+  return token;
+}
+
 /** Kullanıcı daveti: tek kullanımlık bağlantı üretir, e-postayla gönderir; gönderilemezse bağlantı panelde gösterilir */
 export async function createInvite(
   deps: AppDeps,
@@ -36,18 +44,10 @@ export async function createInvite(
     membership: { role: string; permissions?: readonly string[] | null; teacherId?: string | null };
     email: string;
     fullName: string;
-    createdBy: string;
+    createdBy: string | null;
   },
 ): Promise<{ inviteUrl: string; emailed: boolean }> {
-  const token = randomToken('inv');
-  await deps.db.delete(userInvites).where(and(eq(userInvites.userId, opts.userId), isNull(userInvites.usedAt)));
-  await deps.db.insert(userInvites).values({
-    userId: opts.userId,
-    schoolId: opts.schoolId,
-    tokenHash: sha256(token),
-    expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-    createdBy: opts.createdBy,
-  });
+  const token = await newInviteToken(deps.db, opts);
   const inviteUrl = panelUrl(deps, `davet?token=${encodeURIComponent(token)}`);
   // Okulun tam adı (türüyle: "… Mesleki ve Teknik Anadolu Lisesi"); okula özel sabit yok, ayardan gelir
   const schoolName = schoolFullName(opts.school.name, opts.school.settings?.schoolType);
@@ -69,6 +69,18 @@ export async function createInvite(
     ].join('\n'),
   });
   return { inviteUrl, emailed };
+}
+
+/** Şifre sıfırlama bağlantısı: yalnızca kişinin e-postasına gider, isteyene gösterilmez. Şifre bağlantı açılınca değişir. */
+export async function sendResetLink(deps: AppDeps, opts: { userId: string; schoolId: string; email: string; fullName: string; createdBy: string }): Promise<boolean> {
+  const token = await newInviteToken(deps.db, opts);
+  const sent = await trySendMail(deps.env, {
+    to: opts.email,
+    subject: 'Okulyayın şifre sıfırlama bağlantınız',
+    text: `Merhaba ${opts.fullName},\n\nOkulunuz sizin için şifre sıfırlama bağlantısı istedi. Yeni şifrenizi belirlemek için bağlantıyı açın (7 gün geçerli):\n${panelUrl(deps, `davet?token=${encodeURIComponent(token)}`)}\n\nŞifrenizi değiştirmek istemiyorsanız e-postayı yok sayın; mevcut şifreniz geçerli kalır.\n`,
+  });
+  if (!sent) await deps.db.delete(userInvites).where(eq(userInvites.tokenHash, sha256(token)));
+  return sent;
 }
 
 /**

@@ -72,7 +72,15 @@ kalır; burada tekrarlanmaz.
 - Yetki rolden değil, verilen izinden (`can('...')`) okunur. Yeni bir işlem eklenince hangi iznin gerektiği yazılır ve
   testle denenir: yetkisiz kullanıcı 403 almalıdır.
 - Arayüzde düğmeyi gizlemek güvenlik sayılmaz; aynı denetim sunucuda da yapılır.
-- Destek erişimi (`isSupport`) kişisel verileri (öğrenci devamı, gözlem, rehberlik) göremez.
+- Destek erişimi (`isSupport`) kişisel verileri (öğrenci devamı, gözlem, rehberlik) göremez. Kişi ekleyemez, yetki
+  değiştiremez, şifre sıfırlayamaz, yedek alamaz ve veri dışa aktaramaz; denetim `context.ts` içindeki `refuseSupport` ile
+  eşleşen rotaya bakarak yapılır. Dosya indiren yeni uç nokta `export` ile ya da `.xlsx`, `.pdf`, `.zip` ile biter.
+- **Var olan hesap okula yalnızca kişinin kendi onayıyla eklenir** (`lib/joinRequest.ts`). Onay bağlantısı yalnızca kişinin
+  e-postasına gider; isteyene, yanıta ya da ekrana yazılmaz. Üyelik açan her yeni yol bu denetimden geçer.
+- Okul, yalnızca kendi açtığı (`users.opened_by_school_id`) ve başka okula bağlı olmayan hesabın şifresini belirler ya da
+  davet bağlantısını görür (`schoolControls`). Diğer hesaplarda sıfırlama bağlantısı kişinin e-postasına gider.
+- Platform yöneticisinin istediği müdür değişikliği 48 saat bekler (`lib/ownerChange.ts`): müdüre bildirim ve e-posta gider,
+  müdür itiraz edebilir, eski müdürün hesabı silinmez. Davetini hiç açmamış müdür beklenmeden değişir.
 - Toplu işlemlerde her öğenin okula ve kullanıcının kapsamına ait olduğu tek tek denetlenir.
 - Roller: Okul müdürü, Müdür yardımcısı, Rehber öğretmen, Öğretmen, Editör (kadro dışı ya da içerik sorumlusu).
   Müdür yardımcısını yalnızca müdür atar. Diğer rolleri ve görevleri müdür, müdür yardımcısı ve "Rol ve görev verir"

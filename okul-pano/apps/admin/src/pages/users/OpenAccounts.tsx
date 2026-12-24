@@ -23,7 +23,7 @@ interface Row {
   role: Exclude<PersonRole, 'owner'>;
 }
 
-type Result = { key: string; fullName: string; email: string; state: 'emailed' | 'link' | 'existing' | 'password' | 'code' | 'error'; value?: string; error?: string };
+type Result = { key: string; fullName: string; email: string; state: 'emailed' | 'link' | 'consent' | 'password' | 'code' | 'error'; value?: string; error?: string };
 
 const toEnroll = (r: Row['role']): EnrollRole => (r === 'admin' ? 'admin' : r === 'counselor' ? 'counselor' : 'teacher');
 
@@ -104,21 +104,21 @@ export function OpenAccountsDialog({
           const res = await api<{ code: string }>(`${enrollPath}/code`, { method: 'POST', body: { teacherId: r.teacherId, role: toEnroll(r.role) } });
           out.push({ key: r.key, fullName: r.fullName, email, state: 'code', value: formatCode(res.code) });
         } else if (method === 'invite' && r.teacherId) {
-          const res = await api<{ existingUser: boolean; emailed: boolean; inviteUrl: string | null }>(`${enrollPath}/invite`, {
+          const res = await api<{ awaitingConsent?: boolean; emailed: boolean; inviteUrl: string | null }>(`${enrollPath}/invite`, {
             method: 'POST',
             body: { teacherId: r.teacherId, role: toEnroll(r.role), ...(email !== (r.rosterEmail ?? '').toLowerCase() ? { email } : {}) },
           });
-          out.push({ key: r.key, fullName: r.fullName, email, state: res.existingUser ? 'existing' : res.emailed ? 'emailed' : 'link', value: res.inviteUrl ?? undefined });
+          out.push({ key: r.key, fullName: r.fullName, email, state: res.awaitingConsent ? 'consent' : res.emailed ? 'emailed' : 'link', value: res.inviteUrl ?? undefined });
         } else {
           // Geçici şifre: üyelik doğrudan açılır (kadrodaki öğretmen kaydına bağlı)
           const password = method === 'password' ? tempPassword() : undefined;
-          const res = await api<{ existingUser: boolean; invite?: { inviteUrl: string; emailed: boolean } | null }>(membersPath, {
+          const res = await api<{ awaitingConsent?: boolean; invite?: { inviteUrl: string; emailed: boolean } | null }>(membersPath, {
             method: 'POST',
             body: { email, fullName: r.fullName, invite: method === 'invite', password, ...applyPersonRole(r.role, []), teacherId: r.teacherId },
           });
           out.push(
-            res.existingUser
-              ? { key: r.key, fullName: r.fullName, email, state: 'existing' }
+            res.awaitingConsent
+              ? { key: r.key, fullName: r.fullName, email, state: 'consent' }
               : res.invite
                 ? { key: r.key, fullName: r.fullName, email, state: res.invite.emailed ? 'emailed' : 'link', value: res.invite.inviteUrl }
                 : { key: r.key, fullName: r.fullName, email, state: 'password', value: password },
@@ -141,7 +141,7 @@ export function OpenAccountsDialog({
     const label: Record<Result['state'], string> = {
       emailed: 'Davet e-postayla gönderildi',
       link: 'E-posta gitmedi: bağlantıyı iletin',
-      existing: 'Mevcut hesabıyla okula eklendi',
+      consent: 'Hesabı var: onay e-postası gitti, onaylayınca eklenir',
       password: 'Geçici şifre: güvenli bir yoldan iletin',
       code: 'Giriş kodu: 15 dakika geçerli, bir kez kullanılır',
       error: '',
@@ -156,7 +156,7 @@ export function OpenAccountsDialog({
                   <div className="font-semibold text-ink">{r.fullName}</div>
                   {r.email && <div className="text-xs text-slate-500">{r.email}</div>}
                 </div>
-                <span className={clsx('text-xs', r.state === 'error' ? 'text-red-700' : r.state === 'emailed' || r.state === 'existing' ? 'text-emerald-700' : 'text-amber-700')}>{r.error ?? label[r.state]}</span>
+                <span className={clsx('text-xs', r.state === 'error' ? 'text-red-700' : r.state === 'emailed' || r.state === 'consent' ? 'text-emerald-700' : 'text-amber-700')}>{r.error ?? label[r.state]}</span>
                 {r.value && r.state !== 'emailed' && (
                   <div className={clsx('w-full rounded-lg bg-slate-50 px-3 py-2 font-mono break-all ring-1 ring-slate-200', r.state === 'code' ? 'text-center text-2xl font-extrabold tracking-[0.2em]' : 'text-xs')}>{r.value}</div>
                 )}

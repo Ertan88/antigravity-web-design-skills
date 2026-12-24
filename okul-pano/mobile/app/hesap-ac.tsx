@@ -21,7 +21,7 @@ interface Row {
   rosterEmail: string | null;
   role: RowRole;
 }
-type Result = { key: string; fullName: string; email: string; state: 'emailed' | 'link' | 'existing' | 'password' | 'code' | 'error'; value?: string; error?: string };
+type Result = { key: string; fullName: string; email: string; state: 'emailed' | 'link' | 'consent' | 'password' | 'code' | 'error'; value?: string; error?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const toEnroll = (r: RowRole): EnrollRole => (r === 'admin' ? 'admin' : r === 'counselor' ? 'counselor' : 'teacher');
@@ -120,18 +120,18 @@ export default function HesapAc() {
           }
           out.push({ key: r.key, fullName: r.fullName, email, state: 'code', value: formatCode(res.code) });
         } else if (method === 'invite' && r.teacherId) {
-          const res = await api<{ existingUser: boolean; emailed: boolean; inviteUrl: string | null }>(`${ctx.enrollPath}/invite`, {
+          const res = await api<{ awaitingConsent?: boolean; emailed: boolean; inviteUrl: string | null }>(`${ctx.enrollPath}/invite`, {
             body: { teacherId: r.teacherId, role: toEnroll(r.role), ...(email !== (r.rosterEmail ?? '').toLowerCase() ? { email } : {}) },
           });
-          out.push({ key: r.key, fullName: r.fullName, email, state: res.existingUser ? 'existing' : res.emailed ? 'emailed' : 'link', value: res.inviteUrl ?? undefined });
+          out.push({ key: r.key, fullName: r.fullName, email, state: res.awaitingConsent ? 'consent' : res.emailed ? 'emailed' : 'link', value: res.inviteUrl ?? undefined });
         } else {
           const password = method === 'password' ? tempPassword() : undefined;
-          const res = await api<{ existingUser: boolean; invite?: { inviteUrl: string; emailed: boolean } | null }>(ctx.membersPath, {
+          const res = await api<{ awaitingConsent?: boolean; invite?: { inviteUrl: string; emailed: boolean } | null }>(ctx.membersPath, {
             body: { email, fullName: r.fullName, invite: method === 'invite', password, ...applyPersonRole(r.role, []), teacherId: r.teacherId },
           });
           out.push(
-            res.existingUser
-              ? { key: r.key, fullName: r.fullName, email, state: 'existing' }
+            res.awaitingConsent
+              ? { key: r.key, fullName: r.fullName, email, state: 'consent' }
               : res.invite
                 ? { key: r.key, fullName: r.fullName, email, state: res.invite.emailed ? 'emailed' : 'link', value: res.invite.inviteUrl }
                 : { key: r.key, fullName: r.fullName, email, state: 'password', value: password },
@@ -155,7 +155,7 @@ export default function HesapAc() {
     const label: Record<Result['state'], string> = {
       emailed: 'Davet e-postayla gönderildi',
       link: 'E-posta gitmedi: bağlantıyı paylaşın',
-      existing: 'Mevcut hesabıyla okula eklendi',
+      consent: 'Hesabı var: onay e-postası gitti, onaylayınca eklenir',
       password: 'Geçici şifre: güvenli bir yoldan iletin',
       code: 'Giriş kodu: 15 dakika geçerli',
       error: '',
@@ -171,7 +171,7 @@ export default function HesapAc() {
                   {r.email}
                 </T>
               ) : null}
-              <T size={font.sm} weight="700" color={r.state === 'error' ? colors.danger : r.state === 'emailed' || r.state === 'existing' ? colors.success : colors.warning}>
+              <T size={font.sm} weight="700" color={r.state === 'error' ? colors.danger : r.state === 'emailed' || r.state === 'consent' ? colors.success : colors.warning}>
                 {r.error ?? label[r.state]}
               </T>
               {r.value && r.state !== 'emailed' && (

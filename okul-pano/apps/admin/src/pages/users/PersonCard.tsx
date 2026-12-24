@@ -32,7 +32,7 @@ export interface CardContext {
   onOpenAccount: (p: Person) => void;
   onCode: (p: Person) => void;
   onReset: (m: { id: string; fullName: string; email: string }) => void;
-  onInvited: (r: { email: string; fullName: string; inviteUrl: string; emailed: boolean }) => void;
+  onInvited: (r: { email: string; fullName: string; inviteUrl: string | null; emailed: boolean }) => void;
   onTransfer: () => void;
 }
 
@@ -359,7 +359,7 @@ function AccountBox({ person, ctx, busy, run }: { person: Person; ctx: CardConte
             loading={busy === 'reinvite'}
             onClick={() =>
               void run('reinvite', async () => {
-                const res = await api<{ inviteUrl: string; emailed: boolean }>(`${ctx.membersPath}/${m!.id}/invite`, { method: 'POST' });
+                const res = await api<{ inviteUrl: string | null; emailed: boolean }>(`${ctx.membersPath}/${m!.id}/invite`, { method: 'POST' });
                 ctx.onInvited({ ...res, email: m!.email, fullName: m!.fullName });
               })
             }

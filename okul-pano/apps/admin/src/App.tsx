@@ -8,7 +8,7 @@ import { Button, EmptyState } from './components/ui.tsx';
 import { useAuth } from './lib/auth.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { Login } from './pages/Login.tsx';
-import { AcceptInvite, Signup, VerifySignup } from './pages/Public.tsx';
+import { AcceptInvite, InviteLink, Signup, VerifySignup } from './pages/Public.tsx';
 
 /** Sayfalar ihtiyaç anında yüklenir: telefondan giren öğretmen için ilk açılış hızlı olur. */
 function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
@@ -116,7 +116,7 @@ export function App() {
       <Routes>
         <Route path="kayit" element={<Signup />} />
         <Route path="dogrula" element={<VerifySignup />} />
-        <Route path="davet" element={<AcceptInvite />} />
+        <Route path="davet" element={<InviteLink fallback={<AcceptInvite />} />} />
         <Route path="giris" element={<Login />} />
         <Route path="*" element={<ToLogin />} />
       </Routes>
@@ -147,7 +147,7 @@ export function App() {
   return (
     <Routes>
       {/* Davet ve doğrulama bağlantıları oturum açıkken de açılır: başka hesapla girilmişse önce çıkış önerilir */}
-      <Route path="davet" element={<SignedInLink kind="invite" />} />
+      <Route path="davet" element={<InviteLink fallback={<SignedInLink kind="invite" />} />} />
       <Route path="dogrula" element={<SignedInLink kind="verify" />} />
       <Route path="giris" element={<AfterLogin />} />
       <Route element={<Layout />}>

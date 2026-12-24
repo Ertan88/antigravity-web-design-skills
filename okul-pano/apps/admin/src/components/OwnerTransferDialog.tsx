@@ -8,6 +8,10 @@ import { useForm } from '../lib/form.ts';
 export interface TransferResult {
   newOwner: { fullName: string; email: string };
   invite: { inviteUrl: string; emailed: boolean } | null;
+  /** Yeni müdürün hesabı var: müdürlük, kişi e-postasından onaylayınca geçer */
+  awaitingConsent?: boolean;
+  /** Platformun isteği: değişikliğin geçerli olacağı an (müdür o zamana kadar itiraz edebilir) */
+  effectiveAt?: string | null;
 }
 
 type Values = { source: 'member' | 'new'; memberId: string; fullName: string; email: string; keep: 'admin' | 'leave' };
@@ -61,12 +65,12 @@ export function OwnerTransferDialog({
     if (!payload) return;
     const ok = await confirm({
       title: 'Müdürlük devredilsin mi?',
-      message: `${schoolName} okulunun müdürü ${target?.fullName ?? ''} olacak.`,
+      message: ownerIsMe ? `${schoolName} okulunun müdürü ${target?.fullName ?? ''} olacak.` : `${schoolName} okulunun müdürü 48 saat sonra ${target?.fullName ?? ''} olacak.${currentOwner ? ` ${currentOwner.fullName} bu sürede itiraz edebilir.` : ''}`,
       effects: [
         { text: `${target?.fullName ?? 'Yeni müdür'} kullanıcı ekler, yönetici atar ve okulun bütün ayarlarını yönetir`, ok: true },
         v.keep === 'admin'
           ? { text: `${who} yönetici olarak kal${ownerIsMe ? 'ırsınız' : 'ır'}; yönetici atama ve müdürlüğü devretme yetkisi gider` }
-          : { text: `${who} okuldan çık${ownerIsMe ? 'arsınız' : 'ar'}; başka okulda kaydı yoksa hesap silinir` },
+          : { text: `${who} okuldan çık${ownerIsMe ? 'arsınız' : 'ar'}; ${ownerIsMe ? 'başka okulda kaydı yoksa hesap silinir' : 'hesabı silinmez'}` },
         { text: 'Okulun verileri (çizelgeler, duyurular, kayıtlar) olduğu gibi kalır', ok: true },
       ],
       confirmLabel: 'Devret',
@@ -141,7 +145,7 @@ export function OwnerTransferDialog({
             <Field label="Yeni müdürün adı soyadı" error={form.errors.fullName}>
               {(id) => <Input id={id} value={v.fullName} onChange={(e) => form.set('fullName', e.target.value)} maxLength={80} />}
             </Field>
-            <Field label="E-posta" error={form.errors.email} help="Hesabı yoksa davet bağlantısı gider; varsa bildirim gider.">
+            <Field label="E-posta" error={form.errors.email} help="Hesabı yoksa davet, varsa onay bağlantısı e-postayla gider.">
               {(id) => <Input id={id} type="email" value={v.email} onChange={(e) => form.set('email', e.target.value)} />}
             </Field>
           </div>
@@ -153,7 +157,7 @@ export function OwnerTransferDialog({
             {(
               [
                 ['admin', ownerIsMe ? 'Yönetici olarak kalayım' : 'Yönetici olarak kalsın', 'Paneli kullanmaya devam eder; yönetici atayamaz.'],
-                ['leave', ownerIsMe ? 'Okuldan çıkayım' : 'Okuldan çıksın', 'Okula erişimi biter; başka okulda kaydı yoksa hesabı silinir.'],
+                ['leave', ownerIsMe ? 'Okuldan çıkayım' : 'Okuldan çıksın', ownerIsMe ? 'Okula erişimi biter; başka okulda kaydı yoksa hesabı silinir.' : 'Okula erişimi biter; hesabı silinmez.'],
               ] as const
             ).map(([k, title, text]) => (
               <button
@@ -170,6 +174,7 @@ export function OwnerTransferDialog({
         </div>
 
         <Alert tone="amber">
+          {!ownerIsMe && 'Şu anki müdüre bildirilir ve değişiklik 48 saat sonra geçerli olur. Hesabını hiç kullanmamış müdür beklenmeden değişir. '}
           Okulda tek müdür olur. Devirden sonra {ownerIsMe ? 'müdürlüğü geri almak için yeni müdürün size devretmesi gerekir.' : 'yeni müdür kullanıcıları ve yetkileri yönetir.'}
         </Alert>
         <button type="submit" className="hidden" />

@@ -207,7 +207,7 @@ export function Users() {
         onSubmit={async (body) => {
           const r = await api<TransferResult>(`${schoolPath}/transfer-ownership`, { method: 'POST', body });
           setTransferring(false);
-          toast.success(`Müdürlük ${r.newOwner.fullName} kişisine devredildi`);
+          toast.success(r.awaitingConsent ? `Onay e-postası gönderildi. ${r.newOwner.fullName} onaylayınca müdürlük devredilir.` : `Müdürlük ${r.newOwner.fullName} kişisine devredildi`);
           if (r.invite) setInvited({ email: r.newOwner.email, fullName: r.newOwner.fullName, ...r.invite });
           refresh();
           await reloadMe();

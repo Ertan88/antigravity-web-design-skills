@@ -84,6 +84,21 @@ export function accessUser(req: FastifyRequest): AccessPayload {
 }
 
 /**
+ * Destek erişimi süreli ve sınırlıdır (KVKK). Destek hesabı kişi ekleyemez, yetki değiştiremez, şifre sıfırlayamaz (süre
+ * bitince de sürecek bir giriş bırakamaz) ve okulun verisini dosya olarak indiremez. Denetim, isteğin yazılışına değil
+ * eşleşen rotaya bakar.
+ */
+function refuseSupport(req: FastifyRequest): void {
+  const route = (req.routeOptions.url ?? '').split('/');
+  const segment = route[4];
+  const last = route.at(-1) ?? '';
+  if (req.method !== 'GET' && (segment === 'members' || segment === 'enrollments' || segment === 'transfer-ownership'))
+    throw forbidden('Destek erişimiyle kişi eklenemez, yetki değiştirilemez ve şifre sıfırlanamaz. Bu işlemi okul yapar.');
+  if (last === 'export' || last === 'restore' || /\.(zip|xlsx|pdf)$/.test(last))
+    throw forbidden('Destek erişimiyle yedek alınamaz, geri yüklenemez ve veri dışa aktarılamaz.');
+}
+
+/**
  * /api/schools/:schoolId/... altındaki her istek için üyeliği doğrular ve okul bağlamını kurar.
  * Yetki verilirse yazma izni de kontrol edilir. Platform yöneticisi tüm okullara sahip yetkisiyle erişir.
  */
@@ -125,7 +140,7 @@ export function schoolGuard(permission?: Permission) {
       // Deneme süresi dolan okulda panel salt okunur: görüntüleme ve dışa aktarma serbest, değişiklik yapılamaz
       // (destek erişimi verilebilir: okul yardım isteyebilsin)
       // (destek erişimi verilebilir: okul yardım isteyebilsin; Veri İşleme Sözleşmesi de onaylanabilir)
-      if (req.method !== 'GET' && trialStatus(school)?.expired && !/\/(support-access|dpa)$/.test(req.url.split('?')[0]!)) {
+      if (req.method !== 'GET' && trialStatus(school)?.expired && !/\/(support-access|dpa|owner-change\/object)$/.test(req.url.split('?')[0]!)) {
         throw forbidden('Deneme süreniz doldu; panel salt okunur. Aboneliği başlatmak için bizimle iletişime geçin.');
       }
     }
@@ -136,6 +151,7 @@ export function schoolGuard(permission?: Permission) {
     if (feature && !schoolFeatures(school)[feature]) {
       throw new HttpError(403, `${FEATURES[feature]} Profesyonel pakette kullanılır.`, FEATURE_LOCKED_CODE);
     }
+    if (isSupport) refuseSupport(req);
     const perms = effectivePermissions(role, granted);
     if (permission && !perms.includes(permission)) throw forbidden();
     const boardContacts = ((school.settings ?? {}) as { boardFaultContacts?: string[] }).boardFaultContacts ?? [];

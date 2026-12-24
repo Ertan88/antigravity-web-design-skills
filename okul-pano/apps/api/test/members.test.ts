@@ -61,12 +61,13 @@ describe('kullanıcı şifreleri', () => {
     expect(given.json().password).toBeUndefined();
   });
 
-  it('sistemde kayıtlı e-posta eklenince girilen şifre kullanılmaz ve bu bildirilir', async () => {
+  it('sistemde kayıtlı e-posta eklenince girilen şifre kullanılmaz, kişinin onayı istenir', async () => {
     // Başka okulda hesabı olan kişi (platform yöneticisi okula eklenemez; o kural platform-split testinde)
     expectStatus(await root.post('/api/platform/schools', { name: 'Komşu Okul', slug: 'komsu-okul', ownerEmail: 'komsu@test.local', ownerName: 'Komşu Müdür', ownerPassword: 'KomsuSifre42-Kx7vq' }), 201);
     const res = await owner.post(path('members'), { email: 'komsu@test.local', fullName: 'Komşu', password: 'BaskaSifre123-Kx7vq', role: 'editor', permissions: [] });
-    expectStatus(res, 201);
-    expect(res.json().existingUser).toBe(true);
+    // Üyelik açılmaz: kişinin kendi onayı istenir
+    expectStatus(res, 202);
+    expect(res.json()).toMatchObject({ awaitingConsent: true, invite: { inviteUrl: null } });
     expect((await tryLogin('komsu@test.local', 'KomsuSifre42-Kx7vq')).statusCode).toBe(200);
   });
 
@@ -104,16 +105,14 @@ describe('silinen kullanıcıyı yeniden ekleme', () => {
     expect((await tryLogin('sahipsiz@sifre.local', 'DogruSifre123-Kx7vq')).statusCode).toBe(200);
   });
 
-  it('başka okulda hesabı olan kişinin adı ve şifresi değişmez; silinince yalnızca bu okuldan çıkar', async () => {
+  it('başka okula da bağlı kişi silinince yalnızca bu okuldan çıkar, hesabı durur', async () => {
     expectStatus(await root.post('/api/platform/schools', { name: 'Diğer Okul', slug: 'diger-okul', ownerEmail: 'iki@okul.local', ownerName: 'İki Okullu', ownerPassword: 'IkiOkul123!-Kx7vq' }), 201);
-    const res = await owner.post(path('members'), { email: 'iki@okul.local', fullName: 'Başka Ad', password: 'BaskaSifre123-Kx7vq', role: 'editor', permissions: [] });
-    expect(res.json().existingUser).toBe(true);
-    const m = (await list()).find((r) => r.email === 'iki@okul.local')!;
-    expect(m.fullName).toBe('İki Okullu');
-    expectStatus(await owner.del(path(`members/${m.id}`)), 204);
-    // Hesap ve diğer okuldaki bağı durur (giriş deneme sınırına takılmamak için veritabanından bakılır)
-    const { users } = await import('../src/db/schema.ts');
+    const { memberships, users } = await import('../src/db/schema.ts');
     const { eq } = await import('drizzle-orm');
+    const [person] = await t.database.db.select().from(users).where(eq(users.email, 'iki@okul.local'));
+    await t.database.db.insert(memberships).values({ userId: person!.id, schoolId: path('').split('/')[3]!, role: 'editor' });
+    const m = (await list()).find((r) => r.email === 'iki@okul.local')!;
+    expectStatus(await owner.del(path(`members/${m.id}`)), 204);
     const [u] = await t.database.db.select({ fullName: users.fullName }).from(users).where(eq(users.email, 'iki@okul.local'));
     expect(u?.fullName).toBe('İki Okullu');
   });

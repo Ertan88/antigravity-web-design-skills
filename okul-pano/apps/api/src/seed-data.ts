@@ -299,7 +299,7 @@ export async function seedDemo(
     if (!u) {
       [u] = await db
         .insert(users)
-        .values({ email: p.email, fullName: p.name, passwordHash: await hashPassword(p.password) })
+        .values({ email: p.email, fullName: p.name, passwordHash: await hashPassword(p.password), openedBySchoolId: schoolId })
         .returning();
     }
     await db.insert(memberships).values({ userId: u!.id, schoolId, role: p.role, permissions: p.permissions }).onConflictDoNothing();
@@ -315,7 +315,7 @@ export async function seedDemo(
     if (!u) {
       [u] = await db
         .insert(users)
-        .values({ email, fullName: TEACHERS[0]![0], passwordHash: await hashPassword(password) })
+        .values({ email, fullName: TEACHERS[0]![0], passwordHash: await hashPassword(password), openedBySchoolId: schoolId })
         .returning();
     }
     await db

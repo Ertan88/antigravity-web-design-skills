@@ -3,6 +3,16 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Hesap ve okul erişimi (mobil 1.54.73)
+
+- [ ] Başka okulda hesabı olan kişi eklenince sonuçta "Hesabı var: onay e-postası gitti, onaylayınca eklenir" yazıyor; kişi onaylamadan Kişiler ve Yetkiler'de hesabı görünmüyor.
+- [ ] E-postadaki bağlantı "Onayla" ve "Reddet" gösteriyor; onaylayınca okul hesaba ekleniyor, isteği gönderene bildirim düşüyor.
+- [ ] İki okula bağlı kişide "Şifreyi sıfırla" şifre göstermiyor; kişinin e-postasına bağlantı gidiyor (web ve mobil).
+- [ ] Okulun kendi açtığı hesapta "Şifreyi sıfırla" eskisi gibi yeni şifreyi gösteriyor.
+- [ ] Destek erişimiyle girilen okulda kişi ekleme, yetki değiştirme, şifre sıfırlama, yedek ve dışa aktarma reddediliyor.
+- [ ] Platform › Müdürü değiştir: müdür hemen değişmiyor; okul ayrıntısında geçerli olacağı tarih yazıyor, müdüre bildirim ve e-posta gidiyor.
+- [ ] Müdürün panelinde şerit çıkıyor; "İtiraz et" sonrası şerit kalkıyor ve platformda "Müdür değişmedi" yazıyor (açık ve koyu tema).
+
 ## Karekod yalnızca tahtayı açar (tahta 0.30.2)
 
 - [ ] Android ve iPhone'un kendi kamerasıyla tahtadaki karekod okutulunca hiçbir site açılmıyor.
@@ -772,7 +782,7 @@ Yalnızca web paneli; sunucu ve mobil değişmedi.
 - [ ] Arama okul adı, kurum kodu ve kısa adla buluyor; süzgeç (Tümü / Aktif / Denemede / Onay bekleyen / Kapalı)
   sayılarıyla doğru. Sonuç yoksa "Bu aramaya uyan okul yok" yazıyor.
 - [ ] Kartın ⋯ menüsü: Müdürü değiştir, Denemeyi 30 gün uzat (yalnızca denemede), Aboneliği kapat ya da aç (kapatırken
-  onay soruyor), Verileri dışa aktar (yalnızca erişimi olan okulda), Okulu sil (kısa ad yazıp basılı tutma).
+  onay soruyor), Okulu sil (kısa ad yazıp basılı tutma).
 - [ ] "Ayrıntı" sağdan panel açıyor (telefonda tam ekran): paket, ekran sınırı, abonelik, deneme bitişi ve +30 gün,
   onay bekleyen denemede "Onayla", okul bilgileri, müdür. Esc ve ✕ ile kapanıyor.
 - [ ] Koyu temada panel arkadaki kartlardan ayrışıyor.

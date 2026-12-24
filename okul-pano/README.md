@@ -160,8 +160,8 @@ Panel `https://alanadiniz/admin/`, pano `https://alanadiniz/display/`, mobil uyg
 - **Bildirimler** (panelde sağ üstteki zil › Tüm bildirimler; mobilde Bildirimler): okunanlar da 180 gün saklanır, okundu
   bilgisi her cihazda aynıdır. İşi biten bildirimler (duyuru onaylandı, nöbet dolduruldu) "Tamamlandı" olarak geçmişte kalır.
 - **KVKK ve destek erişimi:** platform yöneticisi Platform sayfasında okulların yalnızca abonelik bilgilerini görür; okul verilerine
-  ancak üye olduğu okulda ya da okul müdürünün **Genel Ayarlar › Destek erişimi** bölümünden verdiği süreli (24 saat / 7 gün)
-  erişimle girer; erişim verilince, kapatılınca ya da süresi dolunca panelde bildirim düşer ve okul sayfa yenilenmeden listeye gelir. Kendi okulunuzda okul müdürü olmak için `PLATFORM_OWNER_SCHOOLS=okul-kisa-adi` (virgülle birden çok) yazın.
+  yalnızca okul müdürünün **Genel Ayarlar › Destek erişimi** bölümünden verdiği süreli (24 saat / 7 gün) erişimle girer. Bu
+  erişimle kişi eklenemez, yetki değiştirilemez, şifre sıfırlanamaz, yedek alınamaz ve veri dışa aktarılamaz; erişim verilince, kapatılınca ya da süresi dolunca panelde bildirim düşer ve okul sayfa yenilenmeden listeye gelir. Platform hesabı hiçbir okula üye olamaz; okulda da çalışan kişi okul için ayrı e-postayla hesap açar.
 
 ## Başlıklar
 
@@ -174,7 +174,7 @@ adlarla değiştirilebilir (ör. "Servis Nöbetçileri"); boş bırakılan başl
 - **Aydınlatma metni:** her okul kendi metnini **Okul Ayarları › Kişisel veriler (KVKK)** bölümünde yazar
   ("Şablondan doldur" okulun adıyla genel bir taslak getirir; adres ve iletişim bilgisi okulca tamamlanır).
   Metin `https://alanadiniz/aydinlatma/<okul-kısa-adı>` adresinde herkese açık yayınlanır.
-- **Verileri dışa aktarma:** okul müdürü ya da platform yöneticisi okulun bütün verisini (görseller dahil) tek
+- **Verileri dışa aktarma:** okul müdürü okulun bütün verisini (görseller dahil) tek
   JSON dosyası olarak indirir. Şifre özetleri ve pano anahtarları dosyaya girmez.
 - **Okulu tamamen silme:** platform yöneticisi **Okullar ve Abonelikler** sayfasından, okulun kısa adını yazarak onaylar; okulun
   bütün kayıtları, görselleri ve yalnızca o okula bağlı kullanıcı hesapları silinir.

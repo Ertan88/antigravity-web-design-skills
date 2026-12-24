@@ -1,11 +1,12 @@
 import { checkPassword } from '../lib/passwordRule.ts';
 import { adminUpdateSchoolSchema, DPA_VERSION, FEATURE_KEYS, FEATURES, ownershipTransferSchema, PLANS, schoolFeatures, schoolFullName, type Feature, type FeatureOverrides, createSchoolSchema, labelsSchema, schoolSettingsSchema, updateSchoolSchema } from '@okulpano/shared';
+import { requestOwnerChange } from '../lib/ownerChange.ts';
 import { schoolOwners, transferOwnership } from '../lib/ownership.ts';
 import { and, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { accessUser, audit, schoolGuard, UUID_RE } from '../context.ts';
-import { announcements, auditLogs, boards, memberships, notifications, schools, screens, students, teachers, users } from '../db/schema.ts';
+import { announcements, auditLogs, boards, memberships, notifications, ownerChanges, schools, screens, students, teachers, users } from '../db/schema.ts';
 import { boardHub } from '../lib/boards.ts';
 import { hashPassword } from '../lib/crypto.ts';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.ts';
@@ -111,6 +112,8 @@ export async function schoolRoutes(app: FastifyInstance) {
     // yalnızca kendi ekranından (meslek öğretmeni denetimiyle) değişir.
     if (merged) {
       const current = schoolSettingsSchema.parse(req.ctx.school.settings ?? {});
+      if (req.ctx.isSupport && JSON.stringify(merged.boardFaultContacts) !== JSON.stringify(current.boardFaultContacts))
+        throw forbidden('Tahta sorumlularını destek erişimi değiştiremez; okul müdürü seçer.');
       if (merged.internshipManagerUserId !== current.internshipManagerUserId) {
         const canPick = !req.ctx.isSupport && (req.ctx.role === 'owner' || req.ctx.granted.includes('internship.manage'));
         if (!canPick) throw forbidden('Koordinatör müdür yardımcısını yalnızca okul müdürü ve "Mesleki eğitimi yönetir" yetkisi verilenler değiştirebilir.');
@@ -369,6 +372,7 @@ export async function schoolRoutes(app: FastifyInstance) {
     // Panelde açılabilen okullar: üyesi olunan ya da destek erişimi süren (KVKK)
     const own = new Set((await db.select({ id: memberships.schoolId }).from(memberships).where(eq(memberships.userId, accessUser(req).sub))).map((m) => m.id));
     const owners = await schoolOwners(app.deps);
+    const changes = new Map((await db.select().from(ownerChanges)).map((c) => [c.schoolId, { fullName: c.fullName, effectiveAt: c.effectiveAt.toISOString(), objected: Boolean(c.objectedAt) }]));
     const dupCodes = await duplicateInstitutionCodes(app.deps);
     const now = Date.now();
     // Çevrimiçi pano sayısı (cihaz bağlantısı; okulun içeriği değil)
@@ -379,6 +383,8 @@ export async function schoolRoutes(app: FastifyInstance) {
       ...publicSchool(r.school),
       // Okul müdürünün adı ve e-postası (müdürü değiştirmek için; okulun diğer verileri KVKK gereği kapalı)
       owner: owners.get(r.school.id) ?? null,
+      /** Bekleyen ya da müdürün itiraz ettiği müdür değişikliği */
+      ownerChange: changes.get(r.school.id) ?? null,
       screenCount: r.screens,
       screensOnline: online.get(r.school.id) ?? 0,
       contactPhone: r.school.contactPhone,
@@ -428,14 +434,17 @@ export async function schoolRoutes(app: FastifyInstance) {
     return reply.status(201).send(publicSchool(result));
   });
 
-  /** Platform yöneticisi: okulun müdürünü değiştirir (müdür ayrılmış ve devretmemişse). Yeni müdür ad ve e-postayla. */
+  /**
+   * Platform yöneticisi: okulun müdürünü değiştirir (müdür ayrılmış ve devretmemişse). Yeni müdür ad ve e-postayla.
+   * Değişiklik 48 saat bekler; mevcut müdüre bildirilir ve müdür itiraz edebilir.
+   */
   app.put('/api/platform/schools/:id/owner', platform, async (req) => {
     const { id } = req.params as { id: string };
     if (!UUID_RE.test(id)) throw notFound();
     const input = parse(ownershipTransferSchema, req.body);
     // Platform yöneticisi okulun kullanıcı listesini göremez: yalnızca ad ve e-posta ile
     if (input.memberId) throw badRequest('Yeni müdürün adını ve e-postasını yazın.');
-    return transferOwnership(app.deps, { schoolId: id, byUserId: accessUser(req).sub, input });
+    return requestOwnerChange(app.deps, { schoolId: id, byUserId: accessUser(req).sub, input });
   });
 
   app.patch('/api/platform/schools/:id', platform, async (req) => {

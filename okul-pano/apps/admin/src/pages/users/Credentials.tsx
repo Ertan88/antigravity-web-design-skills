@@ -87,10 +87,16 @@ export function ResetPasswordDialog({
   const [sendEmail, setSendEmail] = useState(true);
   const reset = useMutation({
     mutationFn: () =>
-      api<Credentials>(`${path}/${member!.id}/password`, { method: 'POST', body: { sendEmail, ...(own && password ? { password } : {}) } }),
+      api<Credentials & { linkSent?: boolean; message?: string }>(`${path}/${member!.id}/password`, { method: 'POST', body: { acceptsLink: true, sendEmail, ...(own && password ? { password } : {}) } }),
     onSuccess: (c) => {
       setOwn(false);
       setPassword('');
+      // Şifre okula verilmedi: sıfırlama bağlantısı kişinin kendi e-postasına gitti
+      if (c.linkSent) {
+        toast.success(c.message ?? 'Şifre sıfırlama bağlantısı e-postayla gönderildi');
+        onClose();
+        return;
+      }
       onDone(c);
     },
     onError: (e) => toast.error(e.message),
@@ -138,7 +144,8 @@ export function ResetPasswordDialog({
 export interface InviteResult {
   email: string;
   fullName: string;
-  inviteUrl: string;
+  /** Kişi başka okula da bağlıysa null: bağlantı yalnızca kendi e-postasına gider */
+  inviteUrl: string | null;
   /** Sunucu daveti e-postayla gönderdi mi (SMTP ayarlıysa) */
   emailed: boolean;
 }
@@ -158,8 +165,8 @@ export function InviteDialog({ value, onClose }: { value: InviteResult | null; o
         ) : (
           <p>Davet bağlantısını {value.fullName} ile paylaşın. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir.</p>
         )}
-        <div className="rounded-xl bg-slate-50 p-4 font-mono text-xs break-all ring-1 ring-slate-200">{value.inviteUrl}</div>
-        <div className="flex flex-wrap gap-2">
+        {value.inviteUrl && <div className="rounded-xl bg-slate-50 p-4 font-mono text-xs break-all ring-1 ring-slate-200">{value.inviteUrl}</div>}
+        <div className={value.inviteUrl ? 'flex flex-wrap gap-2' : 'hidden'}>
           <Button
             variant="secondary"
             icon={copied ? <Check className="size-4" /> : <Copy className="size-4" />}

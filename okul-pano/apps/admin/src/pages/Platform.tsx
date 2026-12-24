@@ -1,9 +1,9 @@
 import { Stepper } from '../components/numberControls.tsx';
 import { HoldButton } from '../components/confirm.tsx';
 import { schoolFullName } from '@okulpano/shared';
-import { createSchoolSchema, PLANS, trialStatus, type Plan, errorText, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
+import { createSchoolSchema, PLANS, trialStatus, type Plan, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, Building2, CalendarPlus, Check, ChevronRight, Download, Inbox, Lock, Plus, Power, Search, Trash2 } from '../components/icons.tsx';
+import { ArrowLeftRight, Building2, CalendarPlus, Check, ChevronRight, Inbox, Lock, Plus, Power, Search, Trash2 } from '../components/icons.tsx';
 import { FilterChips, MoreMenu, PanelRow, PanelSection, SearchBox, SidePanel } from '../components/platformUi.tsx';
 import clsx from 'clsx';
 import { OwnerTransferDialog, type TransferResult } from '../components/OwnerTransferDialog.tsx';
@@ -13,7 +13,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useToast } from '../components/Toast.tsx';
 import { Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Table, Td, Toggle } from '../components/ui.tsx';
 import { closeSubscription, confirm } from '../components/confirm.tsx';
-import { downloadJson } from '../lib/download.ts';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
 import type { School } from '../lib/data.ts';
@@ -34,6 +33,8 @@ type Row = School & {
   canOpen: boolean;
   /** Okulun müdürü (ad ve e-posta; üye listesi platforma açık değil) */
   owner: { fullName: string; email: string } | null;
+  /** Bekleyen ya da müdürün itiraz ettiği müdür değişikliği */
+  ownerChange?: { fullName: string; effectiveAt: string; objected: boolean } | null;
   /** Paketten bağımsız, bu okula özel açılan ya da kapatılan özellikler */
   featureOverrides?: FeatureOverrides;
   /** Kayıtta okulun ilgilendiğini söylediği paket (yalnızca istek) */
@@ -140,14 +141,6 @@ export function Platform() {
     },
     onError: (e) => toast.error(e.message),
   });
-  const exportSchool = async (s: Row) => {
-    try {
-      downloadJson(await api(`/api/schools/${s.id}/export`), `okul-pano-${s.slug}-${new Date().toISOString().slice(0, 10)}.json`);
-    } catch (err) {
-      toast.error(errorText(err, 'Dışa aktarılamadı'));
-    }
-  };
-
   const submit = async () => {
     const payload = form.validate(createSchoolSchema, { ...v, ownerPassword: v.ownerPassword || undefined });
     if (!payload) return;
@@ -270,7 +263,7 @@ export function Platform() {
                   key={s.id}
                   s={s}
                   onOpen={() => setDetailId(s.id)}
-                  menu={<SchoolMenu s={s} onOwner={() => setOwnerOf(s)} onExtend={() => patch.mutate({ id: s.id, body: { extendTrialDays: 30 } })} onActive={(x) => void setActive(s, x)} onExport={() => void exportSchool(s)} onDelete={() => askDelete(s)} />}
+                  menu={<SchoolMenu s={s} onOwner={() => setOwnerOf(s)} onExtend={() => patch.mutate({ id: s.id, body: { extendTrialDays: 30 } })} onActive={(x) => void setActive(s, x)} onDelete={() => askDelete(s)} />}
                 />
               ))}
             </div>
@@ -285,7 +278,6 @@ export function Platform() {
           approving={patch.isPending && patch.variables?.id === detail.id}
           onActive={(x) => void setActive(detail, x)}
           onOwner={() => setOwnerOf(detail)}
-          onExport={() => void exportSchool(detail)}
           onDelete={() => askDelete(detail)}
         />
       )}
@@ -298,7 +290,14 @@ export function Platform() {
         onSubmit={async (body) => {
           const r = await api<TransferResult>(`/api/platform/schools/${ownerOf!.id}/owner`, { method: 'PUT', body });
           setOwnerOf(null);
-          toast.success(`${ownerOf!.name} okulunun müdürü artık ${r.newOwner.fullName}`);
+          const name = schoolFullName(ownerOf!.name, ownerOf!.settings?.schoolType);
+          toast.success(
+            r.effectiveAt
+              ? `Müdüre bildirildi. İtiraz etmezse değişiklik ${formatDateTime(r.effectiveAt)} tarihinde geçerli olur.`
+              : r.awaitingConsent
+                ? `Onay e-postası gönderildi. ${r.newOwner.fullName} onaylayınca ${name} müdürü olur.`
+                : `${name} okulunun müdürü artık ${r.newOwner.fullName}`,
+          );
           if (r.invite) setInvited({ email: r.newOwner.email, fullName: r.newOwner.fullName, ...r.invite });
           await Promise.all([qc.invalidateQueries({ queryKey: ['platform'] }), reloadMe()]);
           return r;
@@ -492,7 +491,7 @@ function Box({ label, value, warn }: { label: string; value: string; warn?: bool
   );
 }
 
-function SchoolMenu({ s, onOwner, onExtend, onActive, onExport, onDelete }: { s: Row; onOwner: () => void; onExtend: () => void; onActive: (x: boolean) => void; onExport: () => void; onDelete: () => void }) {
+function SchoolMenu({ s, onOwner, onExtend, onActive, onDelete }: { s: Row; onOwner: () => void; onExtend: () => void; onActive: (x: boolean) => void; onDelete: () => void }) {
   return (
     <MoreMenu
       label={`${schoolFullName(s.name, s.settings?.schoolType)}: diğer işlemler`}
@@ -500,7 +499,6 @@ function SchoolMenu({ s, onOwner, onExtend, onActive, onExport, onDelete }: { s:
         { label: 'Müdürü değiştir', icon: <ArrowLeftRight className="size-4" />, onClick: onOwner },
         { label: 'Denemeyi 30 gün uzat', icon: <CalendarPlus className="size-4" />, onClick: onExtend, hidden: s.plan !== 'trial' },
         { label: s.isActive ? 'Aboneliği kapat' : 'Aboneliği aç', icon: <Power className="size-4" />, onClick: () => onActive(!s.isActive) },
-        { label: 'Verileri dışa aktar', icon: <Download className="size-4" />, onClick: onExport, hidden: !s.canOpen },
         { label: 'Okulu sil', icon: <Trash2 className="size-4" />, onClick: onDelete, danger: true },
       ]}
     />
@@ -528,7 +526,7 @@ function FeatureRow({ feature, plan, value, onChange }: { feature: Feature; plan
   );
 }
 
-/** Okulun ayrıntısı (sağdan açılan panel; telefonda tam ekran): abonelik, okul, müdür, dışa aktarma ve silme */
+/** Okulun ayrıntısı (sağdan açılan panel; telefonda tam ekran): abonelik, okul, müdür ve silme */
 function SchoolPanel({
   s,
   onClose,
@@ -536,7 +534,6 @@ function SchoolPanel({
   approving,
   onActive,
   onOwner,
-  onExport,
   onDelete,
 }: {
   s: Row;
@@ -545,7 +542,6 @@ function SchoolPanel({
   approving: boolean;
   onActive: (x: boolean) => void;
   onOwner: () => void;
-  onExport: () => void;
   onDelete: () => void;
 }) {
   const st = statusOf(s);
@@ -567,13 +563,7 @@ function SchoolPanel({
       }
       footer={
         <>
-          {s.canOpen ? (
-            <Button variant="secondary" size="sm" icon={<Download className="size-4" />} onClick={onExport}>
-              Dışa aktar
-            </Button>
-          ) : (
-            <span />
-          )}
+          <span />
           <Button variant="delete" size="sm" icon={<Trash2 className="size-4" />} onClick={onDelete}>
             Okulu sil
           </Button>
@@ -659,6 +649,13 @@ function SchoolPanel({
                 </button>
               </div>
               {s.owner && <div className="text-xs break-all text-slate-500">{s.owner.email}</div>}
+              {s.ownerChange && (
+                <div className="text-xs text-amber-700 dark:text-amber-300">
+                  {s.ownerChange.objected
+                    ? `Müdür, ${s.ownerChange.fullName} ile değiştirilmesine itiraz etti. Müdür değişmedi.`
+                    : `Yeni müdür ${s.ownerChange.fullName}: itiraz olmazsa ${formatDateTime(s.ownerChange.effectiveAt)} tarihinde geçerli olur.`}
+                </div>
+              )}
             </>,
           )}
     </SidePanel>

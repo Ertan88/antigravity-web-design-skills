@@ -694,6 +694,13 @@
       "when": 1800412800000,
       "tag": "0098_session_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1800499200000,
+      "tag": "0099_join_requests",
+      "breakpoints": true
     }
   ]
 }

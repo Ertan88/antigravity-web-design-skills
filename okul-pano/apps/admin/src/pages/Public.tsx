@@ -2,13 +2,14 @@ import { passwordProblem, DPA_PATH, SCHOOL_TYPE_OPTIONS, errorText } from '@okul
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, MailCheck } from '../components/icons.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandMark, BrandName } from '../components/Brand.tsx';
 import { PlaceSelect } from '../components/PlaceSelect.tsx';
 import { PasswordRules } from '../components/PasswordRules.tsx';
 import { Alert, Button, Field, Input, PasswordInput, Select, Spinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
+import { formatDateTime } from '../lib/format.ts';
 
 interface SignupConfig {
   mode: 'open' | 'approval' | 'closed';
@@ -366,5 +367,123 @@ export function AcceptInvite() {
         </form>
       )}
     </PublicShell>
+  );
+}
+
+type JoinInfo =
+  | { kind: 'join'; email: string; fullName: string; schoolName: string; role: string }
+  | { kind: 'owner-change'; schoolName: string; newOwner: string; effectiveAt: string; objected: boolean };
+
+/**
+ * E-postadaki bağlantı (/davet?token=…): var olan hesabı okula ekleme onayı ya da müdür değişikliğine itiraz. İkisi de
+ * değilse (yeni hesabın daveti, şifre sıfırlama) alttaki sayfa açılır. Oturum açık olsa da çalışır.
+ */
+export function InviteLink({ fallback }: { fallback: ReactNode }) {
+  const [params] = useSearchParams();
+  const token = params.get('token') ?? '';
+  const info = useQuery({ queryKey: ['join', token], queryFn: () => api<JoinInfo>(`/api/join/${encodeURIComponent(token)}`), retry: false, staleTime: Infinity });
+  if (info.isLoading)
+    return (
+      <PublicShell>
+        <Spinner />
+      </PublicShell>
+    );
+  if (!info.data) return <>{fallback}</>;
+  return <PublicShell>{info.data.kind === 'join' ? <JoinAnswer key={token} token={token} info={info.data} /> : <OwnerObjection token={token} info={info.data} />}</PublicShell>;
+}
+
+/** Sonuç yazısı ve panele dönüş */
+function LinkDone({ title, text }: { title: string; text: string }) {
+  const { me } = useAuth();
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+      <p className="text-sm text-slate-500">{text}</p>
+      <Link to={me ? '/' : '/giris'} className="font-semibold text-brand-600">
+        {me ? 'Panele dön' : 'Girişe dön'}
+      </Link>
+    </div>
+  );
+}
+
+function JoinAnswer({ token, info }: { token: string; info: Extract<JoinInfo, { kind: 'join' }> }) {
+  const { me, reloadMe } = useAuth();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState<'yes' | 'no' | null>(null);
+  const [done, setDone] = useState<'yes' | 'no' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const answer = async (accept: boolean) => {
+    setBusy(accept ? 'yes' : 'no');
+    setError(null);
+    try {
+      const res = await api<{ setPassword: string | null }>('/api/join/answer', { method: 'POST', body: { token, accept } });
+      // Şifresini henüz kendisi belirlememiş kişi önce şifresini belirler
+      if (res.setPassword) return void navigate(`/davet?token=${encodeURIComponent(res.setPassword)}`, { replace: true });
+      if (accept && me?.user.email === info.email) await reloadMe();
+      setDone(accept ? 'yes' : 'no');
+    } catch (err) {
+      setError(errorText(err, 'Yanıtınız kaydedilemedi.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (done === 'yes') return <LinkDone title="Okula eklendiniz" text={`${info.schoolName} artık hesabınızda. ${info.email} ve mevcut şifrenizle girersiniz.`} />;
+  if (done === 'no') return <LinkDone title="İstek reddedildi" text={`${info.schoolName} okuluna eklenmediniz. Hesabınızda hiçbir şey değişmedi.`} />;
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Merhaba, {info.fullName}</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          {info.schoolName} sizi <strong>{info.role}</strong> olarak eklemek istiyor. Onaylarsanız okul, <strong>{info.email}</strong> hesabınıza eklenir; şifreniz ve diğer okullarınız değişmez.
+        </p>
+      </div>
+      {error && <Alert tone="red">{error}</Alert>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button variant="secondary" loading={busy === 'no'} disabled={busy !== null} onClick={() => void answer(false)}>
+          Reddet
+        </Button>
+        <Button loading={busy === 'yes'} disabled={busy !== null} onClick={() => void answer(true)}>
+          Onayla
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function OwnerObjection({ token, info }: { token: string; info: Extract<JoinInfo, { kind: 'owner-change' }> }) {
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(info.objected);
+  const [error, setError] = useState<string | null>(null);
+  if (done) return <LinkDone title="İtirazınız kaydedildi" text={`${info.schoolName} müdürü değişmedi. Platform yöneticisine bildirildi.`} />;
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Okul müdürü değişikliği</h1>
+        <p className="mt-1 text-sm text-slate-500">
+          Platform yöneticisi {info.schoolName} müdürünü <strong>{info.newOwner}</strong> olarak değiştirmek istiyor. İtiraz etmezseniz değişiklik {formatDateTime(info.effectiveAt)} tarihinde geçerli olur.
+        </p>
+      </div>
+      {error && <Alert tone="red">{error}</Alert>}
+      <Button
+        className="w-full"
+        loading={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            await api('/api/join/object', { method: 'POST', body: { token } });
+            setDone(true);
+          } catch (err) {
+            setError(errorText(err, 'İtirazınız kaydedilemedi.'));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        İtiraz et
+      </Button>
+    </div>
   );
 }

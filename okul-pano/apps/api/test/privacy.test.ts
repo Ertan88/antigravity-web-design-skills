@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { memberships, users } from '../src/db/schema.ts';
 import { client, createTestApp, expectStatus, login, SUPER, type TestCtx } from './helpers.ts';
 
 /** KVKK: aydınlatma metni, verileri dışa aktarma, okulu bütün verileriyle silme */
@@ -25,8 +27,8 @@ beforeAll(async () => {
   expectStatus(await owner.post(path('members'), { email: 'editor@kvkk.local', fullName: 'Editör', password: 'EditorKV123!-Kx7vq', role: 'editor', permissions: ['announcements.manage'] }), 201);
   editor = client(t.app, (await login(t.app, 'editor@kvkk.local', 'EditorKV123!-Kx7vq')).token);
   // Editör başka bir okulda da çalışıyor: o okul silinse de hesabı kalmalı
-  const other = client(t.app, (await login(t.app, 'mudur@diger.local', 'MudurKV123!-Kx7vq')).token);
-  expectStatus(await other.post(`/api/schools/${otherSchoolId}/members`, { email: 'editor@kvkk.local', fullName: 'Editör', role: 'editor', permissions: [] }), 201);
+  const [person] = await t.database.db.select({ id: users.id }).from(users).where(eq(users.email, 'editor@kvkk.local'));
+  await t.database.db.insert(memberships).values({ userId: person!.id, schoolId: otherSchoolId, role: 'editor' });
   expectStatus(await owner.post(path('teachers'), { fullName: 'Ayşe Demir' }), 201);
 });
 

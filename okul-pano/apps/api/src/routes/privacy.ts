@@ -141,8 +141,8 @@ ul{padding-left:22px}footer{margin-top:16px;color:#475569;font-size:13px;text-al
 
   /** Okulun bütün verisi tek dosyada (veri taşınabilirliği). Şifre özetleri ve cihaz anahtarları yer almaz. */
   app.get('/api/schools/:schoolId/export', { preHandler: [app.authenticate, schoolGuard()] }, async (req, reply) => {
-    const { schoolId, school, role, isSuperAdmin } = req.ctx;
-    if (role !== 'owner' && !isSuperAdmin) throw forbidden('Verileri yalnızca okul müdürü dışa aktarabilir.');
+    const { schoolId, school, role, isSupport } = req.ctx;
+    if (role !== 'owner' || isSupport) throw forbidden('Verileri yalnızca okul müdürü dışa aktarabilir.');
     const data: Record<string, unknown> = {};
     for (const [name, table] of Object.entries(SCHOOL_TABLES)) {
       data[name] = await db.select().from(table as PgTable).where(eq(table.schoolId, schoolId));

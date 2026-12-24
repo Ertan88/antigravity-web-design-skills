@@ -51,6 +51,8 @@ export const users = pgTable('users', {
   isSuperAdmin: boolean('is_super_admin').notNull().default(false),
   /** En son açılan okul: başka cihazdan girişte de aynı okul açılır (platform yöneticisi bütün okulları görür) */
   lastSchoolId: uuid('last_school_id').references((): AnyPgColumn => schools.id, { onDelete: 'set null' }),
+  /** Hesabı açan okul: yalnızca bu okul, kişi başka okula bağlı değilken şifreyi doğrudan sıfırlayabilir */
+  openedBySchoolId: uuid('opened_by_school_id').references((): AnyPgColumn => schools.id, { onDelete: 'set null' }),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   /** Hesabın son kullanıldığı gün: telefonda oturum aylarca açık kalır, o yüzden oturum yenilendikçe de güncellenir */
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
@@ -1781,3 +1783,42 @@ export const contactRequests = pgTable(
   },
   (t) => [index('contact_requests_created_idx').on(t.createdAt)],
 );
+
+/**
+ * Var olan bir hesabı okula ekleme isteği: üyelik, kişi kendi e-postasına giden bağlantıdan onaylayınca açılır.
+ * role 'owner' ise onayla birlikte müdürlük devredilir (keep: eski müdür kalır ya da çıkar).
+ */
+export const membershipRequests = pgTable(
+  'membership_requests',
+  {
+    id: pk(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    schoolId: schoolId(),
+    role: text('role').$type<'owner' | 'admin' | 'editor'>().notNull(),
+    permissions: jsonb('permissions').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    teacherId: uuid('teacher_id').references(() => teachers.id, { onDelete: 'cascade' }),
+    keep: text('keep').$type<'admin' | 'leave'>(),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('membership_requests_user_school_uq').on(t.userId, t.schoolId)],
+);
+
+/** Platform yöneticisinin istediği müdür değişikliği: 48 saat bekler; okul müdürü bu sürede itiraz edebilir */
+export const ownerChanges = pgTable('owner_changes', {
+  id: pk(),
+  schoolId: schoolId().unique(),
+  email: text('email').notNull(),
+  fullName: text('full_name').notNull(),
+  keep: text('keep').$type<'admin' | 'leave'>().notNull(),
+  /** Müdüre giden e-postadaki itiraz bağlantısı */
+  tokenHash: text('token_hash').notNull().unique(),
+  requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+  effectiveAt: timestamp('effective_at', { withTimezone: true }).notNull(),
+  objectedAt: timestamp('objected_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});

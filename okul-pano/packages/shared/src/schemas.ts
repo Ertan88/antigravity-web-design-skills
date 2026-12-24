@@ -455,6 +455,8 @@ export const acceptInviteSchema = z.object({ token: z.string().min(20).max(200),
 export const resetPasswordSchema = z.object({
   password: accountPassword.optional(),
   sendEmail: z.boolean().default(false),
+  /** İstemci, şifre yerine "sıfırlama bağlantısı gönderildi" yanıtını gösterebiliyor */
+  acceptsLink: z.boolean().default(false),
 });
 
 export const updateMemberSchema = z.object({

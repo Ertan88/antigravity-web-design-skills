@@ -56,6 +56,8 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
   const [result, setResult] = useState<{ kind: 'password' | 'invite'; secret: string; emailed: boolean } | null>(null);
+  /** Bağlantı yalnızca kişinin e-postasına gittiyse gösterilecek sonuç */
+  const [info, setInfo] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
   const [own, setOwn] = useState(false);
   const [password, setPassword] = useState('');
@@ -155,6 +157,13 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
       </Card>
 
       {result && m && <AccessResult kind={result.kind} fullName={m.fullName} email={m.email} secret={result.secret} emailed={result.emailed} onDone={() => setResult(null)} />}
+      {info && (
+        <Card>
+          <T size={font.sm} color={colors.success}>
+            {info}
+          </T>
+        </Card>
+      )}
       <ErrorNote error={error} />
 
       {m && (
@@ -309,8 +318,9 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
                     loading={busy === 'reinvite'}
                     onPress={() =>
                       void run('reinvite', async () => {
-                        const res = await api<{ inviteUrl: string; emailed: boolean }>(`${ctx.membersPath}/${m.id}/invite`, { method: 'POST' });
-                        setResult({ kind: 'invite', secret: res.inviteUrl, emailed: res.emailed });
+                        const res = await api<{ inviteUrl: string | null; emailed: boolean }>(`${ctx.membersPath}/${m.id}/invite`, { method: 'POST' });
+                        if (res.inviteUrl) setResult({ kind: 'invite', secret: res.inviteUrl, emailed: res.emailed });
+                        else setInfo('Davet kişinin e-postasına gönderildi.');
                       })
                     }
                   >
@@ -339,11 +349,12 @@ function Detail({ p, ctx }: { p: Person; ctx: ReturnType<typeof usePeople> }) {
                         style={{ flex: 1 }}
                         onPress={() =>
                           void run('reset', async () => {
-                            const res = await api<{ password: string; emailed: boolean }>(`${ctx.membersPath}/${m.id}/password`, { body: { sendEmail, ...(own && password ? { password } : {}) } });
+                            const res = await api<{ password: string | null; emailed: boolean; message?: string }>(`${ctx.membersPath}/${m.id}/password`, { body: { acceptsLink: true, sendEmail, ...(own && password ? { password } : {}) } });
                             setResetting(false);
                             setOwn(false);
                             setPassword('');
-                            setResult({ kind: 'password', secret: res.password, emailed: res.emailed });
+                            if (res.password) setResult({ kind: 'password', secret: res.password, emailed: res.emailed });
+                            else setInfo(res.message ?? 'Şifre sıfırlama bağlantısı e-postayla gönderildi.');
                           })
                         }
                       >

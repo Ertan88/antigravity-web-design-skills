@@ -43,6 +43,8 @@ import { platformBoardDebRoutes } from './routes/platformBoardDebs.ts';
 import { loadPlatformMail, platformSettingsRoutes } from './routes/platformSettings.ts';
 import { platformServerRoutes } from './routes/platformServer.ts';
 import { boardReleaseRoutes } from './routes/boardReleases.ts';
+import { joinRequestRoutes } from './routes/joinRequests.ts';
+import { runOwnerChanges } from './lib/ownerChange.ts';
 import { platformAccountsRoutes } from './routes/platformAccounts.ts';
 import { runContactRetention, siteRoutes } from './routes/site.ts';
 import { runExamReminders } from './lib/examReminders.ts';
@@ -250,6 +252,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   await app.register(platformServerRoutes);
   await app.register(boardReleaseRoutes);
   await app.register(platformAccountsRoutes);
+  await app.register(joinRequestRoutes);
   // Tanıtım sitesi (kök adres, iletişim ve yasal sayfalar) ve iletişim formu
   await app.register(siteRoutes);
   // Panelden girilmiş e-posta ayarı (ortam değişkeni yoksa kullanılır)
@@ -286,6 +289,8 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
       const now = Date.now();
       if (isQuietHour(new Date(now)) && now - lastMinutely < QUIET_INTERVAL_MS) return;
       lastMinutely = now;
+      // Platformun istediği, 48 saati dolan ve itiraz edilmeyen müdür değişiklikleri
+      void runOwnerChanges(deps).catch((err) => app.log.error(err, 'müdür değişikliği'));
       void runExamReminders(deps).catch((err) => app.log.error(err, 'sınav hatırlatması'));
       // Ders saatlerinde bağlantısı kopan pano: ekranları yönetenlere bildirim
       void runScreenOfflineAlerts(deps).catch((err) => app.log.error(err, 'pano kopma bildirimi'));

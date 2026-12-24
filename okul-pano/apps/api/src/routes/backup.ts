@@ -88,10 +88,10 @@ export async function backupRoutes(app: FastifyInstance) {
   const { db, env, bus } = app.deps;
   const guard = { preHandler: [app.authenticate, schoolGuard()] };
 
-  /** Yalnızca okul müdürü (ve süreli destek erişimiyle platform yöneticisi); Profesyonel pakette (denemede kilitli) */
+  /** Yalnızca okul müdürü; destek erişimiyle kullanılamaz (KVKK). Profesyonel pakette (denemede kilitli) */
   const check = (req: Parameters<typeof audit>[0]) => {
-    const { role, isSuperAdmin, school } = req.ctx;
-    if (role !== 'owner' && !isSuperAdmin) throw forbidden('Okul yedeğini yalnızca okul müdürü alabilir ve geri yükleyebilir.');
+    const { role, isSupport, school } = req.ctx;
+    if (role !== 'owner' || isSupport) throw forbidden('Okul yedeğini yalnızca okul müdürü alabilir ve geri yükleyebilir.');
     if (!schoolFeatures(school).backup) throw new HttpError(403, 'Okul yedeği Profesyonel pakette kullanılır.', FEATURE_LOCKED_CODE);
   };
 
@@ -106,9 +106,9 @@ export async function backupRoutes(app: FastifyInstance) {
   };
 
   app.get('/api/schools/:schoolId/backup', guard, async (req): Promise<BackupStatus> => {
-    const { role, isSuperAdmin, school, schoolId } = req.ctx;
+    const { role, isSupport, school, schoolId } = req.ctx;
     return {
-      allowed: role === 'owner' || isSuperAdmin,
+      allowed: role === 'owner' && !isSupport,
       locked: !schoolFeatures(school).backup,
       lastBackupAt: await lastOf(schoolId, 'backup'),
       lastRestoreAt: await lastOf(schoolId, 'restore'),

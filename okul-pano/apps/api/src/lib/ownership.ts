@@ -1,23 +1,32 @@
-import type { OwnershipTransferInput } from '@okulpano/shared';
+import { schoolFullName, type OwnershipTransferInput } from '@okulpano/shared';
 import { and, count, eq, ne } from 'drizzle-orm';
 import type { AppDeps } from '../context.ts';
-import { auditLogs, memberships, schools, users } from '../db/schema.ts';
+import { auditLogs, memberships, ownerChanges, schools, users } from '../db/schema.ts';
 import { badRequest, conflict, notFound } from './errors.ts';
 import { trySendMail } from './mailer.ts';
 import { notifyUsers } from './push.ts';
 import { INVITE_PENDING } from '../routes/members.ts';
 import { addToInbox } from '../routes/notifications.ts';
 import { createInvite } from '../routes/signup.ts';
+import { needsConsent, requestJoin } from './joinRequest.ts';
 import { PLATFORM_MEMBER_ERROR } from './platformAccount.ts';
 
 /**
  * Okul müdürlüğünü devreder. Okulda her zaman tek müdür kalır: yeni kişi müdür olur, eski müdür yönetici olarak
- * kalır ya da okuldan çıkar (başka okulda kaydı yoksa hesabı da silinir). Yeni hesapsa davet, değilse bildirim gider.
+ * kalır ya da okuldan çıkar (müdür kendisi ayrılıyorsa ve başka okulda kaydı yoksa hesabı da silinir; platformun
+ * yaptığı değişiklikte hesap silinmez). Yeni hesapsa davet, değilse bildirim gider. Başka bir hesap e-postayla
+ * seçildiyse müdürlük, o kişi kendi e-postasından onaylayınca geçer (awaitingConsent).
  */
+export interface TransferOutcome {
+  newOwner: { fullName: string; email: string };
+  invite: { inviteUrl: string; emailed: boolean } | null;
+  awaitingConsent: boolean;
+}
+
 export async function transferOwnership(
   deps: AppDeps,
-  opts: { schoolId: string; byUserId: string; input: OwnershipTransferInput },
-): Promise<{ newOwner: { fullName: string; email: string }; invite: { inviteUrl: string; emailed: boolean } | null }> {
+  opts: { schoolId: string; byUserId: string | null; input: OwnershipTransferInput; byPlatform?: boolean; consented?: boolean },
+): Promise<TransferOutcome> {
   const { db } = deps;
   const { input, schoolId } = opts;
   const [school] = await db.select().from(schools).where(eq(schools.id, schoolId));
@@ -34,11 +43,15 @@ export async function transferOwnership(
     const email = input.email!.toLowerCase();
     let [user] = await db.select().from(users).where(eq(users.email, email));
     if (!user) {
-      [user] = await db.insert(users).values({ email, fullName: input.fullName!, passwordHash: INVITE_PENDING }).returning();
+      [user] = await db.insert(users).values({ email, fullName: input.fullName!, passwordHash: INVITE_PENDING, openedBySchoolId: schoolId }).returning();
       createdUser = true;
     }
     if (user!.isSuperAdmin) throw badRequest(PLATFORM_MEMBER_ERROR);
     [target] = await db.select().from(memberships).where(and(eq(memberships.userId, user!.id), eq(memberships.schoolId, schoolId)));
+    if (!target && !createdUser && !opts.consented && (await needsConsent(db, user!))) {
+      await requestJoin(deps, { user: user!, schoolId, school, role: 'owner', keep: input.keep, createdBy: opts.byUserId });
+      return { newOwner: { fullName: user!.fullName, email: user!.email }, invite: null, awaitingConsent: true };
+    }
     if (!target) [target] = await db.insert(memberships).values({ userId: user!.id, schoolId, role: 'admin', permissions: [] }).returning();
   }
   if (current && target!.id === current.id) throw conflict('Bu kişi zaten okul müdürü.');
@@ -49,12 +62,14 @@ export async function transferOwnership(
       else await tx.update(memberships).set({ role: 'admin', permissions: [] }).where(eq(memberships.id, current.id));
     }
     await tx.update(memberships).set({ role: 'owner', permissions: [] }).where(eq(memberships.id, target!.id));
+    // Müdür değiştiyse platformun bekleyen değişiklik isteği düşer
+    await tx.delete(ownerChanges).where(eq(ownerChanges.schoolId, schoolId));
     // Eski kayıtlardan kalan fazladan müdür kayıtları yöneticiye iner: okulda tek müdür kalır
     await tx.update(memberships).set({ role: 'admin', permissions: [] }).where(and(eq(memberships.schoolId, schoolId), eq(memberships.role, 'owner'), ne(memberships.id, target!.id)));
   });
 
-  // Eski müdür okuldan çıktıysa ve başka okulda kaydı yoksa hesabı da silinir (platform yöneticisi hariç)
-  if (current && input.keep === 'leave') {
+  // Eski müdür okuldan çıktıysa ve başka okulda kaydı yoksa hesabı da silinir (değişikliği platform yaptıysa silinmez)
+  if (current && input.keep === 'leave' && !opts.byPlatform) {
     const [u] = await db.select({ isSuperAdmin: users.isSuperAdmin }).from(users).where(eq(users.id, current.userId));
     const [{ n }] = (await db.select({ n: count() }).from(memberships).where(eq(memberships.userId, current.userId))) as [{ n: number }];
     if (u && !u.isSuperAdmin && n === 0) await db.delete(users).where(eq(users.id, current.userId));
@@ -85,12 +100,12 @@ export async function transferOwnership(
     });
   } else {
     const title = 'Okul müdürlüğü size devredildi';
-    const body = `${school.name} okulunun müdür hesabı artık sizsiniz. Yönetici atama ve destek erişimi verme yetkileri sizde.`;
+    const body = `${schoolFullName(school.name, school.settings?.schoolType)} okulunun müdür hesabı artık sizsiniz. Yönetici atama ve destek erişimi verme yetkileri sizde.`;
     notifyUsers(deps, [owner!.id], { kind: 'owner', title, body, url: '/' });
     await addToInbox(db, [owner!.id], { key: `owner:${schoolId}:${Date.now()}`, kind: 'owner', title, body, schoolId, openSchoolId: schoolId });
-    await trySendMail(deps.env, { to: owner!.email, subject: `${school.name} · ${title}`, text: `Merhaba ${owner!.fullName},\n\n${body}\n` });
+    await trySendMail(deps.env, { to: owner!.email, subject: `${schoolFullName(school.name, school.settings?.schoolType)} · ${title}`, text: `Merhaba ${owner!.fullName},\n\n${body}\n` });
   }
-  return { newOwner: { fullName: owner!.fullName, email: owner!.email }, invite };
+  return { newOwner: { fullName: owner!.fullName, email: owner!.email }, invite, awaitingConsent: false };
 }
 
 /** Okulun müdürü (platform listesi için) */

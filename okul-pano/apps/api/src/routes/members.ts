@@ -1,6 +1,6 @@
 import { checkPassword } from '../lib/passwordRule.ts';
 import { ADMIN_GRANTABLE, assignablePermissions, createMemberSchema, effectivePermissions, resetPasswordSchema, schoolFullName, updateMemberSchema } from '@okulpano/shared';
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { audit, schoolGuard, UUID_RE } from '../context.ts';
@@ -10,7 +10,8 @@ import { dropLinksTo } from '../lib/accountLinks.ts';
 import { trySendMail } from '../lib/mailer.ts';
 import { notifyUsers } from '../lib/push.ts';
 import { addToInbox } from './notifications.ts';
-import { createInvite } from './signup.ts';
+import { membershipCount, requestJoin, schoolControls } from '../lib/joinRequest.ts';
+import { createInvite, sendResetLink } from './signup.ts';
 import { badRequest, conflict, forbidden, notFound, parse } from '../lib/errors.ts';
 import { PLATFORM_MEMBER_ERROR } from '../lib/platformAccount.ts';
 
@@ -148,9 +149,6 @@ export async function memberRoutes(app: FastifyInstance) {
     return reply.status(204).send();
   });
 
-  const membershipCount = async (userId: string) =>
-    (await db.select({ n: count() }).from(memberships).where(eq(memberships.userId, userId)))[0]!.n;
-
   app.post(base, manage, async (req, reply) => {
     const body = parse(createMemberSchema, req.body);
     if (body.role !== 'editor' && req.ctx.role !== 'owner') throw forbidden('Yönetici atamayı yalnızca okul müdürü yapabilir.');
@@ -159,15 +157,24 @@ export async function memberRoutes(app: FastifyInstance) {
     if (body.password) checkPassword(body.password, [body.fullName, email, schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)]);
     let [user] = await db.select().from(users).where(eq(users.email, email));
     // Hiçbir okula bağlı olmayan eski hesap (ör. önceden silinmiş kullanıcı) yeni hesap gibi ele alınır:
-    // yeni ad yazılır, davet ya da geçici şifre verilir. Başka okulda hesabı olan kişiye dokunulmaz.
-    const orphan = Boolean(user && !user.isSuperAdmin && (await membershipCount(user.id)) === 0);
-    const created = !user || orphan;
+    // yeni ad yazılır, davet ya da geçici şifre verilir. Başka okulda hesabı olan kişi yalnızca kendi onayıyla eklenir.
+    const orphan = Boolean(user && !user.isSuperAdmin && (await membershipCount(db, user.id)) === 0);
+    const permissions = body.role === 'editor' ? effectivePermissions('editor', body.permissions) : adminGrants(body.permissions);
+    if (user && !orphan) {
+      if (user.isSuperAdmin) throw badRequest(PLATFORM_MEMBER_ERROR);
+      const [mine] = await db.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.userId, user.id), eq(memberships.schoolId, req.ctx.schoolId)));
+      if (mine) throw conflict('Bu kullanıcı zaten okulunuzda kayıtlı.');
+      await requestJoin(app.deps, { user, schoolId: req.ctx.schoolId, school: req.ctx.school, role: body.role, permissions, teacherId: body.teacherId, createdBy: req.ctx.userId });
+      await audit(req, 'create', 'Kullanıcı onayı', user.id, `${body.fullName} (${email}) için onay istendi`);
+      // Üyelik henüz açılmadı: eski uygulama sürümleri de "eklendi" yerine "e-posta gönderildi" yazsın
+      return reply.status(202).send({ id: null, existingUser: false, awaitingConsent: true, invite: { inviteUrl: null, emailed: true } });
+    }
     // Davet yoksa ve şifre verilmediyse okunaklı geçici şifre üretilir (mobil uygulama) ve yanıtta bir kez döner
-    const generated = created && !body.invite && !body.password ? readablePassword() : null;
+    const generated = !body.invite && !body.password ? readablePassword() : null;
     if (orphan) {
       [user] = await db
         .update(users)
-        .set({ fullName: body.fullName, passwordHash: body.invite ? INVITE_PENDING : await hashPassword(body.password ?? generated!), mustChangePassword: !body.invite })
+        .set({ fullName: body.fullName, passwordHash: body.invite ? INVITE_PENDING : await hashPassword(body.password ?? generated!), mustChangePassword: !body.invite, openedBySchoolId: req.ctx.schoolId })
         .where(eq(users.id, user!.id))
         .returning();
       await db.delete(sessions).where(eq(sessions.userId, user!.id));
@@ -183,6 +190,7 @@ export async function memberRoutes(app: FastifyInstance) {
           passwordHash: body.invite ? INVITE_PENDING : await hashPassword(body.password ?? generated!),
           // Şifreyi yönetici verdi: kişi ilk girişte kendi şifresini belirler
           mustChangePassword: !body.invite,
+          openedBySchoolId: req.ctx.schoolId,
         })
         .returning();
     }
@@ -199,15 +207,14 @@ export async function memberRoutes(app: FastifyInstance) {
         userId: user!.id,
         schoolId: req.ctx.schoolId,
         role: body.role,
-        permissions: body.role === 'editor' ? effectivePermissions('editor', body.permissions) : body.role === 'admin' ? adminGrants(body.permissions) : [],
+        permissions,
         teacherId: body.teacherId ?? null,
         teacherLinkManual: Boolean(body.teacherId),
       })
       .returning();
     await audit(req, 'create', 'Kullanıcı', m!.id, `${body.fullName} (${email})`);
-    // Davet yalnızca yeni hesaplara gider; e-posta sistemde zaten kayıtlıysa kişi kendi şifresiyle girer
     const invite =
-      body.invite && created
+      body.invite
         ? await createInvite(app.deps, {
             userId: user!.id,
             schoolId: req.ctx.schoolId,
@@ -218,8 +225,7 @@ export async function memberRoutes(app: FastifyInstance) {
             createdBy: req.ctx.userId,
           })
         : null;
-    // E-posta sistemde zaten kayıtlıysa girilen geçici şifre kullanılmaz: panel bunu açıkça söyler
-    return reply.status(201).send({ id: m!.id, existingUser: !created, invite, ...(generated ? { password: generated } : {}) });
+    return reply.status(201).send({ id: m!.id, existingUser: false, invite, ...(generated ? { password: generated } : {}) });
   });
 
   /** Daveti yeniden gönderir (kişi henüz şifresini belirlemediyse): eski bağlantı geçersiz olur */
@@ -237,7 +243,10 @@ export async function memberRoutes(app: FastifyInstance) {
       createdBy: req.ctx.userId,
     });
     await audit(req, 'update', 'Kullanıcı daveti', m.membership.id, `${m.fullName} için davet yenilendi`);
-    return invite;
+    // Kişi başka okula da bağlıysa bağlantı yalnızca kendi e-postasına gider
+    if (await schoolControls(db, m.membership.userId, req.ctx.schoolId)) return invite;
+    if (!invite.emailed) throw badRequest('Davet e-postası gönderilemedi. Bu kişi başka bir okula da bağlı olduğu için bağlantı burada gösterilmez.');
+    return { inviteUrl: null, emailed: true };
   });
 
   app.patch(`${base}/:memberId`, assign, async (req) => {
@@ -289,11 +298,21 @@ export async function memberRoutes(app: FastifyInstance) {
 
   /**
    * Yönetici bir kullanıcının şifresini sıfırlar (unutulan şifre): yeni şifre verilmezse rastgele
-   * üretilir, kullanıcının bütün oturumları kapanır; istenirse e-postayla gönderilir.
+   * üretilir, kullanıcının bütün oturumları kapanır; istenirse e-postayla gönderilir. Yalnızca bu okulun açtığı ve başka
+   * okula bağlı olmayan hesapta böyledir; diğerlerinde şifre okula verilmez, kişiye sıfırlama bağlantısı gider.
    */
   app.post(`${base}/:memberId/password`, manage, async (req) => {
     const m = await loadMember(req);
     const body = parse(resetPasswordSchema, req.body ?? {});
+    if (!(await schoolControls(db, m.membership.userId, req.ctx.schoolId))) {
+      const sent = await sendResetLink(app.deps, { userId: m.membership.userId, schoolId: req.ctx.schoolId, email: m.email, fullName: m.fullName, createdBy: req.ctx.userId });
+      if (!sent) throw badRequest('Bu hesabı okulunuz açmadığı ya da kişi başka bir okula da bağlı olduğu için şifresini siz belirleyemezsiniz. Sıfırlama bağlantısı da e-postayla gönderilemedi; daha sonra yeniden deneyin.');
+      await audit(req, 'update', 'Kullanıcı şifresi', m.membership.id, `${m.fullName} için şifre sıfırlama bağlantısı gönderildi`);
+      const message = `${m.fullName} kişisine şifre sıfırlama bağlantısı e-postayla gönderildi. Hesabı okulunuz açmadığı ya da kişi başka bir okula da bağlı olduğu için şifreyi kendisi belirler.`;
+      // Eski uygulama sürümleri yanıtta şifre bekler; onlara boş şifre yerine durumu anlatan yazı gösterilir
+      if (!body.acceptsLink) throw conflict(message);
+      return { password: null, emailed: true, linkSent: true, email: m.email, fullName: m.fullName, message };
+    }
     if (body.password) checkPassword(body.password, [m.fullName, m.email, schoolFullName(req.ctx.school.name, req.ctx.school.settings?.schoolType)]);
     const password = body.password ?? readablePassword();
     await db.update(users).set({ passwordHash: await hashPassword(password), mustChangePassword: true }).where(eq(users.id, m.membership.userId));
@@ -318,7 +337,7 @@ export async function memberRoutes(app: FastifyInstance) {
     // Başka okulda hesabı yoksa kişinin hesabı da silinir (oturumlar, bildirimler, davetler birlikte gider):
     // aynı e-posta yeniden eklenince yeni ad ve yeni şifreyle açılır; gereksiz kişisel veri kalmaz (KVKK)
     const [u] = await db.select({ isSuperAdmin: users.isSuperAdmin }).from(users).where(eq(users.id, m.membership.userId));
-    if (u && !u.isSuperAdmin && (await membershipCount(m.membership.userId)) === 0) await db.delete(users).where(eq(users.id, m.membership.userId));
+    if (u && !u.isSuperAdmin && (await membershipCount(db, m.membership.userId)) === 0) await db.delete(users).where(eq(users.id, m.membership.userId));
     await audit(req, 'delete', 'Kullanıcı', m.membership.id, m.fullName);
     return reply.status(204).send();
   });
