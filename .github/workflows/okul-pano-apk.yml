@@ -78,6 +78,19 @@ jobs:
             echo "::warning::APP_KEYSTORE_BASE64 tanımlı değil: APK geliştirme anahtarıyla imzalandı"
           fi
 
+      - name: Gradle eklentilerini indir
+        # Eklenti deposu ara sıra yanıt vermiyor; derleme bu yüzden düşmesin diye yalnızca indirme yeniden denenir
+        working-directory: okul-pano/mobile/android
+        run: |
+          for n in 1 2 3 4 5 6; do
+            ./gradlew help --no-daemon --info > /tmp/gradle.log 2>&1 && exit 0
+            grep -iE "Could not (GET|HEAD|resolve)|status code|timed out|refused" /tmp/gradle.log | sort -u | head -10 || true
+            echo "Deneme $n olmadı, 90 saniye bekleniyor"
+            sleep 90
+          done
+          tail -40 /tmp/gradle.log
+          exit 1
+
       - name: APK derle
         working-directory: okul-pano/mobile/android
         env:

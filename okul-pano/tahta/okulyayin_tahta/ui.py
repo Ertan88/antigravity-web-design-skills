@@ -191,12 +191,12 @@ def draw_school_icon(cr, cx, cy, size, color):
     cr.restore()
 
 
-def draw_logo_badge(cr, bx, by, box, s, primary, logo):
-    """Panodaki logo kutusu: okul renginde zemin ve çerçeve, içinde logo (yoksa okul simgesi)"""
+def draw_logo_badge(cr, bx, by, box, logo):
+    """Logo kutusu: saydam cam (arka planın rengini alır, okulun görselinde de uyar), içinde logo (yoksa okul simgesi)"""
     rrect(cr, bx, by, box, box, box * 0.23)
-    cr.set_source_rgba(primary[0], primary[1], primary[2], 0.24)
+    cr.set_source_rgba(1, 1, 1, 0.10)
     cr.fill_preserve()
-    cr.set_source_rgba(primary[0], primary[1], primary[2], 0.35)
+    cr.set_source_rgba(1, 1, 1, 0.22)
     cr.set_line_width(1.5)
     cr.stroke()
     inner = box * 0.875
@@ -226,7 +226,7 @@ def draw_opening(cr, w, h, s, v, logo, progress):
     cr.paint()
     primary = hex_rgb(v.get("primary") or "#1f8bad")
     box = 150 * s
-    draw_logo_badge(cr, (w - box) / 2, h * 0.24, box, s, primary, logo)
+    draw_logo_badge(cr, (w - box) / 2, h * 0.24, box, logo)
     text(cr, tr_upper(v.get("school", "")), w / 2, h * 0.24 + box + 30 * s, 40 * s, weight=Pango.Weight.HEAVY, align="center", max_w=w - 200 * s)
     if v.get("schoolType"):
         mix = tuple(0.62 + 0.38 * c for c in primary)
@@ -252,12 +252,12 @@ def cairo_radial(cr, w, h):
 
 
 def draw_header(cr, w, s, pad, v, logo, live=None):
-    """Üst satır panodaki gibi: logo kutusu (96 px, köşeleri 22 px, okul renginde), büyük harfle okul adı ve türü.
+    """Üst satır panodaki gibi: logo kutusu (96 px, köşeleri 22 px, saydam), büyük harfle okul adı ve türü.
     Sağda saniyeli saat (derslik karekod kartının altında büyük yazılır)."""
     primary = hex_rgb(v.get("primary") or "#1f8bad")
     box = 96 * s
     bx, by = pad, pad - 8 * s
-    draw_logo_badge(cr, bx, by, box, s, primary, logo)
+    draw_logo_badge(cr, bx, by, box, logo)
     tx = bx + box + 20 * s
     tw = w - tx - 560 * s
     text(cr, tr_upper(v.get("school", "")), tx, by - 2 * s, 43 * s, weight=Pango.Weight.HEAVY, max_w=tw, spacing=-0.6 * s)
