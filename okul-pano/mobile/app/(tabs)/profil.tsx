@@ -228,7 +228,7 @@ export default function Menu() {
     });
   }
 
-  // Gruplar web paneliyle aynı ad ve sırada: Pano · Eğitim Planlaması · Personel · Öğrenci takibi · Mesleki eğitim ·
+  // Gruplar web paneliyle aynı ad ve sırada: Dijital Pano · Eğitim Planlaması · Personel · Öğrenci takibi · Mesleki eğitim ·
   // İletişim · Yönetim ve Ayarlar. Boş kalan grup görünmez.
   if (role !== 'platform') {
     const add = (title: string, items: (Item | false | undefined)[]) => {
@@ -244,7 +244,7 @@ export default function Menu() {
         { title: 'Ders programım', subtitle: 'Haftalık ders programı', icon: 'time-outline', to: '/programim' },
         { title: 'Nöbetlerim', subtitle: 'Bu hafta ve yerine görevlendirmeler', icon: 'shield-checkmark-outline', to: '/nobet' },
       ]);
-    add('Pano', [
+    add('Dijital Pano', [
       (can('announcements.approve') || can('leaves.manage')) && { title: 'Onaylar', subtitle: 'Onay bekleyen duyurular ve izinler', icon: 'checkmark-done-outline', to: '/onaylar' },
       (can('board.control') || can('screens.manage')) && { title: 'Panolar', subtitle: 'Açık / kapalı panolar, uzaktan komut', icon: 'tv-outline', to: '/panolar' },
       can('announcements.manage')
@@ -265,7 +265,6 @@ export default function Menu() {
         icon: 'clipboard-check',
         to: '/sinav-takvimi',
       },
-      can('schedule.manage') && { title: 'Zil saatleri', subtitle: 'Eğitim düzeni, günün zili, zil düzenleri', icon: 'notifications-outline', to: '/zil-saatleri' },
       !managerial && { title: 'Sınavlar ve etkinlikler', subtitle: 'Yaklaşan sınav ve etkinlikler', icon: 'school-outline', to: '/yaklasanlar' },
       { title: 'Çalışma takvimi', subtitle: 'Ders günleri, ara tatiller, bayramlar', icon: 'calendar-week', to: '/tatiller' },
     ]);
@@ -313,6 +312,7 @@ export default function Menu() {
         icon: 'people-outline',
         to: '/kullanicilar',
       },
+      can('schedule.manage') && { title: 'Zil saatleri', subtitle: 'Eğitim düzeni, günün zili, zil düzenleri', icon: 'notifications-outline', to: '/zil-saatleri' },
       // Okulun ayarları tek yerde (webdeki Genel Ayarlar); destek erişimi de buradaki Destek kategorisinde
       (can('settings.manage') || Boolean(internship.data?.manage)) && {
         title: 'Genel ayarlar',

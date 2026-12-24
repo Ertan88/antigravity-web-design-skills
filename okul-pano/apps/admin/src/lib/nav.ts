@@ -21,6 +21,7 @@ import {
   History,
   Library,
   LayoutDashboard,
+  LayoutList,
   Megaphone,
   MonitorSmartphone,
   Presentation,
@@ -43,6 +44,8 @@ export interface NavItem {
   permission?: Permission;
   /** Menüde sayı rozeti (ör. atanmamış boşluk sayısı); Layout hesaplar */
   badge?: 'coverOpen' | 'boardFaults';
+  /** Menü aramasında adın yanında aranan sözcükler */
+  keywords?: string;
   /** Bölümde tek satır kaldıysa gösterilecek ad (ör. paket kilitliyken "Akıllı Tahtalar") */
   soloLabel?: string;
   /** Paket özelliği: okulun paketinde yoksa menüde kilitli görünür, sayfa yerine tanıtım kartı açılır */
@@ -56,16 +59,22 @@ export interface NavItem {
   ) => boolean;
 }
 
+/** Menünün alt bölgesinin adı (menüde ve sayfa üst başlığında) */
+export const ADMIN_ZONE = 'Yönetim ve Ayarlar';
+
 export interface NavGroup {
   title: string;
   /** Ana bölüm sütunundaki simge */
   icon: LucideIcon;
+  /** Menünün alt bölgesi: "Yönetim ve Ayarlar" (yoksa üstteki "Günlük İşler") */
+  zone?: 'admin';
   items: NavItem[];
 }
 
 /**
- * Gruplar konuya göre (web ve mobilde aynı ad ve sıra): Pano · Akıllı Tahtalar · Eğitim Planlaması · Personel · Öğrenciler ·
- * Mesleki Eğitim · İletişim · Yönetim ve Ayarlar. Yetkisi olmayan kişide boş kalan grup görünmez.
+ * Menü iki bölgedir. Günlük İşler: Dijital Pano · Akıllı Tahtalar · Eğitim Planlaması · Personel · Öğrenci Takibi ·
+ * Mesleki Eğitim · İletişim. Yönetim ve Ayarlar: Kişiler ve Yetkiler · Tanımlamalar · Genel Ayarlar · Etkinlik Geçmişi.
+ * Yetkisi olmayan kişide boş kalan grup görünmez.
  */
 /** Mesleki eğitimde kişinin yeri (sunucudan, /internship/access) */
 export interface InternshipAccess {
@@ -101,17 +110,15 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    title: 'Pano',
+    title: 'Dijital Pano',
     icon: MonitorSmartphone,
     items: [
       { to: '/duyurular', label: 'Duyurular', icon: Megaphone, when: (_s, who) => who.can('announcements.manage') || Boolean(who.teacherId) },
-      { to: '/kayan-yazi', label: 'Kayan Yazı', icon: TextCursorInput, permission: 'ticker.manage' },
+      { to: '/etkinlikler', label: 'Etkinlik Takvimi', icon: CalendarDays, permission: 'highlights.manage' },
       { to: '/sinavlar', label: 'Sınav Sayacı', icon: GraduationCap, permission: 'exams.manage' },
       { to: '/basarilar', label: 'Başarılar', icon: Trophy, permission: 'highlights.manage' },
-      { to: '/etkinlikler', label: 'Etkinlik Takvimi', icon: CalendarDays, permission: 'highlights.manage' },
       { to: '/haftanin-kitabi', label: 'Haftanın Kitabı', icon: Library, permission: 'highlights.manage' },
-      { to: '/basliklar', label: 'Başlıklar', icon: Type, permission: 'labels.manage' },
-      { to: '/ekranlar', label: 'Panolar', icon: MonitorSmartphone, permission: 'screens.manage' },
+      { to: '/kayan-yazi', label: 'Kayan Yazı', icon: TextCursorInput, permission: 'ticker.manage' },
     ],
   },
   {
@@ -133,7 +140,6 @@ export const NAV: NavGroup[] = [
     icon: CalendarClock,
     items: [
       { to: '/ders-programi', label: 'Ders Programı ve Sınıflar', icon: CalendarClock, when: (_s, who) => who.can('schedule.manage') || Boolean(who.teacherId) },
-      { to: '/zil-saatleri', label: 'Zil Saatleri', icon: BellRing, permission: 'schedule.manage' },
       { to: '/sinav-takvimi', label: 'Sınav Takvimi', icon: ClipboardCheck },
       // Herkes görür; tatil ekleme Nöbet yetkisiyle, MEB takvimini düzeltme yalnızca platform yöneticisinde
       { to: '/tatil-takvimi', label: 'Çalışma Takvimi', icon: CalendarRange },
@@ -146,7 +152,7 @@ export const NAV: NavGroup[] = [
       { to: '/ogretmenler', label: 'Öğretmen Kadrosu', icon: Users, when: (_s, who) => who.can('directory.manage') || Boolean(who.teacherId) },
       { to: '/nobet', label: 'Nöbet Çizelgesi', icon: ShieldCheck, permission: 'duties.manage' },
       // İzinli öğretmenin boş dersleri ve nöbet yeri: atama, istatistik, sınıf geçmişi (boş sayısı rozetli)
-      { to: '/gorevlendirme', label: 'Boş Ders Görevleri', icon: CalendarCheck2, permission: 'duties.manage', badge: 'coverOpen' },
+      { to: '/gorevlendirme', label: 'Boş Ders Görevleri', keywords: 'görevlendirme izinli yerine ders', icon: CalendarCheck2, permission: 'duties.manage', badge: 'coverOpen' },
       { to: '/izinler', label: 'İzinli Öğretmenler', icon: UserMinus, permission: 'leaves.manage' },
       // Öğretmen kaydına bağlı herkes: izinli yerine girdiği dersler ve taşımalı görevleri
     ],
@@ -160,7 +166,6 @@ export const NAV: NavGroup[] = [
       { to: '/ayin-ogrencisi', feature: 'conduct', label: 'Ayın Öğrencisi', icon: Star, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
       { to: '/donem-gostergesi', feature: 'conduct', label: 'Dönem Göstergesi', icon: Gauge, when: (_s, who) => who.can('conduct.counsel') || Boolean(who.teacherId) },
       { to: '/rehberlik', feature: 'conduct', label: 'Rehberlik Uyarıları', icon: HeartHandshake, permission: 'conduct.counsel' },
-      { to: '/gozlem-kriterleri', feature: 'conduct', label: 'Gözlem Kriterleri', icon: ListChecks, permission: 'conduct.manage' },
     ],
   },
   {
@@ -207,13 +212,41 @@ export const NAV: NavGroup[] = [
       { to: '/yardim', label: 'Yardım', icon: HelpCircle },
     ],
   },
+  // Yönetim ve ayarlar bölgesi: ince ayırıcının altında; tek sayfalı bölümler doğrudan bağlantıdır
   {
-    title: 'Yönetim ve Ayarlar',
-    icon: Settings,
+    title: 'Kişiler ve Yetkiler',
+    icon: UserCog,
+    zone: 'admin',
     items: [
       // Dar yetki "Öğretmen hesabı açma" olan kişi yalnızca Kadro sekmesini görür
       { to: '/kullanicilar', label: 'Kişiler ve Yetkiler', icon: UserCog, when: (_s, who) => who.can('users.manage') || who.can('accounts.enroll') || who.can('roles.assign') },
-      { to: '/ayarlar', label: 'Genel Ayarlar', icon: Settings, when: (_s, who) => who.can('settings.manage') || Boolean(who.internship?.manage) },
+    ],
+  },
+  {
+    // Seyrek değişen tanımlar bir arada
+    title: 'Tanımlamalar',
+    icon: LayoutList,
+    zone: 'admin',
+    items: [
+      { to: '/ekranlar', label: 'Panolar', icon: MonitorSmartphone, keywords: 'ekran televizyon tv eşleştirme', permission: 'screens.manage' },
+      { to: '/basliklar', label: 'Kart Başlıkları', keywords: 'pano başlık ad', icon: Type, permission: 'labels.manage' },
+      { to: '/zil-saatleri', label: 'Zil Saatleri', icon: BellRing, permission: 'schedule.manage' },
+      { to: '/gozlem-kriterleri', feature: 'conduct', label: 'Gözlem Kriterleri', icon: ListChecks, permission: 'conduct.manage' },
+    ],
+  },
+  {
+    title: 'Genel Ayarlar',
+    icon: Settings,
+    zone: 'admin',
+    items: [
+      { to: '/ayarlar', label: 'Genel Ayarlar', icon: Settings, keywords: 'okul logo modül destek yedek kvkk görev dağılımı', when: (_s, who) => who.can('settings.manage') || Boolean(who.internship?.manage) },
+    ],
+  },
+  {
+    title: 'Etkinlik Geçmişi',
+    icon: History,
+    zone: 'admin',
+    items: [
       { to: '/gecmis', label: 'Etkinlik Geçmişi', icon: History, permission: 'users.manage' },
     ],
   },
@@ -232,7 +265,7 @@ export const inNavItem = (pathname: string, to: string) => pathname === to || (t
 /** Adrese karşılık gelen menü öğesi ve grubu (sayfa başlığındaki simge ve üst başlık için) */
 export function findNav(pathname: string): { group: string; item: NavItem } | null {
   const path = pathname.replace(/\/+$/, '') || '/';
-  for (const g of NAV) for (const item of g.items) if (item.to === path) return { group: g.title, item };
+  for (const g of NAV) for (const item of g.items) if (item.to === path) return { group: g.zone === 'admin' && g.items.length === 1 ? ADMIN_ZONE : g.title, item };
   return null;
 }
 

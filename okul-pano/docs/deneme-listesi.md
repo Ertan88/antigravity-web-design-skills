@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Sol menü: iki bölge, arama, daraltma
+
+- [ ] Üstte "Günlük İşler", ince çizginin altında "Yönetim ve Ayarlar"; Tanımlamalar'da Panolar, Kart Başlıkları, Zil Saatleri, Gözlem Kriterleri.
+- [ ] Ctrl+K aramayı açıyor; "görevlendirme" yazınca Boş Ders Görevleri çıkıyor, Enter açıyor, Esc temizliyor.
+- [ ] Menü daraltılınca simgeler kalıyor; üstüne gelince ad, bölüme tıklayınca sayfaları çıkıyor. Yenileyince dar kalıyor.
+- [ ] Aynı gün bir derse görevlendirilen öğretmen, sonraki boş derslerde görev almayanların arkasında öneriliyor.
+
 ## Akıllı tahta sayfaları sol menüde
 
 - [ ] Sol menüde Akıllı Tahtalar altında Tahtalar, Arızalar, Toplu İşler, Geçmiş, Kullanım ve Ayarlar açılıyor; sayfanın üstünde sekme yok.

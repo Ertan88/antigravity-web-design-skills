@@ -80,6 +80,8 @@ describe('izinli öğretmen yerine görevlendirme', () => {
     expect((await owner.post(path('covers'), { date: DATE, periodNo: 2, classGroupId: C['10-A'], teacherId: T.Cem })).statusCode).toBe(400);
     sentPushes.length = 0;
     expectStatus(await owner.post(path('covers'), { date: DATE, periodNo: 2, classGroupId: C['10-A'], teacherId: T.Burak }), 201);
+    // O gün görev alan nöbetçi, sonraki boş derste görev almayanın arkasında önerilir
+    expect((await day()).lessons[1]!.candidates.map((c) => c.fullName)).toEqual(['Deniz Ak', 'Burak Demir']);
     expectStatus(await owner.post(path('covers'), { date: DATE, periodNo: 3, classGroupId: C['10-A'], teacherId: T.Burak }), 201);
     await new Promise((r) => setTimeout(r, 30));
     expect(sentPushes.filter((p) => p.to.includes(BURAK_TOKEN)).map((p) => p.message.title)).toEqual(['Derse görevlendirildiniz', 'Derse görevlendirildiniz']);

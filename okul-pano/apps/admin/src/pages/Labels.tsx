@@ -40,7 +40,7 @@ export function Labels() {
   return (
     <div>
       <PageHeader
-        title="Başlıklar"
+        title="Kart başlıkları"
         description="Panodaki kartların ve paneldeki sekmelerin adlarını okulunuzda kullanılan adlarla değiştirin. Boş bıraktığınız başlık varsayılan adla görünür."
       />
       <Card className="divide-y divide-slate-100">

@@ -93,6 +93,9 @@ export async function coverDay(deps: AppDeps, school: School, date: string, toda
   const absent = new Set(ctx.leaves.filter((l) => l.startDate <= date && l.endDate >= date).map((l) => l.teacherId));
   const unavailable = new Set([...absent, ...pendingLeaves.map((l) => l.teacherId)]);
   const monthCount = new Map(monthRows.map((r) => [r.teacherId, r.n]));
+  // O gün zaten görev alan öğretmen, almayanların arkasında önerilir
+  const dayCount = new Map<string, number>();
+  for (const c of covers) if (c.teacherId) dayCount.set(c.teacherId, (dayCount.get(c.teacherId) ?? 0) + 1);
   // O gün nöbetçi olanlar (izinli değilse) ve izinli yerine nöbete görevlendirilenler
   const onDuty = new Set([...day.entries.filter((e) => !e.onLeave).map((e) => e.teacherId), ...day.entries.flatMap((e) => (e.substitute ? [e.substitute.teacherId] : []))]);
   const lessonsToday = ctx.lessons.filter((l) => l.weekday === weekday);
@@ -129,6 +132,7 @@ export async function coverDay(deps: AppDeps, school: School, date: string, toda
   /**
    * O ders saatine önerilenler: o gün okulda olan (nöbetçi ya da ilk ve son dersinin arasında boş saati olan),
    * izinli değil, o saatte dersi yok, başka bir boş derse görevli değil. Bütün günü boş olan öğretmen önerilmez.
+   * Sıra: o gün en az görev alan, nöbetçi, o ay en az görev alan, alfabetik.
    */
   const candidatesFor = (periodNo: number, classGroupId: string): CoverCandidate[] => {
     const teaching = new Set(lessonsToday.filter((l) => l.periodNo === periodNo && l.teacherId).map((l) => l.teacherId!));
@@ -137,7 +141,7 @@ export async function coverDay(deps: AppDeps, school: School, date: string, toda
       .filter((t) => activeIds.has(t.id) && !unavailable.has(t.id) && !teaching.has(t.id) && !covering.has(t.id))
       .filter((t) => onDuty.has(t.id) || inSchoolAt(t.id, periodNo, classGroupId))
       .map((t) => ({ teacherId: t.id, fullName: t.fullName, onDuty: onDuty.has(t.id), monthCount: monthCount.get(t.id) ?? 0 }))
-      .sort((a, b) => Number(b.onDuty) - Number(a.onDuty) || a.monthCount - b.monthCount || trCompare(a.fullName, b.fullName));
+      .sort((a, b) => (dayCount.get(a.teacherId) ?? 0) - (dayCount.get(b.teacherId) ?? 0) || Number(b.onDuty) - Number(a.onDuty) || a.monthCount - b.monthCount || trCompare(a.fullName, b.fullName));
   };
 
   const slots = holiday
