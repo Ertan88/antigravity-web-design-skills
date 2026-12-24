@@ -1,3 +1,4 @@
+import { formatPhone } from '@okulpano/shared';
 import { ExcelImportDialog, type ImportPreview } from '../../components/ExcelImportDialog.tsx';
 import { Toggle } from '../../components/ui.tsx';
 import { useSchoolPath } from '../../lib/data.ts';
@@ -38,7 +39,7 @@ export function ImportDialog({ file, onClose }: { file: File | null; onClose: ()
         { header: 'Görev', cell: (r) => r.title ?? '—', value: (r) => r.title },
         // e-Okul PDF'inde e-posta ve telefon yoktur: bütün satırlarda boşsa sütun gösterilmez
         { header: 'E-posta', cell: (r) => r.email ?? '—', value: (r) => r.email },
-        { header: 'Telefon', cell: (r) => r.phone ?? '—', value: (r) => r.phone },
+        { header: 'Telefon', cell: (r) => formatPhone(r.phone) || '—', value: (r) => r.phone },
       ]}
       stats={(p) => [
         { label: 'Yeni öğretmen', value: p.totals.new, tone: 'green' },

@@ -1,5 +1,5 @@
 import { backupConfig } from '../lib/platformBackup.ts';
-import { DPA_DATE, DPA_PATH, DPA_VERSION, faqFor } from '@okulpano/shared';
+import { DPA_DATE, DPA_PATH, DPA_VERSION, faqFor, formatPhone, PHONE_TEMPLATE } from '@okulpano/shared';
 import type { Env } from '../env.ts';
 
 /*
@@ -347,7 +347,7 @@ export function contactPage(i: SiteInfo): string {
   const roles = ['Müdür', 'Müdür yardımcısı', 'Öğretmen', 'Kurum yöneticisi', 'Diğer'];
   const alt: string[] = [];
   alt.push(i.email ? `E-posta: <a href="mailto:${esc(i.email)}">${esc(i.email)}</a>` : 'E-posta: <span class="ph">iletişim e-postası</span>');
-  alt.push(i.phone ? `Telefon ve WhatsApp: <a href="${telHref(i.phone)}">${esc(i.phone)}</a> · <a href="${waHref(i.phone)}" rel="noopener">WhatsApp’tan yaz</a>` : 'Telefon ve WhatsApp: <span class="ph">telefon</span>');
+  alt.push(i.phone ? `Telefon ve WhatsApp: <a href="${telHref(i.phone)}">${esc(formatPhone(i.phone))}</a> · <a href="${waHref(i.phone)}" rel="noopener">WhatsApp’tan yaz</a>` : 'Telefon ve WhatsApp: <span class="ph">telefon</span>');
   const body = `<div class="wrap contact">
   <div class="center"><div class="kick">İletişim</div><h1 style="margin-top:10px;font-size:clamp(32px,4.4vw,46px)">Bize yazın</h1><p class="lead" style="margin-top:10px">Konuyu seçin, gerisini birlikte halledelim. Okul günlerinde en geç bir iş günü içinde dönüyoruz.</p></div>
   <form data-contact novalidate>
@@ -361,7 +361,7 @@ export function contactPage(i: SiteInfo): string {
         <div class="field"><label for="f-school">Okul ya da kurum adı</label><input id="f-school" name="school" required maxlength="200" autocomplete="organization"></div>
         <div class="field"><label for="f-city">İl / ilçe</label><input id="f-city" name="city" required maxlength="120" placeholder="Ör. Ankara / Çankaya"></div>
         <div class="field"><label for="f-email">E-posta</label><input id="f-email" name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email"></div>
-        <div class="field"><label for="f-phone">Telefon <span class="opt">(isteğe bağlı)</span></label><input id="f-phone" name="phone" type="tel" maxlength="30" autocomplete="tel" inputmode="tel"></div>
+        <div class="field"><label for="f-phone">Telefon <span class="opt">(isteğe bağlı)</span></label><input id="f-phone" name="phone" type="tel" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="${PHONE_TEMPLATE}"></div>
         <fieldset class="times wide"><legend>Size uygun zaman <span class="opt">(isteğe bağlı)</span></legend>${times.map((t) => `<label><input type="radio" name="time" value="${t}"><span>${t}</span></label>`).join('')}</fieldset>
         <div class="field wide"><label for="f-message">Mesajınız</label><textarea id="f-message" name="message" required maxlength="3000" placeholder="Okulunuzda kaç pano olacak, neye ihtiyacınız var?"></textarea></div>
       </div>

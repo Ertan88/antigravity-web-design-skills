@@ -1,4 +1,4 @@
-import { errorText } from '@okulpano/shared';
+import { errorText, maskPhone, PHONE_TEMPLATE, phoneProblem } from '@okulpano/shared';
 import { useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, View, type TextInputProps } from 'react-native';
 import { centeredText, Text, TextInput } from '../text.tsx';
@@ -9,6 +9,25 @@ import { FocusRevealContext, type InputRef, FieldChainContext, noopSubscribe, ze
 import { Card, T } from './basics.tsx';
 import { styles } from './styles.ts';
 import { Toggle } from './controls.tsx';
+
+/** Telefon kutusu: yazarken şablona oturur, kutudan çıkınca eksik ya da yanlış numara uyarısı verir */
+export function PhoneField({ label, value, onChange, template = PHONE_TEMPLATE }: { label: string; value: string; onChange: (v: string) => void; template?: string }) {
+  const [left, setLeft] = useState(false);
+  return (
+    <Field
+      label={label}
+      value={value}
+      onChangeText={(v) => onChange(maskPhone(v))}
+      keyboardType="phone-pad"
+      autoComplete="off"
+      placeholder={template}
+      maxLength={30}
+      error={left ? phoneProblem(value) : null}
+      onFocus={() => setLeft(false)}
+      onBlur={() => setLeft(true)}
+    />
+  );
+}
 
 export function Field({ label, error, help, ...input }: TextInputProps & { label: string; error?: string | null; help?: string }) {
   const reveal = useContext(FocusRevealContext);

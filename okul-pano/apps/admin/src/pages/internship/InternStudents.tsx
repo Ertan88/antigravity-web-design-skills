@@ -1,5 +1,5 @@
 import { DateInput } from '../../components/pickers.tsx';
-import { compareClassNames, errorText, INTERN_END_REASON_KEYS, INTERN_END_REASONS, type InternEndReason, MONTH_NAMES } from '@okulpano/shared';
+import { compareClassNames, errorText, formatPhone, INTERN_END_REASON_KEYS, INTERN_END_REASONS, type InternEndReason, MONTH_NAMES } from '@okulpano/shared';
 import { classLabel } from '../../lib/classLabel.ts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -263,7 +263,7 @@ function InternRecordDialog({ student, onClose, onMove }: { student: Intern | nu
                       ['Koordinatör öğretmen', r.business.coordinatorName ?? 'Seçilmedi'],
                       ['İşletme yetkilisi', r.business.contactName],
                       ['Usta öğretici', r.business.trainerName],
-                      ['Telefon', r.business.phone],
+                      ['Telefon', formatPhone(r.business.phone) || null],
                     ] as [string, string | null | undefined][]
                   ).map(([label, value]) => (
                     <div key={label} className="flex gap-1.5">

@@ -1,4 +1,4 @@
-import { errorText, normalizeName } from '@okulpano/shared';
+import { errorText, formatPhone, normalizeName, phoneProblem } from '@okulpano/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -8,7 +8,7 @@ import { useSchoolQuery } from '../src/data.ts';
 import { Sheet, SheetScroll } from '../src/sheet.tsx';
 import { Text } from '../src/text.tsx';
 import { colors, radius, font } from '../src/theme.ts';
-import { Avatar, Badge, Button, Card, Chip, confirm, EditIconButton, Empty, ErrorNote, Field, Icon, Loading, Screen, T, ToggleRow } from '../src/ui.tsx';
+import { Avatar, Badge, Button, Card, Chip, confirm, EditIconButton, Empty, ErrorNote, Field, Icon, Loading, PhoneField, Screen, T, ToggleRow } from '../src/ui.tsx';
 
 /** Kadrodaki öğretmen (iletişim bilgileri yalnızca kadro ya da kullanıcı yönetimi yetkisi olana dolu gelir) */
 interface Teacher {
@@ -139,7 +139,7 @@ function EditSheet({ teacher, branches, titles, onClose }: { teacher: Teacher | 
     branchId: teacher?.branchId ?? null,
     titleId: teacher?.titleId ?? null,
     email: teacher?.email ?? '',
-    phone: teacher?.phone ?? '',
+    phone: formatPhone(teacher?.phone),
     isActive: teacher?.isActive ?? true,
   });
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
@@ -150,6 +150,8 @@ function EditSheet({ teacher, branches, titles, onClose }: { teacher: Teacher | 
 
   const save = async () => {
     if (form.fullName.trim().length < 2) return setError('Ad soyad gerekli.');
+    const badPhone = phoneProblem(form.phone);
+    if (badPhone) return setError(badPhone);
     setBusy('save');
     setError(null);
     try {
@@ -198,7 +200,7 @@ function EditSheet({ teacher, branches, titles, onClose }: { teacher: Teacher | 
         <OptionPicker label="Branş" empty="Branş yok" value={form.branchId} options={branches} onChange={(v) => set('branchId', v)} />
         <OptionPicker label="Görev" empty="Görev yok" value={form.titleId} options={titles} onChange={(v) => set('titleId', v)} />
         <Field label="E-posta (isteğe bağlı)" value={form.email} onChangeText={(v) => set('email', v)} keyboardType="email-address" autoCapitalize="none" />
-        <Field label="Telefon (isteğe bağlı)" value={form.phone} onChangeText={(v) => set('phone', v)} keyboardType="phone-pad" />
+        <PhoneField label="Telefon (isteğe bağlı)" value={form.phone} onChange={(v) => set('phone', v)} />
         <ToggleRow label="Aktif" description="Pasif öğretmen nöbet, ders programı ve hesap açmada seçilmez." value={form.isActive} onChange={(v) => set('isActive', v)} />
       </SheetScroll>
       {error && (

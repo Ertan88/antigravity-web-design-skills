@@ -10,6 +10,14 @@ import type { Ctx } from './context.ts';
 export function businessesRoutes(app: FastifyInstance, ctx: Ctx) {
   const { deps, db, base, member, manage } = ctx;
 
+  /** Gönderilen numara kayıttakiyle aynıysa onu döndürür: eski yazım (ör. dahili eklenmiş) başka alanların kaydını engellemez */
+  const samePhone = async (req: FastifyRequest, id: string): Promise<string | null> => {
+    const sent = (req.body as { phone?: unknown } | null)?.phone;
+    if (typeof sent !== 'string' || !sent.trim()) return null;
+    const [row] = await db.select({ phone: businesses.phone }).from(businesses).where(and(eq(businesses.id, id), eq(businesses.schoolId, req.ctx.schoolId)));
+    return row?.phone === sent.trim() ? row.phone : null;
+  };
+
   /* ---------- İşletmeler ---------- */
 
   app.get(`${base}/businesses`, member, async (req) => {
@@ -80,7 +88,9 @@ export function businessesRoutes(app: FastifyInstance, ctx: Ctx) {
   app.patch(`${base}/businesses/:id`, manage, async (req) => {
     requireModule(req);
     const id = idParam(req);
-    const body = parse(businessSchema.partial(), req.body);
+    const old = await samePhone(req, id);
+    const body = parse(businessSchema.partial(), old ? { ...(req.body as object), phone: null } : req.body);
+    if (old) body.phone = old;
     if (body.coordinatorTeacherId) await checkTeacher(req, body.coordinatorTeacherId);
     if (body.areaId) {
       const [b] = await db.select({ id: teacherBranches.id }).from(teacherBranches).where(and(eq(teacherBranches.id, body.areaId), eq(teacherBranches.schoolId, req.ctx.schoolId)));
@@ -114,7 +124,9 @@ export function businessesRoutes(app: FastifyInstance, ctx: Ctx) {
     const s = await scope(deps, req);
     const id = idParam(req);
     if (!s.canEdit(id)) throw forbidden('Yalnızca koordinatör olduğunuz işletmenin bilgilerini düzenleyebilirsiniz.');
-    const body = parse(businessInfoSchema, req.body);
+    const old = await samePhone(req, id);
+    const body = parse(businessInfoSchema, old ? { ...(req.body as object), phone: null } : req.body);
+    if (old) body.phone = old;
     const [row] = await db
       .update(businesses)
       .set({ ...body, updatedAt: new Date() })

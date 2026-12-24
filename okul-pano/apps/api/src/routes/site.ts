@@ -1,3 +1,4 @@
+import { formatPhone, optionalPhone } from '@okulpano/shared';
 import fastifyStatic from '@fastify/static';
 import { and, desc, eq, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -20,7 +21,7 @@ const contactSchema = z.object({
   school: z.string().trim().min(2, 'Okul ya da kurum adını yazın.').max(200),
   city: z.string().trim().min(2, 'İl ve ilçeyi yazın.').max(120),
   email: z.string().trim().max(200).pipe(z.email('Geçerli bir e-posta adresi yazın.')),
-  phone: z.string().trim().max(30).nullish().transform((v) => v || null),
+  phone: optionalPhone.transform((v) => v ?? null),
   time: z.string().trim().max(60).nullish().transform((v) => v || null),
   message: z.string().trim().min(5, 'Mesajınızı yazın.').max(3000),
   consent: z.literal(true, { error: 'Aydınlatma metnini okuduğunuzu onaylayın.' }),
@@ -108,7 +109,7 @@ export async function siteRoutes(app: FastifyInstance) {
           `Okul / kurum: ${body.school}`,
           `İl / ilçe: ${body.city}`,
           `E-posta: ${body.email}`,
-          `Telefon: ${body.phone ?? '-'}`,
+          `Telefon: ${formatPhone(body.phone) || '-'}`,
           `Uygun zaman: ${body.time ?? '-'}`,
           '',
           body.message,

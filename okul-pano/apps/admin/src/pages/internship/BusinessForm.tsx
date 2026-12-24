@@ -1,8 +1,9 @@
 import { errorText } from '@okulpano/shared';
-import { businessSchema, trCompare } from '@okulpano/shared';
+import { businessSchema, formatPhone, PHONE_TEMPLATE_ANY, trCompare } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '../../components/Toast.tsx';
+import { PhoneField } from '../../components/PhoneInput.tsx';
 import { Alert, Button, Field, Input, Modal, Select, Textarea } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
@@ -64,7 +65,7 @@ export function BusinessForm({
             contactName: b.contactName ?? "",
             trainerName: b.trainerName ?? "",
             formSigner: b.formSigner ?? "contact",
-            phone: b.phone ?? "",
+            phone: formatPhone(b.phone),
             email: b.email ?? "",
             address: b.address ?? "",
             notes: b.notes ?? "",
@@ -77,8 +78,12 @@ export function BusinessForm({
   }, [editing]);
   const save = useMutation({
     mutationFn: () => {
+      // Dokunulmamış eski numara (ör. dahili yazılmış) başka alanların kaydını engellemez
+      const old = isNew ? null : (editing as Business).phone;
+      const samePhone = old !== null && form.phone === formatPhone(old);
       const parsed = businessSchema.safeParse({
         ...form,
+        phone: samePhone ? "" : form.phone,
         areaId: form.areaId || null,
         coordinatorTeacherId: form.coordinatorTeacherId || null,
       });
@@ -86,7 +91,7 @@ export function BusinessForm({
         throw new Error(
           parsed.error.issues[0]?.message ?? "Bilgileri kontrol edin.",
         );
-      const body = parsed.data;
+      const body = samePhone ? { ...parsed.data, phone: old } : parsed.data;
       if (isNew) return api(path, { method: "POST", body });
       const id = (editing as Business).id;
       if (infoOnly) {
@@ -294,16 +299,12 @@ export function BusinessForm({
               </Select>
             )}
           </Field>
-          <Field label="Telefon">
-            {(id) => (
-              <Input
-                id={id}
-                value={form.phone}
-                onChange={set("phone")}
-                inputMode="tel"
-              />
-            )}
-          </Field>
+          <PhoneField
+            label="Telefon"
+            template={PHONE_TEMPLATE_ANY}
+            value={form.phone}
+            onChange={(phone) => setForm((f) => ({ ...f, phone }))}
+          />
           <Field label="E-posta">
             {(id) => (
               <Input

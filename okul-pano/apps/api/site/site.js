@@ -193,8 +193,35 @@
       msg.textContent = text;
       msg.focus();
     };
+    // Telefon şablonu: 0532 123 45 67 (asıl denetim sunucuda; kurallar packages/shared/src/tel.ts ile aynı)
+    var tel = form.querySelector('input[name=phone]');
+    var digits = function (v) {
+      var d = v.replace(/\D/g, '').replace(/^0+/, '');
+      return d.length > 2 && d.indexOf('90') === 0 ? d.slice(2).replace(/^0+/, '') : d;
+    };
+    var foreign = function (v) { return /^\s*\+/.test(v) && !/^(9|90.*)?$/.test(v.replace(/\D/g, '')); };
+    var maskPhone = function (v) {
+      var t = v.replace(/[^\d+]/g, '');
+      if (/^\+(9|90)?$/.test(t)) return t;
+      if (foreign(t)) return '+' + t.replace(/\D/g, '').slice(0, 15);
+      var d = digits(t);
+      if (!d) return t ? '0' : '';
+      var parts = d.indexOf('444') === 0 ? [d.slice(0, 3), d.slice(3, 4), d.slice(4, 7)] : [('0' + d).slice(0, 4), d.slice(3, 6), d.slice(6, 8), d.slice(8, 10)];
+      return parts.filter(Boolean).join(' ');
+    };
+    var phoneOk = function (v) {
+      var d = digits(v);
+      return !v.trim() || (foreign(v) ? /^\+[1-9]\d{7,14}$/.test(v) : /^444\d{4}$/.test(d) || (/^[2-58]\d{9}$/.test(d) && d.indexOf('444') !== 0));
+    };
+    tel.addEventListener('input', function () {
+      tel.setCustomValidity('');
+      // Ortadan düzeltirken imleç yerinde kalsın diye yalnızca sonda yazarken biçimlenir; kutudan çıkınca tamamı
+      if (tel.selectionStart === tel.value.length) tel.value = maskPhone(tel.value);
+    });
+    tel.addEventListener('blur', function () { tel.value = maskPhone(tel.value); });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      tel.setCustomValidity(phoneOk(tel.value) ? '' : 'Telefon numarasını eksiksiz yazın (0XXX XXX XX XX)');
       if (!form.reportValidity()) return;
       var data = new FormData(form);
       var body = {

@@ -1,4 +1,4 @@
-import { passwordProblem, DPA_PATH, SCHOOL_TYPE_OPTIONS, errorText } from '@okulpano/shared';
+import { passwordProblem, phoneProblem, DPA_PATH, SCHOOL_TYPE_OPTIONS, errorText } from '@okulpano/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, CheckCircle2, MailCheck } from '../components/icons.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrandMark, BrandName } from '../components/Brand.tsx';
 import { PlaceSelect } from '../components/PlaceSelect.tsx';
 import { PasswordRules } from '../components/PasswordRules.tsx';
+import { PhoneField } from '../components/PhoneInput.tsx';
 import { Alert, Button, Field, Input, PasswordInput, Select, Spinner } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -97,6 +98,8 @@ export function Signup() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const badPhone = phoneProblem(form.phone);
+    if (badPhone) return setError(badPhone);
     setBusy(true);
     setError(null);
     try {
@@ -204,7 +207,7 @@ export function Signup() {
           <Field label="Ad soyad">{(id) => <Input id={id} required minLength={3} maxLength={80} value={form.ownerName} onChange={set('ownerName')} autoComplete="name" />}</Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="E-posta">{(id) => <Input id={id} type="email" required value={form.email} onChange={set('email')} autoComplete="email" />}</Field>
-            <Field label="Telefon">{(id) => <Input id={id} type="tel" required value={form.phone} onChange={set('phone')} autoComplete="tel" placeholder="05xx xxx xx xx" />}</Field>
+            <PhoneField label="Telefon" required value={form.phone} onChange={(phone) => setForm((f) => ({ ...f, phone }))} />
           </div>
           <Field label="Şifre" help="Mobil uygulamaya da bu şifreyle girersiniz.">
             {(id) => <PasswordInput id={id} required minLength={8} value={form.password} onChange={set('password')} autoComplete="new-password" />}

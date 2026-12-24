@@ -3,6 +3,14 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Telefon numarası şablonu (mobil 1.54.82)
+
+- [ ] Kayıt, Öğretmen Kadrosu ve İşletmeler formlarında (panel ve uygulama) numara yazarken "0532 123 45 67" biçimine kendiliğinden giriyor; "532…" ya da "+90…" ile başlamak da olur.
+- [ ] Eksik ya da yanlış numarada kutudan çıkınca uyarı çıkıyor ve kayıt yapılmıyor. İsteğe bağlı alanlar boş bırakılabiliyor.
+- [ ] İşletmede sabit hat, 0850 ve 444'lü numara giriliyor. Dahili yazılmış eski bir işletmede numaraya dokunmadan başka bilgi kaydediliyor.
+- [ ] Sitedeki iletişim formunda da aynı şablon ve denetim var.
+- [ ] Numaralar işletme ayrıntısında, öğrenci penceresinde, Abonelikler › Ayrıntı'da, Excel'de ve devam çizelgesi formunda aralıklı görünüyor.
+
 ## Platform › Abonelikler: il, ilçe ve Ayrıntı
 
 - [ ] Ayrıntı'da "İl" okulun gerçek ilini, altındaki "İlçe" ilçesini gösteriyor (panodaki hava durumu yeri ilçe olsa bile). Mobil Abonelikler listesinde de il doğru.

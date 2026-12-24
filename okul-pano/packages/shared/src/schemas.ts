@@ -1,3 +1,4 @@
+import { optionalPhone, toPhone } from './phone.ts';
 import { passwordProblem } from './password.ts';
 import { BOARD_MODULES } from './layout.ts';
 import { isDistrictOf, isProvince } from './turkeyPlaces.ts';
@@ -33,16 +34,6 @@ export const optionalEmail = z
   .max(160)
   .transform((v) => v.toLowerCase())
   .pipe(z.union([z.literal(''), z.email('Geçerli bir e-posta girin')]))
-  .transform((v) => v || null)
-  .nullable()
-  .optional();
-/** İsteğe bağlı telefon: yalnızca rakam ve +; 10–13 hane (0 ile ya da +90 ile) */
-export const optionalPhone = z
-  .string()
-  .trim()
-  .max(30)
-  .transform((v) => v.replace(/[^\d+]/g, ''))
-  .pipe(z.union([z.literal(''), z.string().regex(/^\+?\d{10,13}$/, 'Geçerli bir telefon numarası girin')]))
   .transform((v) => v || null)
   .nullable()
   .optional();
@@ -431,11 +422,7 @@ export const signupSchema = z
     schoolType: required('Okul türü', 80, 2),
     ownerName: required('Ad soyad', 80, 3),
     email: z.email('Geçerli bir e-posta girin'),
-    phone: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/[^\d+]/g, ''))
-      .pipe(z.string().regex(/^\+?\d{10,13}$/, 'Geçerli bir telefon numarası girin')),
+    phone: z.string().trim().max(30).transform(toPhone),
     password: accountPassword,
     kvkk: z.literal(true, { error: 'Aydınlatma metnini onaylayın' }),
     /** Veri İşleme Sözleşmesi okul adına kabul edilir (sürümü sunucu yazar) */

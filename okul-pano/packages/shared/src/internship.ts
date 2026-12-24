@@ -1,6 +1,7 @@
 import { isInternshipSubject } from './internshipSubject.ts';
 import { z } from 'zod';
 import { isoWeekday } from './schoolDay.ts';
+import { optionalPhone } from './phone.ts';
 
 /*
  * İşletmelerde mesleki eğitim devam çizelgesi. Her gün iki bölümdür: öğleden önce (am) ve öğleden sonra (pm); her
@@ -265,7 +266,7 @@ const optionalText = (max: number) =>
 
 export const businessSchema = z.object({
   name: z.string().trim().min(1, 'İşletme adı gerekli').max(120),
-  phone: optionalText(30),
+  phone: optionalPhone.transform((v) => v ?? null),
   address: optionalText(300),
   /** İşletme yetkilisi */
   contactName: optionalText(120),

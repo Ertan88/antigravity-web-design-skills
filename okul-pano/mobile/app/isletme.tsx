@@ -1,4 +1,4 @@
-import { errorText, INTERN_END_REASONS, type InternEndReason } from "@okulpano/shared";
+import { errorText, formatPhone, INTERN_END_REASONS, PHONE_TEMPLATE_ANY, phoneProblem, type InternEndReason } from "@okulpano/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useState } from "react";
@@ -32,6 +32,7 @@ import {
   Empty,
   ErrorNote,
   Field,
+  PhoneField,
   ListRow,
   Loading,
   Screen,
@@ -83,12 +84,12 @@ const INFO_FIELDS: {
   key: InfoKey;
   label: string;
   multiline?: boolean;
-  keyboard?: "phone-pad" | "email-address";
+  keyboard?: "email-address";
 }[] = [
   { key: "name", label: "İşletme adı" },
   { key: "contactName", label: "İşletme yetkilisi" },
   { key: "trainerName", label: "Usta öğretici / eğitici personel" },
-  { key: "phone", label: "Telefon", keyboard: "phone-pad" },
+  { key: "phone", label: "Telefon" },
   { key: "email", label: "E-posta", keyboard: "email-address" },
   { key: "address", label: "Adres", multiline: true },
   { key: "notes", label: "Notlar", multiline: true },
@@ -516,7 +517,7 @@ function InfoRows({ b }: { b: Business }) {
     ["İşletme yetkilisi", b.contactName, null],
     ["Usta öğretici", b.trainerName, null],
     ["Formları imzalayan", b.formSigner === "trainer" ? `Usta öğretici${b.trainerName ? ` (${b.trainerName})` : ""}` : `İşletme yetkilisi${b.contactName ? ` (${b.contactName})` : ""}`, null],
-    ["Telefon", b.phone, "tel"],
+    ["Telefon", formatPhone(b.phone) || null, "tel"],
     ["E-posta", b.email, "mail"],
     ["Adres", b.address, "map"],
     ["Notlar", b.notes, null],
@@ -587,7 +588,7 @@ function InfoSheet({
   const [form, setForm] = useState<Record<InfoKey, string>>(
     () =>
       Object.fromEntries(
-        INFO_FIELDS.map((f) => [f.key, business?.[f.key] ?? ""]),
+        INFO_FIELDS.map((f) => [f.key, f.key === "phone" ? formatPhone(business?.phone) : (business?.[f.key] ?? "")]),
       ) as Record<InfoKey, string>,
   );
   const [signer, setSigner] = useState<"contact" | "trainer">(business?.formSigner ?? "contact");
@@ -595,11 +596,16 @@ function InfoSheet({
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
     if (!form.name.trim()) return setError("İşletme adı gerekli.");
+    // Dokunulmamış eski numara (ör. dahili yazılmış) başka alanların kaydını engellemez
+    const samePhone = Boolean(business) && form.phone === formatPhone(business?.phone);
+    const badPhone = samePhone ? null : phoneProblem(form.phone);
+    if (badPhone) return setError(badPhone);
     setBusy(true);
     setError(null);
     try {
       const body = {
         ...Object.fromEntries(INFO_FIELDS.map((f) => [f.key, form[f.key].trim() || null])),
+        ...(samePhone ? { phone: business?.phone ?? null } : {}),
         formSigner: signer,
       };
       if (business)
@@ -635,7 +641,9 @@ function InfoSheet({
         style={{ maxHeight: 440 }}
         contentContainerStyle={{ gap: 10 }}
       >
-        {INFO_FIELDS.map((f) => (
+        {INFO_FIELDS.map((f) => f.key === "phone" ? (
+          <PhoneField key={f.key} label={f.label} template={PHONE_TEMPLATE_ANY} value={form.phone} onChange={(phone) => setForm((x) => ({ ...x, phone }))} />
+        ) : (
           <Field
             key={f.key}
             label={f.label}

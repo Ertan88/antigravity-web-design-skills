@@ -19,6 +19,7 @@ import {
   trDate,
   weekVisitDate,
   type InternCell,
+  formatPhone,
 } from '@okulpano/shared';
 import { and, eq, gte, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
@@ -393,7 +394,7 @@ export function formsRoutes(app: FastifyInstance, ctx: Ctx) {
             forms.push({
               school: schoolLine,
               business: b.name,
-              phone: b.phone ?? '',
+              phone: formatPhone(b.phone),
               email: b.email ?? '',
               month: `${month.slice(0, 4)}/${monthTitle}`,
               period: `01.${monthTitle}.${month.slice(0, 4)} - ${lastDay}.${monthTitle}.${month.slice(0, 4)}`,

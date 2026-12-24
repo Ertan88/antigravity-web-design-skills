@@ -1,6 +1,6 @@
 import { Stepper } from '../components/numberControls.tsx';
 import { HoldButton } from '../components/confirm.tsx';
-import { schoolFullName } from '@okulpano/shared';
+import { formatPhone, schoolFullName } from '@okulpano/shared';
 import { createSchoolSchema, academicYearLabel, membershipEnd, PLANS, planStatus, trialStatus, type Plan, FEATURES, FEATURE_KEYS, planFeatures, type Feature, type FeatureOverrides } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, Building2, Check, ChevronRight, Inbox, Lock, Plus, Search, Trash2 } from '../components/icons.tsx';
@@ -636,7 +636,7 @@ function SchoolPanel({
               {row('Kısa ad', <span className="font-mono text-xs">{s.slug}</span>)}
               {row('İl', s.city || 'Girilmemiş')}
               {row('İlçe', s.district || 'Girilmemiş')}
-              {s.contactPhone && row('Telefon', s.contactPhone)}
+              {s.contactPhone && row('Telefon', formatPhone(s.contactPhone))}
               {row('Kayıt', formatDate(s.createdAt.slice(0, 10)))}
               {s.codeShared && <Badge tone="amber">Aynı kurum kodu başka bir okulda da var</Badge>}
             </>,

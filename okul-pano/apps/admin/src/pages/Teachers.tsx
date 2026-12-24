@@ -1,9 +1,10 @@
-import { normalizeName, surnameOf, teacherSchema, trCompare, errorText } from '@okulpano/shared';
+import { normalizeName, surnameOf, teacherSchema, trCompare, errorText, formatPhone } from '@okulpano/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Download, FileDown, FileSpreadsheet, FileUp, Search, Tags, Trash2, Upload, UserPlus, Users, X } from '../components/icons.tsx';
 import { useMemo, useRef, useState } from 'react';
 import { useToast } from '../components/Toast.tsx';
+import { PhoneField } from '../components/PhoneInput.tsx';
 import { Alert, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Toggle } from '../components/ui.tsx';
 import { api, downloadFile, excelFileName } from '../lib/api.ts';
 import { useAuth } from '../lib/auth.tsx';
@@ -85,7 +86,7 @@ export function Teachers() {
     setEditing('new');
   };
   const openEdit = (t: Teacher) => {
-    form.reset({ fullName: t.fullName, branchId: t.branchId ?? '', titleId: t.titleId ?? '', email: t.email ?? '', phone: t.phone ?? '', isActive: t.isActive });
+    form.reset({ fullName: t.fullName, branchId: t.branchId ?? '', titleId: t.titleId ?? '', email: t.email ?? '', phone: formatPhone(t.phone), isActive: t.isActive });
     setEditing(t);
   };
 
@@ -340,11 +341,7 @@ export function Teachers() {
                 <Input id={id} type="email" value={form.values.email} maxLength={160} onChange={(e) => form.set('email', e.target.value)} placeholder="ör. ayse.demir@ornek.k12.tr" invalid={Boolean(form.errors.email)} />
               )}
             </Field>
-            <Field label="Telefon (isteğe bağlı)" error={form.errors.phone}>
-              {(id) => (
-                <Input id={id} type="tel" inputMode="tel" value={form.values.phone} maxLength={30} onChange={(e) => form.set('phone', e.target.value)} placeholder="ör. 0555 000 00 00" invalid={Boolean(form.errors.phone)} />
-              )}
-            </Field>
+            <PhoneField label="Telefon (isteğe bağlı)" value={form.values.phone} onChange={(v) => form.set('phone', v)} error={form.errors.phone} />
           </div>
           <p className="-mt-2 text-xs text-slate-500">
             Yalnızca okul idaresi ve kadro yetkilisi görür; panoda ve listelerde gösterilmez. Öğretmen hesabını açarken doğruladığı e-posta buraya kendiliğinden yazılır.

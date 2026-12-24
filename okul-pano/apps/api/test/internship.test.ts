@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { businesses } from '../src/db/schema.ts';
 import { sentPushes } from '../src/lib/push.ts';
 import { runReceiptRetention } from '../src/routes/internship/receipts.ts';
 import { client, createTestApp, expectStatus, login, multipartBody, PNG_1PX, SUPER, type TestCtx } from './helpers.ts';
@@ -289,6 +291,23 @@ describe('işletmelerde mesleki eğitim', () => {
     expect((await owner.get(`${base}/internship/areas`)).json().areas).toHaveLength(areaNames.length + 1);
     expectStatus(await owner.patch(`${base}/internship/areas/${mathBranch}`, { vocational: null }), 200);
     expect((await coord.patch(`${base}/internship/areas/${mathBranch}`, { vocational: true })).statusCode).toBe(403);
+  });
+
+  it('telefon: şablona göre denetlenir; dokunulmayan eski yazım başka alanların kaydını engellemez', async () => {
+    const url = `${base}/internship/businesses/${biz.kent}`;
+    const phoneOf = async () => (await owner.get(`${base}/internship/businesses`)).json().find((b: { id: string }) => b.id === biz.kent).phone;
+    expect((await owner.patch(url, { phone: '0312 555 00' })).statusCode).toBe(400);
+    expectStatus(await owner.patch(url, { phone: '+90 312 555 00 00' }), 200);
+    expect(await phoneOf()).toBe('03125550000');
+    expectStatus(await owner.patch(url, { notes: 'Not' }), 200);
+    expect(await phoneOf()).toBe('03125550000');
+    const old = '0312 555 00 00 / 12';
+    await t.database.db.update(businesses).set({ phone: old }).where(eq(businesses.id, biz.kent!));
+    expectStatus(await owner.patch(`${url}/info`, { name: 'Kent Dekorasyon', phone: old }), 200);
+    expect(await phoneOf()).toBe(old);
+    expect((await owner.patch(`${url}/info`, { phone: `${old}3` })).statusCode).toBe(400);
+    expectStatus(await owner.patch(url, { phone: null, notes: null }), 200);
+    expect(await phoneOf()).toBeNull();
   });
 
   it('öğretmen işletme ekler (alanı branşından, koordinatörü kendisi); yalnızca kendi işletmelerini görür', async () => {

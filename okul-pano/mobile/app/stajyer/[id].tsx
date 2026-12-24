@@ -1,4 +1,4 @@
-import { INTERN_END_REASONS, type InternEndReason } from "@okulpano/shared";
+import { formatPhone, INTERN_END_REASONS, type InternEndReason } from "@okulpano/shared";
 import { classLabel } from "../../src/day.ts";
 import { router, useLocalSearchParams } from "expo-router";
 import { Linking, Pressable, View } from "react-native";
@@ -227,7 +227,7 @@ export default function InternRecord() {
                       : null,
                     null,
                   ],
-                  ["Telefon", b.phone, "tel"],
+                  ["Telefon", formatPhone(b.phone) || null, "tel"],
                 ] as [string, string | null, "tel" | null][]
               ).map(([label, v, kind]) => (
                 <Pressable

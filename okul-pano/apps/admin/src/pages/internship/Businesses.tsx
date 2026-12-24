@@ -1,6 +1,6 @@
 import { SettingsLink } from '../../components/SettingsLink.tsx';
 import { classLabel } from '../../lib/classLabel.ts';
-import { trCompare } from '@okulpano/shared';
+import { formatPhone, trCompare } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from "clsx";
 import { Building2, Plus, Search, Users } from '../../components/icons.tsx';
@@ -359,7 +359,7 @@ export function BusinessView({
         ["İşletme yetkilisi", b.contactName],
         ["Usta öğretici / eğitici personel", b.trainerName],
         ["Formları imzalayan", b.formSigner === "trainer" ? `Usta öğretici${b.trainerName ? ` (${b.trainerName})` : ""}` : `İşletme yetkilisi${b.contactName ? ` (${b.contactName})` : ""}`],
-        ["Telefon", b.phone],
+        ["Telefon", formatPhone(b.phone)],
         ["E-posta", b.email],
         ["Adres", b.address],
         ["Notlar", b.notes],

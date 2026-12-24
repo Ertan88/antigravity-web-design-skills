@@ -39,6 +39,7 @@ export * from './issues.ts';
 export * from './pushCategories.ts';
 export * from './duties.ts';
 export * from './people.ts';
+export * from './phone.ts';
 export * from './coverText.ts';
 export * from './slideDuration.ts';
 export * from './announcementPlan.ts';

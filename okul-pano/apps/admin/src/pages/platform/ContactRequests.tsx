@@ -1,3 +1,4 @@
+import { formatPhone } from '@okulpano/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -147,7 +148,7 @@ export function ContactRequestsPage() {
             {open.phone && (
               <PanelRow label="Telefon">
                 <a className="font-semibold text-brand-700 hover:underline dark:text-brand-300" href={`tel:${open.phone.replace(/[^\d+]/g, '')}`}>
-                  {open.phone}
+                  {formatPhone(open.phone)}
                 </a>
               </PanelRow>
             )}

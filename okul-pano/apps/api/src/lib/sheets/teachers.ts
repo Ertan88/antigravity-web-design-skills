@@ -1,4 +1,4 @@
-import { optionalEmail, optionalPhone, tidyName } from '@okulpano/shared';
+import { optionalEmail, formatPhone, optionalPhone, tidyName } from '@okulpano/shared';
 import type ExcelJS from 'exceljs';
 import { badRequest } from '../errors.ts';
 import {
@@ -128,7 +128,7 @@ export async function buildTeachersWorkbook(opts: {
   ];
   styleHeader(ws);
   for (const r of opts.rows ?? []) {
-    ws.addRow({ fullName: r.fullName, branch: r.branch ?? '', title: r.title ?? '', email: r.email ?? '', phone: r.phone ?? '', status: r.isActive === false ? 'Pasif' : 'Aktif' });
+    ws.addRow({ fullName: r.fullName, branch: r.branch ?? '', title: r.title ?? '', email: r.email ?? '', phone: formatPhone(r.phone), status: r.isActive === false ? 'Pasif' : 'Aktif' });
   }
   const statusCol = withContact ? 'F' : 'D';
   if (withStatus) ws.autoFilter = { from: 'A1', to: `${statusCol}1` };
