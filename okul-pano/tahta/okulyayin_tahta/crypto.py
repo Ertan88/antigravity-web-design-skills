@@ -39,11 +39,21 @@ def scan_step_end(step):
     return (step + 1) * STEP
 
 
-def scan_pair(server, secret, board_id, step):
+# Karekodlar site adresi değildir: telefonun kendi kamerası hiçbir sayfa açmaz, yalnızca uygulamadaki okuyucu tanır.
+# Uygulama "/tahta#" ve "/tahta-bagla#" parçasını arar, sunucu "#" sonrasını okur (eski uygulama sürümleri de okur).
+QR_PREFIX = "OKULYAYIN "
+
+
+def pair_qr(code):
+    """Tahtayı okula bağlama karekodunun metni"""
+    return "{}/tahta-bagla#{}".format(QR_PREFIX, code)
+
+
+def scan_pair(secret, board_id, step):
     """Aynı adımın karekodu ve sayısı: (karekod metni, bitiş, adım, sayı). İkisi birlikte üretilir, birlikte değişir."""
     exp = scan_step_end(step) + SCAN_GRACE
     nonce = b64url_encode(os.urandom(9))
-    text = "{}/tahta#{}.{}.{}.{}".format(server.rstrip("/"), board_id, nonce, exp, sign_qr(secret, board_id, nonce, exp))
+    text = "{}/tahta#{}.{}.{}.{}".format(QR_PREFIX, board_id, nonce, exp, sign_qr(secret, board_id, nonce, exp))
     return text, exp, step, totp_at(offline_key(secret, "scan"), step)
 
 

@@ -34,7 +34,7 @@ const as = (who: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string,
 
 const qrText = (now: string, nonce = `n${Math.random().toString(36).slice(2, 12)}`) => {
   const exp = Math.floor(Date.parse(now) / 1000) + 30;
-  return `https://okul.example/tahta#${boardId}.${nonce}.${exp}.${signQr(boardSecret, boardId, nonce, exp)}`;
+  return `OKULYAYIN /tahta#${boardId}.${nonce}.${exp}.${signQr(boardSecret, boardId, nonce, exp)}`;
 };
 
 beforeAll(async () => {
@@ -336,21 +336,15 @@ describe('akıllı tahta', () => {
     expect(list[0]).toMatchObject({ name: '10-A', unlocked: null, paired: true });
   });
 
-  it('karekod telefonun kamerasıyla okutulunca açma sayfası gelir', async () => {
+  it('eski karekod telefonun kamerasıyla okutulunca hiçbir yere yönlendirmeyen bilgi sayfası gelir', async () => {
     for (const url of ['/tahta', '/tahta-bagla']) {
       const r = await t.app.inject({ method: 'GET', url });
       expectStatus(r, 200);
       expect(r.headers['content-type']).toContain('text/html');
-      expect(r.body).toContain('Uygulamada aç');
-      // Satır içi betik CSP'ye takılır: betik ayrı dosyadan gelir
-      expect(r.body).toContain('<script src="/tahta-sayfa.js"></script>');
-      expect(r.body).not.toMatch(/<script>/);
+      expect(r.body).toContain('Bu karekod yalnızca tahtayı açar');
+      expect(r.body).not.toMatch(/<a |<script|href=|http-equiv|\/app|\/kayit|\/indir/);
     }
-    const js = await t.app.inject({ method: 'GET', url: '/tahta-sayfa.js' });
-    expectStatus(js, 200);
-    expect(js.headers['content-type']).toContain('javascript');
-    expect(js.body).toContain('/app/tahta/ac?');
-    expect(js.body).toContain('\\d{9,11}');
+    expectStatus(await t.app.inject({ method: 'GET', url: '/tahta-sayfa.js' }), 404);
   });
 
   it('tahtadan +2 dk ve şimdi kilitle; dersler bitince öğretmen karekodla açar', async () => {

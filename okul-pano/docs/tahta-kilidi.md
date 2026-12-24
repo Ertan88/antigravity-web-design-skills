@@ -73,7 +73,7 @@ internet kesilse ya da tahta yeniden başlasa da sürer. Kayıtlarda başlatma v
 
 ## 4. Okutma ve güvenlik
 
-- Tahta karekodu kendisi üretir: `okulyayin://tahta?b=<tahta>&n=<rastgele>&e=<bitiş>&s=<imza>`; imza tahtanın
+- Tahta karekodu kendisi üretir: `OKULYAYIN /tahta#<tahta>.<rastgele>.<bitiş>.<imza>`; imza tahtanın
   gizli anahtarıyla (HMAC-SHA256) atılır, karekod 30 saniyede bir yenilenir. Sunucu imzayı ve süreyi denetler, aynı
   karekod ikinci kez kabul edilmez. Karekodun fotoğrafı işe yaramaz.
 - Okutan kişinin yetkisini sunucu denetler (madde 3); tahta yalnızca sunucudan gelen komutla açılır.
@@ -414,9 +414,9 @@ tahtayı kullanması engellenmez.
 - **+2 dk:** Kilitlenmeye 1 dakika kala açılır; tahtadaki uyarı da o an çıkar (önceden 2 dk). Öncesinde tahtada ve
   telefonda soluk görünür. Sunucu da aynı kuralı uygular (saat farkı için 10 sn pay). Bu derste kaydedilen dosyayı
   "Telefona gönder" sorusu 2 dk kala gelmeye devam eder.
-- **Karekod sayfası:** Karekod telefonun kendi kamerasıyla okutulunca `/tahta` (ve `/tahta-bagla`) sayfası açılır:
-  "Uygulamada aç" uygulamanın `/tahta/ac` ekranını, "Tarayıcıda aç" web sürümünde aynı ekranı açar. İçerik adresin
-  `#` sonrasında olduğu için sunucuya gitmez; sayfadaki betik biçimini denetleyip bağlantıya koyar.
+- **Karekod sayfası (0.30.2'de değişti):** Karekod yalnızca uygulamadaki "Okut" ile tahtayı açar. Karekod site adresi
+  değildir; telefonun kendi kamerası sayfa açmaz (öğrenciler karekoddan siteye ulaşmasın). Eski tahta programının
+  karekodu `/tahta` ve `/tahta-bagla` sayfasını açar; orada yalnızca bilgi yazar, hiçbir bağlantı yoktur.
 - **Masaüstüne dön + Kilitle:** Bağlanmamış tahtada "Tahtayı kilitle" masaüstünü kapatıp bağlama ekranına döner.
 - **Açılış menüsü şifresi:** `sudo okulyayin-tahta-grub-sifre`. Pardus'un açılış satırları `--unrestricted` alır
   (tahta şifresiz açılır, düzenleme ve kurtarma kipi şifreli). GRUB güncellemesi bu ayarı silerse apt her işten sonra

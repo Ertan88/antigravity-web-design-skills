@@ -3,6 +3,13 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Karekod yalnızca tahtayı açar (tahta 0.30.2)
+
+- [ ] Android ve iPhone'un kendi kamerasıyla tahtadaki karekod okutulunca hiçbir site açılmıyor.
+- [ ] Uygulamadaki ve web sürümündeki "Okut" ile aynı karekod tahtayı açıyor.
+- [ ] Yeni tahtayı okula bağlama karekodu uygulamadaki "Okut" ile çalışıyor, kamerayla site açmıyor.
+- [ ] Programı henüz güncellenmemiş tahtada kamerayla açılan sayfada yalnızca bilgi yazıyor, düğme ve bağlantı yok.
+
 ## "Hesaba geçilemedi" penceresi (mobil 1.54.72)
 
 - [ ] İnternet kapalıyken başka hesaba dokununca uyarı alttan açılan pencerede çıkıyor (telefonun eski uyarı kutusu değil); "Tamam", dışarı dokunma ve geri tuşu kapatıyor.
@@ -450,7 +457,6 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] iPhone'da (Safari ve Chrome) telefonun web sürümünde "Okut" ile tahtanın karekodu okunuyor ve tahta açılıyor.
 - [ ] iPhone kamerasıyla tahtanın karekodu okutulunca sayfa doğrudan web sürümünü açıyor. Giriş yapılmamışsa girişten
       sonra okutma ekranı açılıyor; tahtadaki yeni karekod okutulunca tahta açılıyor.
-- [ ] Android telefonun kamerasıyla okutunca "Uygulamada aç" tahtayı doğrudan açıyor (okutma ekranına düşmüyor).
 - [ ] Tahta sorumlusu öğretmen (Görev dağılımı › Akıllı tahta sorumluları) yeni tahtayı telefondan okula bağlayabiliyor.
 - [ ] Android uygulamasından "Ödev çözümü ğüşıöç.pdf" gibi boşluklu ve Türkçe karakterli bir dosya tahtaya
       gönderilince tahtada adı bozulmadan görünüyor (Gönder ve Dersi hazırla).
@@ -663,7 +669,6 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
 ## 9 Aralık 2026 (tahta: +2 dk, karekod sayfası, açılış menüsü şifresi; 0.23.2, 1.54.13)
 - [ ] "+2 dk" yalnızca kilitlenmeye 1 dakika kala çıkıyor (tahtada ve telefonda); "Telefona gönder" sorusu 2 dakika kala.
-- [ ] Tahtadaki karekod telefonun kendi kamerasıyla okutulunca sayfa açılıyor; uygulama kuruluysa uygulamada açılıyor.
 - [ ] Bağlanmamış tahtada "Masaüstüne dön" sonrası "Tahtayı kilitle" bağlama ekranına dönüyor.
 - [ ] `sudo okulyayin-tahta-grub-sifre`: tahta yine şifresiz açılıyor; açılış menüsünü düzenlemek şifre istiyor.
       `--kaldir` şifreyi kaldırıyor.

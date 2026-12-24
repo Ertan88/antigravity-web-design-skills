@@ -49,6 +49,16 @@ class CryptoTest(unittest.TestCase):
         self.assertIsNone(crypto.verify_offline(self.SECRET, "12", t))
         self.assertEqual(lesson, "192175")
 
+    def test_qr_is_not_a_link(self):
+        """Telefonun kamerası karekodu adres saymaz; uygulamanın ve sunucunun aradığı parçalar yerinde kalır"""
+        board = "11111111-2222-3333-4444-555555555555"
+        text = crypto.scan_pair(self.SECRET, board, 59_000_000)[0]
+        pair = crypto.pair_qr("AB12CD")
+        self.assertIn("/tahta#" + board + ".", text)
+        self.assertRegex(pair, r"/tahta-bagla#AB12CD$")
+        for t in (text, pair):
+            self.assertNotRegex(t, r"(?i)https?:|www\.|://|^\S+\.\S+/|^[a-z][a-z0-9+.-]*:")
+
     def test_scan_pair_changes_together(self):
         # Karekod ve altındaki sayı aynı 30 sn'lik adımdan üretilir: adım içinde ikisi de aynı, adım değişince ikisi de değişir
         board = "0b5c3f0e-1111-4a2b-9c3d-123456789abc"
@@ -56,7 +66,7 @@ class CryptoTest(unittest.TestCase):
         step = crypto.scan_step(t)
         self.assertEqual(step, crypto.scan_step(t + 14))
         self.assertNotEqual(step, crypto.scan_step(t + 15))
-        text, exp, st, number = crypto.scan_pair("https://okul.example", self.SECRET, board, step)
+        text, exp, st, number = crypto.scan_pair(self.SECRET, board, step)
         self.assertEqual(st, step)
         # Sayı sunucunun beklediği "scan" kodu (o adım)
         self.assertEqual(number, crypto.totp_at(crypto.offline_key(self.SECRET, "scan"), step))
@@ -65,7 +75,7 @@ class CryptoTest(unittest.TestCase):
         board_id, nonce, exp_s, sig = text.split("#", 1)[1].split(".")
         self.assertEqual(int(exp_s), exp)
         self.assertEqual(sig, crypto.sign_qr(self.SECRET, board_id, nonce, exp))
-        nxt = crypto.scan_pair("https://okul.example", self.SECRET, board, step + 1)
+        nxt = crypto.scan_pair(self.SECRET, board, step + 1)
         self.assertNotEqual(nxt[3], number)
         self.assertEqual(nxt[1] - exp, crypto.STEP)
 

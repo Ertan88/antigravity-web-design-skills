@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import cookie from '@fastify/cookie';
 import { autoLinkTeachers, autoLinkTeachersForUser } from './lib/teacherLink.ts';
 import helmet from '@fastify/helmet';
-import { BOARD_LANDING_SCRIPT, boardLandingPage } from './lib/boardLanding.ts';
+import { boardLandingPage } from './lib/boardLanding.ts';
 import jwt from '@fastify/jwt';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
@@ -211,10 +211,8 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   app.get('/tv', (_req, reply) => reply.redirect(env.TV_APK_URL));
   // Telefon uygulamasını indirme bağlantısı (panelde ve uygulamanın web sürümünde "İndir")
   app.get('/indir', (_req, reply) => reply.redirect(env.APP_APK_URL));
-  // Tahtadaki karekod telefonun kamerasıyla okutulunca: uygulamada ya da tarayıcıda açma sayfası
-  app.get('/tahta', (_req, reply) => reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boardLandingPage('open')));
-  app.get('/tahta-bagla', (_req, reply) => reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boardLandingPage('pair')));
-  app.get('/tahta-sayfa.js', (_req, reply) => reply.header('Cache-Control', 'no-cache').type('text/javascript; charset=utf-8').send(BOARD_LANDING_SCRIPT));
+  // Eski tahta programının karekodu telefonun kamerasıyla okutulunca: bağlantısız bilgi sayfası (hiçbir yere yönlendirmez)
+  for (const url of ['/tahta', '/tahta-bagla']) app.get(url, (_req, reply) => reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(boardLandingPage()));
 
   await app.register(authRoutes);
   await app.register(schoolRoutes);

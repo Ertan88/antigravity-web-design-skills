@@ -1777,12 +1777,12 @@ class Agent:
                     # Yönetici şifresiyle masaüstüne dönüldü: bağlanana ya da yeniden açılışa kadar kilit ekranı yok
                     return {"mode": "desktop", "version": VERSION}
                 code = (self.pairing or {}).get("code")
-                return {"mode": "pairing", "code": code, "pairQr": "{}/tahta-bagla#{}".format(self.server, code) if code else None, "server": self.server, "version": VERSION, "netError": netcheck.REASONS.get(self.net_error) if self.net_error and not code else None}
+                return {"mode": "pairing", "code": code, "pairQr": crypto.pair_qr(code) if code else None, "server": self.server, "version": VERSION, "netError": netcheck.REASONS.get(self.net_error) if self.net_error and not code else None}
             plan = self.plan or {}
             # Karekod ve altındaki sayı aynı 30 sn'lik adımda birlikte yenilenir (ayrı sayaç yok)
             step = crypto.scan_step(now)
             if not self.qr or self.qr[2] != step:
-                self.qr = crypto.scan_pair(self.server, self.state["secret"], self.state["boardId"], step)
+                self.qr = crypto.scan_pair(self.state["secret"], self.state["boardId"], step)
             offset_min = plan.get("utcOffsetMin", 180)
             em = plan.get("emergency")
             if em:

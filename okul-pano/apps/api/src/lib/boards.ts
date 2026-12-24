@@ -213,7 +213,7 @@ export const boardHub = new BoardHub();
 
 /* ---------- Karekod ve internetsiz kod ---------- */
 
-/** Karekod: `<adres>/tahta#<tahta>.<nonce>.<bitiş>.<imza>`; imza HMAC-SHA256 (ilk 16 bayt, base64url) */
+/** Karekod (adres değildir, kamera sayfa açmaz): `OKULYAYIN /tahta#<tahta>.<nonce>.<bitiş>.<imza>`; imza HMAC-SHA256 (ilk 16 bayt, base64url) */
 export function signQr(secret: string, boardId: string, nonce: string, exp: number): string {
   return createHmac('sha256', Buffer.from(secret, 'base64url')).update(`${boardId}.${nonce}.${exp}`).digest().subarray(0, 16).toString('base64url');
 }
