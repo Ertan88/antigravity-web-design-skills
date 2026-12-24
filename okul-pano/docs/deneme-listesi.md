@@ -3,8 +3,9 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
-## Tahtada logo çerçevesi (tahta 0.30.4)
+## Tahtada logo çerçevesi ve okul türü (tahta 0.30.5)
 
+- [ ] Okul adının altındaki okul türü yazısı beyaza yakın, nötr tonda; her arka planda okunuyor.
 - [ ] Kilit ekranında ve tahta açılırken logonun çerçevesi saydam; Kilit Ekranı ayarında seçilen her arka planla (beş renk ve okulun görseli) uyumlu duruyor.
 
 ## Menü, Okul Sorunları, Platforma Yaz ve Yardım (mobil 1.54.81)

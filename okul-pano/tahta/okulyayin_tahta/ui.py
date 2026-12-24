@@ -165,14 +165,6 @@ def glass(cr, x, y, w, h, r):
 _logo_cache = {}
 
 
-def hex_rgb(h, default=(0.12, 0.55, 0.68)):
-    try:
-        h = h.lstrip("#")
-        return tuple(int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
-    except (ValueError, AttributeError, IndexError):
-        return default
-
-
 def draw_school_icon(cr, cx, cy, size, color):
     """Logo yoksa okul simgesi (panodaki gibi): çatı, bina, kapı"""
     cr.save()
@@ -224,13 +216,11 @@ def draw_opening(cr, w, h, s, v, logo, progress):
     g = cairo_radial(cr, w, h)
     cr.set_source(g)
     cr.paint()
-    primary = hex_rgb(v.get("primary") or "#1f8bad")
     box = 150 * s
     draw_logo_badge(cr, (w - box) / 2, h * 0.24, box, logo)
     text(cr, tr_upper(v.get("school", "")), w / 2, h * 0.24 + box + 30 * s, 40 * s, weight=Pango.Weight.HEAVY, align="center", max_w=w - 200 * s)
     if v.get("schoolType"):
-        mix = tuple(0.62 + 0.38 * c for c in primary)
-        text(cr, tr_upper(v["schoolType"]), w / 2, h * 0.24 + box + 92 * s, 19 * s, color=mix, weight=Pango.Weight.SEMIBOLD, align="center", spacing=1.2 * s)
+        text(cr, tr_upper(v["schoolType"]), w / 2, h * 0.24 + box + 92 * s, 19 * s, alpha=0.75, weight=Pango.Weight.SEMIBOLD, align="center", spacing=1.2 * s)
     text(cr, "ETKİLEŞİMLİ TAHTA AÇILIYOR", w / 2, h * 0.66, 30 * s, align="center", spacing=4 * s)
     bw = 520 * s
     bx, by = (w - bw) / 2, h * 0.66 + 70 * s
@@ -254,7 +244,6 @@ def cairo_radial(cr, w, h):
 def draw_header(cr, w, s, pad, v, logo, live=None):
     """Üst satır panodaki gibi: logo kutusu (96 px, köşeleri 22 px, saydam), büyük harfle okul adı ve türü.
     Sağda saniyeli saat (derslik karekod kartının altında büyük yazılır)."""
-    primary = hex_rgb(v.get("primary") or "#1f8bad")
     box = 96 * s
     bx, by = pad, pad - 8 * s
     draw_logo_badge(cr, bx, by, box, logo)
@@ -262,8 +251,7 @@ def draw_header(cr, w, s, pad, v, logo, live=None):
     tw = w - tx - 560 * s
     text(cr, tr_upper(v.get("school", "")), tx, by - 2 * s, 43 * s, weight=Pango.Weight.HEAVY, max_w=tw, spacing=-0.6 * s)
     if v.get("schoolType"):
-        mix = tuple(0.62 * 1 + 0.38 * c for c in primary)
-        text(cr, tr_upper(v["schoolType"]), tx, by + 60 * s, 19.5 * s, color=mix, weight=Pango.Weight.SEMIBOLD, max_w=tw, spacing=1.2 * s)
+        text(cr, tr_upper(v["schoolType"]), tx, by + 60 * s, 19.5 * s, alpha=0.75, weight=Pango.Weight.SEMIBOLD, max_w=tw, spacing=1.2 * s)
     # Saat: saat ve dakika büyük, saniye küçük. Her saniye yalnızca bu bölge yeniden çizilir (live).
     def clock_part(c, vv):
         clock = vv.get("clock", "")
