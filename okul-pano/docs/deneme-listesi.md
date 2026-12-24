@@ -9,6 +9,7 @@ Tahtaya özgü uzun liste: `tahta-deneme.md`.
 - [ ] Son hafta müdüre ve müdür yardımcısına panel ve uygulama her açıldığında uyarı penceresi çıkıyor; öğretmene çıkmıyor.
 - [ ] Süre dolunca panel salt okunur, panoda "üyelik sona erdi" ekranı var, tahtalar kilitlenmiyor.
 - [ ] Süre dolunca tahtadaki program panelden hâlâ kaldırılabiliyor.
+- [ ] Ücretli paketi dolan okulda "Verilerin silinmesi" 31 Ekim; denemede ve kapatılan abonelikte 30 gün sonrası.
 
 ## Açılır gruplu menü, gri düğmeler ve üyelik sonrası silme
 

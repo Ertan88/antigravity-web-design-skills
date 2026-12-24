@@ -183,7 +183,7 @@ function SchoolSheet({ s, onClose }: { s: PlatformSchool; onClose: () => void })
         )}
         {membershipEnd(s) && (
           <T size={font.md} weight="700">
-            {s.purgeAt ? `Veriler ${fullDate(s.purgeAt).replace(/\s\S+$/, '')} tarihinde silinecek.` : 'Verilerin silinmesi için 30 günlük süre, okula e-posta gidince başlar.'}
+            {s.purgeAt ? `Veriler ${fullDate(s.purgeAt).replace(/\s\S+$/, '')} tarihinde silinecek.` : planStatus(s)?.expired ? "Okula e-posta gidince veriler 31 Ekim'de silinecek." : 'Verilerin silinmesi için 30 günlük süre, okula e-posta gidince başlar.'}
           </T>
         )}
 

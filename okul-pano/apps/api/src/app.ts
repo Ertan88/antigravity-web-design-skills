@@ -269,7 +269,7 @@ export async function buildApp(opts: BuildOptions = {}): Promise<FastifyInstance
   if (env.NODE_ENV !== 'test') {
     const run = () => {
       void runTrialReminders(deps).catch((err) => app.log.error(err, 'deneme hatırlatması'));
-      // Üyeliği biten okula haber verilir, 30 gün sonra verileri silinir
+      // Üyeliği biten okula haber verilir, süresi gelince verileri silinir
       void runPlanEnds(deps)
         .then(() => runSchoolPurge(deps))
         .catch((err) => app.log.error(err, 'üyeliği biten okulların silinmesi'));

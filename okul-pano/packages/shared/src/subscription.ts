@@ -49,12 +49,25 @@ export const planEndTitle = (daysLeft: number) => (daysLeft === 0 ? 'Aboneliğin
 
 /** Üyeliği biten okulun verileri kaç gün sonra silinir; son hatırlatma kaç gün önce gider */
 export const PURGE_DAYS = 30;
+/**
+ * Silme tarihi. Süresi dolan ücretli pakette (yaz tatili başı) paketin bitişinden sonraki 31 Ekim: okul eylülde
+ * yenilerse verisi durur. Denemede ve kapatılan abonelikte haberden 30 gün sonra. Hiçbirinde 30 günden erken değildir.
+ */
+export function purgeDateFor(school: { plan: string; planEndsAt?: string | Date | null }, now: number = Date.now()): Date {
+  const soonest = now + PURGE_DAYS * 86400_000;
+  const plan = planStatus(school, now);
+  if (!plan?.expired) return new Date(soonest);
+  const end = Date.parse(plan.endsAt);
+  const year = new Date(end).getUTCFullYear();
+  const oct31 = (y: number) => Date.parse(`${y}-10-31T12:00:00+03:00`);
+  return new Date(Math.max(soonest, oct31(year) > end ? oct31(year) : oct31(year + 1)));
+}
 /** Son hafta uyarı penceresinde "yenilenmezse" listesi */
 export const PLAN_END_EFFECTS = [
   { text: 'Panel salt okunur olur' },
   { text: 'Panolarda içerik gösterilmez' },
   { text: 'Akıllı tahtalar kilitlenmez' },
-  { text: `Bütün veriler ${PURGE_DAYS} gün sonra kalıcı olarak silinir` },
+  { text: "Bütün veriler 31 Ekim'de kalıcı olarak silinir" },
 ];
 export const PURGE_WARN_DAYS = 7;
 

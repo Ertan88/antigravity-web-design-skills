@@ -631,7 +631,7 @@ function SchoolPanel({
                     </Button>
                   </span>,
                 )}
-              {membershipEnd(s) && row('Verilerin silinmesi', s.purgeAt ? formatDate(s.purgeAt.slice(0, 10)) : 'Okula e-posta gidince 30 gün')}
+              {membershipEnd(s) && row('Verilerin silinmesi', s.purgeAt ? formatDate(s.purgeAt.slice(0, 10)) : planStatus(s)?.expired ? 'Okula e-posta gidince 31 Ekim' : 'Okula e-posta gidince 30 gün')}
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-slate-500">Abonelik açık</span>
                 <Toggle checked={s.isActive} onChange={(x) => onActive(x)} name="Abonelik açık" />

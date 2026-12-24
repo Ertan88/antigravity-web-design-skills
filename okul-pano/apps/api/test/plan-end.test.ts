@@ -1,4 +1,4 @@
-import { planEndFor, planStatus } from '@okulpano/shared';
+import { planEndFor, planStatus, purgeDateFor } from '@okulpano/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { academicCalendars, boards, schools } from '../src/db/schema.ts';
@@ -54,6 +54,17 @@ describe('ücretli paketin bitişi', () => {
     expect(planStatus(s, Date.parse('2027-06-28T10:00:00+03:00'))).toMatchObject({ daysLeft: 0, expired: false });
     expect(planStatus(s, Date.parse('2027-06-29T00:00:00+03:00'))!.expired).toBe(true);
     expect(planStatus({ ...s, plan: 'trial' })).toBeNull();
+  });
+
+  it('ücretli paketi dolan okulun verisi 31 Ekim\'de, diğerlerinde 30 gün sonra silinir', () => {
+    const s = { plan: 'basic', planEndsAt: planEndFor('2027-06-25') };
+    const day = (x: typeof s | { plan: string }, at: string) => purgeDateFor(x, Date.parse(at)).toISOString().slice(0, 10);
+    expect(day(s, '2027-06-29T01:00:00+03:00')).toBe('2027-10-31');
+    // Haber geç giderse okula yine en az 30 gün kalır
+    expect(day(s, '2027-10-20T10:00:00Z')).toBe('2027-11-19');
+    // Süresi dolmadan kapatılan abonelik ve deneme
+    expect(day(s, '2027-03-01T10:00:00Z')).toBe('2027-03-31');
+    expect(day({ plan: 'trial' }, '2027-03-01T10:00:00Z')).toBe('2027-03-31');
   });
 
   it('takvim yoksa paket sürer; takvim girilince ve değişince bitiş düzelir', async () => {

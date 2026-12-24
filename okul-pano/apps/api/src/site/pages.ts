@@ -466,7 +466,7 @@ export const legalPages: Record<string, (i: SiteInfo) => string> = {
 <li>İletişim talepleri: yanıtlananlar 1 yıl, yanıtlanmayanlar 2 yıl sonra kendiliğinden silinir</li>
 <li>Doğrulanmamış kayıt başvuruları: 48 saatlik süre dolunca geçersiz olur, 30 gün sonra silinir</li>
 <li>Giriş kayıtları (tarih, cihaz türü ve sonuç; IP adresi yazılmaz): 180 gün sonra kendiliğinden silinir</li>
-<li>Okul hesapları ve okulun girdiği veriler: üyelik bittikten sonra okula haber verilir, 30 gün sonra kendiliğinden silinir</li>
+<li>Okul hesapları ve okulun girdiği veriler: üyelik bittikten sonra okula haber verilir; süresi dolan ücretli pakette 31 Ekim'de, diğer durumlarda 30 gün sonra kendiliğinden silinir</li>
 <li>Deneme süresi kaydı (özetler): okul hesabı silinse de 2 yıl saklanır, sonra kendiliğinden silinir</li>
 </ul>
 <h2>Aktarım ve hizmet sağlayıcılar</h2>
@@ -529,7 +529,7 @@ ${processors(i)}
 <ul>
 <li>Yeni okullar ${i.trialDays} günlük ücretsiz deneme süresiyle başlar. Denemede okul yedeği dışındaki bütün özellikler açıktır.</li>
 <li>Deneme bitince panel salt okunur olur, panolarda “abonelik sona erdi” ekranı çıkar. Abonelik başlatılmazsa veriler 30 gün sonra kalıcı olarak silinir.</li>
-<li>Ücretli paket, eğitim yılının son ders gününden sonraki ilk pazartesi sona erer; son hafta okul yönetimine panelde ve uygulamada hatırlatılır. Paket yenilenmezse panel salt okunur olur, panolarda içerik gösterilmez ve akıllı tahtalar kilitlenmez.</li>
+<li>Ücretli paket, eğitim yılının son ders gününden sonraki ilk pazartesi sona erer; son hafta okul yönetimine panelde ve uygulamada hatırlatılır. Paket yenilenmezse panel salt okunur olur, panolarda içerik gösterilmez, akıllı tahtalar kilitlenmez ve veriler 31 Ekim'de kalıcı olarak silinir.</li>
 <li>Hizmet Temel ve Profesyonel paket olarak sunulur. Pakette olmayan bölümler kilitli görünür; paket değişince daha önce girilen kayıtlar silinmez, yalnızca erişim kapanır ve okulun belirlediği saklama süreleri işlemeye devam eder. Akıllı tahta kilidi pakette yoksa tahtalar kilitlenmez.</li>
 <li>Şu an ücretli satış yapılmamaktadır. Satış başladığında koşullar ve fiyatlar bu sayfada ve sözleşmelerde ayrıca yayınlanır.</li>
 </ul>
@@ -538,7 +538,7 @@ ${processors(i)}
 <h2>Hizmetin sürekliliği</h2>
 <p>Hizmetin kesintisiz çalışması için makul çaba gösterilir. Bakım ve beklenmeyen arızalar sırasında pano son aldığı bilgiyle çalışmaya devam eder; akıllı tahta internetsizken tek kullanımlık kodla açılır.</p>
 <h2>Sona erme ve verilerin iadesi</h2>
-<p>Okul, hizmeti istediği zaman bırakabilir. Okul verileri panelden dışa aktarılabilir. Üyelik bitince (deneme ya da paket süresi dolunca, abonelik kapatılınca) okul müdürüne silme tarihi e-postayla bildirilir ve bütün veriler 30 gün sonra kalıcı olarak silinir; silmeden en az 7 gün önce bir hatırlatma daha gönderilir. Üyelik bu sürede yeniden başlarsa veriler silinmez. Okul isterse silme daha erken de yapılır.</p>`,
+<p>Okul, hizmeti istediği zaman bırakabilir. Okul verileri panelden dışa aktarılabilir. Üyelik bitince (deneme ya da paket süresi dolunca, abonelik kapatılınca) okul müdürüne silme tarihi e-postayla bildirilir ve bütün veriler ücretli paketin süresi dolduysa 31 Ekim'de, diğer durumlarda 30 gün sonra kalıcı olarak silinir; silmeden en az 7 gün önce bir hatırlatma daha gönderilir. Üyelik bu sürede yeniden başlarsa veriler silinmez. Okul isterse silme daha erken de yapılır.</p>`,
     ),
   [DPA_PATH]: (i) =>
     legal(
@@ -578,7 +578,7 @@ ${processors(i)}
 <ul>
 <li>Okul, öğrenci takibi kayıtlarının saklama süresini panelde belirler; süre dolan kayıtlar kendiliğinden silinir.</li>
 <li>Paket değişince veriler silinmez; yalnızca pakette olmayan bölümlere erişim kapanır.</li>
-<li>Okul dilediği zaman verilerini panelden dışa aktarabilir. Üyelik bitince (deneme ya da paket süresi dolunca, abonelik kapatılınca) silme tarihi okul müdürüne e-postayla bildirilir ve bütün veriler 30 gün sonra kalıcı olarak silinir; üyelik bu sürede yeniden başlarsa silinmez. Okul isterse silme daha erken yapılır; yedeklerdeki kopyalar yedekleme döngüsü içinde silinir.</li>
+<li>Okul dilediği zaman verilerini panelden dışa aktarabilir. Üyelik bitince (deneme ya da paket süresi dolunca, abonelik kapatılınca) silme tarihi okul müdürüne e-postayla bildirilir ve bütün veriler ücretli paketin süresi dolduysa 31 Ekim'de, diğer durumlarda 30 gün sonra kalıcı olarak silinir; üyelik bu sürede yeniden başlarsa silinmez. Okul isterse silme daha erken yapılır; yedeklerdeki kopyalar yedekleme döngüsü içinde silinir.</li>
 </ul>
 <h2>7. Okulun yükümlülükleri</h2>
 <ul>

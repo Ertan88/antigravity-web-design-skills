@@ -1,13 +1,14 @@
 import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { membershipEnd, planStatus, PURGE_DAYS, PURGE_WARN_DAYS, schoolFullName, trialStatus } from '@okulpano/shared';
+import { membershipEnd, planStatus, PURGE_WARN_DAYS, purgeDateFor, schoolFullName, trialStatus } from '@okulpano/shared';
 import { and, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import type { AppDeps } from '../context.ts';
 import { memberships, schools, users } from '../db/schema.ts';
 import { trySendMail } from './mailer.ts';
 
 /*
- * Üyeliği biten okulun verileri 30 gün sonra kendiliğinden silinir (deneme süresi dolan ya da aboneliği kapatılan okul).
+ * Üyeliği biten okulun verileri kendiliğinden silinir: denemesi dolan ya da aboneliği kapatılan okulda 30 gün sonra,
+ * ücretli paketi dolan okulda 31 Ekim'de (purgeDateFor).
  * Süre, okul müdürüne haber e-postası gidince başlar; silinmeden en az 7 gün önce bir hatırlatma daha gider. Haber
  * verilemeyen okul silinmez: e-posta her saat yeniden denenir. Üyelik yeniden başlarsa tarih kalkar (schools.ts).
  */
@@ -88,7 +89,7 @@ export async function runSchoolPurge(deps: AppDeps, now = Date.now()): Promise<{
       if (!s.purgeAt) {
         // Panolar ve tahtalar üyeliğin bittiğini hemen öğrenir
         deps.bus.contentChanged(s.id);
-        const at = new Date(now + PURGE_DAYS * DAY);
+        const at = purgeDateFor(s, now);
         const ended = (trialStatus(s, now) ?? planStatus(s, now))?.endsAt;
         const ok = await tellOwners(
           deps,
