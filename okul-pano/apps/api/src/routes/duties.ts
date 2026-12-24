@@ -4,7 +4,6 @@ import {
   dutySchema,
   dutySupervisorSchema,
   holidayDatesInMonth,
-  isHalfDayHoliday,
   monthSchema,
   normalizeName,
   tidyName,
@@ -22,7 +21,7 @@ import { badRequest, conflict, parse } from '../lib/errors.ts';
 import { exportFileName, readXlsxUpload, sendXlsx } from '../lib/excel.ts';
 import { buildDutiesWorkbook, parseDutiesWorkbook, trDate } from '../lib/sheets/duties.ts';
 import { registerResource } from './crud.ts';
-import { holidaysInRange, lessonTermsInRange } from './holidays.ts';
+import { sheetCalendar } from '../lib/sheetCalendar.ts';
 import { rosterSpelling } from '../lib/rosterNames.ts';
 import { MONTH_RE, monthRange, remapDate, resolveMonth } from '../lib/months.ts';
 import { addTeachersToRoster, isNewTeacher, loadRoster } from '../lib/roster.ts';
@@ -60,7 +59,7 @@ export async function dutyRoutes(app: FastifyInstance) {
     toRow: (i) => ({ date: i.date, name: tidyName(i.name) }),
     summary: (r) => `${trDate(String(r.date))} · ${r.name}`,
     validate: async (req, row, id) => {
-      // Ad kadrodaki yazımla kaydedilir ("ÜMİT KILIÇ", "Md. Yrd. Ümit Kılıç" → "Ümit Kılıç")
+      // Ad kadrodaki yazımla kaydedilir ("DERYA GÜLER", "Md. Yrd. Derya Güler" → "Derya Güler")
       row.name = (await rosterSpelling(db, req.ctx.schoolId))(row.name as string);
       const [other] = await db
         .select({ id: dutySupervisors.id })
@@ -434,6 +433,27 @@ export async function dutyRoutes(app: FastifyInstance) {
     return { duties: hit.length, boards: result.boards, name, merged: Boolean(other), from: fromMonth };
   });
 
+  /**
+   * Nöbet yerini siler: geçerli ay ve sonrasındaki nöbetleriyle birlikte. Geçmiş aylar kayıt olarak kalır; aynı adlı
+   * kattaki sınıf tahtaları ve kat planı değişmez. `count` panelde onaylanan sayıdır: bu arada değişmişse silinmez.
+   */
+  app.post(`${base}/areas/remove`, write, async (req) => {
+    const body = parse(z.object({ name: z.string().trim().min(1).max(60), count: z.number().int().min(1) }), req.body);
+    const schoolId = req.ctx.schoolId;
+    const from = await currentDutyMonth(schoolId, req.ctx.school.timezone);
+    const removed = await db.transaction(async (tx) => {
+      const rows = await tx.select({ id: duties.id, area: duties.area }).from(duties).where(and(eq(duties.schoolId, schoolId), gte(duties.month, from)));
+      const hit = rows.filter((r) => areaKey(r.area) === areaKey(body.name));
+      if (!hit.length) throw badRequest('Bu adda bir nöbet yeri bulunamadı.');
+      if (hit.length !== body.count) throw conflict('Bu yerin nöbetleri bu arada değişti. Listeyi yenileyip tekrar deneyin.');
+      await tx.delete(duties).where(inArray(duties.id, hit.map((r) => r.id)));
+      return hit.length;
+    });
+    await audit(req, 'delete', 'Nöbet yeri', null, `${body.name}: ${from} ve sonrası (${removed} nöbet)`);
+    bus.contentChanged(schoolId);
+    return { removed };
+  });
+
   /** Bir ayın nöbet listesini başka aydan kopyalar (yeni ay için hazır başlangıç) */
   app.post(`${base}/copy`, write, async (req) => {
     const body = parse(z.object({ from: monthSchema, to: monthSchema }), req.body);
@@ -481,28 +501,16 @@ export async function dutyRoutes(app: FastifyInstance) {
     const { month: q } = req.query as { month?: string };
     if (q && !MONTH_RE.test(q)) throw badRequest('Ay YYYY-AA biçiminde olmalı.');
     const month = q ?? zonedParts(new Date(), school.timezone).isoDate.slice(0, 7);
-    const [from, to] = monthRange(month);
     // Nöbet yerleri o ayın, yoksa en yakın ayın çizelgesinden gelir
     const areaMonth = (await nearestMonth(schoolId, month)) ?? month;
-    const [roster, rows, areaRows, sups] = await Promise.all([
+    const [roster, rows, areaRows, calendar] = await Promise.all([
       loadRoster(db, schoolId),
       currentDuties(schoolId, month),
       currentDuties(schoolId, areaMonth),
-      withData
-        ? db
-            .select({ date: dutySupervisors.date, name: dutySupervisors.name })
-            .from(dutySupervisors)
-            .where(and(eq(dutySupervisors.schoolId, schoolId), gte(dutySupervisors.date, from), lte(dutySupervisors.date, to)))
-        : Promise.resolve([]),
+      sheetCalendar(db, schoolId, month, withData),
     ]);
     const days = new Map<number, { area: string; teacherName: string }[]>();
     if (withData) for (const r of rows) days.set(r.weekday, [...(days.get(r.weekday) ?? []), { area: r.area, teacherName: r.teacherName }]);
-    // Ders dönemi: derslerin başladığı günden önceki ve bittiği günden sonraki tarihler (seminer, yaz tatili)
-    // çizelgeye yazılmaz. Dönem içindeki tam gün tatiller tarihiyle yazılır, yanında tatil adı çıkar; arife nöbet günüdür.
-    const [terms, holidayList] = await Promise.all([lessonTermsInRange(db, schoolId, from, to), holidaysInRange(db, schoolId, from, to)]);
-    const isListed = (iso: string) => !terms || terms.some((t) => iso >= t.start && iso <= t.end);
-    const spellSup = await rosterSpelling(db, schoolId);
-    const holidays = new Map(holidayList.filter((h) => !isHalfDayHoliday(h.name)).map((h) => [h.date, h.name]));
     return buildDutiesWorkbook({
       schoolName: schoolFullName(school.name, school.settings?.schoolType),
       teachers: roster.rows.filter((t) => t.isActive).map((t) => t.fullName).sort(trCompare),
@@ -512,9 +520,7 @@ export async function dutyRoutes(app: FastifyInstance) {
       year: Number(month.slice(0, 4)),
       month: Number(month.slice(5, 7)),
       days,
-      supervisors: new Map(sups.map((x) => [x.date, spellSup(x.name)])),
-      isListed,
-      holidays,
+      ...calendar,
     });
   }
 

@@ -652,7 +652,7 @@ export const dutySchema = z.object({
   sortOrder: z.number().int().default(0),
 });
 
-/** Nöbetçi müdür yardımcısı tarihe bağlıdır; aynı güne tek kayıt. İsim serbest metindir (ör. "M. Akkaya"). */
+/** Nöbetçi müdür yardımcısı tarihe bağlıdır; aynı güne tek kayıt. İsim serbest metindir (ör. "K. Aksu"). */
 export const dutySupervisorSchema = z.object({
   date: isoDate,
   name: required('Nöbetçi müdür yardımcısı', 80, 2),

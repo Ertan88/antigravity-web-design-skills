@@ -221,22 +221,23 @@ describe('nöbet çizelgesi Excel', () => {
     const res = await owner.get(path('duties/export?month=2026-09'));
     expectStatus(res, 200);
     expect(res.headers['content-disposition']).toMatch(/nobet-cizelgesi-yunus-emre-ortaokulu-/);
-    const { ws } = await readSheet(res.rawPayload, 'Nöbet Çizelgesi');
-    expect(ws.getCell('A1').value).toBe('ÖĞRETMEN NÖBET ÇİZELGESİ');
-    expect(ws.getCell('A2').value).toBe('AİT OLDUĞU AY: EYLÜL 2026');
-    expect(ws.getCell('E4').value).toBe('TARİH');
-    // Pazartesi bloğu: dersler 14 Eylül 2026'da başlar (MEB takvimi), öncesi yazılmaz: 14, 21, 28 Eylül;
-    // 2 nöbet satırı + 1 yalnızca tarihli satır
-    expect([5, 6, 7].map((r) => ws.getCell(r, 1).value)).toEqual(['PAZARTESİ', 'PAZARTESİ', 'PAZARTESİ']);
-    expect([ws.getCell('B5').value, ws.getCell('C5').value, ws.getCell('D5').value]).toEqual([1, 'Ayşe Demir', 'Bahçe']);
-    expect([ws.getCell('C6').value, ws.getCell('D6').value]).toEqual(['Fatma Aydın', 'Kantin']);
-    expect(ws.getCell('E5').value).toBe('14.09.2026');
-    expect(ws.getCell('E7').value).toBe('28.09.2026');
-    expect(ws.getCell('A8').value).toBe('SALI');
-    expect(ws.pageSetup.orientation).toBe('landscape');
-    expect(ws.getCell('C5').dataValidation).toMatchObject({ type: 'list' });
-    const lastDay = [...Array(ws.rowCount).keys()].map((i) => ws.getCell(i + 1, 1).value).filter(Boolean).pop();
-    expect(lastDay).toBe('CUMA');
+    const { wb, ws } = await readSheet(res.rawPayload, 'OKUL NÖBET');
+    expect(ws.getCell('B1').value).toBe('YUNUS EMRE ORTAOKULU\n2026-2027 EĞİTİM-ÖĞRETİM YILI ÖĞRETMEN NÖBET ÇİZELGESİ');
+    expect(ws.getCell('B2').text).toBe('AİT OLDUĞU AY: EYLÜL');
+    expect([ws.getCell('F3').text, ws.getCell('G4').value, ws.getCell('H4').value]).toEqual(['NÖBETÇİ ÖĞRETMEN\nİMZA', 'TARİH', 'NÖBETÇİ MÜD.YARD.']);
+    // Pazartesi bloğu şablondaki gibi 7 satırdır. Dersler 14 Eylül 2026'da başlar (MEB takvimi), öncesi yazılmaz
+    expect([ws.getCell('B5').value, ws.getCell('B11').value, ws.getCell('B12').value]).toEqual(['PAZARTESİ', 'PAZARTESİ', 'SALI']);
+    expect([ws.getCell('C5').value, ws.getCell('D5').value, ws.getCell('E5').value]).toEqual([1, 'Ayşe Demir', 'Bahçe']);
+    expect([ws.getCell('D6').value, ws.getCell('E6').value]).toEqual(['Fatma Aydın', 'Kantin']);
+    expect([5, 6, 7, 8].map((r) => (ws.getCell(r, 7).value as Date | null)?.toISOString().slice(0, 10))).toEqual(['2026-09-14', '2026-09-21', '2026-09-28', undefined]);
+    expect(ws.getCell('B32').value).toBe('CUMA');
+    // Görünüm şablondan: yazı tipi, mavi/beyaz satırlar, alttaki kırmızı açıklamalar
+    expect(ws.getCell('D5').font).toMatchObject({ name: 'Times New Roman', size: 22, bold: true });
+    expect([5, 6, 12, 13, 38].map((r) => ws.getCell(r, 5).fill?.type === 'pattern' && (ws.getCell(r, 5).fill as { pattern: string }).pattern)).toEqual(['solid', 'none', 'none', 'solid', 'none']);
+    expect((ws.getCell('D40').value as Date).toISOString().slice(0, 10)).toBe('2026-09-14');
+    expect(ws.getCell('B43').text).toMatch(/^4 \. Nöbetçi öğretmenler/);
+    expect(ws.getCell('D5').dataValidation).toMatchObject({ type: 'list' });
+    expect(wb.worksheets.filter((x) => x.state === 'visible')).toHaveLength(1);
 
     const roundtrip = (await preview('duties', res.rawPayload)).json();
     expect(roundtrip.layout).toBe('monthly');
@@ -248,8 +249,8 @@ describe('nöbet çizelgesi Excel', () => {
 
   it('dönem içindeki tam gün tatil tarihiyle yazılır, yanında tatil adı çıkar; MEB takvimi kapalıysa bütün günler yazılır', async () => {
     const dates = (ws: ExcelJS.Worksheet) =>
-      [...Array(ws.rowCount).keys()].map((i) => [ws.getCell(i + 1, 5).value, ws.getCell(i + 1, 6).value] as const).filter(([d]) => typeof d === 'string' && /^\d{2}\.\d{2}\.\d{4}$/.test(d));
-    const oct = await readSheet((await owner.get(path('duties/export?month=2026-10'))).rawPayload, 'Nöbet Çizelgesi');
+      [...Array(ws.rowCount).keys()].map((i) => [ws.getCell(i + 1, 7).value, ws.getCell(i + 1, 8).value] as const).flatMap(([d, n]) => (d instanceof Date ? [[d.toISOString().slice(0, 10).split('-').reverse().join('.'), n] as const] : []));
+    const oct = await readSheet((await owner.get(path('duties/export?month=2026-10'))).rawPayload, 'OKUL NÖBET');
     const bayram = dates(oct.ws).find(([d]) => d === '29.10.2026');
     expect(bayram?.[1]).toBe('29 Ekim Cumhuriyet Bayramı');
     // Arife (28 Ekim, yarım gün) nöbet günüdür: tatil adı yazılmaz
@@ -260,7 +261,7 @@ describe('nöbet çizelgesi Excel', () => {
     expect(back.totals.supervisors).toBe(0);
 
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { followMebCalendar: false } }), 200);
-    const sep = await readSheet((await owner.get(path('duties/export?month=2026-09'))).rawPayload, 'Nöbet Çizelgesi');
+    const sep = await readSheet((await owner.get(path('duties/export?month=2026-09'))).rawPayload, 'OKUL NÖBET');
     expect(dates(sep.ws).map(([d]) => d)).toContain('07.09.2026');
     expectStatus(await owner.patch(`/api/schools/${schoolId}`, { settings: { followMebCalendar: true } }), 200);
   });
@@ -283,11 +284,11 @@ describe('nöbet çizelgesi Excel', () => {
     ws.getCell('E4').value = 'TARİH';
     ws.getCell('F4').value = 'NÖBETÇİ MÜDÜR YARD. ';
     const rows: [string, number, string, string, string | null, string | null][] = [
-      ['PAZARTESİ', 1, 'MEHMET ÖZTÜRK', 'TESİSAT VE MOTOR ATÖLYELERİ ÖNÜ', '05.10.2026', 'MUSTAFA AKKAYA'],
-      ['PAZARTESİ', 2, 'Ali KAYA', 'EK BİNA KAT 1', '12.10.2026', 'ÜMİT KILIÇ'],
+      ['PAZARTESİ', 1, 'MEHMET ÖZTÜRK', 'TESİSAT VE MOTOR ATÖLYELERİ ÖNÜ', '05.10.2026', 'KEMAL AKSU'],
+      ['PAZARTESİ', 2, 'Ali KAYA', 'EK BİNA KAT 1', '12.10.2026', 'DERYA GÜLER'],
       ['PAZARTESİ', 3, '', 'ÖN BAHÇE', null, null],
-      ['SALI', 1, 'Fatma AYDIN', 'EK BİNA KAT 1-2', '06.10.2026', 'M.AKKAYA'],
-      ['SALI', 2, 'Hasan Yok', 'SPOR SAHASI', '31.02.2026', 'ÜMİT KILIÇ'],
+      ['SALI', 1, 'Fatma AYDIN', 'EK BİNA KAT 1-2', '06.10.2026', 'K.AKSU'],
+      ['SALI', 2, 'Hasan Yok', 'SPOR SAHASI', '31.02.2026', 'DERYA GÜLER'],
     ];
     rows.forEach((r, i) => ws.getRow(5 + i).values = r);
     ws.mergeCells('A5:A7');
@@ -308,9 +309,9 @@ describe('nöbet çizelgesi Excel', () => {
     ]);
     expect(body.newTeachers).toEqual(['Hasan Yok']);
     expect(body.supervisors).toEqual([
-      { date: '2026-10-05', name: 'MUSTAFA AKKAYA', from: null, status: 'new' },
-      { date: '2026-10-06', name: 'M.AKKAYA', from: null, status: 'new' },
-      { date: '2026-10-12', name: 'ÜMİT KILIÇ', from: null, status: 'new' },
+      { date: '2026-10-05', name: 'KEMAL AKSU', from: null, status: 'new' },
+      { date: '2026-10-06', name: 'K.AKSU', from: null, status: 'new' },
+      { date: '2026-10-12', name: 'DERYA GÜLER', from: null, status: 'new' },
     ]);
     expect(body.issues).toEqual([{ row: 9, message: 'Tarih anlaşılamadı: "31.02.2026"' }]);
 
@@ -324,7 +325,7 @@ describe('nöbet çizelgesi Excel', () => {
     });
     expect(saved.json()).toMatchObject({ created: 3, supervisors: 3 });
     const october = (await owner.get(path('duty-supervisors?month=2026-10'))).json() as { date: string; name: string }[];
-    expect(october.map((x) => `${x.date} ${x.name}`)).toEqual(['2026-10-05 MUSTAFA AKKAYA', '2026-10-06 M.AKKAYA', '2026-10-12 ÜMİT KILIÇ']);
+    expect(october.map((x) => `${x.date} ${x.name}`)).toEqual(['2026-10-05 KEMAL AKSU', '2026-10-06 K.AKSU', '2026-10-12 DERYA GÜLER']);
 
     // Aynı tarihe ikinci kayıt eklenemez; düzeltme ise yeniden yüklemeyle güncellenir
     expect((await owner.post(path('duty-supervisors'), { date: '2026-10-05', name: 'Başka Biri' })).statusCode).toBe(409);
@@ -332,10 +333,10 @@ describe('nöbet çizelgesi Excel', () => {
     expect(again.supervisors.map((x: { status: string }) => x.status)).toEqual(['unchanged', 'unchanged', 'unchanged']);
 
     // "Değiştir": dosyadaki ayda dosyada olmayan tarih silinir
-    expectStatus(await owner.post(path('duty-supervisors'), { date: '2026-10-20', name: 'Ümit Kılıç' }), 201);
-    await owner.post(path('duties/import'), { month: '2026-10', mode: 'replace', weekdays: [7], rows: [], supervisors: [{ date: '2026-10-05', name: 'Mustafa Akkaya' }] });
+    expectStatus(await owner.post(path('duty-supervisors'), { date: '2026-10-20', name: 'Derya Güler' }), 201);
+    await owner.post(path('duties/import'), { month: '2026-10', mode: 'replace', weekdays: [7], rows: [], supervisors: [{ date: '2026-10-05', name: 'Kemal Aksu' }] });
     const after = (await owner.get(path('duty-supervisors?month=2026-10'))).json() as { date: string; name: string }[];
-    expect(after.map((x) => `${x.date} ${x.name}`)).toEqual(['2026-10-05 Mustafa Akkaya']);
+    expect(after.map((x) => `${x.date} ${x.name}`)).toEqual(['2026-10-05 Kemal Aksu']);
   });
 
   it('uzun liste biçimini de okur (Gün | Nöbet Yeri | Öğretmen)', async () => {
@@ -354,11 +355,11 @@ describe('nöbet çizelgesi Excel', () => {
 
   it('şablon kadrodaki öğretmenlerle, okulun nöbet yerleriyle ve ayın tarihleriyle gelir', async () => {
     const res = await owner.get(path('duties/template?month=2026-11'));
-    const { wb, ws } = await readSheet(res.rawPayload, 'Nöbet Çizelgesi');
-    expect(ws.getCell('A2').value).toBe('AİT OLDUĞU AY: KASIM 2026');
-    expect(ws.getCell('C5').value).toBeFalsy();
-    expect(ws.getCell('E5').value).toBe('02.11.2026');
-    expect(ws.getCell('F5').value).toBeFalsy();
+    const { wb, ws } = await readSheet(res.rawPayload, 'OKUL NÖBET');
+    expect(ws.getCell('B2').text).toBe('AİT OLDUĞU AY: KASIM');
+    expect(ws.getCell('D5').value).toBeFalsy();
+    expect(ws.getCell('G5').value).toEqual(new Date('2026-11-02T00:00:00Z'));
+    expect(ws.getCell('H5').value).toBeFalsy();
     expect(wb.getWorksheet('Listeler')!.getColumn(1).values.filter(Boolean)).toEqual(['Ali Kaya', 'Ayşe Demir', 'Fatma Aydın', 'Mehmet Öztürk']);
     const areas = wb.getWorksheet('Listeler')!.getColumn(2).values.filter(Boolean);
     // Kasım'ın çizelgesi yok: nöbet yerleri en yakın önceki ayın (Ekim) çizelgesinden gelir
@@ -377,8 +378,8 @@ describe('nöbet çizelgesi Excel', () => {
     ws.getCell('A1').value = 'AİT OLDUĞU AY: KASIM';
     ws.getRow(2).values = ['GÜNLER', 'NÖBETÇİ ÖĞRETMENİN ADI VE SOYADI', 'NÖBET YERİ', 'TARİH', 'NÖBETÇİ MÜDÜR YARD.'];
     // Gün yalnızca bloğun ilk satırında yazılı (birleştirilmemiş); tarihler Ekim'den kalmış
-    ws.getRow(3).values = ['PAZARTESİ', 'Ayşe Demir', 'Bahçe', '05.10.2026', 'Mustafa Akkaya'];
-    ws.getRow(4).values = [null, 'Ali Kaya', 'Kantin', '12.10.2026', 'Ümit Kılıç'];
+    ws.getRow(3).values = ['PAZARTESİ', 'Ayşe Demir', 'Bahçe', '05.10.2026', 'Kemal Aksu'];
+    ws.getRow(4).values = [null, 'Ali Kaya', 'Kantin', '12.10.2026', 'Derya Güler'];
     ws.getRow(5).values = ['SALI', 'RESMİ TATİL', 'Bahçe', null, null];
     ws.getRow(6).values = ['PERŞEMBE', '29 EKİM CUMHURİYET BAYRAMI', 'Bahçe', '29.10.2026', 'CUMHURİYET BAYRAMI'];
     const buf = Buffer.from(await wb.xlsx.writeBuffer());

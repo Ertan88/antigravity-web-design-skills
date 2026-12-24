@@ -113,13 +113,24 @@ export function holidayDatesInMonth(text: string, year: number, month: number): 
 
 const MONTH_WORDS = ['ocak', 'şubat', 'mart', 'nisan', 'mayıs', 'haziran', 'temmuz', 'ağustos', 'eylül', 'ekim', 'kasım', 'aralık'];
 
-/** "AİT OLDUĞU AY: EKİM", "Ekim 2026 Nöbet Çizelgesi" gibi yazılardan ay (1–12) ve varsa yıl */
+/**
+ * "AİT OLDUĞU AY: EKİM", "Ekim 2026 Nöbet Çizelgesi" gibi yazılardan ay (1–12) ve varsa yıl. Okul adında da ay adı
+ * geçebilir ("29 Ekim Ortaokulu"); "ait olduğu ay" yazıyorsa yanındaki ay geçerlidir. "2026-2027" eğitim öğretim
+ * yılında eylül–aralık ilk yıla, ocak–ağustos ikinci yıla aittir.
+ */
 export function monthFromText(text: string): { month: number; year: number | null } | null {
   const t = lower(text).replace(/i̇/g, 'i');
+  const range = /(?<!\d)(20\d{2})\s*[-–/]\s*(20\d{2})(?!\d)/.exec(t);
+  const yearFor = (month: number) => {
+    if (range) return Number(month >= 9 ? range[1] : range[2]);
+    const year = /(?<!\d)(20\d{2})(?!\d)/.exec(t)?.[1];
+    return year ? Number(year) : null;
+  };
+  const stated = MONTH_WORDS.indexOf(/ait olduğu ay[^\p{L}]*(\p{L}+)/u.exec(t)?.[1] ?? '') + 1;
+  if (stated) return { month: stated, year: yearFor(stated) };
   for (let i = 0; i < MONTH_WORDS.length; i++) {
     if (new RegExp(`(?<!\\p{L})${MONTH_WORDS[i]}(?!\\p{L})`, 'u').test(t)) {
-      const year = /(?<!\d)(20\d{2})(?!\d)/.exec(t)?.[1];
-      return { month: i + 1, year: year ? Number(year) : null };
+      return { month: i + 1, year: yearFor(i + 1) };
     }
   }
   return null;

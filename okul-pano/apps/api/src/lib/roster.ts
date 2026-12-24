@@ -25,7 +25,7 @@ export const loose = (s: string) =>
 const tokens = (s: string) => loose(s).split(/[\s.]+/).filter(Boolean);
 
 /**
- * Kısaltmalı yazımlar: "Yasemin E.Hakverdi" = "Yasemin Emlek Hakverdi", "M.Akkaya" = "Mustafa Akkaya".
+ * Kısaltmalı yazımlar: "Selin D.Karaca" = "Selin Deniz Karaca", "K.Aksu" = "Kemal Aksu".
  * Sözcük sayısı aynı olmalı; her sözcük ya aynıdır ya da tek harflik baş harftir. Soyad kısaltılamaz.
  */
 export function abbreviationMatches(written: string, full: string): boolean {

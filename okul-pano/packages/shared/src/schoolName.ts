@@ -1,5 +1,5 @@
 /**
- * Panonun üst barı için okul adını iki satıra böler: "MUAMMER KOCATÜRK" / "MESLEKİ VE TEKNİK ANADOLU LİSESİ".
+ * Panonun üst barı için okul adını iki satıra böler: "YUNUS EMRE" / "MESLEKİ VE TEKNİK ANADOLU LİSESİ".
  * Ayarlarda okul türü girilmişse o kullanılır; girilmemişse addaki bilinen tür ekinden (en uzunu) tahmin edilir.
  */
 export const SCHOOL_TYPES = [
@@ -135,7 +135,7 @@ const TYPE_ABBR: Record<string, string> = {
 export const schoolTypeAbbr = (type: string) => TYPE_ABBR[lower(type)] ?? type.trim();
 
 /**
- * Kısa okul adı: ad + kısaltılmış tür ("Develi" + "Mesleki ve Teknik Anadolu Lisesi" → "Develi MTAL").
+ * Kısa okul adı: ad + kısaltılmış tür ("Çankaya" + "Mesleki ve Teknik Anadolu Lisesi" → "Çankaya MTAL").
  * Tür Genel Ayarlar'dan (okul türü) gelir; girilmemişse addan ayrılır. "Müdürlüğü" eki yazılmaz.
  */
 export function shortSchoolName(fullName: string, schoolType?: string | null): string {

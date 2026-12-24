@@ -8,6 +8,8 @@ import { approvedLeavesOn } from '../lib/transportLeave.ts';
 import { exportFileName, readXlsxUpload, sendXlsx } from '../lib/excel.ts';
 import { monthRange, remapDate, resolveMonth } from '../lib/months.ts';
 import { addTeachersToRoster, isNewTeacher, loadRoster } from '../lib/roster.ts';
+import { rosterSpelling } from '../lib/rosterNames.ts';
+import { sheetCalendar } from '../lib/sheetCalendar.ts';
 import { dutyMonthSql } from '../lib/dayinfo.ts';
 import { holidaysInRange, saveHolidays } from './holidays.ts';
 import { trDate } from '../lib/sheets/duties.ts';
@@ -138,9 +140,16 @@ export async function transportRoutes(app: FastifyInstance) {
       }
       if (off) e.holiday = off;
     }
+    // Müdür yardımcısı okul nöbet çizelgesinden gelir; servis dosyasında farklı yazılmışsa sessizce geçilmez
+    const { supervisors } = await sheetCalendar(db, schoolId, resolution.month, true);
+    const spell = await rosterSpelling(db, schoolId);
+    for (const e of entries.values()) {
+      if (e.supervisor && normalizeName(spell(e.supervisor)) !== normalizeName(supervisors.get(e.date) ?? ''))
+        issues.push({ row: e.row, message: `Müdür yardımcısı "${e.supervisor}" bu sayfadan aktarılmaz; Nöbet Çizelgesi sayfasının Nöbetçi Müdür Yardımcısı sekmesinden girin` });
+    }
     // Dosyada hiç yer almayan ama kayıtlı görevlisi olan günler (ör. listeden çıkarılan tatil günleri) temizlenir
     for (const date of current.keys()) {
-      if (!entries.has(date)) entries.set(date, { row: 0, date, names: [], holiday: offDays.get(date) ?? null, from: null });
+      if (!entries.has(date)) entries.set(date, { row: 0, date, names: [], holiday: offDays.get(date) ?? null, supervisor: null, from: null });
     }
 
     const rows = [...entries.values()].flatMap((e) => {
@@ -374,7 +383,11 @@ export async function transportRoutes(app: FastifyInstance) {
     const { month: q } = req.query as { month?: string };
     if (q && !MONTH_RE.test(q)) throw badRequest('Ay YYYY-AA biçiminde olmalı.');
     const month = q ?? zonedParts(new Date(), school.timezone).isoDate.slice(0, 7);
-    const [roster, rows] = await Promise.all([loadRoster(db, schoolId), withData ? monthRows(schoolId, month) : Promise.resolve([])]);
+    const [roster, rows, calendar] = await Promise.all([
+      loadRoster(db, schoolId),
+      withData ? monthRows(schoolId, month) : Promise.resolve([]),
+      sheetCalendar(db, schoolId, month, withData),
+    ]);
     const days = new Map<string, string[]>();
     for (const r of rows) days.set(r.date, [...(days.get(r.date) ?? []), r.teacherName]);
     return buildTransportWorkbook({
@@ -383,6 +396,7 @@ export async function transportRoutes(app: FastifyInstance) {
       year: Number(month.slice(0, 4)),
       month: Number(month.slice(5, 7)),
       days,
+      ...calendar,
     });
   }
 

@@ -13,15 +13,15 @@ beforeAll(async () => {
   t = await createTestApp();
   const root = client(t.app, (await login(t.app, SUPER.email, SUPER.password)).token);
   const res = await root.post('/api/platform/schools', {
-    name: 'Develi Lisesi',
-    slug: 'develi-lisesi',
-    ownerEmail: 'mudur@develi.local',
+    name: 'Çankaya Lisesi',
+    slug: 'cankaya-lisesi',
+    ownerEmail: 'mudur@cankaya.local',
     ownerName: 'Müdür',
     ownerPassword: 'MudurDV123!-Kx7vq',
   });
   expectStatus(res, 201);
   schoolId = res.json().id;
-  ownerToken = (await login(t.app, 'mudur@develi.local', 'MudurDV123!-Kx7vq')).token;
+  ownerToken = (await login(t.app, 'mudur@cankaya.local', 'MudurDV123!-Kx7vq')).token;
   owner = client(t.app, ownerToken);
   for (const fullName of ['Ayşe Demir', 'Ali Kaya', 'Fatma Aydın', 'Mehmet Öztürk', 'Zeynep Arslan']) {
     const r = await owner.post(path('teachers'), { fullName });
@@ -75,10 +75,10 @@ type Day = { date: string; teachers: { id: string; fullName: string }[] };
 
 describe('taşımalı öğrenci (servis) görevlileri', () => {
   it('okulun çizelgesini okur: büyük harf, Türkçe karakter hatası ve kısaltmalı isimler kadroyla eşleşir', async () => {
-    expectStatus(await owner.post(path('teachers'), { fullName: 'Yasemin Emlek Hakverdi' }), 201);
+    expectStatus(await owner.post(path('teachers'), { fullName: 'Selin Deniz Karaca' }), 201);
     const buf = await schoolSheet([
       ['02.11.2026', 'PAZARTESİ', 'AYŞE DEMİR', 'ALI KAYA'],
-      ['03.11.2026', 'SALI', 'YASEMİN E.HAKVERDİ', 'M. ÖZTÜRK'],
+      ['03.11.2026', 'SALI', 'SELİN D.KARACA', 'M. ÖZTÜRK'],
       ['04.11.2026', 'ÇARŞAMBA', 'Hasan Yok', 'Zeynep Arslan'],
       ['31.11.2026', 'PERŞEMBE', 'Fatma Aydın', null],
     ]);
@@ -87,7 +87,7 @@ describe('taşımalı öğrenci (servis) görevlileri', () => {
     const body = res.json();
     expect(body.rows.map((r: { date: string; teachers: { fullName: string }[] }) => `${r.date} ${r.teachers.map((x) => x.fullName).join(', ')}`)).toEqual([
       '2026-11-02 Ayşe Demir, Ali Kaya',
-      '2026-11-03 Yasemin Emlek Hakverdi, Mehmet Öztürk',
+      '2026-11-03 Selin Deniz Karaca, Mehmet Öztürk',
       '2026-11-04 Zeynep Arslan',
     ]);
     expect(body.issues).toEqual([{ row: 7, message: 'Tarih anlaşılamadı: "31.11.2026"' }]);
@@ -123,20 +123,26 @@ describe('taşımalı öğrenci (servis) görevlileri', () => {
     expectStatus(res, 200);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.rawPayload as unknown as ArrayBuffer);
-    const ws = wb.getWorksheet('Servis Nöbet Çizelgesi')!;
-    expect(ws.getCell('A1').value).toBe('ÖĞRETMEN SERVİS NÖBET ÇİZELGESİ');
-    expect(ws.getCell('A2').value).toBe('AİT OLDUĞU AY: KASIM 2026');
-    expect(ws.getRow(3).values).toEqual([undefined, 'Nöbet Tarihi', 'Nöbet Günü', 'Nöbetçi Öğretmen 1', 'Nöbetçi Öğretmen 2']);
-    expect(ws.getRow(4).values).toEqual([undefined, '02.11.2026', 'PAZARTESİ', 'Ayşe Demir', 'Ali Kaya']);
-    // Kasım 2026: 21 iş günü
-    expect(ws.getCell(24, 1).value).toBe('30.11.2026');
-    expect(ws.getCell(25, 1).value).toBeFalsy();
+    const ws = wb.getWorksheet('KASIM')!;
+    expect(ws.getCell('B2').value).toBe('ÇANKAYA LİSESİ\n2026-2027 EĞİTİM-ÖĞRETİM YILI\nTAŞIMA VE ÖĞLE YEMEĞİ ÖĞRETMEN NÖBET ÇİZELGESİ');
+    expect(ws.getCell('C3').value).toBe('KASIM');
+    expect((ws.getRow(5).values as unknown[]).slice(2, 9)).toEqual(['NÖBET TARİHİ', 'NÖBET GÜNÜ', 'NÖBETÇİ ÖĞRETMEN 1', 'İMZA', 'NÖBETÇİ ÖĞRETMEN 2', 'İMZA', 'NÖBETÇİ MÜDÜR YARD.']);
+    expect(ws.getCell('B6').value).toEqual(new Date('2026-11-02T00:00:00Z'));
+    expect(['C6', 'D6', 'F6'].map((c) => ws.getCell(c).value)).toEqual(['PAZARTESİ', 'Ayşe Demir', 'Ali Kaya']);
+    expect(ws.getCell('B6').fill).toMatchObject({ pattern: 'solid', fgColor: { argb: 'FFC6D9F0' } });
+    expect(ws.getCell('H11').border.right).toMatchObject({ style: 'thin' });
+    expect(ws.getCell('B11').value).toBe('HAFTASONU TATİLİ');
+    // Okul nöbet çizelgesiyle aynı kural: MEB takvimindeki ara tatil tarihiyle yazılır, yanında adı çıkar
+    expect([ws.getCell('B18').value, ws.getCell('H18').value]).toEqual([new Date('2026-11-16T00:00:00Z'), 'Birinci Dönem Ara Tatili']);
+    const rows = Array.from({ length: 40 }, (_, i) => [ws.getCell(6 + i, 2).value, ws.getCell(6 + i, 8).value] as const).filter(([d]) => d instanceof Date);
+    expect(rows.at(-1)![0]).toEqual(new Date('2026-11-30T00:00:00Z'));
+    expect(wb.worksheets.filter((x) => x.state === 'visible')).toHaveLength(1);
     expect((await upload(res.rawPayload)).json().totals).toMatchObject({ new: 0, update: 0, unchanged: 3, skipped: 0 });
 
     const tpl = await owner.get(path('transport-duties/template?month=2026-11'));
     const twb = new ExcelJS.Workbook();
     await twb.xlsx.load(tpl.rawPayload as unknown as ArrayBuffer);
-    expect(twb.getWorksheet('Servis Nöbet Çizelgesi')!.getCell('C4').value).toBeFalsy();
+    expect(twb.getWorksheet('KASIM')!.getCell('D6').value).toBeFalsy();
   });
 
   it('başlıktaki ay esas alınır: eski aydan kalan tarihler o aya taşınır; tatil yazısı hata değil tatildir', async () => {
@@ -184,6 +190,17 @@ describe('taşımalı öğrenci (servis) görevlileri', () => {
     expectStatus(saved, 200);
     const days = (await owner.get(path('transport-duties?month=2026-10'))).json() as Day[];
     expect(days.map((d) => d.date)).toEqual(['2026-10-28', '2026-10-30']);
+  });
+
+  it('müdür yardımcısı okul nöbet çizelgesinden gelir; dosyada farklı yazılmışsa bildirilir', async () => {
+    expectStatus(await owner.post(path('duty-supervisors'), { date: '2026-11-03', name: 'Kemal Aksu' }), 201);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await owner.get(path('transport-duties/export?month=2026-11'))).rawPayload as unknown as ArrayBuffer);
+    const ws = wb.getWorksheet('KASIM')!;
+    expect(ws.getCell('H7').value).toBe('Kemal Aksu');
+    ws.getCell('H6').value = 'Derya Güler';
+    const body = (await upload(Buffer.from(await wb.xlsx.writeBuffer()))).json();
+    expect(body.issues).toEqual([{ row: 6, message: 'Müdür yardımcısı "Derya Güler" bu sayfadan aktarılmaz; Nöbet Çizelgesi sayfasının Nöbetçi Müdür Yardımcısı sekmesinden girin' }]);
   });
 
   it('bir ayın tüm servis nöbetleri temizlenir', async () => {

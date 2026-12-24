@@ -147,7 +147,7 @@ export async function seedSchoolContent(
     'dutySupervisors',
     await db
       .insert(dutySupervisors)
-      .values(supervisorDates.map((d, i) => ({ schoolId, date: d.isoDate, name: i % 2 ? 'Ümit Kılıç' : 'Mustafa Akkaya' })))
+      .values(supervisorDates.map((d, i) => ({ schoolId, date: d.isoDate, name: i % 2 ? 'Derya Güler' : 'Kemal Aksu' })))
       .returning({ id: dutySupervisors.id }),
   );
 

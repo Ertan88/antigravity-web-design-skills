@@ -3,6 +3,15 @@
 Yapılan işlerin okulda denenecek maddeleri. Her madde denenince sonucu (çalıştı / çalışmadı / not) yanına yazılır.
 Tahtaya özgü uzun liste: `tahta-deneme.md`.
 
+## Nöbet çizelgesi: yeni Excel şablonları, nöbet yeri silme, örnek veri adları
+
+- [ ] Nöbet Çizelgesi tablosunda yer adlarının yanında kalem yok. Ad, "Nöbet yerleri" penceresinden değişiyor.
+- [ ] "Nöbet yerleri" penceresinde çöp kutusuna basınca kaç nöbetin silineceği yazıyor; düğmeye basılı tutunca yer bu ay ve sonraki aylardan siliniyor, geçmiş aylar kalıyor.
+- [ ] Okul nöbet çizelgesinin şablonu ve dolu hâli yeni düzende iniyor: okul adı türüyle, eğitim öğretim yılı, ay, imza sütunu, mavi satırlar ve alttaki kırmızı açıklamalar.
+- [ ] Servis nöbet çizelgesi yeni düzende iniyor: imza sütunları, hafta sonu satırları, müdür yardımcısı, tatil adı ve alttaki açıklamalar. Yazdırınca tek sayfaya sığıyor.
+- [ ] İki dosya da doldurulup geri yüklenince öğretmenler, yerler ve (okul çizelgesinde) müdür yardımcıları doğru okunuyor.
+- [ ] Yeni okul "örnek verilerle başla" seçince nöbetçi müdür yardımcıları Kemal Aksu ve Derya Güler. Daha önce açılmış okulun örnek verisinde de eski adlar yok.
+
 ## Telefon numarası şablonu (mobil 1.54.82)
 
 - [ ] Kayıt, Öğretmen Kadrosu ve İşletmeler formlarında (panel ve uygulama) numara yazarken "0532 123 45 67" biçimine kendiliğinden giriyor; "532…" ya da "+90…" ile başlamak da olur.

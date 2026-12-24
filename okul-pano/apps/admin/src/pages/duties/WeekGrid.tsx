@@ -1,12 +1,11 @@
 import { WEEKDAY_NAMES } from '@okulpano/shared';
-import { Pencil, Plus } from '../../components/icons.tsx';
-import { IconButton } from '../../components/ui.tsx';
+import { Plus } from '../../components/icons.tsx';
 
 type Duty = { id: string; weekday: number; area: string; teacherId: string; sortOrder: number };
 
 /**
  * Haftalık nöbet tablosu (tasarım C): satırlar nöbet yerleri, sütunlar günler. Öğretmene basınca düzenleme açılır,
- * boş hücrede "+ ekle" vardır, yer adının yanındaki kalemle yerin adı değişir. Telefonda tablo yana kayar,
+ * boş hücrede "+ ekle" vardır. Yer adı ve silme "Nöbet yerleri" penceresindedir. Telefonda tablo yana kayar,
  * nöbet yeri sütunu sabit kalır.
  */
 export function WeekGrid({
@@ -15,14 +14,12 @@ export function WeekGrid({
   editable,
   onEdit,
   onAdd,
-  onRename,
 }: {
   duties: Duty[];
   names: Map<string, string>;
   editable: boolean;
   onEdit: (id: string) => void;
   onAdd: (weekday: number, area: string) => void;
-  onRename: (area: string) => void;
 }) {
   // Hafta sonu sütunları yalnızca o günlere nöbet girilmişse görünür
   const days = [1, 2, 3, 4, 5, ...[6, 7].filter((d) => duties.some((x) => x.weekday === d))];
@@ -51,15 +48,8 @@ export function WeekGrid({
           {areas.map((area) => (
             <tr key={area} className="align-middle">
               <th scope="row" className="sticky left-0 z-10 bg-surface px-4 py-3 text-left font-semibold text-ink">
-                <span className="flex items-center gap-1.5">
-                  {/* Sütun en uzun ada göre genişler; çok uzun ad kelime arasından ikinci satıra iner */}
-                  <span className="w-max max-w-28 break-words sm:max-w-44">{area}</span>
-                  {editable && (
-                    <IconButton label={`${area} adını değiştir`} onClick={() => onRename(area)} className="size-7">
-                      <Pencil className="size-3.5" />
-                    </IconButton>
-                  )}
-                </span>
+                {/* Sütun en uzun ada göre genişler; çok uzun ad kelime arasından ikinci satıra iner */}
+                <span className="block w-max max-w-28 break-words sm:max-w-44">{area}</span>
               </th>
               {days.map((day) => {
                 const list = cell(area, day);

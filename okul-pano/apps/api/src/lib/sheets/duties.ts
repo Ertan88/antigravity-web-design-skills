@@ -1,7 +1,6 @@
 import { detectHolidayText, tidyName, WEEKDAY_NAMES } from '@okulpano/shared';
 import { badRequest } from '../errors.ts';
 import {
-  addHelpSheet,
   addListsSheet,
   cellText,
   findHeaderRow,
@@ -9,13 +8,13 @@ import {
   listRule,
   loadWorkbook,
   MAX_IMPORT_ROWS,
-  newWorkbook,
   parseDateCell,
   pickSheet,
   toBuffer,
   validations,
   type SheetIssue,
 } from '../excel.ts';
+import { clearRows, excelDate, openTemplate, putRow, sheetTitle, takeRow } from './template.ts';
 
 /*
  * Nöbet çizelgesi okulların kâğıtta kullandığı aylık biçimdedir: her gün bir blok (birleştirilmiş
@@ -45,8 +44,6 @@ export interface SupervisorEntry {
   date: string;
   name: string;
 }
-
-export const DEFAULT_DUTY_AREAS = ['Zemin Kat', '1. Kat', '2. Kat', 'Bahçe', 'Kantin'];
 
 export const MONTHS = ['', 'OCAK', 'ŞUBAT', 'MART', 'NİSAN', 'MAYIS', 'HAZİRAN', 'TEMMUZ', 'AĞUSTOS', 'EYLÜL', 'EKİM', 'KASIM', 'ARALIK'];
 
@@ -79,10 +76,12 @@ const LIST_ALIASES = {
   ],
 } as const;
 /** Okulların aylık çizelgesindeki sağ blok: "Tarih | Nöbetçi Müdür Yard." */
-const SUPERVISOR_ALIASES = {
+export const SUPERVISOR_ALIASES = {
   date: ['tarih', 'nobet tarihi', 'nobet gunu tarihi'],
   name: [
     'nobetci mudur yard',
+    'nobetci mud yard',
+    'nobetci mud yrd',
     'nobetci mudur yrd',
     'nobetci mudur yardimcisi',
     'mudur yard',
@@ -243,6 +242,8 @@ export async function parseDutiesWorkbook(data: Buffer): Promise<{
   for (let r = dataStart; r <= ws.rowCount; r++) {
     const row = ws.getRow(r);
     const dayText = cellText(row.getCell(cols.weekday!).value);
+    // Çizelgenin altındaki açıklamalar ("1 . Bu nöbet çizelgesi … tarihinden itibaren geçerlidir.")
+    if (/^\d+\s*\.\s*\D/.test(dayText)) break;
     const area = tidyName(cellText(row.getCell(cols.area!).value));
     const names = splitNames(cellText(row.getCell(cols.teacher!).value));
     // İkinci başlık satırı (birleştirilmiş başlıkların devamı)
@@ -296,15 +297,24 @@ export async function parseDutiesWorkbook(data: Buffer): Promise<{
 
 /** Başlık satırlarının (tablo başlığından önceki) yazısı ve sayfa adı: ay adını aramak için */
 export function titleTextOf(ws: { name: string; getRow: (r: number) => { eachCell: (cb: (cell: { value: unknown }) => void) => void } }, headerRow: number): string {
-  const parts = new Set<string>([ws.name]);
-  for (let r = 1; r < headerRow; r++) ws.getRow(r).eachCell((cell) => void parts.add(cellText(cell.value as never)));
-  return [...parts].filter(Boolean).join(' · ');
+  // Birleştirilmiş hücreler aynı yazıyı yineler: yalnızca art arda gelen yinelemeler atılır (sıra korunur)
+  const parts = [ws.name];
+  for (let r = 1; r < headerRow; r++) {
+    ws.getRow(r).eachCell((cell) => {
+      const text = cellText(cell.value as never);
+      if (text && text !== parts.at(-1)) parts.push(text);
+    });
+  }
+  return parts.join(' · ');
 }
 
+/** Şablondaki gün bloklarının satır sayısı (pazartesiden cumaya); daha çok nöbet yeri olan günde blok uzar */
+const BLOCK_ROWS: Record<number, number> = { 1: 7, 2: 7, 3: 6, 4: 7, 5: 7 };
+
 /**
- * Aylık çizelge (şablon / dışa aktarma). Okulların kullandığı kâğıt düzenidir: üstte başlık ve ay,
- * her gün için birleştirilmiş blok, sağda o günün ay içindeki tarihleri ve nöbetçi müdür yardımcısı.
- * Öğretmen ve nöbet yeri hücrelerinde açılır liste vardır; sayfa yatay A4'e tek sayfa sığar.
+ * Aylık çizelge (şablon / dışa aktarma). Görünüm `assets/sheets/okul-nobet.xlsx` dosyasından gelir: başlık, ay,
+ * her gün için birleştirilmiş blok, imza sütunu, sağda o günün ay içindeki tarihleri ve nöbetçi müdür yardımcısı,
+ * altta açıklamalar. Öğretmen ve nöbet yeri hücrelerinde açılır liste vardır; sayfa tek sayfaya sığar.
  */
 export async function buildDutiesWorkbook(opts: {
   schoolName: string;
@@ -322,135 +332,60 @@ export async function buildDutiesWorkbook(opts: {
   /** YYYY-AA-GG -> tam gün tatil adı: tarih yazılır, müdür yardımcısı yerine tatil adı çıkar */
   holidays?: Map<string, string>;
 }): Promise<Buffer> {
-  const wb = newWorkbook();
-  const ws = wb.addWorksheet('Nöbet Çizelgesi', {
-    views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
-    pageSetup: {
-      orientation: 'landscape',
-      paperSize: 9,
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 1,
-      horizontalCentered: true,
-      margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
-    },
-    headerFooter: { oddHeader: `&C&"-,Bold"&12${opts.schoolName.replace(/&/g, '&&')}`, oddFooter: '&LOkulyayın&R&D' },
-  });
-  ws.columns = [
-    { key: 'day', width: 16 },
-    { key: 'no', width: 6 },
-    { key: 'teacher', width: 30 },
-    { key: 'area', width: 38 },
-    { key: 'date', width: 13 },
-    { key: 'sup', width: 26 },
-  ];
+  const { wb, ws } = await openTemplate('okul-nobet');
+  // Sütunlar: B gün, C sıra, D öğretmen, E nöbet yeri, F imza, G tarih, H müdür yardımcısı
+  const COLS = 9;
+  const [blue, white] = [takeRow(ws, 5, COLS), takeRow(ws, 6, COLS)];
+  const dayStyle = structuredClone(ws.getCell('B5').style);
+  const notes = Array.from({ length: 16 }, (_, i) => takeRow(ws, 39 + i, COLS));
 
-  const black = { style: 'thin' as const, color: { argb: 'FF000000' } };
-  const box = { top: black, left: black, bottom: black, right: black };
-  const bold = { name: 'Calibri', size: 11, bold: true };
-  const center = { horizontal: 'center' as const, vertical: 'middle' as const, wrapText: true };
+  const title = sheetTitle(opts.schoolName, opts.year, opts.month);
+  ws.getCell('B1').value = `${title.school}\n${title.year} EĞİTİM-ÖĞRETİM YILI ÖĞRETMEN NÖBET ÇİZELGESİ`;
+  const monthCell = structuredClone(ws.getCell('B2').value) as { richText: { text: string }[] };
+  monthCell.richText.at(-1)!.text = MONTHS[opts.month]!;
+  ws.getCell('B2').value = monthCell as never;
 
-  ws.mergeCells('A1:F1');
-  ws.getCell('A1').value = 'ÖĞRETMEN NÖBET ÇİZELGESİ';
-  ws.getCell('A1').font = { name: 'Calibri', size: 18, bold: true };
-  ws.getCell('A1').alignment = center;
-  ws.getRow(1).height = 31.5;
-
-  ws.mergeCells('A2:F2');
-  ws.getCell('A2').value = `AİT OLDUĞU AY: ${MONTHS[opts.month]} ${opts.year}`;
-  ws.getCell('A2').font = bold;
-  ws.getCell('A2').alignment = { horizontal: 'left', vertical: 'middle' };
-
-  ws.mergeCells('A3:A4');
-  ws.getCell('A3').value = 'GÜNLER';
-  ws.mergeCells('B3:C4');
-  ws.getCell('B3').value = 'NÖBETÇİ ÖĞRETMENİN\nADI VE SOYADI';
-  ws.mergeCells('D3:D4');
-  ws.getCell('D3').value = 'NÖBET YERİ';
-  ws.mergeCells('E3:F3');
-  ws.getCell('E3').value = 'NÖBETÇİ MÜDÜR YARD. VE\nNÖBET GÜNLERİ';
-  ws.getCell('E4').value = 'TARİH';
-  ws.getCell('F4').value = 'NÖBETÇİ MÜDÜR YARD.';
-  ws.getRow(3).height = 32.25;
-  ws.getRow(4).height = 18;
-
-  const areas = opts.areas.length ? opts.areas : DEFAULT_DUTY_AREAS;
-  const holidayRows = new Set<number>();
+  clearRows(ws, 5);
   let r = 5;
+  const allDates: string[] = [];
   for (const day of opts.weekdays) {
-    const slots = opts.days?.get(day)?.length ? opts.days.get(day)! : areas.map((area) => ({ area, teacherName: '' }));
+    const slots = opts.days?.get(day)?.length ? opts.days.get(day)! : opts.areas.map((area) => ({ area, teacherName: '' }));
     const dates = monthDates(opts.year, opts.month, day).filter((d) => opts.isListed?.(d) ?? true);
-    const height = Math.max(slots.length, dates.length, 1);
+    allDates.push(...dates.filter((d) => !opts.holidays?.has(d)));
+    const height = Math.max(slots.length, dates.length, BLOCK_ROWS[day] ?? 7);
     const first = r;
     for (let i = 0; i < height; i++, r++) {
+      // Mavi ve beyaz satırlar günler arasında da kesintisiz sıralanır
+      putRow(ws, r, r % 2 ? blue : white);
       const row = ws.getRow(r);
-      const slot = slots[i];
-      if (slot) {
-        row.getCell(2).value = i + 1;
-        row.getCell(3).value = slot.teacherName || null;
-        row.getCell(4).value = slot.area;
-      }
+      row.getCell(3).value = i + 1;
+      row.getCell(4).value = slots[i]?.teacherName || null;
+      row.getCell(5).value = slots[i]?.area ?? null;
       const date = dates[i];
       if (date) {
-        row.getCell(5).value = trDate(date);
+        row.getCell(7).value = excelDate(date);
         // Tatil: içe aktarma bu sütundaki tatil adını tanır (okullar da tatili buraya yazar)
-        const holiday = opts.holidays?.get(date);
-        row.getCell(6).value = holiday ?? opts.supervisors?.get(date) ?? null;
-        if (holiday) holidayRows.add(r);
+        row.getCell(8).value = opts.holidays?.get(date) ?? opts.supervisors?.get(date) ?? null;
       }
-      row.height = 20;
+      row.getCell(2).style = structuredClone(dayStyle);
     }
-    if (r - 1 > first) ws.mergeCells(first, 1, r - 1, 1);
-    ws.getCell(first, 1).value = WEEKDAY_NAMES[day]!.toLocaleUpperCase('tr-TR');
+    ws.mergeCells(first, 2, r - 1, 2);
+    ws.getCell(first, 2).value = WEEKDAY_NAMES[day]!.toLocaleUpperCase('tr-TR');
   }
   const last = r - 1;
+  notes.forEach((shape, i) => putRow(ws, r + i, shape, true));
+  // "1. Bu nöbet çizelgesi … tarihinden itibaren geçerlidir": ayın ilk nöbet günü
+  ws.getCell(r + 1, 4).value = excelDate(allDates.sort()[0] ?? `${opts.year}-${pad(opts.month)}-01`);
+  ws.pageSetup.printArea = `B1:I${r + notes.length - 1}`;
 
-  for (let row = 2; row <= last; row++) {
-    for (let c = 1; c <= 6; c++) {
-      const cell = ws.getCell(row, c);
-      cell.border = box;
-      if (row <= 4) {
-        cell.font = bold;
-        if (row > 2) cell.alignment = center;
-      } else if (c === 1) {
-        cell.font = bold;
-        cell.alignment = center;
-      } else if (c === 2 || c === 5) {
-        cell.font = { name: 'Calibri', size: 11 };
-        cell.alignment = { horizontal: 'center', vertical: 'middle' };
-      } else {
-        cell.font = c === 6 && holidayRows.has(row) ? { name: 'Calibri', size: 11, italic: true, color: { argb: 'FF64748B' } } : { name: 'Calibri', size: 11 };
-        cell.alignment = { vertical: 'middle', wrapText: true };
-      }
-    }
-  }
-
-  const [teacherRange, areaRange] = addListsSheet(wb, [opts.teachers, areas]);
+  const [teacherRange, areaRange] = addListsSheet(wb, [opts.teachers, opts.areas]);
   validations(ws).add(
-    `C5:C${last}`,
+    `D5:D${last}`,
     listRule(teacherRange!, 'Öğretmen', {
       allowNew: true,
       error: "Bu isim kadroda yok. İsimler Öğretmen Kadrosu'ndaki gibi yazılmalı; birden fazla öğretmeni virgülle ayırabilirsiniz.",
     }),
   );
-  validations(ws).add(`D5:D${last}`, listRule(areaRange!, 'Nöbet yeri', { allowNew: true }));
-
-  addHelpSheet(
-    wb,
-    `${opts.schoolName} · Nöbet çizelgesi`,
-    [
-      '1. Her günün bloğunda nöbetçi öğretmeni ve nöbet yerini yazın. Hücreye tıklayınca kadro ve okulunuzun nöbet yerleri listelenir.',
-      '2. Yeni bir nöbet yeri yazabilirsiniz; içe aktarırken okulun nöbet yerlerine eklenir.',
-      "3. Öğretmen isimleri Öğretmen Kadrosu'ndaki gibi olmalı; kadroda olmayan isimler atlanır ve size bildirilir.",
-      '4. Sağdaki bölüme tarih ve o günün nöbetçi müdür yardımcısını yazın; pano o tarihte gösterir.',
-      '5. Bir güne satır eklemek için bloğun içine satır ekleyin; gün hücresi birleştirilmiş kalabilir.',
-      "6. İçe aktarırken \"değiştir\" seçilirse dosyadaki günlerin eski nöbetleri silinip bu çizelge yazılır.",
-      '7. Sayfa yatay A4\'e tek sayfa sığacak şekilde ayarlıdır; yazdırıp panoya asabilirsiniz.',
-    ],
-    {
-      header: ['GÜNLER', 'S.No', 'Öğretmen', 'Nöbet Yeri', 'Tarih', 'Nöbetçi Müdür Yard.'],
-      row: ['PAZARTESİ', '1', 'Ayşe Demir', 'Ön Bahçe', '07.09.2026', 'Ali Kaya'],
-    },
-  );
+  validations(ws).add(`E5:E${last}`, listRule(areaRange!, 'Nöbet yeri', { allowNew: true }));
   return toBuffer(wb);
 }

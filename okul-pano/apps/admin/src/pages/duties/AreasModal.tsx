@@ -1,9 +1,9 @@
 import { errorText } from '@okulpano/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pencil } from '../../components/icons.tsx';
 import { useToast } from '../../components/Toast.tsx';
-import { Alert, Button, IconButton, Input, Modal } from '../../components/ui.tsx';
+import { Alert, Button, DeleteButton, IconButton, Input, Modal } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useAuth } from '../../lib/auth.tsx';
 import { useSchoolPath } from '../../lib/data.ts';
@@ -16,9 +16,10 @@ const key = (s: string) => s.toLocaleUpperCase('tr').replace(/\s+/g, '');
 
 /**
  * Nöbet yerleri: geçerli aydan başlayarak bütün yerler ve kaç nöbette geçtikleri. Kalemle yerin adı değiştirilir;
- * aynı adlı kattaki sınıf tahtaları ve kat planı da yeni adı alır (sunucu: duties/areas/rename).
+ * aynı adlı kattaki sınıf tahtaları ve kat planı da yeni adı alır (sunucu: duties/areas/rename). Çöp kutusu yeri bu
+ * aralıktaki bütün nöbetleriyle siler (duties/areas/remove); toplu iş olduğu için basılı tutularak onaylanır.
  */
-export function AreasModal({ open, onClose, initial }: { open: boolean; onClose: () => void; /** Açılınca doğrudan adı düzenlenecek yer (tablodaki kalem) */ initial?: string | null }) {
+export function AreasModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const path = useSchoolPath('duties');
   const { schoolId } = useAuth();
   const qc = useQueryClient();
@@ -36,9 +37,6 @@ export function AreasModal({ open, onClose, initial }: { open: boolean; onClose:
     setName(n);
     setError(null);
   };
-  useEffect(() => {
-    if (open && initial) start(initial);
-  }, [open, initial]);
   const close = () => {
     setEditing(null);
     setError(null);
@@ -59,6 +57,15 @@ export function AreasModal({ open, onClose, initial }: { open: boolean; onClose:
     } finally {
       setBusy(false);
     }
+  };
+  const remove = async (a: Areas['areas'][number]) => {
+    try {
+      const r = await api<{ removed: number }>(`${path}/areas/remove`, { method: 'POST', body: { name: a.name, count: a.count } });
+      toast.success(`“${a.name}” silindi (${r.removed} nöbet).`);
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+    await qc.invalidateQueries({ queryKey: [schoolId, 'duties'] });
   };
   return (
     <Modal
@@ -100,6 +107,14 @@ export function AreasModal({ open, onClose, initial }: { open: boolean; onClose:
                 <IconButton label={`${a.name} adını değiştir`} onClick={() => start(a.name)} disabled={Boolean(editing)}>
                   <Pencil className="size-4" />
                 </IconButton>
+                <DeleteButton
+                  label={`${a.name} nöbet yerini sil`}
+                  what={`“${a.name}”`}
+                  message={`${monthLabel(list.data!.from)} ve sonraki aylarda bu yere yazılmış ${a.count} nöbet de silinir. Geçmiş aylar değişmez. Bu işlem geri alınamaz.`}
+                  hold
+                  disabled={Boolean(editing)}
+                  onConfirm={() => void remove(a)}
+                />
               </li>
             ),
           )}

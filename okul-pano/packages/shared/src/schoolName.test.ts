@@ -3,8 +3,8 @@ import { isMesem, sharedRoomLabels, shortSchoolName, splitSchoolName } from './s
 
 describe('splitSchoolName', () => {
   it('bilinen okul türünü ayırır (büyük harf ve Türkçe karakterlerle)', () => {
-    expect(splitSchoolName('MUAMMER KOCATÜRK MESLEKİ VE TEKNİK ANADOLU LİSESİ')).toEqual({
-      name: 'MUAMMER KOCATÜRK',
+    expect(splitSchoolName('YUNUS EMRE MESLEKİ VE TEKNİK ANADOLU LİSESİ')).toEqual({
+      name: 'YUNUS EMRE',
       type: 'MESLEKİ VE TEKNİK ANADOLU LİSESİ',
     });
     expect(splitSchoolName('Örnek Anadolu Lisesi')).toEqual({ name: 'Örnek', type: 'Anadolu Lisesi' });
@@ -21,17 +21,17 @@ describe('splitSchoolName', () => {
     expect(splitSchoolName('Lisesi')).toEqual({ name: 'Lisesi', type: null });
   });
   it('kısaltmayı tanır', () => {
-    expect(splitSchoolName('Muammer Kocatürk MTAL')).toEqual({ name: 'Muammer Kocatürk', type: 'Mesleki ve Teknik Anadolu Lisesi' });
+    expect(splitSchoolName('Yunus Emre MTAL')).toEqual({ name: 'Yunus Emre', type: 'Mesleki ve Teknik Anadolu Lisesi' });
     expect(splitSchoolName('Atatürk A.İ.H.L.')).toEqual({ name: 'Atatürk', type: 'Anadolu İmam Hatip Lisesi' });
-    expect(splitSchoolName('Muammer Kocatürk')).toEqual({ name: 'Muammer Kocatürk', type: null });
+    expect(splitSchoolName('Yunus Emre')).toEqual({ name: 'Yunus Emre', type: null });
   });
 });
 
 describe('shortSchoolName', () => {
   it('ayarlardaki türü kısaltır; tür girilmemişse addan ayırır', () => {
-    expect(shortSchoolName('Develi', 'Mesleki ve Teknik Anadolu Lisesi')).toBe('Develi MTAL');
+    expect(shortSchoolName('Çankaya', 'Mesleki ve Teknik Anadolu Lisesi')).toBe('Çankaya MTAL');
     expect(shortSchoolName('DEVELİ', 'MESLEKİ VE TEKNİK ANADOLU LİSESİ')).toBe('DEVELİ MTAL');
-    expect(shortSchoolName('Develi Mesleki ve Teknik Anadolu Lisesi Müdürlüğü')).toBe('Develi MTAL');
+    expect(shortSchoolName('Çankaya Mesleki ve Teknik Anadolu Lisesi Müdürlüğü')).toBe('Çankaya MTAL');
     expect(shortSchoolName('Gazi İlkokulu')).toBe('Gazi İO');
     expect(shortSchoolName('Kardelen Okulları')).toBe('Kardelen Okulları');
     expect(shortSchoolName('Kardelen', 'Koleji')).toBe('Kardelen Koleji');

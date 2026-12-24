@@ -95,10 +95,10 @@ describe('kimlik doğrulama', () => {
 
   it('platform listesindeki il, panodaki hava durumunun yer adı değil okulun ilidir', async () => {
     const own = client(t.app, ownerToken);
-    expectStatus(await own.patch(`/api/schools/${schoolA}`, { city: 'Develi' }), 200);
+    expectStatus(await own.patch(`/api/schools/${schoolA}`, { city: 'Çankaya' }), 200);
     const list = (await client(t.app, rootToken).get('/api/platform/schools')).json() as { id: string; city: string | null; district: string | null }[];
-    expect(list.find((s) => s.id === schoolA)).toMatchObject({ city: 'Kayseri', district: 'Develi' });
-    expect((await own.get(`/api/schools/${schoolA}`)).json().city).toBe('Develi');
+    expect(list.find((s) => s.id === schoolA)).toMatchObject({ city: 'Ankara', district: 'Çankaya' });
+    expect((await own.get(`/api/schools/${schoolA}`)).json().city).toBe('Çankaya');
     expectStatus(await own.patch(`/api/schools/${schoolA}`, { city: null }), 200);
   });
 });

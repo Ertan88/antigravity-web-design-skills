@@ -27,6 +27,9 @@ describe('tatiller', () => {
   it('başlıktaki ayı okur', () => {
     expect(monthFromText('AİT OLDUĞU AY: EKİM')).toEqual({ month: 10, year: null });
     expect(monthFromText('Kasım 2026 Nöbet Çizelgesi')).toEqual({ month: 11, year: 2026 });
+    // Okul adındaki ay değil, "ait olduğu ay" geçerlidir; eğitim öğretim yılında ocak ikinci yıldadır
+    expect(monthFromText('29 EKİM ORTAOKULU 2026-2027 EĞİTİM-ÖĞRETİM YILI · AİT OLDUĞU AY: ARALIK')).toEqual({ month: 12, year: 2026 });
+    expect(monthFromText('19 MAYIS LİSESİ 2026-2027 · Ait Olduğu Ay : · OCAK')).toEqual({ month: 1, year: 2027 });
     expect(monthFromText('AİT OLDUĞU AY: AĞUSTOS')).toEqual({ month: 8, year: null });
     expect(monthFromText('ÖĞRETMEN NÖBET ÇİZELGESİ')).toBeNull();
   });

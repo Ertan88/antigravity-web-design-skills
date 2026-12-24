@@ -37,20 +37,20 @@ describe('e-Okul ders programı ayrıştırma', () => {
   it('başlık, günler, ders saatleri ve hücreler', () => {
     const p = parseEokulPage(
       page('ATP - 9. Sınıf / A Şubesi ELEKTRİK-ELEKTRONİK TEKNOLOJİSİ ALANI', [
-        { day: 1, period: 1, subject: 'FİZİK', teachers: 'SERHAT GÖKÇEK' },
+        { day: 1, period: 1, subject: 'FİZİK', teachers: 'LEVENT ORAL' },
         { day: 2, period: 1, subject: 'TARİH' },
-        { day: 3, period: 2, subject: 'TEMEL ELEKTRİK-ELEKTRONİK', teachers: 'ÇİĞDEM YILMAZ, YASİN CEPECİ' },
-        { day: 1, period: 3, subject: 'SEÇMELİ DERS', teachers: 'MEVLÜT AKBAŞ - SEÇMELİ PEYGAMBERİMİZİN HAYATI' },
+        { day: 3, period: 2, subject: 'TEMEL ELEKTRİK-ELEKTRONİK', teachers: 'GÜLDEN TUNCA, OKAN BİRCAN' },
+        { day: 1, period: 3, subject: 'SEÇMELİ DERS', teachers: 'TARIK SOYLU - SEÇMELİ PEYGAMBERİMİZİN HAYATI' },
       ]),
       1,
     )!;
     expect(p).toMatchObject({ program: 'ATP', grade: 9, section: 'A', field: 'ELEKTRİK-ELEKTRONİK TEKNOLOJİSİ ALANI', branch: null });
     expect(p.times).toEqual({ 1: '08:00-08:40', 2: '08:50-09:30', 3: '09:40-10:20' });
     expect(p.entries).toEqual([
-      { weekday: 1, periodNo: 1, subject: 'Fizik', teachers: ['SERHAT GÖKÇEK'] },
+      { weekday: 1, periodNo: 1, subject: 'Fizik', teachers: ['LEVENT ORAL'] },
       { weekday: 2, periodNo: 1, subject: 'Tarih', teachers: [] },
-      { weekday: 3, periodNo: 2, subject: 'Temel Elektrik-Elektronik', teachers: ['ÇİĞDEM YILMAZ', 'YASİN CEPECİ'] },
-      { weekday: 1, periodNo: 3, subject: 'Peygamberimizin Hayatı (Seçmeli)', teachers: ['MEVLÜT AKBAŞ'] },
+      { weekday: 3, periodNo: 2, subject: 'Temel Elektrik-Elektronik', teachers: ['GÜLDEN TUNCA', 'OKAN BİRCAN'] },
+      { weekday: 1, periodNo: 3, subject: 'Peygamberimizin Hayatı (Seçmeli)', teachers: ['TARIK SOYLU'] },
     ]);
     expect(parseEokulPage([{ str: 'Başka bir belge', x: 10, y: 10, w: 50, bold: false }], 2)).toBeNull();
   });
@@ -64,8 +64,8 @@ describe('e-Okul ders programı ayrıştırma', () => {
     expect(titleCase('BEDEN EĞİTİMİ VE SPOR/GÖRSEL SANATLAR/MÜZİK')).toBe('Beden Eğitimi ve Spor/Görsel Sanatlar/Müzik');
     expect(titleCase('T.C. İNKILÂP TARİHİ')).toBe('T.C. İnkılâp Tarihi');
     expect(titleCase('BİLGİSAYAR KONTROLLÜ ÜRETİM (CNC/CAM)')).toBe('Bilgisayar Kontrollü Üretim (CNC/CAM)');
-    expect(teacherDisplayName('YASEMİN EMLEK HAKVERDİ')).toBe('Yasemin Emlek HAKVERDİ');
-    expect(teacherDisplayName('Seda Sencer')).toBe('Seda SENCER');
+    expect(teacherDisplayName('SELİN DENİZ KARACA')).toBe('Selin Deniz KARACA');
+    expect(teacherDisplayName('Pınar Uysal')).toBe('Pınar UYSAL');
   });
 
   it('dallar tek sınıfta birleşir; sınıf adı e-Okul gibi program önekli', () => {
@@ -130,7 +130,7 @@ describe('e-Okul ders programı yükleme', () => {
           name: 'AMP 11-A',
           entries: [
             { weekday: 1, periodNo: 1, subject: 'Tarih', teachers: ['AYŞE KAYA'], group: null },
-            { weekday: 1, periodNo: 2, subject: 'Temel Elektrik', teachers: ['ÇİĞDEM YILMAZ', 'YASİN CEPECİ'], group: null },
+            { weekday: 1, periodNo: 2, subject: 'Temel Elektrik', teachers: ['GÜLDEN TUNCA', 'OKAN BİRCAN'], group: null },
             { weekday: 1, periodNo: 3, subject: 'Bakım Atölyesi', teachers: ['ALİ CAN'], group: 'Makine Bakım Onarım' },
             { weekday: 1, periodNo: 3, subject: 'CNC Atölyesi', teachers: ['VELİ ER'], group: 'Bilgisayarlı Makine İmalatı' },
             { weekday: 2, periodNo: 1, subject: 'Rehberlik', teachers: [], group: null },
@@ -142,7 +142,7 @@ describe('e-Okul ders programı yükleme', () => {
     // Ayşe KAYA kadroda; dört öğretmen eklenir
     expect(res.json()).toMatchObject({ classesCreated: 1, teachersCreated: 4, entries: 6, bellsUpdated: 0 });
     const staff = (await owner.get(`${base}/teachers`)).json() as { fullName: string }[];
-    expect(staff.map((s) => s.fullName).sort()).toEqual(['Ali CAN', 'Ayşe KAYA', 'Veli ER', 'Yasin CEPECİ', 'Çiğdem YILMAZ'].sort());
+    expect(staff.map((s) => s.fullName).sort()).toEqual(['Ali CAN', 'Ayşe KAYA', 'Veli ER', 'Okan BİRCAN', 'Gülden TUNCA'].sort());
     const tt = (await owner.get(`${base}/timetable`)).json() as { periodNo: number; weekday: number; groupLabel: string | null }[];
     expect(tt.filter((e) => e.weekday === 1 && e.periodNo === 2)).toHaveLength(2);
     expect(tt.filter((e) => e.groupLabel).map((e) => e.groupLabel).sort()).toEqual(['Bilgisayarlı Makine İmalatı', 'Makine Bakım Onarım']);
@@ -164,11 +164,11 @@ describe('e-Okul ders programı yükleme', () => {
     const id = (n: string) => staff.find((s) => s.fullName === n)!.id;
     const cls = classes.find((c) => c.name === 'AMP 11-A')!;
     expectStatus(
-      await owner.put(`${base}/timetable/cell`, { weekday: 4, periodNo: 1, classGroupId: cls.id, subject: 'Teknik Resim', teacherId: id('Çiğdem YILMAZ'), extraTeacherIds: [id('Yasin CEPECİ')] }),
+      await owner.put(`${base}/timetable/cell`, { weekday: 4, periodNo: 1, classGroupId: cls.id, subject: 'Teknik Resim', teacherId: id('Gülden TUNCA'), extraTeacherIds: [id('Okan BİRCAN')] }),
       200,
     );
     let cell = ((await owner.get(`${base}/timetable`)).json() as { weekday: number; teacherId: string }[]).filter((e) => e.weekday === 4);
-    expect(cell.map((e) => e.teacherId).sort()).toEqual([id('Çiğdem YILMAZ'), id('Yasin CEPECİ')].sort());
+    expect(cell.map((e) => e.teacherId).sort()).toEqual([id('Gülden TUNCA'), id('Okan BİRCAN')].sort());
     expectStatus(await owner.put(`${base}/timetable/cell`, { weekday: 4, periodNo: 1, classGroupId: cls.id, subject: 'Teknik Resim', teacherId: id('Ali CAN') }), 200);
     cell = ((await owner.get(`${base}/timetable`)).json() as { weekday: number; teacherId: string }[]).filter((e) => e.weekday === 4);
     expect(cell.map((e) => e.teacherId)).toEqual([id('Ali CAN')]);
@@ -182,14 +182,14 @@ describe('e-Okul ders programı yükleme', () => {
     await owner.post(`${base}/timetable/import/eokul/apply`, {
       createTeachers: false,
       classes: [
-        { name: 'AMP 11-A', entries: [{ weekday: 1, periodNo: 1, subject: 'Temel Elektrik', teachers: ['ÇİĞDEM YILMAZ', 'YASİN CEPECİ'], group: null }, { weekday: 1, periodNo: 2, subject: 'Tarih', teachers: ['AYŞE KAYA'], group: null }] },
+        { name: 'AMP 11-A', entries: [{ weekday: 1, periodNo: 1, subject: 'Temel Elektrik', teachers: ['GÜLDEN TUNCA', 'OKAN BİRCAN'], group: null }, { weekday: 1, periodNo: 2, subject: 'Tarih', teachers: ['AYŞE KAYA'], group: null }] },
         { name: 'AMP 9-B', entries: [{ weekday: 2, periodNo: 1, subject: 'Fizik', teachers: ['AYŞE KAYA'], group: null }] },
       ],
     });
     const count = async () => ((await owner.get(`${base}/timetable`)).json() as unknown[]).length;
     expect(await count()).toBe(4);
     // Bölünmüş dersten yalnızca o öğretmen çıkar
-    expect((await owner.post(`${base}/timetable/clear`, { scope: 'teacher', id: id('Çiğdem YILMAZ') })).json()).toEqual({ deleted: 1 });
+    expect((await owner.post(`${base}/timetable/clear`, { scope: 'teacher', id: id('Gülden TUNCA') })).json()).toEqual({ deleted: 1 });
     expect((await owner.post(`${base}/timetable/clear`, { scope: 'class', id: cls.id })).json()).toEqual({ deleted: 2 });
     expect(await count()).toBe(1);
     // Bütün program: onay kelimesi gerekir

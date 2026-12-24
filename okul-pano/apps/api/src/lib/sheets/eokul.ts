@@ -4,8 +4,8 @@ import { normalizeName, tidyName } from '@okulpano/shared';
  * e-Okul "haftalık ders programı çizelgesi" PDF'i: her sayfa bir sınıfın programıdır. Başlıkta
  * "AMP - 11. Sınıf / A Şubesi  MAKİNE VE TASARIM TEKNOLOJİSİ ALANI (Makine Bakım Onarım Dalı)" satırı, tabloda
  * günler sütun, ders saatleri satırdır. Hücrede ders adı kalın, öğretmen(ler) normal yazılır:
- * - bölünmüş sınıf: "ÇİĞDEM YILMAZ, YASİN CEPECİ" (iki öğretmen)
- * - seçmeli: "SEÇMELİ DERS" altında "MEVLÜT AKBAŞ - SEÇMELİ PEYGAMBERİMİZİN HAYATI" (birden çoksa virgülle)
+ * - bölünmüş sınıf: "GÜLDEN TUNCA, OKAN BİRCAN" (iki öğretmen)
+ * - seçmeli: "SEÇMELİ DERS" altında "TARIK SOYLU - SEÇMELİ PEYGAMBERİMİZİN HAYATI" (birden çoksa virgülle)
  * Aynı şubenin farklı dalları (ya da akademik destek grubu) ayrı sayfadır; tek sınıfta birleştirilir, farklı
  * dersler dal adıyla ayrılır. İkinci dal sayfasında çoğu zaman yalnızca o dalın seçmelileri vardır (başlıksız). Programı aynı adı taşıyan (ATP 9-A, AMP 9-A) sınıflar program önekiyle adlandırılır.
  * Ayrıştırma okula özel hiçbir şey içermez.
@@ -213,7 +213,7 @@ export function titleCase(text: string): string {
     .join(' ');
 }
 
-/** Öğretmen adı kadro biçiminde: adlar baş harfi büyük, soyadı büyük ("Çiğdem YILMAZ") */
+/** Öğretmen adı kadro biçiminde: adlar baş harfi büyük, soyadı büyük ("Gülden TUNCA") */
 export function teacherDisplayName(name: string): string {
   const parts = tidyName(name).split(' ');
   if (parts.length < 2) return titleCase(name);

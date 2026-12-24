@@ -5,7 +5,7 @@ import { teachers } from '../db/schema.ts';
 
 /*
  * Kişi adları her yerde kadrodaki yazımla görünür (müdür ve müdür yardımcıları da kadrodadır). Elle ya da Excel'den
- * yazılan ad (ör. "ÜMİT KILIÇ", "Md. Yrd. Ümit Kılıç") kadroda tek bir kişiyle eşleşirse kadrodaki yazıma çevrilir;
+ * yazılan ad (ör. "DERYA GÜLER", "Md. Yrd. Derya Güler") kadroda tek bir kişiyle eşleşirse kadrodaki yazıma çevrilir;
  * eşleşmezse olduğu gibi (fazla boşluklar temizlenerek) kalır.
  */
 

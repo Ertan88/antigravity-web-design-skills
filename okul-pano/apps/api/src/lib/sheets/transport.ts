@@ -2,25 +2,25 @@ import { detectHolidayText, tidyName, WEEKDAY_NAMES } from '@okulpano/shared';
 import type ExcelJS from 'exceljs';
 import { badRequest } from '../errors.ts';
 import {
-  addHelpSheet,
   addListsSheet,
   cellText,
   fold,
   listRule,
   loadWorkbook,
   MAX_IMPORT_ROWS,
-  newWorkbook,
   parseDateCell,
   pickSheet,
   toBuffer,
   validations,
   type SheetIssue,
 } from '../excel.ts';
-import { MONTHS, titleTextOf, trDate } from './duties.ts';
+import { MONTHS, SUPERVISOR_ALIASES, titleTextOf } from './duties.ts';
+import { clearRows, excelDate, openTemplate, putRow, sheetTitle, takeRow, type RowShape } from './template.ts';
 
 /*
  * Taşımalı eğitim (servis) nöbet çizelgesi, okulların kullandığı aylık düzende:
- * başlık, "AİT OLDUĞU AY", ardından Nöbet Tarihi | Nöbet Günü | Nöbetçi Öğretmen 1 | Nöbetçi Öğretmen 2.
+ * başlık, "AİT OLDUĞU AY", ardından Nöbet Tarihi | Nöbet Günü | Nöbetçi Öğretmen 1 | (İmza) | Nöbetçi Öğretmen 2 |
+ * (İmza) | (Nöbetçi Müdür Yard.).
  * Öğretmen sütunu sayısı serbesttir (3. görevli varsa "Nöbetçi Öğretmen 3" eklenebilir).
  */
 
@@ -30,6 +30,8 @@ export interface TransportEntry {
   names: string[];
   /** Öğretmen yerine tatil yazılmışsa ("29 EKİM CUMHURİYET BAYRAMI") */
   holiday: string | null;
+  /** Nöbetçi müdür yardımcısı sütunundaki ad (yalnızca karşılaştırmak için; asıl kayıt okul nöbet çizelgesindedir) */
+  supervisor: string | null;
 }
 
 const DATE_ALIASES = ['nobet tarihi', 'tarih', 'gorev tarihi', 'servis tarihi'];
@@ -42,13 +44,15 @@ export async function parseTransportWorkbook(
   const findHeader = (ws: ExcelJS.Worksheet) => {
     for (let r = 1; r <= Math.min(ws.rowCount, 10); r++) {
       let dateCol: number | undefined;
+      let supCol: number | undefined;
       const teacherCols: number[] = [];
       ws.getRow(r).eachCell((cell, col) => {
         const text = fold(cellText(cell.value));
         if (dateCol === undefined && DATE_ALIASES.includes(text)) dateCol = col;
         else if (TEACHER_RE.test(text) && !teacherCols.includes(col)) teacherCols.push(col);
+        else if (SUPERVISOR_ALIASES.name.includes(text as never)) supCol = col;
       });
-      if (dateCol !== undefined && teacherCols.length) return { row: r, dateCol, teacherCols };
+      if (dateCol !== undefined && teacherCols.length) return { row: r, dateCol, teacherCols, supCol };
     }
     return null;
   };
@@ -64,8 +68,14 @@ export async function parseTransportWorkbook(
     const row = ws.getRow(r);
     const dateCell = row.getCell(header.dateCol).value;
     const rawDate = cellText(dateCell);
+    // Hafta sonu satırı bütün sütunları kaplar; altındaki açıklamalar da çizelge değildir
+    if (/^hafta ?sonu/.test(fold(rawDate))) continue;
+    if (rawDate.length > 60) break;
     const cells = header.teacherCols.map((c) => tidyName(cellText(row.getCell(c).value))).filter((n) => n.length >= 2);
-    const holiday = cells.map((c) => detectHolidayText(c)).find(Boolean) ?? null;
+    const supText = header.supCol ? tidyName(cellText(row.getCell(header.supCol).value)) : '';
+    // Tatil adı öğretmen ya da (okul nöbet çizelgesindeki gibi) müdür yardımcısı sütununa yazılır
+    const holiday = [...cells, supText].map((c) => detectHolidayText(c)).find(Boolean) ?? null;
+    const supervisor = supText && !detectHolidayText(supText) ? supText : null;
     const names = cells.filter((c) => !detectHolidayText(c));
     if (!rawDate && !names.length) continue;
     const date = parseDateCell(dateCell);
@@ -78,7 +88,7 @@ export async function parseTransportWorkbook(
       continue;
     }
     // Aynı tarih iki kez yazılmışsa sonraki geçerli
-    byDate.set(date, { row: r, date, names: [...new Set(names)], holiday });
+    byDate.set(date, { row: r, date, names: [...new Set(names)], holiday, supervisor });
     if (byDate.size > MAX_IMPORT_ROWS) throw badRequest(`Tek seferde en fazla ${MAX_IMPORT_ROWS} gün aktarılabilir.`);
   }
   return {
@@ -100,7 +110,11 @@ export function monthSchoolDays(year: number, month: number, weekdays = [1, 2, 3
   return out;
 }
 
-/** Şablon / dışa aktarma: okulun servis nöbet çizelgesi düzeni */
+/**
+ * Şablon / dışa aktarma. Görünüm `assets/sheets/servis-nobet.xlsx` dosyasından gelir: Nöbet Tarihi | Nöbet Günü |
+ * Nöbetçi Öğretmen 1 | İmza | Nöbetçi Öğretmen 2 | İmza | Nöbetçi Müdür Yard., haftalar arasında hafta sonu satırı,
+ * altta açıklamalar. Dönem, tatil ve müdür yardımcısı kuralları okul nöbet çizelgesiyle aynıdır.
+ */
 export async function buildTransportWorkbook(opts: {
   schoolName: string;
   teachers: string[];
@@ -108,80 +122,74 @@ export async function buildTransportWorkbook(opts: {
   month: number;
   /** YYYY-AA-GG -> görevliler; şablonda boş */
   days?: Map<string, string[]>;
+  /** YYYY-AA-GG -> müdür yardımcısı */
+  supervisors?: Map<string, string>;
+  isListed?: (iso: string) => boolean;
+  /** YYYY-AA-GG -> tam gün tatil adı: tarih yazılır, müdür yardımcısı yerine tatil adı çıkar */
+  holidays?: Map<string, string>;
 }): Promise<Buffer> {
-  const wb = newWorkbook();
+  const { wb, ws } = await openTemplate('servis-nobet');
   const slots = Math.max(2, ...[...(opts.days?.values() ?? [])].map((n) => n.length));
-  const lastCol = 2 + slots;
-  const lastLetter = String.fromCharCode(64 + lastCol);
-  const ws = wb.addWorksheet('Servis Nöbet Çizelgesi', {
-    views: [{ state: 'frozen', ySplit: 3, showGridLines: false }],
-    pageSetup: {
-      orientation: 'portrait',
-      paperSize: 9,
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 1,
-      horizontalCentered: true,
-      margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
-    },
-    headerFooter: { oddHeader: `&C&"-,Bold"&12${opts.schoolName.replace(/&/g, '&&')}`, oddFooter: '&LOkulyayın&R&D' },
-  });
-  ws.columns = [{ width: 14 }, { width: 17 }, ...Array.from({ length: slots }, () => ({ width: 28 }))];
+  // Bir günde ikiden çok görevli varsa "öğretmen + imza" sütun çifti müdür yardımcısından önce yinelenir
+  const source = [1, 2, 3, ...Array.from({ length: slots }, (_, i) => (i ? [6, 7] : [4, 5])).flat(), 8];
+  const supCol = source.length;
+  const widths = source.map((c) => ws.getColumn(c).width);
+  const wide = (r: number): RowShape => {
+    const shape = takeRow(ws, r, 8);
+    return { ...shape, cells: source.map((c) => structuredClone(shape.cells[c - 1]!)) };
+  };
+  const [head2, head3, head4, head5, blue, white, weekend, notes, notes2] = [2, 3, 4, 5, 6, 7, 10, 34, 35].map(wide) as [RowShape, RowShape, RowShape, RowShape, RowShape, RowShape, RowShape, RowShape, RowShape];
 
-  const black = { style: 'thin' as const, color: { argb: 'FF000000' } };
-  const box = { top: black, left: black, bottom: black, right: black };
-  const center = { horizontal: 'center' as const, vertical: 'middle' as const };
+  // mergeCellsWithoutStyle: birleşen hücreler şablondaki kenar çizgilerini korur
+  const title = sheetTitle(opts.schoolName, opts.year, opts.month);
+  clearRows(ws, 2);
+  widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  [head2, head3, head4, head5].forEach((shape, i) => putRow(ws, 2 + i, shape, true));
+  ws.mergeCellsWithoutStyle(2, 2, 2, supCol);
+  ws.getCell('B2').value = `${title.school}\n${title.year} EĞİTİM-ÖĞRETİM YILI\nTAŞIMA VE ÖĞLE YEMEĞİ ÖĞRETMEN NÖBET ÇİZELGESİ`;
+  ws.mergeCellsWithoutStyle('B3:B4');
+  ws.mergeCellsWithoutStyle(3, 3, 4, supCol);
+  ws.getCell('C3').value = MONTHS[opts.month]!;
+  for (let i = 0; i < slots; i++) ws.getCell(5, 4 + i * 2).value = `NÖBETÇİ ÖĞRETMEN ${i + 1}`;
+  ws.name = MONTHS[opts.month]!;
 
-  ws.mergeCells(`A1:${lastLetter}1`);
-  ws.getCell('A1').value = 'ÖĞRETMEN SERVİS NÖBET ÇİZELGESİ';
-  ws.getCell('A1').font = { name: 'Calibri', size: 16, bold: true };
-  ws.getCell('A1').alignment = center;
-  ws.getRow(1).height = 30;
-  ws.mergeCells(`A2:${lastLetter}2`);
-  ws.getCell('A2').value = `AİT OLDUĞU AY: ${MONTHS[opts.month]} ${opts.year}`;
-  ws.getCell('A2').font = { name: 'Calibri', size: 11, bold: true };
-  ws.getRow(3).values = ['Nöbet Tarihi', 'Nöbet Günü', ...Array.from({ length: slots }, (_, i) => `Nöbetçi Öğretmen ${i + 1}`)];
-  ws.getRow(3).height = 22;
-
-  const days = monthSchoolDays(opts.year, opts.month);
+  // Görevlisi yazılmış gün, ders dönemi dışında kalsa da çizelgede görünür
+  const days = monthSchoolDays(opts.year, opts.month).filter((d) => (opts.isListed?.(d.date) ?? true) || opts.days?.has(d.date));
+  let r = 6;
   days.forEach((d, i) => {
-    const row = ws.getRow(4 + i);
-    const names = opts.days?.get(d.date) ?? [];
-    row.values = [trDate(d.date), WEEKDAY_NAMES[d.weekday]!.toLocaleUpperCase('tr-TR'), ...Array.from({ length: slots }, (_, k) => names[k] ?? null)];
-    row.height = 20;
-  });
-  const last = 3 + days.length;
-  for (let r = 2; r <= last; r++) {
-    for (let c = 1; c <= lastCol; c++) {
-      const cell = ws.getCell(r, c);
-      cell.border = box;
-      cell.font = { name: 'Calibri', size: 11, bold: r <= 3 };
-      if (r === 3 || c <= 2) cell.alignment = center;
-      else if (r > 3) cell.alignment = { vertical: 'middle' };
+    putRow(ws, r, i % 2 ? white : blue);
+    const row = ws.getRow(r);
+    row.getCell(2).value = excelDate(d.date);
+    row.getCell(3).value = WEEKDAY_NAMES[d.weekday]!.toLocaleUpperCase('tr-TR');
+    (opts.days?.get(d.date) ?? []).forEach((name, k) => (row.getCell(4 + k * 2).value = name));
+    row.getCell(supCol).value = opts.holidays?.get(d.date) ?? opts.supervisors?.get(d.date) ?? null;
+    r++;
+    // Haftanın son satırından sonra hafta sonu satırı
+    const next = days[i + 1];
+    if (!next || next.weekday <= d.weekday || Date.parse(next.date) - Date.parse(d.date) > 6 * 86400_000) {
+      putRow(ws, r, weekend);
+      ws.mergeCellsWithoutStyle(r, 2, r, supCol);
+      ws.getCell(r, 2).value = 'HAFTASONU TATİLİ';
+      r++;
     }
-  }
-  ws.getCell('A2').alignment = { horizontal: 'left', vertical: 'middle' };
+  });
+  const last = Math.max(r - 1, 6);
+  putRow(ws, r, notes, true);
+  putRow(ws, r + 1, notes2);
+  ws.mergeCellsWithoutStyle(r, 2, r + 1, supCol);
+  // Şablonun baskı ölçeği belirtilmemişti; çizelge tek yatay sayfaya sığdırılır
+  Object.assign(ws.pageSetup, { paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1, printArea: `B2:${ws.getColumn(supCol).letter}${r + 1}` });
 
   const [teacherRange] = addListsSheet(wb, [opts.teachers]);
-  validations(ws).add(
-    `C4:${lastLetter}${Math.max(last, 4)}`,
-    listRule(teacherRange!, 'Öğretmen', {
-      allowNew: true,
-      error: "Bu isim kadroda yok. İsimler Öğretmen Kadrosu'ndaki gibi ya da kısaltmalı (ör. Y. Demir) yazılabilir.",
-    }),
-  );
-
-  addHelpSheet(
-    wb,
-    `${opts.schoolName} · Servis nöbet çizelgesi`,
-    [
-      '1. Her tarih için taşımalı öğrencilerle ilgilenecek nöbetçi öğretmenleri yazın (sabah servisten indirme, öğle yemeği, akşam servise bindirme).',
-      '2. Hücreye tıklayınca öğretmen kadrosu listelenir. Kısaltmalı yazımlar da tanınır (ör. "Yasemin E. Hakverdi").',
-      '3. Üçüncü bir görevli gerekiyorsa sağa "Nöbetçi Öğretmen 3" başlıklı sütun ekleyebilirsiniz.',
-      '4. Dosyadaki her tarihin görevlileri, yüklediğinizde o tarihte kayıtlı olanların yerine geçer; dosyada olmayan tarihlere dokunulmaz.',
-      '5. Bir tarihi boş bırakırsanız o günün görevlendirmesi kaldırılır.',
-    ],
-    { header: ['Nöbet Tarihi', 'Nöbet Günü', 'Nöbetçi Öğretmen 1', 'Nöbetçi Öğretmen 2'], row: ['07.09.2026', 'PAZARTESİ', 'Ayşe Demir', 'Ali Kaya'] },
-  );
+  for (let i = 0; i < slots; i++) {
+    const col = ws.getColumn(4 + i * 2).letter;
+    validations(ws).add(
+      `${col}6:${col}${last}`,
+      listRule(teacherRange!, 'Öğretmen', {
+        allowNew: true,
+        error: "Bu isim kadroda yok. İsimler Öğretmen Kadrosu'ndaki gibi ya da kısaltmalı (ör. Y. Demir) yazılabilir.",
+      }),
+    );
+  }
   return toBuffer(wb);
 }

@@ -89,6 +89,24 @@ describe('nöbet yerinin adı', () => {
   });
 });
 
+describe('nöbet yerini silme', () => {
+  it('bu ay ve sonraki ayların nöbetleriyle silinir; geçmiş ay ve diğer yerler kalır', async () => {
+    const all = async () => (await owner.get(path('duties'))).json() as { month: string; area: string }[];
+    const teacherId = T['Ayşe Deneme'];
+    expectStatus(await owner.post(path('duties'), { month: thisMonth, weekday: 2, area: 'Depo Önü', teacherId, sortOrder: 9 }), 201);
+    expectStatus(await owner.post(path('duties'), { month: '2020-01', weekday: 2, area: 'Depo Önü', teacherId, sortOrder: 9 }), 201);
+    const before = (await all()).length;
+    expectStatus(await teacher.post(path('duties/areas/remove'), { name: 'Depo Önü', count: 1 }), 403);
+    expectStatus(await owner.post(path('duties/areas/remove'), { name: 'Kantin', count: 1 }), 400);
+    // Onaylanan sayı bu arada değişmişse hiçbir şey silinmez
+    expectStatus(await owner.post(path('duties/areas/remove'), { name: 'Depo Önü', count: 2 }), 409);
+    expect((await owner.post(path('duties/areas/remove'), { name: 'depo önü', count: 1 })).json()).toEqual({ removed: 1 });
+    const after = await all();
+    expect(after).toHaveLength(before - 1);
+    expect(after.filter((d) => d.area === 'Depo Önü').map((d) => d.month)).toEqual(['2020-01']);
+  });
+});
+
 describe('izin ve nöbet', () => {
   it('izin onaylanınca öğretmenin o günkü nöbeti düşer, onay bildiriminde yazar', async () => {
     const mineBefore = (await teacher.get(path('me/today'))).json() as { week: { date: string; duties: unknown[] }[] };

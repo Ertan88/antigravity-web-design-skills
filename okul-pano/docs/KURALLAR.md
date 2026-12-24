@@ -192,6 +192,9 @@ kalır; burada tekrarlanmaz.
 - Kişi kendi talebini onaylamaz (ör. kendi izin bildirimi): onay başka bir yetkiliden gelir; onaylayacak başka kimse
   yoksa kayıt doğrudan geçerli olur. Okul müdürünün izni okulda onaylanmaz (üst makam il/ilçe MEM): yöneticilerin
   onayına düşmez, doğrudan geçerli olur; ders görevlendirmesi için o günün nöbetçi müdür yardımcısı bilgilendirilir.
+- **Örnek veri, test ve açıklama satırlarındaki adlar uydurmadır.** Kullanıcının gönderdiği belgelerdeki (personel
+  listesi, çizelge, ekran görüntüsü) öğretmen, idareci, öğrenci ve okul adları koda, teste, örnek veriye ve belgelere
+  yazılmaz. Depoya eklenen Office dosyalarında yazan kişi ve kurum adı da (belge özellikleri) temizlenir.
 
 ---
 
@@ -257,6 +260,9 @@ kalır; burada tekrarlanmaz.
 - **Tarih ve saat seçimi ortak bileşenle yapılır**; yazı kutusuna tarih yazdırılmaz, tarayıcının kendi kutusu kullanılmaz.
   Tarih: takvim (web `DateInput`, telefon `DateField` / `DatePickSheet`). Saat: kadran (web `TimeInput`, telefon
   `TimeField`; önce saat, sonra dakika, üstte okulun ders başı saatleri). Web'de saat klavyeyle de yazılabilir.
+- **Nöbet çizelgelerinin Excel şablonu dosyadan gelir** (`apps/api/assets/sheets`: `okul-nobet.xlsx`, `servis-nobet.xlsx`).
+  Yazı tipi, renk, sütun, imza alanı ve alttaki açıklamalar değiştirilmez; kod yalnızca okul adını (türüyle), eğitim
+  öğretim yılını, ayı ve satırları yazar. İki çizelge aynı ay kurallarını kullanır (`lib/sheetCalendar.ts`).
 
 ### 3.4 Türkçe
 - Bütün metinler TDK yazımına uyar; devrik cümle kurulmaz (`CLAUDE.md` 4a). Tarihler "23 Kasım", saatler "13:55"
@@ -267,7 +273,7 @@ kalır; burada tekrarlanmaz.
   ("Ayşe YILMAZ"). Ad soyadın zaten yazdığı yerde ayrıca "Adı Soyadı" başlığı tekrarlanmaz.
 - Resmî formlar dışında kişi adı her yerde **kadrodaki yazımla** görünür; ad kısaltılmaz, büyük-küçük harfi
   değiştirilmez (müdür ve müdür yardımcıları da kadrodadır). Elle ya da Excel'den yazılan ad (ör. nöbetçi müdür
-  yardımcısı "ÜMİT KILIÇ", "Md. Yrd. Ümit Kılıç") kadroda tek kişiyle eşleşirse kadrodaki yazıma çevrilir
+  yardımcısı "DERYA GÜLER", "Md. Yrd. Derya Güler") kadroda tek kişiyle eşleşirse kadrodaki yazıma çevrilir
   (`lib/rosterNames.ts`). Kadroya bağlı hesabın adı kadrodaki yazımla eşitlenir; kadroda ad değişince hesap adı da
   değişir (`syncLinkedNames`). Doğum günü kartındaki "Ayşe Y." biçimi okulun KVKK tercihidir, istisnadır.
 - Formlarda okul adı ve türü en üstte yazar; öğrenci "No · Sınıf" biçiminde gösterilir; uzun alan adı kısaltılır

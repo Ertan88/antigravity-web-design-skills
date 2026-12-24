@@ -260,7 +260,7 @@ export function Duties() {
   const toast = useToast();
   const names = nameMap(teachers.data, (t) => t.fullName);
   const areas = [...new Set((duties.data ?? []).map((d) => d.area))].sort((a, b) => a.localeCompare(b, 'tr'));
-  const [areasOpen, setAreasOpen] = useState<{ initial: string | null } | null>(null);
+  const [areasOpen, setAreasOpen] = useState(false);
   const [openRequest, setOpenRequest] = useState<{ values: Form; key: number } | null>(null);
   const [editRequest, setEditRequest] = useState<{ id: string; key: number } | null>(null);
   const dutyFile = useRef<HTMLInputElement>(null);
@@ -343,7 +343,7 @@ export function Duties() {
             Nöbet yeri ekle
           </Button>
           {areas.length > 0 && (
-            <Button size="sm" variant="secondary" icon={<MapPin className="size-4" />} onClick={() => setAreasOpen({ initial: null })}>
+            <Button size="sm" variant="secondary" icon={<MapPin className="size-4" />} onClick={() => setAreasOpen(true)}>
               Nöbet yerleri
             </Button>
           )}
@@ -467,7 +467,6 @@ export function Duties() {
                   editable={manage}
                   onEdit={(id) => setEditRequest({ id, key: Date.now() })}
                   onAdd={(weekday, area) => add(weekday, area)}
-                  onRename={(area) => setAreasOpen({ initial: area })}
                 />
               )}
             </Card>
@@ -546,7 +545,7 @@ export function Duties() {
       />
       <DutyExcelImport file={excelFile} onClose={() => setExcelFile(null)} onSaved={setMonth} />
       <TransportImport file={transportFile} onClose={() => setTransportFile(null)} onSaved={setMonth} />
-      <AreasModal open={Boolean(areasOpen)} initial={areasOpen?.initial} onClose={() => setAreasOpen(null)} />
+      <AreasModal open={areasOpen} onClose={() => setAreasOpen(false)} />
     </>
   );
 }
